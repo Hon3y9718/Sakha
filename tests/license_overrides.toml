@@ -1,0 +1,33 @@
+# Reviewed license overrides for scripts/check_licenses.py (CLAUDE.md rule 13).
+# Each entry applies to one exact version; a version bump makes it stale and fails the check,
+# so it gets reviewed again. Adding or changing an entry needs the owner's approval.
+
+[[override]]
+name = "coverage"
+version = "7.18.0"
+license = "Apache-2.0"
+reason = "No License-Expression or classifier; LICENSE.txt is the Apache License 2.0 (reviewed 2026-12-19)"
+
+[[override]]
+name = "pyright"
+version = "1.1.414"
+license = "MIT"
+reason = "No License-Expression or classifier; LICENSE is MIT (PyPI wrapper; bundled pyright is MIT, typeshed Apache-2.0/MIT), reviewed 2026-12-19"
+
+[[override]]
+name = "setproctitle"
+version = "1.3.8"
+license = "BSD-3-Clause"
+reason = "No License-Expression or classifier; LICENSE is headed BSD 3-Clause License (reviewed 2026-12-19)"
+
+[[override]]
+name = "nodeenv"
+version = "1.12.0"
+license = "BSD-3-Clause"
+reason = "Classifier only says BSD License; LICENSE has the three BSD conditions with minor wording changes, same terms as BSD-3-Clause (reviewed 2026-12-19)"
+
+[[override]]
+name = "colorama"
+version = "0.4.6"
+license = "BSD-3-Clause"
+reason = "Classifier only says BSD License; wheel LICENSE.txt is the standard 3-clause text. Windows-only, never installed on macOS or Linux (reviewed 2026-12-19)"

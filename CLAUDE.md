@@ -1,0 +1,152 @@
+# AgentOS
+
+## What this is
+A source-available (PolyForm Noncommercial 1.0.0), agent-first personal assistant
+runtime, written in Python. Think Jarvis: it has its own intelligence and tools, and it
+does tasks on its user's behalf by voice, text or chat.
+
+One app, two modes:
+- **Local**: runs on the user's machine and can use its OS through the hands layer.
+  v1: macOS. v2: Windows and Linux desktop.
+- **Headless** (v1, Linux VPS): no screen. Agents, connectors and scheduled tasks.
+  Local devices and the mobile app connect to it.
+
+Single-user in v1. Don't hard-code the user into data models.
+
+Features: agents and delegation, connectors (v1: Gmail, Drive, Calendar), standing
+orders, OS control (cua-driver), voice (push-to-talk + wake word), Flutter mobile app,
+MCP server and API for other agents, coding-agent delegation, monitoring and evals.
+
+## Hard invariants
+1. Agents act only on a user command or a standing order the user created.
+2. Risky actions (send, delete, pay, credentials, anything public) always need user
+   approval, on desktop or phone. Standing orders don't bypass this.
+3. Every agent action is written to an audit log (who, what, when, result).
+4. Secrets never appear in code, logs, docs or prompts sent to models.
+5. OS control goes only through the hands contract. Agent code never calls a driver directly.
+6. The brain only receives text. Speech-to-text runs on the client (phone or desktop).
+7. Wake word detection runs on-device. No audio leaves the device before the wake word
+   or push-to-talk fires.
+8. Approvals come only from the user (CLI, desktop, phone). No caller (MCP or API
+   client) and no sub-agent (coding agent) can approve its own or anyone's requests.
+
+## Design docs
+Before working on an area, read its doc in `docs/design/`. Keep it up to date when a
+decision changes it.
+- `models.md`: provider adapters, BYO keys, no vendor SDKs
+- `shell.md`: shell tool, risk tiers, `srt` sandbox via `srt-runner/` (never unsandboxed)
+- `os-control.md`: hands contract, cua-driver in `bounded` mode, macOS-first
+- `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
+- `deployment.md`: headless VPS setup, sudo allowlist, credentials
+- `observability.md`: logging, metrics, dashboard, evals
+
+## Code style
+- Python 3.13+, pinned in `.python-version`. Managed with `uv`.
+- Type hints everywhere. `pyright` in strict mode must pass. No `Any` in `core`.
+- Core types are frozen dataclasses or enums. `pydantic` only at boundaries (config,
+  model API JSON, runner protocol).
+- `asyncio` for concurrency. No threads unless a library requires it.
+- `agentos.core` does no network or disk I/O and never imports `store`, `models`,
+  `tools` or `cli`. A test enforces this.
+- Errors are explicit exception classes per module. Never a bare `except:`.
+
+## Testing
+1. Tests come from the spec, not the code. Write acceptance criteria in `docs/PLAN.md`,
+   write tests from them, and confirm they fail before implementing.
+2. Never change, delete, skip, `xfail` or loosen an existing test to make code pass.
+   If a test looks wrong, stop and ask me.
+3. Assert behavior a user cares about. Don't assert whatever the code currently returns.
+   A test that passes before the implementation exists is not a valid test.
+4. Mock only external boundaries (HTTP, model providers, driver, runner, clock) with
+   recorded fixtures. Never mock the unit under test.
+5. Every bug fix starts with a failing test that reproduces it.
+6. Use property tests (`hypothesis`) for parsers, the permission gate and the scheduler.
+7. Run mutation testing (`mutmut`) on core, store and tools before calling them done.
+8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
+   names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
+   Fixtures live in `tests/fixtures/`.
+9. `.claude/hooks/guard.py` asks me before any change to an existing test, eval case or
+   fixture, or any new skip/xfail marker. It blocks `git commit`/`push`. Never work around
+   it. When asking to change a test, say which acceptance criterion it checks and why the
+   test, not the code, is wrong.
+
+## Skills
+- `spec-first-tests`: before implementing any feature or bug fix
+- `blind-test-review`: after a feature's tests pass (uses the `blind-tester` subagent)
+- `agent-evals`: when adding or running evals
+
+## Build order
+1. Core, agents, text chat (CLI), permission gate, audit log, logging
+2. Connectors: Gmail, Drive, Calendar
+3. Standing orders (scheduler)
+4. Headless server mode + API + monitoring
+5. Eval harness
+6. MCP server
+7. Coding-agent delegation (Claude Code, Codex)
+8. Hands contract + cua-driver adapter (macOS)
+9. Voice (push-to-talk, then wake word)
+10. Mobile app (Flutter)
+
+v2: Windows and Linux desktop OS control, multi-user.
+
+Current stage: step 1, switching from Rust to Python (see `docs/DECISIONS.md`).
+
+## Commands
+- Install: `uv sync`
+- Run: `uv run agentos`
+- Test: `uv run pytest`
+- Lint: `uv run ruff check`
+- Format: `uv run ruff format`
+- Types: `uv run pyright`
+- Mutation tests: `uv run mutmut run`
+- Licenses: `uv run python scripts/check_licenses.py`
+- Runner tests: `cd srt-runner && node --test`
+
+## Layout
+```
+pyproject.toml          uv project, license field, tool config (ruff, pyright, pytest)
+src/agentos/core/       types, config, permission gate, redaction, agent loop. No I/O.
+src/agentos/store/      SQLite audit log and task records
+src/agentos/models/     model provider adapters
+src/agentos/tools/      file tools, shell tool (via srt-runner)
+src/agentos/cli/        the `agentos` command
+srt-runner/             Node runner for srt (shell sandbox)
+tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
+```
+Update this when the layout changes.
+
+## Rules
+1. If anything is unclear or you're unsure, ask me. Don't guess.
+2. Never run `git commit` or `git push`. Ask me to commit. Branches and read-only git
+   commands are fine.
+3. No AI attribution anywhere: code, comments, docs, commit text, PR text.
+4. Plan first. Write the plan to `docs/PLAN.md` and wait for my approval before
+   changing code.
+5. One-line comments, only where the code isn't obvious. Docstrings on public classes
+   and functions are fine.
+6. Keep code simple. After each change, explain it in 2 to 3 sentences in chat.
+7. Keep `docs/PLAN.md` (what and why), `docs/TODO.md` (open work),
+   `docs/DECISIONS.md` (one line per decision, with the reason) and `docs/design/` up to date.
+8. Be concise. Minimal dependencies: ask before adding a package.
+9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
+   `srt-runner/`. Swift or other native code only for OS shims. Ask before using any
+   other language.
+10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
+11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
+12. `pyproject.toml` has `license = "PolyForm-Noncommercial-1.0.0"` and
+    `license-files = ["LICENSE"]`. Other manifests (`package.json`, `pubspec.yaml`) use
+    the same SPDX ID.
+13. License allowlist for all dependencies, including transitive ones: MIT, Apache-2.0
+    (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
+    domain/Unlicense/CC0, and MPL-2.0 for unmodified third-party packages only (never
+    copy, vendor or patch MPL-licensed files without asking). Ask about anything else
+    (GPL, AGPL, LGPL, SSPL, unknown).
+14. Explain every question to me in plain language first, say why it matters and what you
+    recommend. Only ask about decisions that affect security, cost money, or are hard to
+    undo. For everything else, pick your recommendation, record it in `docs/DECISIONS.md`
+    and keep going. Give a 3-line summary after each TODO item.
+
+## Limitations
+- Not a kernel or bootloader. It's a runtime on top of an existing OS.
+- OS control is macOS only in v1. Don't add Windows or Linux desktop code until v2.
+- Headless mode has no screen access.

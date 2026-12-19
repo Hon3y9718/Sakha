@@ -1,0 +1,99 @@
+# Decisions
+
+One line per decision, with the reason. Newest at the bottom.
+
+- 2026-12-19: Five crates (core, store, models, tools, cli). Keeps core free of I/O for testing and mutation runs; store and tools are reused by the server in step 4.
+- 2026-12-19: SQLite via rusqlite (bundled) for audit log and tasks. Queryable later by the dashboard and API; no system SQLite needed.
+- 2026-12-19: Audit log is append-only, enforced by SQL triggers. The audit trail must not be editable by agent code.
+- 2026-12-19: If an audit write fails, the action does not run. Invariant 3 says every action is logged.
+- 2026-12-19: All three model adapters in step 1 (Anthropic, Gemini, OpenAI-compatible). User choice.
+- 2026-12-19: Adapters are non-streaming with no retries in step 1. Keeps the first version simple.
+- 2026-12-19: One agent with a tool loop and a step limit. Delegation comes later; the `Agent` trait leaves room for it.
+- 2026-12-19: Step 1 tools are sandboxed file tools plus a shell tool. Surfaces the hardest safety problems early.
+- 2026-12-19: Risk is computed from the call's arguments; unknown or failed assessment counts as risky. Fail closed.
+- 2026-12-19: External tools (MCP, cua-driver) are risky unless trusted in config. Their own risk claims can't be verified.
+- 2026-12-19: Config can only raise risk, never lower it; no "approve for session". Invariant 2.
+- 2026-12-19: No approver (non-TTY) means denied and logged; Ctrl-C cancels the whole task. User choice.
+- 2026-12-19: `Approver` is an async trait so a later approver can wait for a phone answer with a timeout. Not built in step 1.
+- 2026-12-19: Shell commands always need approval in step 1 and always run inside srt; never unsandboxed. CLAUDE.md Shell tool section.
+- 2026-12-19: Pin srt at 0.0.84 (installed version, Apache-2.0). Research preview; check changelog before upgrading.
+- 2026-12-19: srt network allowlist is empty by default and only applies to shell commands. AgentOS's own HTTP calls use fixed endpoints.
+- 2026-12-19: Blocked domains are shown with an "allow once" or "add to config" choice. User choice.
+- 2026-12-19: File tools use cap-std directory capabilities and refuse any symlink. No check-then-open races.
+- 2026-12-19: File tools deny `.env*`, `.ssh/`, `.git/config`, keychains and `~/.agentos` even in allowed folders. Credentials and AgentOS state stay out of reach.
+- 2026-12-19: Delete moves to the Trash and is always risky; overwrite is risky, new files are not. User choice.
+- 2026-12-19: Config is TOML at `~/.agentos/config.toml` (0700 dir, 0600 file); unknown keys are errors. Typos in policy must not fail silently.
+- 2026-12-19: Secrets come from the macOS Keychain, with env vars as a fallback; config holds names only. This refines the earlier "env vars only" answer.
+- 2026-12-19: Untrusted tool output is wrapped and labeled for the model. This is a mitigation; the permission gate is the real boundary.
+- 2026-12-19: REPL keeps chat history in memory for the session only. Persisted history isn't needed for step 1.
+- 2026-12-19: Cost per call is recorded as unknown until step 4. Needs a price table; tokens and latency are recorded now.
+- 2026-12-19: No CLI-parsing crate. Step 1 has four subcommands.
+- 2026-12-19: Live provider and srt tests sit behind a `live` cargo feature. Default test runs stay offline and deterministic without skip markers.
+- 2026-12-19: Rust toolchain installed by the user via rustup, pinned in `rust-toolchain.toml`. User choice.
+- 2026-12-19: Plan approved with changes.
+- 2026-12-19: `delete_file` renames via cap-std (no-follow) into a quarantine dir in the same allowed folder, then trashes from there. The trash crate takes raw paths, so this closes the symlink-swap race.
+- 2026-12-19: srt spike runs before core work. The shell design depends on srt's real settings format and violation output.
+- 2026-12-19: Shell working directory must be inside an allowed folder. Prevents running outside the sandbox's write area.
+- 2026-12-19: Approval prompt shows the full command with control/whitespace characters escaped. The user must see exactly what runs; hidden newlines can smuggle a second command.
+- 2026-12-19: Shell startup check runs srt under the scrubbed command env. A missing Node fails at startup, not mid-task.
+- 2026-12-19: Gemini tool calls without ids get stable generated ids. Tool results must pair with the right call deterministically.
+- 2026-12-19: Pin Rust 1.100.1 (installed stable), edition 2024, resolver 3; license set per crate, not inherited from the workspace. Rule 12 asks for the field in each `[package]`.
+- 2026-12-19: Replanned after the CLAUDE.md update; design details now live in `docs/design/`, PLAN.md keeps step 1 scope and criteria.
+- 2026-12-19: Invariant 8 is enforced by types: only an `Approver` on a `UserChannel` (CLI now) can answer, and model text or tool output never counts as an answer. Callers and sub-agents have no channel.
+- 2026-12-19: Env vars stay as a secret fallback for the AgentOS process; the env of shell commands is always scrubbed. Clarified in deployment.md.
+- 2026-12-19: License allowlist: MIT, Apache-2.0 (incl. LLVM-exception), BSD-2/3, ISC, Zlib, Unicode-3.0, public domain/Unlicense/CC0. Anything else needs approval. User choice.
+- 2026-12-19: cargo-deny checks licenses of all transitive deps as part of "done". Direct checks miss transitive licenses.
+- 2026-12-19: reqwest uses rustls on ring, not aws-lc. Avoids OpenSSL-licensed code.
+- 2026-12-19: `.agentos-quarantine/` is on the file-tool and srt deny lists. Agents and commands must not read, alter or restore quarantined files.
+- 2026-12-19: If trashing fails after the quarantine rename, the file stays quarantined and the user is told where. Never fall back to a raw-path delete.
+- 2026-12-19: srt settings files live under `~/.agentos/run/` (0600), never in an allowed folder. A sandboxed command must not be able to edit its own sandbox config.
+- 2026-12-19: Approval prompt escapes bidi and invisible (Cf) characters. Prevents Trojan Source tricks that make the shown command differ from what runs.
+- 2026-12-19: cargo-deny 0.22.3; `deny.toml` ignores our own unpublished crates (`[licenses.private]`). Our PolyForm license must not be on the dependency allowlist.
+- 2026-12-19: srt spike done (srt 0.0.84, macOS): `--settings` works and refuses a missing file; `allowRead` re-opens folders inside a `denyRead`; a more specific `denyRead` inside `allowRead` stays denied. Fixtures saved.
+- 2026-12-19: Shell commands run through a Node runner on srt's library, not the srt CLI. The CLI reports no violations, and its debug output can be forged by the command.
+- 2026-12-19: Runner protocol is strict versioned JSON lines on fds the command never inherits; any runner failure kills the run, never falls back. User conditions.
+- 2026-12-19: Live domain approval goes through the normal Approver, exact host:port, this run only, timeout denies. Invariant 8.
+- 2026-12-19: Runner has no npm deps besides srt, lockfile + `npm ci`, PolyForm license field, `node:test` tests in `tests/`. CLAUDE.md rule 9 now allows Node for srt and its runner. User choice.
+- 2026-12-19: Sandbox config goes to the runner over the control channel, not a settings file. With the library there is nothing to write, which also keeps it out of allowed folders.
+- 2026-12-19: Each run gets a scratch dir for HOME, TMPDIR and CARGO_HOME; ~/.cargo/bin and ~/.rustup are read-only. The spike showed cargo/npm need writable HOME/TMPDIR, and the real HOME is read-denied.
+- 2026-12-19: TMPDIR is set through srt's `CLAUDE_CODE_TMPDIR`. srt overrides TMPDIR otherwise; undocumented, re-check on upgrade.
+- 2026-12-19: `/tmp/claude` is write-denied in the sandbox. It's srt's shared default temp dir, also used by Claude Code.
+- 2026-12-19: stdout/stderr are pipes. srt blocks writes to inherited file handles outside allowed folders.
+- 2026-12-19: Confirmed srt keeps no sandbox profile on disk: macOS passes it inline (`sandbox-exec -p`), Linux uses an unnamed `O_TMPFILE` when too long. A command can't edit its own sandbox.
+- 2026-12-19: The fd-inheritance test runs first in item 18; if fds 3/4 leak to the command, switch to a Unix socket in `~/.agentos/run/`. Report forgery must be impossible before more is built on it.
+- 2026-12-19: Runner checks `$TMPDIR` inside the sandbox before each command and fails closed. `CLAUDE_CODE_TMPDIR` is undocumented and could change.
+- 2026-12-19: Sandboxed commands can read only `~/.cargo/bin` and `~/.rustup` in home besides allowed folders. Keeps credentials (`~/.cargo/credentials.toml`, `~/.npmrc`, `~/.aws`, `~/.config/gh`) out of reach.
+- 2026-12-19: Scratch dirs are 0700 and deleted after every run, including failed and cancelled ones. No leftovers between runs.
+- 2026-12-19: Install srt with `npm ci --ignore-scripts`; srt 0.0.84 has no install scripts. No code runs at install time.
+- 2026-12-19: `node-forge` (srt dep) is `BSD-3-Clause OR GPL-2.0`; used under BSD-3-Clause. On the allowlist.
+- 2026-12-19: Shell tool description tells the model to use `mktemp "$TMPDIR/name.XXXX"`. Bare macOS `mktemp` ignores TMPDIR and fails in the sandbox.
+- 2026-12-19: Item 4 criteria (TASK 1-9) approved. Empty, whitespace-only and over-100-KiB input is rejected in core, so every entry point gets the same rule.
+- 2026-12-19: A clock that moved back clamps `finished_at` to `created_at` and logs a warning with both times. Durations are never negative and the anomaly is visible.
+- 2026-12-19: Latency and timeouts use `Instant` (monotonic); `Timestamp` (wall clock) only for recorded times. Wall-clock jumps must not distort durations or fire timeouts.
+- 2026-12-19: Task and audit event ids are UUID v7 (uuid crate, `v7` feature). Time-ordered ids sort naturally in the DB and logs.
+- 2026-12-19: `Task` fields are private with getters. Keeps "finish once, terminal only" from being bypassed.
+- 2026-12-19: `FixedClock` sits behind core's `test-support` feature, enabled only from dev-dependencies, plus a `compile_error!` if it's on in a build without debug assertions. A release build can't contain test clocks.
+- 2026-12-19: Questions to the user only for security, cost or hard-to-undo choices; other choices are decided and logged here. User preference.
+- 2026-12-19: `TaskId` parses only the 36-char hyphenated UUID v7 form that Display prints (uppercase hex accepted). The uuid crate also accepts braced, URN and simple forms, which would let two spellings mean one id.
+- 2026-12-19: A system clock set before 1970 reads as the epoch (0). It can't happen in practice and the branch was untestable (mutation survivor).
+- 2026-12-19: Added tests from mutation survivors: task id is stable across calls (TASK 5), finishing in the same millisecond doesn't warn (TASK 8).
+- 2026-12-19: Switched from Rust to Python so the user can read and maintain the code. Rust code (crates/, Cargo files, deny.toml) deleted; plan, criteria, design docs and srt spike kept.
+- 2026-12-19: Python 3.14 (installed, stdlib `uuid.uuid7`, satisfies "3.13+"), managed with uv 0.14, pinned in `.python-version`.
+- 2026-12-19: MPL-2.0 allowed for unmodified third-party packages only (hypothesis, certifi); never copy, vendor or patch MPL files without asking. User choice; rule 13 updated.
+- 2026-12-19: License checker is our own `scripts/check_licenses.py` (stdlib), covering uv.lock (all groups) and srt-runner/package-lock.json; unknown never allowed; overrides need name, exact version, license and reason, go stale on version bumps, and are guard-protected like tests (`tests/license_overrides.toml`). User choice.
+- 2026-12-19: Task state is immutable: `Task.finish()` returns a new finished `Task` instead of mutating, matching "core types are frozen dataclasses".
+- 2026-12-19: File tools use `os.open` with `dir_fd` and `O_NOFOLLOW`, walking one component at a time (replaces cap-std); renames use `os.rename` with dir fds.
+- 2026-12-19: Runtime packages for step 1: pydantic, httpx, keyring, send2trash, tomli-w; each added in the item that needs it. Everything else is stdlib (tomllib, sqlite3, asyncio, logging, argparse, unicodedata).
+- 2026-12-19: Live tests use `@pytest.mark.live`, deselected by default (replaces the cargo `live` feature). Test doubles live in `tests/support/`, not in `src`, so release code can't contain them.
+- 2026-12-19: Sandbox toolchain defaults (`~/.cargo/bin`, `~/.rustup`) stay as configurable defaults for commands the user runs; they are not AgentOS's own toolchain.
+- 2026-12-19: Removed the stand-alone `FixedClock` test: the clock is a test double in `tests/support/`, and a test of a test double passes without any product code (CLAUDE.md testing rule 3). TASK 4 reworded.
+- 2026-12-19: `TaskId.parse` accepts only the 36-character hyphenated form `str()` prints; braced, URN and no-hyphen spellings of the same UUID are rejected, so one id has one spelling (tested under TASK 2).
+- 2026-12-19: ARCH 1-2 (core imports no I/O or other packages) are written with item 2's implementation: against an empty core they can't fail, so they'd be invalid tests now.
+- 2026-12-19: Mutation testing on item 2 (TASK): 61 of 77 mutants caught; the 16 survivors only change wording of exception messages and the task-clamp warning, which the criteria don't fix. Accepted rather than asserting exact text. Added `test_task_4_system_clock_returns_whole_milliseconds` for the one real gap (`//` vs `/`).
+- 2026-12-19: `Task.new` checks size before blankness, so an oversized blank input reports its size.
+- 2026-12-19: pyright excludes `mutants/` (mutmut's generated, intentionally broken copy of the code). Delete `mutants/` after mutation runs so the editor doesn't report its errors.
+- 2026-12-19: Five license overrides approved by the user, each from the real license text: coverage 7.18.0 (Apache-2.0), pyright 1.1.414 (MIT), setproctitle 1.3.8 (BSD-3-Clause), nodeenv 1.12.0 (BSD-3-Clause, wording differs slightly from the template, same terms), colorama 0.4.6 (BSD-3-Clause, Windows-only, never installed here).
+- 2026-12-19: Checker reads only License-Expression, then classifiers that name exactly one license ("BSD License" is ambiguous and needs an override). The free-text `License` field is never trusted. Several license classifiers on one package must all be allowed (AND).
+- 2026-12-19: SPDX keywords (AND, OR, WITH) must be uppercase; lowercase is treated as malformed and fails. Never read loosely when the answer decides whether a license is allowed.
+- 2026-12-19: Locked-but-uninstalled packages (platform-specific, e.g. colorama) fail unless they have a reviewed override; the checker never guesses from names.
+- 2026-12-19: Mutation testing on the checker: remaining survivors are equivalent or cosmetic (error wording, `cast` strings, `rsplit` variants that return the same, upper/lower in a name normalizer, file-name case on case-insensitive disks). Real gaps got tests in `test_check_licenses_more.py`.

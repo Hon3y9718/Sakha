@@ -1,0 +1,131 @@
+"""Tasks: one user request and its outcome."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, replace
+from enum import Enum
+
+from agentos.core.ids import TaskId, UserId
+from agentos.core.time import Clock, Timestamp
+
+MAX_INPUT_BYTES = 100 * 1024
+
+logger = logging.getLogger(__name__)
+
+
+class Channel(Enum):
+    """Where a user command came from."""
+
+    CLI = "cli"
+
+
+@dataclass(frozen=True, slots=True)
+class UserCommand:
+    """A command typed or spoken by the user."""
+
+    channel: Channel
+
+
+type Origin = UserCommand  # StandingOrder joins in step 3
+
+
+@dataclass(frozen=True, slots=True)
+class Running:
+    """Still being worked on."""
+
+
+@dataclass(frozen=True, slots=True)
+class Succeeded:
+    """Finished with a reply to the user."""
+
+    reply: str
+
+
+@dataclass(frozen=True, slots=True)
+class Failed:
+    """Stopped by an error."""
+
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class Cancelled:
+    """Stopped by the user."""
+
+
+type TaskStatus = Running | Succeeded | Failed | Cancelled
+
+
+class TaskError(Exception):
+    """A task could not be created or finished."""
+
+
+class EmptyInputError(TaskError):
+    """The input is empty or only whitespace."""
+
+
+class InputTooLargeError(TaskError):
+    """The input is over `MAX_INPUT_BYTES`."""
+
+    def __init__(self, size: int, max: int) -> None:
+        super().__init__(f"task input is {size} bytes, more than the {max} byte limit")
+        self.size = size
+        self.max = max
+
+
+class NotTerminalError(TaskError):
+    """A task can only finish with a terminal status."""
+
+
+class AlreadyFinishedError(TaskError):
+    """The task is already finished."""
+
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    """One user request and its outcome."""
+
+    id: TaskId
+    user: UserId
+    origin: Origin
+    input: str
+    status: TaskStatus
+    created_at: Timestamp
+    finished_at: Timestamp | None
+
+    @classmethod
+    def new(cls, user: UserId, origin: Origin, input: str, clock: Clock) -> Task:
+        """Creates a running task. Rejects empty, whitespace-only and oversized input."""
+        size = len(input.encode())
+        if size > MAX_INPUT_BYTES:
+            raise InputTooLargeError(size, MAX_INPUT_BYTES)
+        if not input.strip():
+            raise EmptyInputError("task input is empty")
+        return cls(
+            id=TaskId.new(),
+            user=user,
+            origin=origin,
+            input=input,
+            status=Running(),
+            created_at=clock.now(),
+            finished_at=None,
+        )
+
+    def finish(self, status: TaskStatus, clock: Clock) -> Task:
+        """Returns the task finished with a terminal status. A task finishes only once."""
+        if not isinstance(self.status, Running):
+            raise AlreadyFinishedError("task is already finished")
+        if isinstance(status, Running):
+            raise NotTerminalError("a task can only finish with a terminal status")
+        now = clock.now()
+        if now < self.created_at:
+            logger.warning(
+                "clock moved back before task %s finished: created_at=%d, now=%d; "
+                "finished_at clamped to created_at",
+                self.id,
+                self.created_at.millis,
+                now.millis,
+            )
+            now = self.created_at
+        return replace(self, status=status, finished_at=now)

@@ -1,0 +1,40 @@
+# TODO: build step 1 (Python)
+
+Each item follows spec-first-tests: stub (`raise NotImplementedError`), tests from the
+criteria, confirm they fail for the right reason, implement. A box is ticked only when
+`uv run pytest`, `uv run ruff check`, `uv run ruff format --check`, `uv run pyright` and
+the license check pass. After each item: a 3-line summary.
+
+Done before the switch to Python (kept): decisions, plan, srt spike.
+
+- [x] Spike: srt 0.0.84 settings, `allowRead` inside `denyRead`, violation output, HOME/TMPDIR.
+  Results in `docs/design/shell.md` and the SH criteria; fixtures in `tests/fixtures/srt/`.
+- [x] Python project: uv, `pyproject.toml`, `.python-version`, `src/agentos/` layout, Rust code removed.
+
+1. [x] License checker `scripts/check_licenses.py` with its tests and `tests/license_overrides.toml` (LIC 1-6); command added to CLAUDE.md.
+2. [ ] core: ids, `Timestamp`, `Clock`, `Task`, `TaskStatus`, `Origin` (TASK 1-9), `tests/support/clock.py`, architecture tests (ARCH 1-2).
+   Done: TASK 1-9 implemented, 30 tests pass, ruff and pyright strict pass, mutmut reviewed. Open: ARCH 1-2 (write them now that core has code) and the license check (item 1) before ticking.
+3. [ ] core: `ModelSpec` parser with hypothesis (SPEC 1-3).
+4. [ ] core: `Secret`, `SecretStore`, `Redactor` (SEC 3, SEC 4 unit part).
+5. [ ] core: config loading and validation, dir/file permissions (CFG 1-6).
+6. [ ] core: `Tool`, `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9).
+7. [ ] store: SQLite audit log, append-only triggers (AUD 3-5).
+8. [ ] store: task records (AUD 6).
+9. [ ] core: `Approver` and `ToolLoopAgent` with scripted model and approver (AG 1-13, AUD 1-2).
+10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).
+11. [ ] models: OpenAI-compatible adapter for all listed providers (MOD 1-5).
+12. [ ] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4).
+13. [ ] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis (FILE 1-3, 9-10).
+14. [ ] tools: `list_dir`, `read_file` (FILE 4, 8).
+15. [ ] tools: `write_file`, `delete_file` via quarantine then Trash (GATE 7-8, FILE 5-7, 11).
+16. [ ] srt-runner. First: fd-inheritance test (a command that lists `/dev/fd` and writes to fds 3/4 must fail); if it doesn't fail, switch to a Unix socket in `~/.agentos/run/` before anything else. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` of srt 0.0.84 with lockfile (ask first: npm registry download), npm license check, protocol v1 with in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/`.
+17. [ ] tools: shell tool on the runner: startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations, fail closed, unforgeable reports (SH 1-5, 7-15).
+18. [ ] cli: keychain + env `SecretStore` (SEC 1-2).
+19. [ ] cli: CLI approver: escaped full command incl. bidi/invisible chars, non-TTY, Ctrl-D, Ctrl-C (CLI 2-7).
+20. [ ] cli: REPL, `run`, `tasks`, `audit` commands and wiring (CLI 1, 8).
+21. [ ] cli: live blocked-domain approval and add-to-config (SH 6).
+22. [ ] Logging records and redaction filter, tested with a capture handler (TR 1-2, SEC 4).
+23. [ ] blind-test-review for gate, agent loop, file tools, shell tool.
+24. [ ] `mutmut` on core, store, tools; add tests for survivors.
+25. [ ] Live smoke test marked `live` (ask before the first network call); re-record fixtures.
+26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage.

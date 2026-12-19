@@ -1,0 +1,2 @@
+Error: /Users/test/agentos-spike/run/nope.json does not exist.
+Refusing to run with the built-in defaults, which would drop the rules --settings asked for.
