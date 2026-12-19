@@ -12,8 +12,8 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 - [x] Python project: uv, `pyproject.toml`, `.python-version`, `src/agentos/` layout, Rust code removed.
 
 1. [x] License checker `scripts/check_licenses.py` with its tests and `tests/license_overrides.toml` (LIC 1-6); command added to CLAUDE.md.
-2. [ ] core: ids, `Timestamp`, `Clock`, `Task`, `TaskStatus`, `Origin` (TASK 1-9), `tests/support/clock.py`, architecture tests (ARCH 1-2).
-   Done: TASK 1-9 implemented, 30 tests pass, ruff and pyright strict pass, mutmut reviewed. Open: ARCH 1-2 (write them now that core has code) and the license check (item 1) before ticking.
+2. [x] core: ids, `Timestamp`, `Clock`, `Task`, `TaskStatus`, `Origin` (TASK 1-9), `tests/support/clock.py`, architecture tests (ARCH 1-2).
+   Done: TASK 1-9 and ARCH 1-2; ruff, pyright strict, mutmut and the license check pass.
 3. [ ] core: `ModelSpec` parser with hypothesis (SPEC 1-3).
 4. [ ] core: `Secret`, `SecretStore`, `Redactor` (SEC 3, SEC 4 unit part).
 5. [ ] core: config loading and validation, dir/file permissions (CFG 1-6).

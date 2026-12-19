@@ -377,7 +377,7 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 
 **Architecture (ARCH)**
 1. No module in `agentos.core` imports `agentos.store`, `agentos.models`, `agentos.tools` or `agentos.cli`.
-2. No module in `agentos.core` imports network, disk or process modules (`socket`, `ssl`, `http`, `urllib`, `httpx`, `sqlite3`, `subprocess`, `shutil`, `tempfile`) or calls `open()`.
+2. No module in `agentos.core` imports network, disk or process modules (`socket`, `ssl`, `http`, `urllib`, `httpx`, `sqlite3`, `subprocess`, `shutil`, `tempfile`) or calls `open()`, `__import__()` or `importlib.import_module()` (dynamic imports would hide an import from the check).
 
 **License check (LIC)**
 1. Every package in `uv.lock` (all groups, including dev) and in `srt-runner/package-lock.json` is checked, whether or not it is installed; a locked package with no readable license metadata fails the check.
