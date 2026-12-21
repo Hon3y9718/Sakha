@@ -276,7 +276,7 @@ trusted_external = []
 ```
 - Unknown keys are an error. A value that looks like a secret in config is an error.
 - `parse_config(text)` in core only parses and validates text. The CLI (item 20) reads the file, creates `~/.agentos` 0700 with `config.toml` and `agentos.db` 0600, and warns about looser permissions.
-- Item 5 defines `model`, `max_steps`, `[secrets]` and `[policy]`. `[files]` arrives with item 13 and `[shell]` with item 17, each added by the item that uses it, so no setting exists before its feature. Until then a file with those sections is rejected as unknown keys.
+- Item 5 defines `model`, `max_steps`, `[secrets]` and `[policy]`. `[files]` arrives with items 13 (`allowed`) and 14 (`max_read_bytes`) and `[shell]` with item 17, each added by the item that uses it, so no setting exists before its feature. Until then a file with those sections is rejected as unknown keys.
 - Parsed with `tomllib` and validated with pydantic (`extra="forbid"`, frozen), the boundary use CLAUDE.md allows. Errors are rewrapped as `ConfigError`.
 - Secrets: macOS Keychain (service `agentos`, account = secret name), then env var fallback.
   Step 1 documents `security add-generic-password` for setting them.
@@ -399,6 +399,8 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 4. (CLI, item 20) Given a config file looser than 0600 or a folder looser than 0700, loading succeeds and a warning names the file.
 5. A value that looks like a secret raises `ConfigError` naming the key path and never printing the value: any string starting with a known key prefix (`sk-`, `gsk_`, `AIza`), and any `[secrets]` value that is not an environment variable name.
 6. Invalid TOML, a wrong type (`max_steps = "ten"`), `max_steps` outside 1 to 100, or a `model` that is not a valid `provider:model` raises `ConfigError` naming the key; no value is echoed.
+7. (Item 13) `[files] allowed` is a list of non-empty strings without NUL (default: none); an unknown key under `[files]` is an error.
+8. (Item 14) `[files] max_read_bytes` is a whole number from 1 to 4194304 (default 262144); anything else is an error.
 
 **Tasks and ids (TASK)** (approved 2026-12-19; Python wording)
 1. `TaskId.new()` gives UUID v7 ids: 10,000 generated in a row are distinct and strictly increasing (time-ordered). `str(id)` parses back to the same id with `TaskId.parse`.
@@ -489,7 +491,7 @@ The loop writes `task_started` and `task_finished` itself; the CLI saves the tas
 
 An adapter asks for at most `MAX_TOKENS = 4096` tokens of reply per call: a cap on what one call can cost. It takes the key as a `Secret` (none for Ollama) and the transport as a small interface, so tests use a fixture transport that replays recorded JSON and captures the outgoing request. Fixtures are written from the providers' documented examples; they are re-recorded from a live call only with the user's approval (item 25). Only Together, OpenAI and Gemini can be checked live, since the Anthropic and Groq accounts have no credit; the base URLs of providers the user can't reach (Groq, DeepSeek, Qwen, DeepInfra) are from their documentation and unverified until someone with an account tries them.
 
-**File tools (FILE)**
+**File tools (FILE)** (items 13-15. Item 13, `agentos.tools.folders`: FILE 1, 2, 3, 9, 10, 12-15, 19, CFG 7. Item 14, `agentos.tools.files`: FILE 4, 8, 16-18, CFG 8. Item 15 adds `write_file` and `delete_file`: FILE 5-7, 11, GATE 7-8. Items 13 and 14 approved 2026-12-21)
 1. Paths outside allowed folders (absolute, `..`, `~` elsewhere) are refused.
 2. A symlink anywhere in the path is refused, even if it points inside the allowed folder.
 3. Deny-listed paths (`.env`, `.env.local`, `.ssh/id_rsa`, `.git/config`, `login.keychain-db`, anything in `~/.agentos`) are refused for every file tool.
@@ -501,6 +503,16 @@ An adapter asks for at most `MAX_TOKENS = 4096` tokens of reply per call: a cap 
 9. Property: for arbitrary path strings (`..`, absolute, unicode, NUL, very long), resolution never yields a path outside an allowed folder and raises only the tool's own error type.
 10. `.agentos-quarantine/` and anything inside it is refused for every file tool, and the shell's srt settings deny read and write to it.
 11. If trashing fails after the quarantine rename, the file stays in `.agentos-quarantine/<uuid>/`, the failure is audited with that path, the user is shown the exact location, and the tool result reports failure.
+12. (Item 13) The deny list also matches other spellings of the same name: `.ENV` and `.Ssh/` are refused too (macOS volumes ignore case by default), and so are other Unicode forms of a name.
+13. (Item 13) Setting up the allowed folders refuses one that does not exist, is not a folder, or is itself on the deny list (for example `~/.ssh` or `~/.agentos`). With no allowed folders every path is refused.
+14. (Item 13) A relative path starts in the first allowed folder, `~/` means the user's home, and an absolute path must lie inside one allowed folder. A `..` component, a NUL or other control character, or a path over 4096 characters is refused, not cleaned up.
+15. (Item 13) Resolving a path leaves no file handle open, whether it works, is refused or fails halfway.
+16. (Item 14) `read_file` reads only regular files. A folder, a named pipe or a device is refused at once and never blocks.
+17. (Item 14) `list_dir` hides deny-listed entries and shows at most 1000 entries, with a marker when there are more.
+18. (Item 14) Both tools are safe to run without asking (they only read inside allowed folders). Bad arguments (a missing or non-text `path`, a non-boolean `allow_binary`) give a `ToolError` the model can read. The audit text of `read_file` is the path and byte count, not the file's contents.
+19. (Item 13) A file created through a `Target` is readable and writable only by its owner (mode 0600). The folder handles and opened files are not inherited by child processes (so a shell command can never reach them), and closing a `Target` twice is harmless.
+
+Choices behind these criteria: a path is resolved by walking it one component at a time from an open allowed-folder handle with `O_NOFOLLOW`, and the result is a `Target` (an open parent folder handle plus the last name) that the tools use for the final open, so nothing is checked on a path and then opened by name. The allowed folder itself may sit behind a symlink (the user chose it); everything inside it may not. `..` is refused outright because refusing is simpler to prove safe than cleaning. Both tools do their short file reads directly, without a thread. Hard links are not detected: a second name for `.env` made outside AgentOS would not be on the deny list.
 
 **Shell tool (SH)** (revised from the srt spike)
 1. At startup, `node` missing from the scrubbed `PATH`, the runner missing, srt not 0.0.84, or srt's dependency check failing → shell tool not registered, CLI prints why; no command ever runs unsandboxed.

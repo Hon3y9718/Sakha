@@ -28,8 +28,8 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 10. [x] models: HTTP transport, fixture transport, OpenAI-compatible adapter for OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama (MOD 1-6). Branch `model-adapters`. httpx added.
 11. [x] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4, 7-10). No new package.
 12. [x] models: Anthropic adapter (MOD 1-4, 11-12), checked against recorded fixtures only: the Anthropic account has no credit. No new package.
-13. [ ] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis (FILE 1-3, 9-10).
-14. [ ] tools: `list_dir`, `read_file` (FILE 4, 8).
+13. [x] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis, `[files] allowed` in config (FILE 1-3, 9-10, 12-15, 19, CFG 7). Branch `file-tools`. No new package.
+14. [ ] tools: `list_dir`, `read_file`, `[files] max_read_bytes` in config (FILE 4, 8, 16-18, CFG 8). No new package.
 15. [ ] tools: `write_file`, `delete_file` via quarantine then Trash (GATE 7-8, FILE 5-7, 11).
 16. [ ] srt-runner. First: fd-inheritance test (a command that lists `/dev/fd` and writes to fds 3/4 must fail); if it doesn't fail, switch to a Unix socket in `~/.agentos/run/` before anything else. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` of srt 0.0.84 with lockfile (ask first: npm registry download), npm license check, protocol v1 with in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/`.
 17. [ ] tools: shell tool on the runner: startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations, fail closed, unforgeable reports (SH 1-5, 7-15).

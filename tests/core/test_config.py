@@ -1,4 +1,4 @@
-"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5, 6)."""
+"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-7)."""
 
 import contextlib
 
@@ -161,3 +161,27 @@ def test_cfg_2_and_5_the_message_starts_with_the_exact_key_path(text: str, path:
     with pytest.raises(ConfigError) as caught:
         parse_config(MODEL + text)
     assert str(caught.value).startswith(f"{path}:")
+
+
+# CFG 7
+
+
+def test_cfg_7_allowed_folders_are_a_list_of_text_and_default_to_none() -> None:
+    assert parse_config(MODEL).files.allowed == ()
+    config = parse_config(MODEL + '[files]\nallowed = ["~/agentos-work", "/srv/data"]\n')
+    assert config.files.allowed == ("~/agentos-work", "/srv/data")
+
+
+@pytest.mark.parametrize(
+    ("text", "path"),
+    [
+        ('[files]\nallowd = ["/a"]', "files.allowd"),
+        ('[files]\nallowed = "/a"', "files.allowed"),
+        ('[files]\nallowed = [""]', "files.allowed"),
+        ('[files]\nallowed = ["/a\\u0000b"]', "files.allowed"),
+        ("[files]\nallowed = [1]", "files.allowed"),
+    ],
+)
+def test_cfg_7_a_bad_files_section_is_rejected_and_named(text: str, path: str) -> None:
+    with pytest.raises(ConfigError, match=path.replace(".", r"\.")):
+        parse_config(MODEL + text)

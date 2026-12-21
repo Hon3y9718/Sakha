@@ -38,6 +38,14 @@ class PolicyConfig(BaseModel):
     trusted_external: tuple[str, ...] = ()
 
 
+class FilesConfig(BaseModel):
+    """The folders the file tools may use. None by default, so nothing is reachable."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    allowed: tuple[Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")], ...] = ()
+
+
 class Config(BaseModel):
     """AgentOS settings."""
 
@@ -47,6 +55,7 @@ class Config(BaseModel):
     max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
     secrets: dict[Provider, EnvVarName] = {}
     policy: PolicyConfig = PolicyConfig()
+    files: FilesConfig = FilesConfig()
 
     @field_validator("model", mode="before")
     @classmethod
