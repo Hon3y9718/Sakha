@@ -30,7 +30,11 @@ target-version = "py314"
 extend-exclude = [".claude", "srt-runner"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "BLE", "PT", "ANN"]
+select = ["A", "E", "F", "W", "I", "B", "UP", "SIM", "RUF", "BLE", "PT", "ANN"]
+
+[tool.ruff.lint.flake8-builtins]
+# Package modules named like the standard library; they are always imported as agentos.core.x.
+builtins-allowed-modules = ["secrets", "time"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN"]
@@ -49,5 +53,8 @@ markers = ["live: needs real providers, srt or network; run with -m live"]
 xfail_strict = true
 
 [tool.mutmut]
-source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "scripts/"]
+# scripts/check_licenses.py stays: it guards CLAUDE.md rule 13 (rule 14 exception).
+source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "scripts/check_licenses.py"]
 pytest_add_cli_args_test_selection = ["tests/"]
+# The key check is not mutation tested (CLAUDE.md rule 14), so its module is not copied.
+pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py"]

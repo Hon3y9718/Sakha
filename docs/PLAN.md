@@ -302,7 +302,7 @@ runner (`srt-runner/`) built on srt's library API.
 - **Runner:** one `node srt-runner/runner.mjs` process per shell run. It calls
   `SandboxManager.initialize(config, askCallback)`, `wrapWithSandbox(command, ..., {commandId})`,
   spawns the command with stdio pipes only, and reports through a strict, versioned JSON-lines
-  protocol on control fds that the command never inherits (verified first in item 18; if fds
+  protocol on control fds that the command never inherits (verified first in item 16; if fds
   leak, a Unix socket in `~/.agentos/run/` is used instead). No npm deps besides srt, pinned by
   lockfile, installed with `npm ci --ignore-scripts` (srt has no install scripts).
 - **Protocol v1** (every message has `"v":1` and a known `type`; anything else is fatal):
@@ -377,7 +377,8 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 
 **Architecture (ARCH)**
 1. No module in `agentos.core` imports `agentos.store`, `agentos.models`, `agentos.tools` or `agentos.cli`.
-2. No module in `agentos.core` imports network, disk or process modules (`socket`, `ssl`, `http`, `urllib`, `httpx`, `sqlite3`, `subprocess`, `shutil`, `tempfile`) or calls `open()`, `__import__()` or `importlib.import_module()` (dynamic imports would hide an import from the check).
+2. No module in `agentos.core` can reach the network, disk or other processes: it uses none of `socket`, `ssl`, `http`, `urllib.request`, `urllib.error`, `httpx`, `sqlite3`, `subprocess`, `shutil`, `tempfile`, `pathlib`, `os`, `io.open`, the `open()` builtin, `asyncio` connections and subprocesses, or `logging` file handlers, and it cannot hide an import with `__import__()` or `importlib`. `urllib.parse` (pure text handling) is allowed.
+3. Both rules are enforced by ruff's banned-api rule (TID251) configured in `src/agentos/core/ruff.toml`, and one test runs ruff over core. A second test runs the same configuration over a file that breaks every rule and checks that each violation is reported, so the check cannot silently stop working.
 
 **License check (LIC)**
 1. Every package in `uv.lock` (all groups, including dev) and in `srt-runner/package-lock.json` is checked, whether or not it is installed; a locked package with no readable license metadata fails the check.
@@ -397,25 +398,30 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 
 **Tasks and ids (TASK)** (approved 2026-12-19; Python wording)
 1. `TaskId.new()` gives UUID v7 ids: 10,000 generated in a row are distinct and strictly increasing (time-ordered). `str(id)` parses back to the same id with `TaskId.parse`.
-2. Parsing a string that isn't a task id (`""`, `"abc"`, an id with one character changed to `g`, an id with extra characters, a valid UUID that isn't v7) raises `TaskIdError` naming the input; property: parsing any string either returns a `TaskId` or raises `TaskIdError`, never anything else.
-3. `UserId.local()` is `"local"`. An empty or whitespace-only user id is rejected.
+2. Parsing a string that isn't a task id (`""`, `"abc"`, an id with one character changed to `g`, an id with extra characters, a valid UUID that isn't v7, and any spelling other than the lowercase hyphenated form `str()` prints, such as uppercase, braces, `urn:uuid:` or no hyphens) raises `TaskIdError` naming the input; property: parsing any string either returns a `TaskId` or raises `TaskIdError`, never anything else.
+3. `UserId.local()` is `"local"`. A user id that is empty, has leading or trailing whitespace, or contains a non-printable character (newline, control, zero-width) is rejected with `UserIdError`.
 4. `SystemClock().now()` is within 1 second of the OS clock in unix millis. (`FixedClock` is a test double in `tests/support/clock.py`; it is exercised by every time-dependent test, not tested on its own.)
 5. `Task.new(user, origin, input, clock)` returns a task with status `Running`, `created_at` = clock time, no `finished_at`, the given user and origin, and the input stored exactly as typed (not trimmed).
-6. Empty or whitespace-only input is rejected and no task is created.
+6. Empty or whitespace-only input, and input that is not valid text (for example a lone surrogate such as `"hi \udcff"`), is rejected with a `TaskError` and no task is created.
 7. `finish(status, clock)` returns the task with a terminal status (`Succeeded`, `Failed`, `Cancelled`) and `finished_at`. Finishing with `Running`, or finishing a task that is already finished, raises an error and the original task is unchanged.
 8. If the clock reads earlier than `created_at` at finish (clock moved back), `finished_at` is set to `created_at`, so a task's duration is never negative, and a warning is logged with both timestamps.
 9. Input over 100 KiB (102,400 bytes of UTF-8) is rejected with an error giving its size; exactly 102,400 bytes is accepted.
 
 **Model spec (SPEC)**
-1. `anthropic:claude-sonnet-5-5` parses to Anthropic / `claude-sonnet-5-5`; every listed provider prefix parses.
-2. Unknown provider, missing colon, or empty model name fails with an error naming the problem.
-3. Property: parsing any string returns a `ModelSpec` or raises `ModelSpecError`, never anything else; a valid spec round-trips through `str()`.
+1. `ModelSpec.parse("anthropic:claude-sonnet-5-5")` gives provider `ANTHROPIC` and model `claude-sonnet-5-5`; every listed provider prefix (`anthropic`, `gemini`, `openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`) parses.
+2. An unknown provider (including a different letter case, a leading space or an empty prefix), a missing colon, or an empty or blank model name raises `ModelSpecError`, and the message names the offending input and the problem (for an unknown provider it lists the valid ones).
+3. Property: parsing any string returns a `ModelSpec` or raises `ModelSpecError`, never anything else; a valid spec round-trips through `str()` back to the exact input.
+4. Only the first colon separates provider from model, and the model keeps its case and characters such as `:`, `/` and `.` (`ollama:llama3:8b`, `together:meta-llama/Llama-3-70b`). A model containing whitespace or a non-printable character (including zero-width and bidi characters) raises `ModelSpecError`.
 
-**Secrets (SEC)**
+**Secrets (SEC)** (SEC 1-2 are item 18, the keychain store; SEC 3-8 are item 4, approved 2026-12-21, trimmed to CLAUDE.md's minimal-code rules)
 1. Given a secret in the keychain, `get` returns it; given only an env var, `get` returns that.
-2. Given neither, `get` fails with an error naming the secret, not a value.
-3. `repr()`, `str()` and f-string formatting of a `Secret` never contain the value.
-4. Given a known secret value inside tool output, model text or args, the audit log, log output and the next model request contain `[REDACTED]` instead.
+2. Given neither, `get` raises `SecretNotFoundError` naming the secret, not a value.
+3. A `Secret` never shows its value when printed, formatted or logged; it shows `[REDACTED]`.
+4. `Redactor(secrets).redact(text)` replaces every occurrence of every secret value with `[REDACTED]` and returns text without a secret unchanged; redacting twice gives the same result as once. (Wiring so the audit log, log output and the next model request all pass through it is done in items 9 and 22.)
+5. A `Secret` needs at least 8 characters, no leading or trailing whitespace, and only printable characters (no newline, tab, control or zero-width character); otherwise `SecretError`, whose message never contains the value. `reveal()` returns the exact value.
+6. When one secret contains another, the longest match wins, so no fragment of the longer secret is left behind.
+7. A secret is also found in its JSON-escaped spelling (ASCII and non-ASCII) and its URL-encoded spellings (`quote`, `quote_plus`), so a token with `+`, `/`, `=`, quotes or non-ASCII characters is caught in a JSON body or a URL. Not detected, by decision: base64, hex, split or reversed keys; the defence against those is that secrets never enter text at all (SEC 3, keys only in headers).
+8. `redact_json(value)` returns a copy of a JSON structure with secrets removed from every string and every dict key; it never changes its input or non-string values.
 
 **Permission gate (GATE)**
 1. Unknown tool name → `Reject`, tool not run.
@@ -504,6 +510,12 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 1. A task emits `task`, `agent_step`, `model_call` and `tool_call` records with the fields in section 8; every record inside a task carries its `task_id`, and step records carry `step`.
 2. No log record (message or field) contains a known secret value.
 
+**Provider key check (KEY)** (`scripts/check_keys.py`, a developer tool: tells you whether the keys in `.env` are accepted, without any key reaching a log, a prompt or this session)
+1. Each provider is called with GET at its list-models URL with the key in a header only, never in the URL: Together, OpenAI and Groq with `Authorization: Bearer`, Gemini with `x-goog-api-key`, Anthropic with `x-api-key` plus `anthropic-version`.
+2. HTTP 200 reports OK; 401, 403 and 429 report plain meanings; a failed connection or timeout reports `could not connect`. Error bodies are never shown beyond short identifiers.
+3. Output never contains a key value, even when the provider's error body echoes the key (property test over random keys).
+4. A missing or empty variable is named, and a value with stray quotes or spaces is cleaned and reported. The exit code is 0 only if every provider is OK; `--dry-run` makes no request and exits 0 only if every key is present and non-empty, otherwise 1.
+
 ## 10. Dependencies
 
 Checked by `scripts/check_licenses.py` (LIC criteria) against CLAUDE.md rule 13, including
@@ -548,3 +560,41 @@ Windows/Linux desktop, multi-user.
 - Live tests (real providers, real runner and srt) carry `@pytest.mark.live` and are
   deselected by default (`-m "not live"`); run with `uv run pytest -m live`.
 - `mutmut` on core, store and tools before step 1 is done.
+
+## 13. Audit cleanup (approved 2026-12-21, except A6 settings.json rules and E19 CLAUDE.md edit)
+
+Source: the audit by session `agentos-2f`, relayed 2026-12-21, plus CLAUDE.md's new Code style
+rules and Testing rules 10-15. Nothing below is done yet. Baseline before any change:
+`src/` 399 lines, `scripts/` 578, `tests/` 1995 (330 tests). Every group reports the 3-line
+summary and these three counts before and after.
+
+Order: criteria rewording (this section, approved first) -> A -> B -> C -> D -> E. Every bug
+fix starts with a failing test. Every change or deletion of an existing test goes through the
+guard, with the criterion it covers and why the test, not the code, is wrong or redundant.
+
+### Criteria changes proposed (edit PLAN's criteria only after approval)
+- TASK 6 or 9: input that cannot be encoded as UTF-8 (a lone surrogate such as `"hi \udcff"`) is rejected with a `TaskError`, not a `UnicodeEncodeError`. (Verified: it crashes today.)
+- TASK 3: a user id with leading or trailing whitespace or any non-printable character is rejected. (Verified: `"bob\n\x1b[31m"` is accepted today.)
+- TASK 2: `TaskId.parse` accepts only the lowercase spelling `str()` prints. (Verified: uppercase is accepted today, so one id has two spellings.)
+- KEY 6: `--dry-run` exits 1 when a key is missing or empty, like a real run; it only skips the requests. (Verified: it exits 0 today.) KEY 1-6 reworded to the trimmed set in D16.
+- SPEC 2: if the four `ModelSpecError` subclasses collapse into one (C8), reword SEC 2's "its own subclass" wording. **Needs the user's choice.**
+- SEC 3: container behaviour is already removed (item 4); SEC 5: pickle refusal already left out. No further change.
+- ARCH 2: see B7; its wording follows the user's choice.
+
+### Work groups
+- **A. Security and correctness (failing test first each):** 1 lone surrogate in `Task.new`; 2 `UserId` control characters; 3 `TaskId.parse` uppercase (and fix the contradicting DECISIONS lines); 4 `--dry-run` exit code; 5 invisible characters and the unused expression in `test_secrets.py` (already fixed during item 4); 6 `.env` is denied only for the Read tool, so Bash `cat .env` is not blocked: propose Bash deny rules and reword the DECISIONS line to claim only what is enforced. **Editing `.claude/settings.json` needs the user's own approval.**
+- **B. Architecture check:** the scanner misses `os.system`, `os.popen`, `Path.read_text`, `io.open`, `builtins.open`, `asyncio.open_connection`, `asyncio.create_subprocess_*`, `logging.FileHandler`. Option 1: extend `tests/support/imports.py` (75 lines now, plus 132 in `test_architecture.py`). Option 2: ruff `flake8-tidy-imports` banned-api in `src/agentos/core/ruff.toml` plus one small test that runs it over core. **Needs the user's choice.** Related open conflict from item 4: `secrets.py` uses `urllib.parse` (pure string handling) and ARCH 2 bans the whole `urllib` family, so `test_arch_2_...` fails today; any option must allow `urllib.parse` or move the encoding elsewhere.
+- **C. Simplify code (no behaviour change unless noted):** 8 `Provider(prefix)` with `except ValueError` instead of `_BY_PREFIX`; maybe one `ModelSpecError` instead of four (**user's choice**); 9 `secrets.py` is already minimal (no `__hash__`, pickle or copy methods); 10 `check_keys.py`: drop the unreachable non-2xx branch and the double redaction; 11 `check_licenses.py`: `Finding` becomes a plain `str`, drop the redundant `.strip()` check, `read_text(encoding="utf-8")`; 12 add ruff rule `A` and rename `input`, `max`, `license`; remove `scripts/` from mutmut `source_paths` (CLAUDE.md rule 14 keeps `check_licenses.py` as the exception, so keep it or the user decides).
+- **D. Reduce tests (each deletion or merge approved through the guard):** 13 merge every `*_more.py` into its main file and remove duplicated helpers; 14 delete tests of Python, pyright or private names (`test_time.py`, `test_task_1_ids_are_uuid_v7` folded into the parse test, `test_task_3_accepts_a_named_user`, the two default-env-file key tests, the impossible non-2xx test); 15 remove duplicates (TASK 8 and 9, SPEC 3, LIC 3 and 4, `_split_percent`); 16 trim the key-check tests to about 120 lines.
+- **E. Docs:** 17 mark Rust-era DECISIONS lines superseded (history kept) plus one summary line; 18 fix item-number drift; 19 CLAUDE.md "Python 3.13+" to 3.14. **CLAUDE.md is the user's file: it changes only when the user asks.**
+
+### Decisions made (2026-12-21)
+- B7: ruff banned-api, with `urllib.parse` allowed. C8: collapse the four `ModelSpecError` subclasses into one. Plan and criteria approved. A6 (settings.json) and E19 (CLAUDE.md) not approved yet.
+
+### Approvals needed from the user (original list)
+1. Approve this plan and the criteria changes above.
+2. Choose B7: extend the scanner or switch to ruff banned-api (and how to treat `urllib.parse`).
+3. Choose C8: keep four `ModelSpecError` subclasses or collapse to one.
+4. Approve editing `.claude/settings.json` for A6 (Bash deny rules), after seeing the exact rules.
+5. Say yes to the CLAUDE.md edit in E19, if wanted.
+6. Approve each test change or deletion as the guard asks.

@@ -49,6 +49,11 @@ decision changes it.
 - `agentos.core` does no network or disk I/O and never imports `store`, `models`,
   `tools` or `cli`. A test enforces this.
 - Errors are explicit exception classes per module. Never a bare `except:`.
+- Minimal code: no speculative features, no exception subclass nobody catches separately,
+  no wrapper type around a single value, no dead or unreachable branches, no duplicated logic.
+- Text that can reach logs, the audit log or a terminal (ids, names, model text) rejects
+  control characters, or is escaped before display.
+- No raw invisible or bidi characters in source files. Write them as `\u` escapes.
 
 ## Testing
 1. Tests come from the spec, not the code. Write acceptance criteria in `docs/PLAN.md`,
@@ -69,6 +74,18 @@ decision changes it.
    fixture, or any new skip/xfail marker. It blocks `git commit`/`push`. Never work around
    it. When asking to change a test, say which acceptance criterion it checks and why the
    test, not the code, is wrong.
+10. Test AgentOS behaviour, not Python, the standard library or what pyright and ruff already
+    enforce. No tests of private names, and no monkeypatching the module under test.
+11. One test per behaviour. Prefer one property test over a long example list; keep only
+    examples that cover a distinct boundary or category. No duplicate cases or helpers.
+12. Acceptance criteria name only what a user or the invariants need. Don't write criteria
+    that force tests of language behaviour or speculative features.
+13. Mutation survivors: add the test to the existing test file (no `*_more.py` files).
+    Skip survivors that are equivalent, cosmetic (message wording) or caught by pyright.
+14. Developer scripts in `scripts/` get light tests only (main path, secret safety, exit
+    codes) and no mutation testing. `check_licenses.py` is the exception: it guards rule 13.
+15. Before calling an item done, review its diff for dead code, duplication and tests that
+    can't fail, and remove them.
 
 ## Skills
 - `spec-first-tests`: before implementing any feature or bug fix
@@ -100,6 +117,7 @@ Current stage: step 1, switching from Rust to Python (see `docs/DECISIONS.md`).
 - Types: `uv run pyright`
 - Mutation tests: `uv run mutmut run`
 - Licenses: `uv run python scripts/check_licenses.py`
+- API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
 - Runner tests: `cd srt-runner && node --test`
 
 ## Layout
@@ -127,6 +145,8 @@ Update this when the layout changes.
 6. Keep code simple. After each change, explain it in 2 to 3 sentences in chat.
 7. Keep `docs/PLAN.md` (what and why), `docs/TODO.md` (open work),
    `docs/DECISIONS.md` (one line per decision, with the reason) and `docs/design/` up to date.
+   When a decision replaces an earlier one, mark the old line superseded. Keep item numbers
+   in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
    `srt-runner/`. Swift or other native code only for OS shims. Ask before using any

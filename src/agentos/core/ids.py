@@ -7,17 +7,15 @@ import uuid
 from dataclasses import dataclass
 from uuid import UUID
 
-_CANONICAL = re.compile(
-    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-)
+_CANONICAL = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
 class TaskIdError(ValueError):
     """A string that is not a task id."""
 
-    def __init__(self, input: str) -> None:
-        super().__init__(f"not a task id: {input!r}")
-        self.input = input
+    def __init__(self, text: str) -> None:
+        super().__init__(f"not a task id: {text!r}")
+        self.input = text
 
 
 @dataclass(frozen=True, order=True, slots=True)
@@ -57,8 +55,10 @@ class UserId:
     value: str
 
     def __post_init__(self) -> None:
-        if not self.value.strip():
-            raise UserIdError("user id must not be empty")
+        if not self.value or self.value != self.value.strip() or not self.value.isprintable():
+            raise UserIdError(
+                "user id must be printable text without leading or trailing whitespace"
+            )
 
     @classmethod
     def local(cls) -> UserId:

@@ -15,5 +15,7 @@ Step 1 details:
 - Adapters sit on a small `HttpTransport` trait; tests replay recorded JSON fixtures.
 - Non-streaming, no retries in step 1.
 - Gemini tool calls without ids get stable generated ids (`gemini-call-<turn>-<index>`).
+- Keys come from the environment or `.env` (never read by the coding session); `scripts/check_keys.py`
+  confirms they are accepted by calling each provider's list-models endpoint.
 - HTTP: `httpx` (async). TLS uses the system's `ssl` module with the `certifi` CA bundle
   (MPL-2.0, used unmodified).

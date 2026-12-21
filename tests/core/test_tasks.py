@@ -20,6 +20,7 @@ from agentos.core.task import (
     Running,
     Succeeded,
     Task,
+    TaskError,
     TaskStatus,
     UserCommand,
 )
@@ -44,16 +45,9 @@ def test_task_1_ids_are_distinct_and_time_ordered() -> None:
     assert all(a < b for a, b in pairwise(ids))
 
 
-def test_task_1_ids_are_uuid_v7() -> None:
+def test_task_1_a_new_id_is_uuid_v7_and_parses_back_from_its_printed_form() -> None:
     task_id = TaskId.new()
     assert task_id.value.version == 7
-    text = str(task_id)
-    assert len(text) == 36
-    assert text[14] == "7"
-
-
-def test_task_1_printed_id_parses_back() -> None:
-    task_id = TaskId.new()
     assert TaskId.parse(str(task_id)) == task_id
 
 
@@ -89,6 +83,13 @@ def test_task_2_parse_returns_an_id_or_raises_task_id_error(text: str) -> None:
     assert TaskId.parse(str(parsed)) == parsed
 
 
+def test_task_2_only_the_lowercase_spelling_parses() -> None:
+    canonical = "01912345-6789-7abc-8def-0123456789ab"
+    assert str(TaskId.parse(canonical)) == canonical
+    with pytest.raises(TaskIdError):
+        TaskId.parse(canonical.upper())
+
+
 # TASK 3
 
 
@@ -96,14 +97,13 @@ def test_task_3_local_user() -> None:
     assert UserId.local().value == "local"
 
 
-@pytest.mark.parametrize("text", ["", " ", "\t\n"])
-def test_task_3_rejects_blank_user_ids(text: str) -> None:
+@pytest.mark.parametrize(
+    "text",
+    ["", " ", " bob", "bob\n", "bo" + chr(0x1B) + "[31mb", "bo" + chr(0x200B) + "b"],
+)
+def test_task_3_rejects_empty_ids_edge_whitespace_and_non_printable_characters(text: str) -> None:
     with pytest.raises(UserIdError):
         UserId(text)
-
-
-def test_task_3_accepts_a_named_user() -> None:
-    assert UserId("alice").value == "alice"
 
 
 # TASK 4
@@ -142,6 +142,11 @@ def test_task_5_each_task_gets_its_own_id() -> None:
 def test_task_6_rejects_empty_or_blank_input(text: str) -> None:
     with pytest.raises(EmptyInputError):
         new_task(text, FixedClock(Timestamp(T0)))
+
+
+def test_task_6_rejects_text_that_cannot_be_encoded() -> None:
+    with pytest.raises(TaskError):
+        new_task("hi " + chr(0xDCFF), FixedClock(Timestamp(T0)))
 
 
 # TASK 7
@@ -199,24 +204,16 @@ def test_task_8_clock_moved_back_clamps_and_warns(caplog: pytest.LogCaptureFixtu
     assert str(T0 - 60_000) in message
 
 
-def test_task_8_normal_finish_does_not_warn(caplog: pytest.LogCaptureFixture) -> None:
-    clock = FixedClock(Timestamp(T0))
-    task = new_task("do it", clock)
-    clock.advance(1)
-    with caplog.at_level(logging.WARNING):
-        finished = task.finish(Cancelled(), clock)
-    assert finished.finished_at == Timestamp(T0 + 1)
-    assert not caplog.records
-
-
-def test_task_8_finish_in_the_same_millisecond_does_not_warn(
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.parametrize("elapsed", [0, 1])
+def test_task_8_finishing_in_the_same_or_a_later_millisecond_does_not_warn(
+    elapsed: int, caplog: pytest.LogCaptureFixture
 ) -> None:
     clock = FixedClock(Timestamp(T0))
     task = new_task("do it", clock)
+    clock.advance(elapsed)
     with caplog.at_level(logging.WARNING):
         finished = task.finish(Cancelled(), clock)
-    assert finished.finished_at == Timestamp(T0)
+    assert finished.finished_at == Timestamp(T0 + elapsed)
     assert not caplog.records
 
 
@@ -236,23 +233,9 @@ def test_task_9_rejects_input_one_byte_over_with_its_size() -> None:
     assert "102401" in str(caught.value)
 
 
-def test_task_9_accepts_multibyte_input_of_exactly_100_kib() -> None:
-    # 34,133 three-byte characters plus one ASCII byte is 102,400 bytes.
-    text = "€" * 34_133 + "a"
-    assert len(text.encode()) == LIMIT
-    assert new_task(text, FixedClock(Timestamp(T0))).input == text
-
-
-def test_task_9_rejects_a_multibyte_character_crossing_the_limit() -> None:
-    # 102,398 ASCII bytes plus one three-byte character is 102,401 bytes.
+def test_task_9_the_limit_counts_bytes_so_a_multibyte_character_can_cross_it() -> None:
+    # 102,398 ASCII bytes plus one three-byte character is 102,401 bytes in 102,399 characters.
     text = "a" * 102_398 + "€"
     with pytest.raises(InputTooLargeError) as caught:
         new_task(text, FixedClock(Timestamp(T0)))
     assert caught.value.size == LIMIT + 1
-
-
-def test_task_9_counts_bytes_not_characters() -> None:
-    # 34,134 three-byte characters is 102,402 bytes but only 34,134 characters.
-    with pytest.raises(InputTooLargeError) as caught:
-        new_task("€" * 34_134, FixedClock(Timestamp(T0)))
-    assert caught.value.size == 102_402

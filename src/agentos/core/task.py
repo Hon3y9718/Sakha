@@ -65,13 +65,17 @@ class EmptyInputError(TaskError):
     """The input is empty or only whitespace."""
 
 
+class InvalidInputError(TaskError):
+    """The input is not valid text (for example a lone surrogate)."""
+
+
 class InputTooLargeError(TaskError):
     """The input is over `MAX_INPUT_BYTES`."""
 
-    def __init__(self, size: int, max: int) -> None:
-        super().__init__(f"task input is {size} bytes, more than the {max} byte limit")
+    def __init__(self, size: int, limit: int) -> None:
+        super().__init__(f"task input is {size} bytes, more than the {limit} byte limit")
         self.size = size
-        self.max = max
+        self.max = limit
 
 
 class NotTerminalError(TaskError):
@@ -95,18 +99,21 @@ class Task:
     finished_at: Timestamp | None
 
     @classmethod
-    def new(cls, user: UserId, origin: Origin, input: str, clock: Clock) -> Task:
+    def new(cls, user: UserId, origin: Origin, text: str, clock: Clock) -> Task:
         """Creates a running task. Rejects empty, whitespace-only and oversized input."""
-        size = len(input.encode())
+        try:
+            size = len(text.encode())
+        except UnicodeEncodeError:
+            raise InvalidInputError("task input is not valid text") from None
         if size > MAX_INPUT_BYTES:
             raise InputTooLargeError(size, MAX_INPUT_BYTES)
-        if not input.strip():
+        if not text.strip():
             raise EmptyInputError("task input is empty")
         return cls(
             id=TaskId.new(),
             user=user,
             origin=origin,
-            input=input,
+            input=text,
             status=Running(),
             created_at=clock.now(),
             finished_at=None,

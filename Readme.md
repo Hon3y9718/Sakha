@@ -5,7 +5,7 @@ and tools, and does tasks on your behalf by text, chat or (later) voice, without
 a specific app.
 
 **Status: early development (build step 1 of 10).** Nothing is usable yet. The core task and
-id types and the dependency license checker are built; the permission gate, audit log, model
+id types, the model-spec parser, secrets with redaction, and the dependency license checker are built; the permission gate, audit log, model
 adapters, tools and chat CLI are next. See [docs/TODO.md](docs/TODO.md).
 
 ## What it will do
@@ -43,6 +43,7 @@ uv run ruff check                          # lint
 uv run ruff format --check                 # formatting
 uv run pyright                             # strict type check
 uv run python scripts/check_licenses.py    # dependency licenses
+uv run python scripts/check_keys.py        # are the API keys in .env accepted? (status only)
 uv run mutmut run                          # mutation tests (delete mutants/ afterwards)
 ```
 
@@ -57,7 +58,7 @@ src/agentos/models/   model provider adapters
 src/agentos/tools/    file tools and the shell tool
 src/agentos/cli/      the `agentos` command
 srt-runner/           Node runner for the shell sandbox
-scripts/              license checker
+scripts/              license checker, API key check
 tests/                mirrors src/agentos/; fixtures in tests/fixtures/
 docs/                 PLAN.md (what and why), TODO.md, DECISIONS.md, design/
 ```

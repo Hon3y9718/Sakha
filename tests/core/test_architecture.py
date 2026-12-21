@@ -1,132 +1,88 @@
-"""Architecture tests: agentos.core stays at the bottom and does no I/O (PLAN.md, ARCH 1-2)."""
+"""Architecture tests: agentos.core stays at the bottom and does no I/O (PLAN.md, ARCH 1-3)."""
 
+import json
+import subprocess
+import sys
 from pathlib import Path
-
-import pytest
-
-from tests.support.imports import io_violations, layering_violations
+from typing import cast
 
 CORE = Path(__file__).resolve().parents[2] / "src" / "agentos" / "core"
 
+VIOLATIONS = """\
+import socket  # flagged
+import ssl  # flagged
+import httpx  # flagged
+from http import client  # flagged
+from urllib.request import urlopen  # flagged
+import sqlite3  # flagged
+import shutil  # flagged
+import tempfile  # flagged
+from pathlib import Path  # flagged
+import os  # flagged
+import subprocess  # flagged
+import importlib  # flagged
+import logging.handlers  # flagged
+import agentos.store  # flagged
+from agentos.models import anthropic  # flagged
+from ..tools import files  # flagged
+from .. import cli  # flagged
+import asyncio
+import builtins
+import io
+import logging
+open("notes.txt")  # flagged
+io.open("notes.txt")  # flagged
+builtins.open("notes.txt")  # flagged
+asyncio.open_connection("host", 443)  # flagged
+asyncio.create_subprocess_exec("ls")  # flagged
+logging.FileHandler("log.txt")  # flagged
+"""
 
-def core_modules() -> list[tuple[str, str]]:
-    """(dotted module name, source) for every file in agentos.core."""
-    modules: list[tuple[str, str]] = []
-    for path in sorted(CORE.rglob("*.py")):
-        parts = path.relative_to(CORE.parent.parent).with_suffix("").parts
-        modules.append((".".join(parts), path.read_text()))
-    return modules
+ALLOWED = """\
+import asyncio
+import json
+import logging
+import re
+from urllib.parse import quote
 
-
-# The scanner must catch every way of breaking the rules, or the real checks prove nothing.
-
-
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import agentos.store",
-        "import agentos.models.anthropic",
-        "import agentos.tools.shell as shell",
-        "from agentos.tools import shell",
-        "from agentos import cli",
-        "from agentos.cli.main import run",
-        "from ..store import AuditLog",
-        "from .. import models",
-        "from ..tools.files import read",
-        "def late():\n    from agentos.store import sqlite",
-    ],
-)
-def test_arch_1_scanner_catches_imports_of_higher_packages(source: str) -> None:
-    assert layering_violations(source, "agentos.core.example") != []
-
-
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import agentos",
-        "import agentos.core.ids",
-        "from agentos.core.ids import TaskId",
-        "from agentos import core",
-        "from . import ids",
-        "from .ids import TaskId",
-        "from .. import core",
-        "from agentos.stored import x",  # a different package that starts with "store"
-        "from agentos.clients import x",
-        "import os\nimport logging",
-    ],
-)
-def test_arch_1_scanner_allows_core_and_neighbouring_names(source: str) -> None:
-    assert layering_violations(source, "agentos.core.example") == []
+from agentos.core.ids import TaskId
+from .time import Timestamp
+"""
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import socket",
-        "import socket as s",
-        "import ssl",
-        "import urllib.request",
-        "from urllib.parse import quote",
-        "from http import client",
-        "from http.client import HTTPSConnection",
-        "import httpx",
-        "from sqlite3 import connect",
-        "import subprocess, os",
-        "from shutil import copy",
-        "import tempfile",
-        "def f():\n    import socket",
-        "open('notes.txt')",
-        "with open(path) as handle:\n    pass",
-        "__import__('socket')",
-        "importlib.import_module('socket')",
-        "from importlib import import_module\nimport_module('x')",
-    ],
-)
-def test_arch_2_scanner_catches_io_imports_and_calls(source: str) -> None:
-    assert io_violations(source, "agentos.core.example") != []
+def flagged_rows(source: str, tmp_path: Path) -> set[int]:
+    """Line numbers ruff reports when the core rules run over `source` inside a package."""
+    package = tmp_path / "agentos" / "core"
+    package.mkdir(parents=True)
+    (tmp_path / "agentos" / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    (package / "example.py").write_text(source)
+    return rows(package / "example.py")
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "import os\nimport asyncio\nimport logging\nimport uuid",
-        "from dataclasses import dataclass",
-        "x = 'open'",
-        "def open_task():\n    pass",
-        "task.open_input()",
-        "from agentos.core.ids import TaskId",
-        "import httpx_like",
-        "import urllib_helpers",
-    ],
-)
-def test_arch_2_scanner_allows_pure_code(source: str) -> None:
-    assert io_violations(source, "agentos.core.example") == []
+def rows(path: Path) -> set[int]:
+    config = CORE / "ruff.toml"
+    command = [sys.executable, "-m", "ruff", "check", "--no-cache", "--config", str(config)]
+    run = subprocess.run(
+        [*command, "--select", "TID251,PTH123", "--output-format", "json", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    found = cast("list[dict[str, dict[str, int]]]", json.loads(run.stdout))
+    return {item["location"]["row"] for item in found}
 
 
-def test_arch_2_scanner_names_what_it_found() -> None:
-    found = io_violations("import socket\nopen('f')\nfrom http import client", "agentos.core.x")
-    assert found == ["call open()", "import http", "import http.client", "import socket"]
+def test_arch_1_and_2_core_has_no_forbidden_imports_or_calls() -> None:
+    assert rows(CORE) == set()
+    # Ruff cannot see a bare __import__ call, so look for the name itself.
+    assert all("__import__" not in path.read_text() for path in CORE.glob("*.py"))
 
 
-# The real checks.
+def test_arch_3_every_kind_of_violation_is_flagged(tmp_path: Path) -> None:
+    expected = {i for i, line in enumerate(VIOLATIONS.splitlines(), 1) if "# flagged" in line}
+    assert flagged_rows(VIOLATIONS, tmp_path) == expected
 
 
-def test_arch_scans_the_real_core_files() -> None:
-    names = {name for name, _ in core_modules()}
-    assert {"agentos.core.ids", "agentos.core.task", "agentos.core.time"} <= names
-
-
-def test_arch_1_core_imports_nothing_above_it() -> None:
-    offenders = {
-        name: found
-        for name, source in core_modules()
-        if (found := layering_violations(source, name))
-    }
-    assert offenders == {}
-
-
-def test_arch_2_core_does_no_network_disk_or_process_io() -> None:
-    offenders = {
-        name: found for name, source in core_modules() if (found := io_violations(source, name))
-    }
-    assert offenders == {}
+def test_arch_3_text_handling_and_core_imports_are_allowed(tmp_path: Path) -> None:
+    assert flagged_rows(ALLOWED, tmp_path) == set()

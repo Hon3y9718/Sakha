@@ -81,13 +81,6 @@ class Override:
     reason: str
 
 
-@dataclass(frozen=True, slots=True)
-class Finding:
-    """One reason the check failed."""
-
-    message: str
-
-
 MetadataLookup = Callable[[str, str], str | None]
 
 
@@ -239,13 +232,13 @@ def read_npm_lock(text: str) -> list[Package]:
         version = entry.get("version")
         if not isinstance(version, str):
             raise LicenseError(f"package-lock.json entry {path!r} has no version")
-        license = entry.get("license")
+        declared = entry.get("license")
         found.append(
             Package(
                 "npm",
                 path.rsplit("node_modules/", 1)[-1],
                 version,
-                license if isinstance(license, str) and license.strip() else None,
+                declared if isinstance(declared, str) and declared.strip() else None,
             )
         )
     return found
@@ -307,51 +300,53 @@ def check(
     packages: Sequence[Package],
     overrides: Sequence[Override],
     allowed: frozenset[str] = ALLOWED,
-) -> list[Finding]:
+) -> list[str]:
     """Findings for packages with missing or disallowed licenses and for stale overrides."""
     by_key = {_key(o.ecosystem, o.name, o.version): o for o in overrides}
     used: set[tuple[str, str, str]] = set()
-    findings: list[Finding] = []
+    findings: list[str] = []
     for package in packages:
         key = _key(package.ecosystem, package.name, package.version)
         override = by_key.get(key)
         if override is not None:
             used.add(key)
-        license = override.license if override else package.license
+        spdx = override.license if override else package.license
         label = f"{package.ecosystem} package {package.name} {package.version}"
-        if license is None or not license.strip():
+        if spdx is None:
             reason = "need License-Expression or an unambiguous classifier"
-            findings.append(Finding(f"{label}: no readable license ({reason})"))
+            findings.append(f"{label}: no readable license ({reason})")
             continue
         suffix = " (from override)" if override else ""
         try:
-            is_allowed = evaluate_expression(license, allowed)
+            is_allowed = evaluate_expression(spdx, allowed)
         except LicenseError as error:
-            findings.append(
-                Finding(f"{label}: license {license!r}{suffix} cannot be read: {error}")
-            )
+            findings.append(f"{label}: license {spdx!r}{suffix} cannot be read: {error}")
             continue
         if not is_allowed:
-            findings.append(Finding(f"{label}: license {license}{suffix} is not on the allowlist"))
+            findings.append(f"{label}: license {spdx}{suffix} is not on the allowlist")
     findings.extend(
-        Finding(f"stale override for {o.name} {o.version}: that version is not in the lock file")
+        f"stale override for {o.name} {o.version}: that version is not in the lock file"
         for key, o in by_key.items()
         if key not in used
     )
     return findings
 
 
-def run(root: Path, metadata_for: MetadataLookup) -> list[Finding]:
+def run(root: Path, metadata_for: MetadataLookup) -> list[str]:
     """Checks the project at `root`."""
     lock = root / "uv.lock"
     if not lock.is_file():
         raise LicenseError(f"{lock} not found")
-    packages = collect_python(lock.read_text(), metadata_for)
+    packages = collect_python(lock.read_text(encoding="utf-8"), metadata_for)
     npm_lock = root / "srt-runner" / "package-lock.json"
     if npm_lock.is_file():
-        packages.extend(read_npm_lock(npm_lock.read_text()))
+        packages.extend(read_npm_lock(npm_lock.read_text(encoding="utf-8")))
     overrides_file = root / "tests" / "license_overrides.toml"
-    overrides = load_overrides(overrides_file.read_text()) if overrides_file.is_file() else []
+    overrides = (
+        load_overrides(overrides_file.read_text(encoding="utf-8"))
+        if overrides_file.is_file()
+        else []
+    )
     return check(packages, overrides)
 
 
@@ -366,7 +361,7 @@ def main(argv: Sequence[str] | None = None, metadata_for: MetadataLookup | None 
         print(f"license check failed: {error}", file=sys.stderr)
         return 1
     for finding in findings:
-        print(f"license check: {finding.message}", file=sys.stderr)
+        print(f"license check: {finding}", file=sys.stderr)
     if findings:
         return 1
     print("licenses ok")
