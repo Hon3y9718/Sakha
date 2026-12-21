@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from agentos.core.jsonvalue import JsonObject
+
 
 class Provider(Enum):
     """A model provider. The value is the prefix used in config strings."""
@@ -60,3 +62,12 @@ class ModelSpec:
 
     def __str__(self) -> str:
         return f"{self.provider.value}:{self.model}"
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCall:
+    """The model's request to run a tool."""
+
+    id: str
+    name: str
+    args: JsonObject

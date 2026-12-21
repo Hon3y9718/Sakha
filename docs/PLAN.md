@@ -203,6 +203,8 @@ class ToolLoopAgent: ...                                     # model, tools, gat
 5. Tool name in `policy.always_risky` → `NeedsApproval("marked risky in config")`.
 6. Otherwise `Allow`.
 
+Item 6 gives the `Tool` interface only what the gate needs: `name`, `source` and `assess`. `spec`, `describe` and `run` are added by item 9 (the agent loop) and item 10 (model adapters), which are the first to use them. `trusted_external` lists external server names.
+
 Config can only add risk. There is no config key that lowers risk for a built-in tool,
 and no "approve for session". Every risky call asks, including from standing orders later.
 
@@ -425,16 +427,15 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 7. A secret is also found in its JSON-escaped spelling (ASCII and non-ASCII) and its URL-encoded spellings (`quote`, `quote_plus`), so a token with `+`, `/`, `=`, quotes or non-ASCII characters is caught in a JSON body or a URL. Not detected, by decision: base64, hex, split or reversed keys; the defence against those is that secrets never enter text at all (SEC 3, keys only in headers).
 8. `redact_json(value)` returns a copy of a JSON structure with secrets removed from every string and every dict key; it never changes its input or non-string values.
 
-**Permission gate (GATE)**
-1. Unknown tool name → `Reject`, tool not run.
-2. External tool not trusted in config → `NeedsApproval`, even if it declares `Safe`.
-3. Tool whose `assess` errors → `NeedsApproval`.
-4. Tool that declares `Risky` → `NeedsApproval` with its reason.
-5. Safe built-in listed in `always_risky` → `NeedsApproval`.
-6. Safe built-in, not listed → `Allow`.
-7. `write_file` to an existing file → `NeedsApproval`; to a new file → `Allow`.
-8. `delete_file` and `shell` → always `NeedsApproval`, for any args.
-9. Property: for any policy and any args, a call the tool assesses as Risky (or fails to assess) is never `Allow`.
+**Permission gate (GATE)** (item 6, `agentos.core.tools` and `agentos.core.gate`: GATE 1-6, 9, 10. GATE 7-8 belong to the file and shell tools, items 15 and 17. Proposed 2026-12-21, waiting for approval)
+1. `PermissionGate(policy).decide(registry, call)` returns `Reject`, with a reason naming the tool, for a call to a tool that is not registered.
+2. A tool from an external server that is not in `policy.trusted_external` returns `NeedsApproval`, even if it assesses `Safe`. Its own risk claim is not even consulted.
+3. A tool whose `assess` raises any exception returns `NeedsApproval` ("risk evaluation failed"): never `Allow`, and the exception does not escape the gate.
+4. A tool that assesses `Risky(reason)` returns `NeedsApproval` with that reason.
+5. A built-in tool that assesses `Safe` but is listed in `policy.always_risky` returns `NeedsApproval`.
+6. A built-in tool that assesses `Safe` and is not listed returns `Allow`. A tool from a trusted external server is judged exactly like a built-in.
+9. Property: for any policy, tool name, arguments and any mix of source and `assess` outcome (Safe, Risky, raises), a call is `Allow` only if the tool is registered, is built-in or from a trusted server, assesses `Safe`, and is not in `always_risky`.
+10. A tool name must be 1 to 64 characters of letters, digits, `_` and `-`, and registering a second tool with a name already taken raises `ToolError`. Nothing can replace a registered tool, so an external tool cannot take over a built-in's name and its rules.
 
 **Audit log and store (AUD)**
 1. A completed task has, in order: `TaskStarted`, each `ModelCall`, each `ApprovalRequested`/`ApprovalAnswered`, each `ToolCall`/`ToolResult`, `TaskFinished`; each with user, task, actor, time and outcome.

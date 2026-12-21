@@ -1,0 +1,82 @@
+"""What a tool looks like to the permission gate, and the registry of known tools."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Protocol
+
+from agentos.core.jsonvalue import JsonObject
+
+_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+class ToolError(Exception):
+    """A tool or the tool registry could not do what was asked."""
+
+
+@dataclass(frozen=True, slots=True)
+class Safe:
+    """A call that is safe to run without asking."""
+
+
+@dataclass(frozen=True, slots=True)
+class Risky:
+    """A call that needs the user's approval, and why."""
+
+    reason: str
+
+
+type Risk = Safe | Risky
+
+
+@dataclass(frozen=True, slots=True)
+class BuiltIn:
+    """A tool that ships with AgentOS."""
+
+
+@dataclass(frozen=True, slots=True)
+class External:
+    """A tool provided by an outside server (MCP). Its risk claims are not trusted."""
+
+    server: str
+
+
+type ToolSource = BuiltIn | External
+
+
+class Tool(Protocol):
+    """A tool the agent can call."""
+
+    @property
+    def name(self) -> str:
+        """The unique name the model uses to call it."""
+        ...
+
+    @property
+    def source(self) -> ToolSource:
+        """Where the tool comes from."""
+        ...
+
+    def assess(self, args: JsonObject) -> Risk:
+        """How risky this call is, judged from the actual arguments. May raise."""
+        ...
+
+
+class ToolRegistry:
+    """The tools the agent knows about, by name."""
+
+    def __init__(self) -> None:
+        self._tools: dict[str, Tool] = {}
+
+    def register(self, tool: Tool) -> None:
+        """Adds a tool. The name must be valid and not already taken."""
+        if not _NAME.fullmatch(tool.name):
+            raise ToolError(f"tool name {tool.name!r} must be 1 to 64 letters, digits, _ or -")
+        if tool.name in self._tools:
+            raise ToolError(f"a tool named {tool.name!r} is already registered")
+        self._tools[tool.name] = tool
+
+    def get(self, name: str) -> Tool | None:
+        """The tool with this name, or None."""
+        return self._tools.get(name)
