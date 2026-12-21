@@ -1,0 +1,163 @@
+"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5, 6)."""
+
+import contextlib
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.models import ModelSpec, Provider
+
+FULL = """\
+model = "anthropic:claude-sonnet-5-5"
+max_steps = 30
+
+[secrets]
+anthropic = "ANTHROPIC_API_KEY"
+gemini = "GEMINI_API_KEY"
+
+[policy]
+always_risky = ["shell"]
+trusted_external = ["github"]
+"""
+
+MODEL = 'model = "ollama:llama3:8b"\n'
+
+
+# CFG 1
+
+
+def test_cfg_1_a_valid_file_gives_typed_settings() -> None:
+    config = parse_config(FULL)
+    assert config.model == ModelSpec(Provider.ANTHROPIC, "claude-sonnet-5-5")
+    assert config.max_steps == 30
+    assert config.secrets == {
+        Provider.ANTHROPIC: "ANTHROPIC_API_KEY",
+        Provider.GEMINI: "GEMINI_API_KEY",
+    }
+    assert config.policy.always_risky == ("shell",)
+    assert config.policy.trusted_external == ("github",)
+
+
+def test_cfg_1_only_the_model_is_required() -> None:
+    config = parse_config(MODEL)
+    assert config.model == ModelSpec(Provider.OLLAMA, "llama3:8b")
+    assert config.max_steps == 20
+    assert config.secrets == {}
+    assert config.policy.always_risky == ()
+    assert config.policy.trusted_external == ()
+    with pytest.raises(ConfigError, match="model"):
+        parse_config("")
+
+
+# CFG 2
+
+
+@pytest.mark.parametrize(
+    ("extra", "path"),
+    [
+        ('modle = "x"', "modle"),
+        ('[policy]\nsafe_tools = ["shell"]', "policy.safe_tools"),
+        ('[secrets]\nantropic = "ANTHROPIC_API_KEY"', "secrets.antropic"),
+        ("[shell]\nenabled = true", "shell"),  # sections arrive with their features
+    ],
+)
+def test_cfg_2_unknown_keys_are_rejected_and_named(extra: str, path: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        parse_config(MODEL + extra)
+    assert path in str(caught.value)
+
+
+# CFG 5
+
+KEY_PREFIXES = st.sampled_from(["sk-", "gsk_", "AIza"])
+KEY_TAILS = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789_-", min_size=12, max_size=40)
+PLACES = st.sampled_from(
+    [
+        ('model = "{key}"\n', "model"),
+        (MODEL + '[secrets]\nanthropic = "{key}"\n', "secrets.anthropic"),
+        (MODEL + '[policy]\nalways_risky = ["{key}"]\n', "policy.always_risky"),
+    ]
+)
+
+
+@given(KEY_PREFIXES, KEY_TAILS, PLACES)
+def test_cfg_5_a_value_that_looks_like_a_secret_is_rejected_without_being_printed(
+    prefix: str, tail: str, place: tuple[str, str]
+) -> None:
+    template, path = place
+    key = prefix + tail
+    with pytest.raises(ConfigError) as caught:
+        parse_config(template.format(key=key))
+    assert path in str(caught.value)
+    assert key not in str(caught.value)
+    assert tail not in str(caught.value)
+
+
+def test_cfg_5_a_secrets_value_must_be_an_environment_variable_name() -> None:
+    with pytest.raises(ConfigError, match=r"secrets\.openai") as caught:
+        parse_config(MODEL + '[secrets]\nopenai = "my-pasted-credential-123"\n')
+    assert "my-pasted-credential-123" not in str(caught.value)
+
+
+# CFG 6
+
+
+@pytest.mark.parametrize(
+    ("text", "path", "value"),
+    [
+        (MODEL + 'max_steps = "xyzzy"', "max_steps", "xyzzy"),
+        (MODEL + "max_steps = true", "max_steps", "true"),
+        (MODEL + "max_steps = 0", "max_steps", None),
+        (MODEL + "max_steps = 101", "max_steps", None),
+        ('model = "qqqq"', "model", "qqqq"),
+        ("model = [", "TOML", None),
+    ],
+)
+def test_cfg_6_invalid_input_names_the_key_and_never_echoes_a_value(
+    text: str, path: str, value: str | None
+) -> None:
+    with pytest.raises(ConfigError) as caught:
+        parse_config(text)
+    assert path in str(caught.value)
+    if value is not None:
+        assert value not in str(caught.value)
+
+
+LINES = [
+    'model = "anthropic:claude-sonnet-5-5"',
+    'model = "nonsense"',
+    "max_steps = 5",
+    "max_steps = 500",
+    "[secrets]",
+    'anthropic = "ANTHROPIC_API_KEY"',
+    'groq = "sk-abcdefghijklmnop"',
+    "[policy]",
+    'always_risky = ["shell"]',
+    'always_risky = "shell"',
+    "[files]",
+    "[[policy]]",
+    "= broken",
+]
+
+
+@given(st.text() | st.lists(st.sampled_from(LINES), max_size=8).map("\n".join))
+def test_cfg_any_text_gives_a_config_or_a_config_error(text: str) -> None:
+    with contextlib.suppress(ConfigError):
+        assert isinstance(parse_config(text), Config)
+
+
+@pytest.mark.parametrize(
+    ("text", "path"),
+    [
+        ('modle = "x"', "modle"),
+        ('[secrets]\nantropic = "ANTHROPIC_API_KEY"', "secrets.antropic"),
+        ('[secrets]\nanthropic = "sk-abcdefghijklmnop"', "secrets.anthropic"),
+        ('[policy]\nalways_risky = ["gsk_abcdefghijklmnop"]', "policy.always_risky"),
+    ],
+)
+def test_cfg_2_and_5_the_message_starts_with_the_exact_key_path(text: str, path: str) -> None:
+    with pytest.raises(ConfigError) as caught:
+        parse_config(MODEL + text)
+    assert str(caught.value).startswith(f"{path}:")

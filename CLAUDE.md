@@ -70,10 +70,9 @@ decision changes it.
 8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
-9. `.claude/hooks/guard.py` asks me before any change to an existing test, eval case or
-   fixture, or any new skip/xfail marker. It blocks `git commit`/`push`. Never work around
-   it. When asking to change a test, say which acceptance criterion it checks and why the
-   test, not the code, is wrong.
+9. `.claude/hooks/guard.py` blocks `git commit`/`push`. Never work around it. Before
+   changing an existing test, eval case or fixture, or adding a skip/xfail marker, ask me:
+   say which acceptance criterion it checks and why the test, not the code, is wrong.
 10. Test AgentOS behaviour, not Python, the standard library or what pyright and ruff already
     enforce. No tests of private names, and no monkeypatching the module under test.
 11. One test per behaviour. Prefer one property test over a long example list; keep only

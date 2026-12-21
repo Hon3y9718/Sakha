@@ -1,0 +1,94 @@
+"""Settings from `config.toml`. This module only parses text; the CLI reads the file."""
+
+from __future__ import annotations
+
+import tomllib
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
+
+from agentos.core.models import ModelSpec, ModelSpecError, Provider
+
+MAX_STEPS_LIMIT = 100
+DEFAULT_MAX_STEPS = 20
+
+EnvVarName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
+
+# Strings starting like this are API keys, which never belong in a config file.
+_KEY_PREFIXES = ("sk-", "gsk_", "AIza")
+
+
+class ConfigError(ValueError):
+    """The config text is not valid. Messages name the key and never contain a value."""
+
+
+class PolicyConfig(BaseModel):
+    """Tools the user wants to ask about (`always_risky`) or trust (`trusted_external`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    always_risky: tuple[str, ...] = ()
+    trusted_external: tuple[str, ...] = ()
+
+
+class Config(BaseModel):
+    """AgentOS settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model: ModelSpec
+    max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
+    secrets: dict[Provider, EnvVarName] = {}
+    policy: PolicyConfig = PolicyConfig()
+
+    @field_validator("model", mode="before")
+    @classmethod
+    def _parse_model(cls, value: object) -> ModelSpec:
+        if not isinstance(value, str):
+            raise ValueError("must be a string like provider:model")
+        try:
+            return ModelSpec.parse(value)
+        except ModelSpecError:
+            raise ValueError(
+                "must look like provider:model, for example anthropic:claude-sonnet-5-5"
+            ) from None
+
+
+def parse_config(text: str) -> Config:
+    """Parses and validates the text of `config.toml`; raises `ConfigError` if it is invalid."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"config is not valid TOML: {error}") from None
+    if (path := _key_like_path(data, "")) is not None:
+        raise ConfigError(
+            f"{path}: looks like an API key; put its environment variable name in [secrets]"
+        )
+    try:
+        return Config.model_validate(data)
+    except ValidationError as error:
+        lines = (f"{_dotted(p['loc'])}: {p['msg']}" for p in error.errors())
+        raise ConfigError("; ".join(lines)) from None
+
+
+def _dotted(location: tuple[int | str, ...]) -> str:
+    return ".".join(str(part) for part in location if part != "[key]")
+
+
+def _key_like_path(value: object, path: str) -> str | None:
+    """The dotted path of the first string that starts like an API key, if any."""
+    if isinstance(value, str):
+        return path if value.startswith(_KEY_PREFIXES) else None
+    children: list[tuple[str, object]] = []
+    if isinstance(value, dict):
+        children = [(f"{path}.{k}".lstrip("."), v) for k, v in value.items()]  # pyright: ignore[reportUnknownVariableType]
+    elif isinstance(value, list):
+        children = [(path, v) for v in value]  # pyright: ignore[reportUnknownVariableType]
+    return next((found for c in children if (found := _key_like_path(c[1], c[0]))), None)

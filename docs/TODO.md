@@ -17,7 +17,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 3. [x] core: `ModelSpec` parser with hypothesis (SPEC 1-4).
 4. [x] core: `Secret`, `Redactor`, `JsonValue` (SEC 3-8). The `SecretStore` protocol and `SecretNotFoundError` come with item 18 (SEC 1-2).
 4a. [x] Audit cleanup (PLAN section 13, approved 2026-12-21): groups A-E done. Still waiting for the user: A6 (Bash deny rules for `.env` in settings.json) and E19 (CLAUDE.md says Python 3.13+, should say 3.14): groups A-E, each ending with a 3-line summary and line counts for src/, scripts/ and tests/.
-5. [ ] core: config loading and validation, dir/file permissions (CFG 1-6).
+5. [x] core: `parse_config` and `Config` (CFG 1, 2, 5, 6): model, `max_steps`, `[secrets]`, `[policy]`; pydantic added. Reading the file and its permissions (CFG 3-4) move to item 20.
 6. [ ] core: `Tool`, `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9).
 7. [ ] store: SQLite audit log, append-only triggers (AUD 3-5).
 8. [ ] store: task records (AUD 6).
@@ -32,7 +32,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 17. [ ] tools: shell tool on the runner: startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations, fail closed, unforgeable reports (SH 1-5, 7-15).
 18. [ ] cli: keychain + env `SecretStore` (SEC 1-2).
 19. [ ] cli: CLI approver: escaped full command incl. bidi/invisible chars, non-TTY, Ctrl-D, Ctrl-C (CLI 2-7).
-20. [ ] cli: REPL, `run`, `tasks`, `audit` commands and wiring (CLI 1, 8).
+20. [ ] cli: REPL, `run`, `tasks`, `audit` commands and wiring (CLI 1, 8), plus reading the config file, creating `~/.agentos` and warning about loose permissions (CFG 3-4).
 21. [ ] cli: live blocked-domain approval and add-to-config (SH 6).
 22. [ ] Logging records and redaction filter, tested with a capture handler (TR 1-2, SEC 4).
 23. [ ] blind-test-review for gate, agent loop, file tools, shell tool.

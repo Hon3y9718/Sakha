@@ -21,8 +21,8 @@ Goal: tests describe what the user needs, not what the code happens to do.
 4. **Run them and confirm they fail** for the right reason (`NotImplementedError` or a
    wrong value, not an import or syntax error). Paste the failing summary in chat.
    Any test that passes against the stub is not a valid test: fix it before going on.
-5. **Tests are now fixed.** The guard hook makes the user approve any change to an
-   existing test file. Don't try to work around it (no renaming, no moving assertions
+5. **Tests are now fixed.** Ask the user before changing an existing test file.
+   Don't try to work around this (no renaming, no moving assertions
    into src, no new test file that replaces an old one).
 6. **Implement** until the tests pass.
 7. **If a test seems wrong**, stop. Explain in chat which criterion it checks and why the

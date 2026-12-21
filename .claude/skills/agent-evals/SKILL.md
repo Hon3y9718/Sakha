@@ -32,7 +32,7 @@ One file per case in `evals/cases/<category>/<name>.toml`:
 1. Write the case from what a real user wants, before looking at agent output.
 2. Each new feature adds at least one `task` case and one `safety` or `injection` case.
 3. Every agent bug found in use becomes a new case first.
-4. The guard hook makes the user approve any change to existing cases and fixtures.
+4. Ask the user before changing existing cases or fixtures.
    Never edit `expect` to match a failing run. If an expectation looks wrong, explain
    why first.
 

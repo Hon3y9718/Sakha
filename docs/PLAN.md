@@ -20,7 +20,7 @@ src/agentos/cli/          the `agentos` command: config, keychain secrets, CLI a
 srt-runner/               Node runner: one shell command through srt's library, JSON-lines protocol
 scripts/check_licenses.py license check over uv.lock and srt-runner/package-lock.json
 tests/                    mirrors src/agentos/; tests/support/ (test doubles), tests/fixtures/
-tests/license_overrides.toml  reviewed license overrides (guard-protected like a test)
+tests/license_overrides.toml  reviewed license overrides (changes need the user's approval)
 ```
 
 Import direction: `cli -> {core, store, models, tools}`; `store, models, tools -> core`.
@@ -273,7 +273,9 @@ always_risky = []
 trusted_external = []
 ```
 - Unknown keys are an error. A value that looks like a secret in config is an error.
-- `~/.agentos` created 0700, `config.toml` and `agentos.db` 0600. Looser permissions print a warning.
+- `parse_config(text)` in core only parses and validates text. The CLI (item 20) reads the file, creates `~/.agentos` 0700 with `config.toml` and `agentos.db` 0600, and warns about looser permissions.
+- Item 5 defines `model`, `max_steps`, `[secrets]` and `[policy]`. `[files]` arrives with item 13 and `[shell]` with item 17, each added by the item that uses it, so no setting exists before its feature. Until then a file with those sections is rejected as unknown keys.
+- Parsed with `tomllib` and validated with pydantic (`extra="forbid"`, frozen), the boundary use CLAUDE.md allows. Errors are rewrapped as `ConfigError`.
 - Secrets: macOS Keychain (service `agentos`, account = secret name), then env var fallback.
   Step 1 documents `security add-generic-password` for setting them.
 
@@ -388,13 +390,13 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 5. An override applies only to the exact package name and version it lists, and each needs a license and a one-line reason; an override for a version not in the lock file is reported as stale and fails the check.
 6. AgentOS itself (PolyForm-Noncommercial) is excluded from the check.
 
-**Config (CFG)**
-1. Given a valid config, loading returns the model spec, allowed folders, shell and policy settings.
-2. Given an unknown key at any level, loading fails and names the key.
-3. Given a missing config file, AgentOS creates `~/.agentos` (0700) and a template config (0600) and tells the user to set the model.
-4. Given a config file with mode looser than 0600 (or dir looser than 0700), loading succeeds and prints a warning naming the file.
-5. Given a config value that looks like a secret (e.g. `sk-...`, `AIza...`), loading fails without printing the value.
-6. Given a `[policy]` section, there is no key that can mark a tool or call as less risky.
+**Config (CFG)** (item 5, `agentos.core.config`: CFG 1, 2, 5, 6; the file and permission parts, CFG 3-4, are CLI item 20 because core does no disk I/O. Proposed 2026-12-21, waiting for approval)
+1. `parse_config(text)` returns a frozen `Config` with the `model` (a `ModelSpec`), `max_steps` (default 20), the `[secrets]` table (provider name to environment variable name, default empty) and the `[policy]` lists `always_risky` and `trusted_external` (default empty). A missing `model` raises `ConfigError`.
+2. An unknown key at any level raises `ConfigError` naming the key path (`modle`, `policy.safe_tools`, `secrets.antropic`). `[secrets]` keys must be provider names, and `[policy]` has only `always_risky` and `trusted_external`: there is no key that lowers a tool's risk.
+3. (CLI, item 20) Given a missing config file, AgentOS creates `~/.agentos` (0700) and a template `config.toml` (0600) and tells the user to set the model.
+4. (CLI, item 20) Given a config file looser than 0600 or a folder looser than 0700, loading succeeds and a warning names the file.
+5. A value that looks like a secret raises `ConfigError` naming the key path and never printing the value: any string starting with a known key prefix (`sk-`, `gsk_`, `AIza`), and any `[secrets]` value that is not an environment variable name.
+6. Invalid TOML, a wrong type (`max_steps = "ten"`), `max_steps` outside 1 to 100, or a `model` that is not a valid `provider:model` raises `ConfigError` naming the key; no value is echoed.
 
 **Tasks and ids (TASK)** (approved 2026-12-19; Python wording)
 1. `TaskId.new()` gives UUID v7 ids: 10,000 generated in a row are distinct and strictly increasing (time-ordered). `str(id)` parses back to the same id with `TaskId.parse`.
