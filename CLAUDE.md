@@ -138,6 +138,11 @@ Update this when the layout changes.
    English saying what changed, the way a person would: no criterion ids, item numbers,
    library names or semicolon lists. Example: "Read and check the config file", not
    "Add parse_config (CFG 1, 2, 5, 6) with pydantic; item 5 done".
+   Never work directly on `main`. Each big task (a build step, or a large piece of one
+   such as a slice) gets its own branch with a short plain name, for example
+   `permission-gate`, created before the first change. Each sub-task (TODO item) is one
+   commit on that branch: when one is done, give me its commit command. When the whole
+   task is done, tell me and give me the command to merge it into `main`.
 3. No AI attribution anywhere: code, comments, docs, commit text, PR text.
 4. Plan first. Write the plan to `docs/PLAN.md` and wait for my approval before
    changing code.
