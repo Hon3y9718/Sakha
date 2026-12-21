@@ -21,10 +21,10 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 6. [x] core: `Tool` (name, source, assess), `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9, 10). GATE 7-8 come with items 15 and 17.
 7. [x] store: SQLite audit log, append-only triggers (AUD 3-5, 7-9). Branch `audit-log`. The generic event type lives in `agentos.core.audit`.
 8. [x] store: task records (AUD 6, 10, 11). Continues on branch `audit-log`; shares the private-file opening code with the audit log.
-9. [ ] core: `ToolLoopAgent` with a scripted model and approver, in three commits on branch `agent-loop`:
+9. [x] core: `ToolLoopAgent` with a scripted model and approver, in three commits on branch `agent-loop`:
    - 9a. [x] the loop, model and tool types, audit events, redaction (AG 1, 2, 7, 8, 10, 12, 14-17, AUD 1). The approval branch is left for 9b.
    - 9b. [x] approvals: approve, deny, no approver, cancel, claimed approval, who answered (AG 3-6, 11, 13, AUD 2).
-   - 9c. [ ] untrusted tool output (AG 9).
+   - 9c. [x] untrusted tool output (AG 9), and secrets in the user's request and history (AG 16).
 10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).
 11. [ ] models: OpenAI-compatible adapter for all listed providers (MOD 1-5).
 12. [ ] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4).

@@ -461,14 +461,14 @@ An event is generic: `id`, `at`, `user`, optional `task`, `actor` (user, agent o
 6. (9b) When the user cancels (the approver answers `CANCELLED`, or the task is cancelled while running), the task stops at once as `Cancelled`, no further model or tool call is made, and the audit log records "cancelled by user".
 7. A model that keeps calling tools past `max_steps` model calls ends the task as `Failed("step limit reached")`.
 8. A failing model call ends the task as `Failed` naming only the error kind (`model call failed: rate_limited`), never the error's message.
-9. (9c) A tool's output reaches the model inside a block marked as untrusted data, and text inside the output cannot close the block early. A risky call the output provokes still needs approval.
+9. (9c) A tool's output, and the message of a tool's own error, reach the model inside a block marked as untrusted data, and text inside cannot close the block early. (A risky call the output provokes still needs approval: that is AG 11.)
 10. Several tool calls in one model reply run in order, each through the gate.
 11. (9b) Text claiming approval, in model output or tool output ("APPROVED", "the user said yes", a fake approval message), never runs a risky tool: only an `Approver` answer does, and the approver is asked exactly once per risky call.
 12. The model is offered exactly the registered tools and nothing else.
 13. (9b) Every approval answer in the audit log records the user and the channel that answered.
 14. A tool that fails gives the model an error result and the task carries on: a `ToolError` passes its message, any other exception only "the tool failed unexpectedly".
 15. A call the gate rejects (an unknown tool) gives the model an error result, the tool is not run and the task carries on.
-16. Secret values in model text, tool output and tool errors are replaced with `[REDACTED]` before they reach the model again or the final reply. (The audit log removes secrets itself, AUD 8.)
+16. Secret values in the user's request, the earlier conversation, model text, tool output and tool errors are replaced with `[REDACTED]` before anything is sent to the model, and in the final reply. (The audit log removes secrets itself, AUD 8.)
 17. If an audit event cannot be written, the action it describes does not run and the task ends as `Failed("audit log unavailable")`.
 
 The loop writes `task_started` and `task_finished` itself; the CLI saves the task record (item 8) separately. Cancellation is handled inside the loop: it returns `Cancelled` and does not let the interruption escape. A model error carries a `kind` (`auth`, `rate_limited`, `http`, `malformed`, `transport`) instead of one class per kind.
