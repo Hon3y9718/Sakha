@@ -21,3 +21,4 @@ Step 1 details:
   confirms they are accepted by calling each provider's list-models endpoint.
 - HTTP: `httpx` (async). TLS uses the system's `ssl` module with the `certifi` CA bundle
   (MPL-2.0, used unmodified).
+- `AnthropicModel` posts to `/v1/messages` with `x-api-key` and `anthropic-version`. Anthropic supplies the tool-call ids; empty text blocks are left out of requests (Anthropic rejects them) and unknown reply blocks such as thinking are ignored. Its 529 "overloaded" is an `http` error. Checked against recorded fixtures only: the account has no credit.

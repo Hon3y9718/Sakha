@@ -1,0 +1,27 @@
+{
+  "model": "claude-test",
+  "max_tokens": 4096,
+  "system": "Be brief.",
+  "messages": [
+    {"role": "user", "content": "Read a.txt"},
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "checking"},
+        {"type": "tool_use", "id": "toolu_1", "name": "read_file", "input": {"path": "a.txt"}}
+      ]
+    },
+    {
+      "role": "user",
+      "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "file text"}]
+    },
+    {"role": "user", "content": "thanks"}
+  ],
+  "tools": [
+    {
+      "name": "read_file",
+      "description": "Reads a file",
+      "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}}
+    }
+  ]
+}

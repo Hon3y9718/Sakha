@@ -27,7 +27,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
    - 9c. [x] untrusted tool output (AG 9), and secrets in the user's request and history (AG 16).
 10. [x] models: HTTP transport, fixture transport, OpenAI-compatible adapter for OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama (MOD 1-6). Branch `model-adapters`. httpx added.
 11. [x] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4, 7-10). No new package.
-12. [ ] models: Anthropic adapter (MOD 1-4), checked against recorded fixtures only: the Anthropic account has no credit.
+12. [x] models: Anthropic adapter (MOD 1-4, 11-12), checked against recorded fixtures only: the Anthropic account has no credit. No new package.
 13. [ ] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis (FILE 1-3, 9-10).
 14. [ ] tools: `list_dir`, `read_file` (FILE 4, 8).
 15. [ ] tools: `write_file`, `delete_file` via quarantine then Trash (GATE 7-8, FILE 5-7, 11).
