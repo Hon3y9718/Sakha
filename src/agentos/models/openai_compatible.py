@@ -26,7 +26,7 @@ from agentos.core.models import (
     UserMessage,
 )
 from agentos.core.secrets import Secret
-from agentos.models.http import HttpResponse, HttpTransport, TransportError
+from agentos.models.http import HttpTransport, send_json
 
 MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
 
@@ -102,11 +102,7 @@ class OpenAiCompatibleModel(ModelProvider):
         if self._key is not None:
             headers["Authorization"] = f"Bearer {self._key.reveal()}"
         url = f"{self._endpoint.base_url}/chat/completions"
-        try:
-            reply = await self._transport.post_json(url, headers, self._body(request))
-        except TransportError as error:
-            raise ModelError("transport", str(error)) from None
-        return _parse(reply)
+        return _parse(await send_json(self._transport, url, headers, self._body(request)))
 
     def _body(self, request: ModelRequest) -> JsonObject:
         messages: list[JsonObject] = [{"role": "system", "content": request.system}]
@@ -156,16 +152,10 @@ def _wire(message: Message) -> list[JsonObject]:
             ]
 
 
-def _parse(reply: HttpResponse) -> ModelResponse:
-    """Turns the provider's reply into a response; the message never repeats the reply."""
-    if reply.status in (401, 403):
-        raise ModelError("auth", "the provider rejected the key")
-    if reply.status == 429:
-        raise ModelError("rate_limited", "the provider is limiting requests")
-    if not 200 <= reply.status < 300:
-        raise ModelError("http", f"the provider answered with status {reply.status}")
+def _parse(reply: str) -> ModelResponse:
+    """Turns the provider's reply text into a response; the message never repeats it."""
     try:
-        parsed = _Reply.model_validate_json(reply.body)
+        parsed = _Reply.model_validate_json(reply)
         message = parsed.choices[0].message
         parts: list[Part] = [TextPart(message.content)] if message.content else []
         for call in message.tool_calls or []:

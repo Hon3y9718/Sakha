@@ -16,7 +16,7 @@ Step 1 details:
 - One adapter, `OpenAiCompatibleModel`, serves OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra and Ollama from a table of base URLs. Only Ollama needs no key; OpenAI names its reply cap `max_completion_tokens`, the others `max_tokens`. Reply cap per call: `MAX_TOKENS = 4096`.
 - Only Together, OpenAI and Gemini can be checked live (the Anthropic and Groq accounts have no credit); the Groq, DeepSeek, Qwen and DeepInfra base URLs are from their documentation and unverified.
 - Non-streaming, no retries in step 1.
-- Gemini tool calls without ids get stable generated ids (`gemini-call-<turn>-<index>`).
+- Gemini tool calls without ids get stable generated ids (`gemini-call-<turn>-<index>`); the turn is the number of model replies already in the conversation, an id Gemini supplies is kept, and a result is sent back with the name of the call it answers. Thinking tokens count as output tokens. A 400 containing `API_KEY_INVALID` is an `auth` error. Unverified until a live call: whether Gemini accepts two `user` turns in a row, and every JSON Schema keyword our tool schemas may use (it takes only a subset).
 - Keys come from the environment or `.env` (never read by the coding session); `scripts/check_keys.py`
   confirms they are accepted by calling each provider's list-models endpoint.
 - HTTP: `httpx` (async). TLS uses the system's `ssl` module with the `certifi` CA bundle

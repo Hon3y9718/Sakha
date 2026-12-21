@@ -1,0 +1,30 @@
+{
+  "systemInstruction": {"parts": [{"text": "Be brief."}]},
+  "contents": [
+    {"role": "user", "parts": [{"text": "Read a.txt"}]},
+    {
+      "role": "model",
+      "parts": [
+        {"text": "checking"},
+        {"functionCall": {"name": "read_file", "args": {"path": "a.txt"}}}
+      ]
+    },
+    {
+      "role": "user",
+      "parts": [{"functionResponse": {"name": "read_file", "response": {"output": "file text"}}}]
+    },
+    {"role": "user", "parts": [{"text": "thanks"}]}
+  ],
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "name": "read_file",
+          "description": "Reads a file",
+          "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}
+        }
+      ]
+    }
+  ],
+  "generationConfig": {"maxOutputTokens": 4096}
+}
