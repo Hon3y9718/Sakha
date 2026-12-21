@@ -473,14 +473,15 @@ An event is generic: `id`, `at`, `user`, optional `task`, `actor` (user, agent o
 
 The loop writes `task_started` and `task_finished` itself; the CLI saves the task record (item 8) separately. Cancellation is handled inside the loop: it returns `Cancelled` and does not let the interruption escape. A model error carries a `kind` (`auth`, `rate_limited`, `http`, `malformed`, `transport`) instead of one class per kind.
 
-**Model adapters (MOD)**, per adapter with recorded fixtures
-1. A request with system, history and tools serializes to the provider's documented shape (captured request matches fixture), with the key in the right header and nowhere else.
-2. A recorded text reply parses to `TextPart` with usage.
-3. A recorded tool-call reply parses to `ToolCall` with id, name and JSON args. Gemini:
-   a fixture with two function calls and no ids gets distinct ids, identical on every parse
-   of the same response, and each tool result is sent back matched to its call.
-4. 401/403 → `ModelAuthError`, 429 → `ModelRateLimitedError`, 5xx → `ModelHttpError`, bad JSON → `ModelMalformedError`.
-5. Each OpenAI-compatible provider hits its own base URL; Ollama sends no auth header.
+**Model adapters (MOD)**, per adapter with recorded fixtures (item 10, `agentos.models`: the shared HTTP transport and the OpenAI-compatible adapter, MOD 1-6, approved 2026-12-21. Item 11 applies the same rules to Gemini and item 12 to Anthropic)
+1. `OpenAiCompatibleModel.complete(request)` sends one POST to `<base URL>/chat/completions` whose JSON body has the documented shape for the request (model, a token cap, the system prompt, the conversation as user, assistant and tool messages with tool calls as `tool_calls` and results as `role: "tool"`, and the tools as `type: "function"` with `name`, `description` and `parameters`), checked against a recorded fixture. The key goes only in the `Authorization: Bearer` header, never in the URL or the body.
+2. A recorded text reply becomes a `TextPart` and the token counts as `Usage`.
+3. A recorded tool-call reply becomes `ToolCall`s with id, name and JSON arguments (the provider sends them as a JSON string), in order, after any text it came with. (Item 11, Gemini: replies without call ids get distinct ids that are identical every time the same reply is parsed, and each result is sent back matched to its call.)
+4. A 401 or 403 raises `ModelError("auth")`, a 429 `ModelError("rate_limited")`, any other non-2xx status `ModelError("http")`, a reply that is not valid JSON, lacks the expected content, or carries tool arguments that are not valid JSON `ModelError("malformed")`, and a failure to reach the server or a timeout `ModelError("transport")`. No error message contains the provider's reply text or the key.
+5. Each provider (`openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`) is called at its own base URL; Ollama sends no auth header; OpenAI asks for its reply cap as `max_completion_tokens` and the others as `max_tokens`.
+6. `HttpxTransport` posts the JSON body with the given headers and returns the status and the reply text; a connection failure or timeout raises `TransportError`, which the adapter reports as `ModelError("transport")`. Tested offline with httpx's own mock transport.
+
+An adapter asks for at most `MAX_TOKENS = 4096` tokens of reply per call: a cap on what one call can cost. It takes the key as a `Secret` (none for Ollama) and the transport as a small interface, so tests use a fixture transport that replays recorded JSON and captures the outgoing request. Fixtures are written from the providers' documented examples; they are re-recorded from a live call only with the user's approval (item 25). Only Together, OpenAI and Gemini can be checked live, since the Anthropic and Groq accounts have no credit; the base URLs of providers the user can't reach (Groq, DeepSeek, Qwen, DeepInfra) are from their documentation and unverified until someone with an account tries them.
 
 **File tools (FILE)**
 1. Paths outside allowed folders (absolute, `..`, `~` elsewhere) are refused.

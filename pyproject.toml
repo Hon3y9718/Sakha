@@ -7,6 +7,7 @@ license = "PolyForm-Noncommercial-1.0.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
+    "httpx>=0.29.0",
     "pydantic>=2.14.4",
 ]
 
@@ -59,7 +60,7 @@ xfail_strict = true
 # database crash instead of being judged.
 process_isolation = "forkserver"
 # scripts/check_licenses.py stays: it guards the license rule (CLAUDE.md testing rule 13 exception).
-source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "scripts/check_licenses.py"]
+source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "src/agentos/models/", "scripts/check_licenses.py"]
 pytest_add_cli_args_test_selection = ["tests/"]
 # The key check is not mutation tested (CLAUDE.md testing rule 13), so its module is not copied.
 pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py"]

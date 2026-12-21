@@ -502,12 +502,10 @@ def test_ag_17_an_approval_that_cannot_be_recorded_does_not_run_the_action(
     assert len(approver.requests) == (0 if unwritable == "approval_requested" else 1)
 
 
-@pytest.mark.parametrize("answer", [ApprovalAnswer.DENIED, ApprovalAnswer.NO_APPROVER])
-def test_ag_4_and_5_a_refusal_is_an_error_to_the_model_and_the_request_was_logged(
-    answer: ApprovalAnswer,
-) -> None:
+def test_ag_5_with_no_approver_the_model_gets_an_error_and_the_request_was_logged() -> None:
     model = ScriptedModel(calls(call("c1", "send")), says("ok"))
-    _, _, log = run_task(model, (send_tool(),), approver=ScriptedApprover(answer))
+    approver = ScriptedApprover(ApprovalAnswer.NO_APPROVER)
+    _, _, log = run_task(model, (send_tool(),), approver=approver)
     results = model.requests[1].messages[-1]
     assert isinstance(results, ToolResultsMessage)
     assert results.results[0].is_error

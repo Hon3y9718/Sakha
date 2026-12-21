@@ -25,9 +25,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
    - 9a. [x] the loop, model and tool types, audit events, redaction (AG 1, 2, 7, 8, 10, 12, 14-17, AUD 1). The approval branch is left for 9b.
    - 9b. [x] approvals: approve, deny, no approver, cancel, claimed approval, who answered (AG 3-6, 11, 13, AUD 2).
    - 9c. [x] untrusted tool output (AG 9), and secrets in the user's request and history (AG 16).
-10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).
-11. [ ] models: OpenAI-compatible adapter for all listed providers (MOD 1-5).
-12. [ ] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4).
+10. [x] models: HTTP transport, fixture transport, OpenAI-compatible adapter for OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama (MOD 1-6). Branch `model-adapters`. httpx added.
+11. [ ] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4).
+12. [ ] models: Anthropic adapter (MOD 1-4), checked against recorded fixtures only: the Anthropic account has no credit.
 13. [ ] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis (FILE 1-3, 9-10).
 14. [ ] tools: `list_dir`, `read_file` (FILE 4, 8).
 15. [ ] tools: `write_file`, `delete_file` via quarantine then Trash (GATE 7-8, FILE 5-7, 11).
