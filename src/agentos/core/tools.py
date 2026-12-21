@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.models import ToolSpec
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
@@ -45,6 +46,14 @@ class External:
 type ToolSource = BuiltIn | External
 
 
+@dataclass(frozen=True, slots=True)
+class ToolOutput:
+    """What a tool produced: a version for the model (capped) and the full one for the audit log."""
+
+    for_model: str
+    for_audit: str
+
+
 class Tool(Protocol):
     """A tool the agent can call."""
 
@@ -54,12 +63,26 @@ class Tool(Protocol):
         ...
 
     @property
+    def description(self) -> str:
+        """What the tool does, as the model reads it."""
+        ...
+
+    @property
+    def input_schema(self) -> JsonObject:
+        """JSON Schema of the arguments."""
+        ...
+
+    @property
     def source(self) -> ToolSource:
         """Where the tool comes from."""
         ...
 
     def assess(self, args: JsonObject) -> Risk:
         """How risky this call is, judged from the actual arguments. May raise."""
+        ...
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        """Runs the call. May raise `ToolError` with a message safe to show the model."""
         ...
 
 
@@ -80,3 +103,7 @@ class ToolRegistry:
     def get(self, name: str) -> Tool | None:
         """The tool with this name, or None."""
         return self._tools.get(name)
+
+    def specs(self) -> tuple[ToolSpec, ...]:
+        """How every registered tool is described to the model."""
+        return tuple(ToolSpec(t.name, t.description, t.input_schema) for t in self._tools.values())

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Literal, Protocol
 
 from agentos.core.jsonvalue import JsonObject
 
@@ -71,3 +72,104 @@ class ToolCall:
     id: str
     name: str
     args: JsonObject
+
+
+@dataclass(frozen=True, slots=True)
+class ToolSpec:
+    """How a tool is described to the model."""
+
+    name: str
+    description: str
+    input_schema: JsonObject
+
+
+@dataclass(frozen=True, slots=True)
+class TextPart:
+    """Text from the model."""
+
+    text: str
+
+
+type Part = TextPart | ToolCall
+
+
+@dataclass(frozen=True, slots=True)
+class ToolResult:
+    """What a tool call returned, sent back to the model."""
+
+    call_id: str
+    content: str
+    is_error: bool
+
+
+@dataclass(frozen=True, slots=True)
+class UserMessage:
+    """A message from the user."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class AssistantMessage:
+    """A reply from the model: text and tool calls."""
+
+    parts: tuple[Part, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolResultsMessage:
+    """The results of the tool calls in the previous assistant message."""
+
+    results: tuple[ToolResult, ...]
+
+
+type Message = UserMessage | AssistantMessage | ToolResultsMessage
+
+
+@dataclass(frozen=True, slots=True)
+class ModelRequest:
+    """Everything sent to the model for one turn."""
+
+    system: str
+    messages: tuple[Message, ...]
+    tools: tuple[ToolSpec, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    """Tokens used by one model call."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class ModelResponse:
+    """The model's reply and what it cost in tokens."""
+
+    parts: tuple[Part, ...]
+    usage: Usage
+
+
+type ModelErrorKind = Literal["auth", "rate_limited", "http", "malformed", "transport"]
+
+
+class ModelError(Exception):
+    """A model call failed. `kind` says how; the message may hold provider text."""
+
+    def __init__(self, kind: ModelErrorKind, message: str = "") -> None:
+        super().__init__(message or kind)
+        self.kind = kind
+
+
+class ModelProvider(Protocol):
+    """A model the agent can talk to."""
+
+    @property
+    def spec(self) -> ModelSpec:
+        """Which provider and model this is."""
+        ...
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        """One turn. Raises `ModelError` if the call fails."""
+        ...

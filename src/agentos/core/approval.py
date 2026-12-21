@@ -1,0 +1,59 @@
+"""Asking the user before a risky action. Only the user can answer (invariant 8)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Protocol
+from uuid import UUID
+
+from agentos.core.ids import TaskId, UserId
+
+
+class UserChannel(Enum):
+    """Where the user answered. There is no channel for API callers or sub-agents."""
+
+    CLI = "cli"
+
+
+class ApprovalAnswer(Enum):
+    """How a request for approval ended."""
+
+    APPROVED = "approved"
+    DENIED = "denied"
+    NO_APPROVER = "no_approver"
+    CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalRequest:
+    """What the user is asked to approve: the exact action and why it needs asking."""
+
+    id: UUID
+    task: TaskId
+    user: UserId
+    tool: str
+    summary: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class ApprovalDecision:
+    """The answer, and which user gave it on which channel."""
+
+    answer: ApprovalAnswer
+    user: UserId
+    channel: UserChannel
+
+
+class Approver(Protocol):
+    """Whatever puts a request to the user and returns their answer."""
+
+    @property
+    def channel(self) -> UserChannel:
+        """Where this approver reaches the user."""
+        ...
+
+    async def request(self, request: ApprovalRequest) -> ApprovalDecision:
+        """Asks the user. Never answers on its own."""
+        ...
