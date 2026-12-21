@@ -508,7 +508,7 @@ An adapter asks for at most `MAX_TOKENS = 4096` tokens of reply per call: a cap 
 14. (Item 13) A relative path starts in the first allowed folder, `~/` means the user's home, and an absolute path must lie inside one allowed folder. A `..` component, a NUL or other control character, or a path over 4096 characters is refused, not cleaned up.
 15. (Item 13) Resolving a path leaves no file handle open, whether it works, is refused or fails halfway.
 16. (Item 14) `read_file` reads only regular files. A folder, a named pipe or a device is refused at once and never blocks.
-17. (Item 14) `list_dir` hides deny-listed entries and shows at most 1000 entries, with a marker when there are more.
+17. (Item 14) `list_dir` hides deny-listed entries and shows at most 1000 entries, with a marker when there are more. A name with a control character is shown with it written out as `\u000a`-style escapes, so one entry is always one line.
 18. (Item 14) Both tools are safe to run without asking (they only read inside allowed folders). Bad arguments (a missing or non-text `path`, a non-boolean `allow_binary`) give a `ToolError` the model can read. The audit text of `read_file` is the path and byte count, not the file's contents.
 19. (Item 13) A file created through a `Target` is readable and writable only by its owner (mode 0600). The folder handles and opened files are not inherited by child processes (so a shell command can never reach them), and closing a `Target` twice is harmless.
 

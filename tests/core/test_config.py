@@ -1,4 +1,4 @@
-"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-7)."""
+"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-8)."""
 
 import contextlib
 
@@ -185,3 +185,20 @@ def test_cfg_7_allowed_folders_are_a_list_of_text_and_default_to_none() -> None:
 def test_cfg_7_a_bad_files_section_is_rejected_and_named(text: str, path: str) -> None:
     with pytest.raises(ConfigError, match=path.replace(".", r"\.")):
         parse_config(MODEL + text)
+
+
+# CFG 8
+
+
+def test_cfg_8_max_read_bytes_has_a_default_and_accepts_both_ends_of_its_range() -> None:
+    assert parse_config(MODEL).files.max_read_bytes == 262144
+    for size in (1, 4194304):
+        assert (
+            parse_config(MODEL + f"[files]\nmax_read_bytes = {size}").files.max_read_bytes == size
+        )
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "4194305", '"big"', "true", "1.5"])
+def test_cfg_8_any_other_max_read_bytes_is_rejected_and_named(value: str) -> None:
+    with pytest.raises(ConfigError, match=r"files\.max_read_bytes"):
+        parse_config(MODEL + f"[files]\nmax_read_bytes = {value}")

@@ -6,7 +6,7 @@ import errno
 import os
 import stat
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import TracebackType
 
@@ -23,10 +23,17 @@ class Target:
     checked on a path and then opened by name.
     """
 
-    def __init__(self, parent_fd: int, name: str, path: str) -> None:
+    def __init__(
+        self, parent_fd: int, name: str, path: str, protected: Callable[[str], bool]
+    ) -> None:
         self.parent_fd = parent_fd
         self.name = name
         self.path = path  # the absolute path, for messages and the audit log
+        self._protected = protected
+
+    def hides(self, child: str) -> bool:
+        """Whether an entry of this folder is protected, so a listing should leave it out."""
+        return self._protected(child)
 
     def open(self, flags: int, mode: int = 0o600) -> int:
         """Opens the last name without following a symlink; raises `ToolError` if refused."""
@@ -106,10 +113,18 @@ class AllowedFolders:
             root, rest = self._roots[0], names
         else:
             raise ToolError("no folders are allowed")
-        if _denied(rest) or self._in_agentos(root.real + rest):
+        if self._protected(root, rest):
             raise ToolError("that path is protected")
         fd, name = _walk(os.dup(root.fd), rest)
-        return Target(fd, name, "/" + "/".join(root.real + rest))
+        return Target(
+            fd,
+            name,
+            "/" + "/".join(root.real + rest),
+            lambda child: self._protected(root, (*rest, child)),
+        )
+
+    def _protected(self, root: _Root, rest: tuple[str, ...]) -> bool:
+        return _denied(rest) or self._in_agentos(root.real + rest)
 
     def _locate(self, names: tuple[str, ...]) -> tuple[_Root, tuple[str, ...]]:
         for root in self._roots:

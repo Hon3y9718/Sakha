@@ -18,6 +18,8 @@ from agentos.core.models import ModelSpec, ModelSpecError, Provider
 
 MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
+MAX_READ_BYTES_LIMIT = 4 * 1024 * 1024
+DEFAULT_MAX_READ_BYTES = 256 * 1024
 
 EnvVarName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
 
@@ -39,11 +41,14 @@ class PolicyConfig(BaseModel):
 
 
 class FilesConfig(BaseModel):
-    """The folders the file tools may use. None by default, so nothing is reachable."""
+    """The folders the file tools may use (none by default) and the most one read returns."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     allowed: tuple[Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")], ...] = ()
+    max_read_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES_LIMIT, strict=True)] = (
+        DEFAULT_MAX_READ_BYTES
+    )
 
 
 class Config(BaseModel):
