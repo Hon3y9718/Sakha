@@ -23,7 +23,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 8. [x] store: task records (AUD 6, 10, 11). Continues on branch `audit-log`; shares the private-file opening code with the audit log.
 9. [ ] core: `ToolLoopAgent` with a scripted model and approver, in three commits on branch `agent-loop`:
    - 9a. [x] the loop, model and tool types, audit events, redaction (AG 1, 2, 7, 8, 10, 12, 14-17, AUD 1). The approval branch is left for 9b.
-   - 9b. [ ] approvals: approve, deny, no approver, cancel, claimed approval, who answered (AG 3-6, 11, 13, AUD 2).
+   - 9b. [x] approvals: approve, deny, no approver, cancel, claimed approval, who answered (AG 3-6, 11, 13, AUD 2).
    - 9c. [ ] untrusted tool output (AG 9).
 10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).
 11. [ ] models: OpenAI-compatible adapter for all listed providers (MOD 1-5).

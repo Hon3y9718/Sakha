@@ -81,6 +81,10 @@ class Tool(Protocol):
         """How risky this call is, judged from the actual arguments. May raise."""
         ...
 
+    def describe(self, args: JsonObject) -> str:
+        """The exact action, in words, that the user is asked to approve."""
+        ...
+
     async def run(self, args: JsonObject) -> ToolOutput:
         """Runs the call. May raise `ToolError` with a message safe to show the model."""
         ...

@@ -8,7 +8,7 @@ class FakeTool:
     """A `Tool` whose answers are scripted.
 
     `assessment` is a `Risk` or an exception to raise from `assess`; `output` is a `ToolOutput`
-    or an exception to raise from `run`. Every call is recorded.
+    or an exception to raise from `run` (even `asyncio.CancelledError`). Every call is recorded.
     """
 
     def __init__(
@@ -16,7 +16,7 @@ class FakeTool:
         name: str = "tool",
         source: ToolSource | None = None,
         assessment: Risk | Exception = Safe(),  # noqa: B008 (frozen, shared safely)
-        output: ToolOutput | Exception = ToolOutput("ok", "ok"),  # noqa: B008
+        output: ToolOutput | BaseException = ToolOutput("ok", "ok"),  # noqa: B008
         order: list[str] | None = None,
     ) -> None:
         self.name = name
@@ -39,10 +39,13 @@ class FakeTool:
             raise self._assessment
         return self._assessment
 
+    def describe(self, args: JsonObject) -> str:
+        return f"run {self.name} with {args}"
+
     async def run(self, args: JsonObject) -> ToolOutput:
         self.ran_with.append(args)
         if self._order is not None:
             self._order.append(self.name)
-        if isinstance(self._output, Exception):
+        if isinstance(self._output, BaseException):
             raise self._output
         return self._output
