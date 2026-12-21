@@ -13,7 +13,7 @@ from types import TracebackType
 from agentos.core.tools import ToolError
 
 MAX_PATH_CHARS = 4096
-_DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
 class Target:
@@ -24,12 +24,20 @@ class Target:
     """
 
     def __init__(
-        self, parent_fd: int, name: str, path: str, protected: Callable[[str], bool]
+        self,
+        parent_fd: int,
+        name: str,
+        path: str,
+        protected: Callable[[str], bool],
+        root_fd: int,
+        root_path: str,
     ) -> None:
         self.parent_fd = parent_fd
         self.name = name
         self.path = path  # the absolute path, for messages and the audit log
         self._protected = protected
+        self.root_fd = root_fd  # the allowed folder this is in; owned by `AllowedFolders`
+        self.root_path = root_path
 
     def hides(self, child: str) -> bool:
         """Whether an entry of this folder is protected, so a listing should leave it out."""
@@ -42,7 +50,7 @@ class Target:
                 self.name, flags | os.O_NOFOLLOW | os.O_CLOEXEC, mode, dir_fd=self.parent_fd
             )
         except OSError as error:
-            raise ToolError(_why(error)) from None
+            raise ToolError(why_refused(error)) from None
 
     def close(self) -> None:
         """Closes the parent folder handle. Safe to call twice."""
@@ -90,7 +98,7 @@ class AllowedFolders:
         if _denied(real) or self._in_agentos(real):
             raise ToolError(f"allowed folder {str(folder)!r} is a protected place")
         try:
-            fd = os.open("/" + "/".join(real), _DIR)
+            fd = os.open("/" + "/".join(real), DIR_FLAGS)
         except OSError:
             raise ToolError(f"allowed folder {str(folder)!r} is not a folder") from None
         return _Root(fd, _parts(str(folder)), real)
@@ -121,6 +129,8 @@ class AllowedFolders:
             name,
             "/" + "/".join(root.real + rest),
             lambda child: self._protected(root, (*rest, child)),
+            root.fd,
+            "/" + "/".join(root.real),
         )
 
     def _protected(self, root: _Root, rest: tuple[str, ...]) -> bool:
@@ -180,7 +190,7 @@ def _walk(fd: int, names: tuple[str, ...]) -> tuple[int, str]:
     """
     try:
         for name in names[:-1]:
-            child = os.open(name, _DIR, dir_fd=fd)
+            child = os.open(name, DIR_FLAGS, dir_fd=fd)
             os.close(fd)
             fd = child
         last = names[-1] if names else "."
@@ -192,16 +202,18 @@ def _walk(fd: int, names: tuple[str, ...]) -> tuple[int, str]:
         return fd, last
     except OSError as error:
         os.close(fd)
-        raise ToolError(_why(error)) from None
+        raise ToolError(why_refused(error)) from None
     except ToolError:
         os.close(fd)
         raise
 
 
-def _why(error: OSError) -> str:
+def why_refused(error: OSError) -> str:
     """A reason for the model, without the operating system's wording or paths."""
     if error.errno == errno.ENOENT:
         return "no such file or folder"
+    if error.errno == errno.EEXIST:
+        return "it already exists; replacing a file needs overwrite, which asks the user"
     if error.errno in (errno.ELOOP, errno.ENOTDIR):
         return "the path goes through a symlink or something that is not a folder"
     return "that path cannot be opened"

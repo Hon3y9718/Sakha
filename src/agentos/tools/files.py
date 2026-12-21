@@ -14,7 +14,7 @@ from agentos.tools.folders import AllowedFolders
 MAX_ENTRIES = 1000  # most entries `list_dir` shows
 
 
-def _path(args: JsonObject) -> str:
+def path_of(args: JsonObject) -> str:
     path = args.get("path")
     if not isinstance(path, str):
         raise ToolError("path must be text")
@@ -53,7 +53,7 @@ class ListDirTool:
         return f"list the folder {args.get('path')}"
 
     async def run(self, args: JsonObject) -> ToolOutput:
-        with self._folders.resolve(_path(args)) as target:
+        with self._folders.resolve(path_of(args)) as target:
             fd = target.open(os.O_RDONLY | os.O_DIRECTORY)
             try:
                 with os.scandir(fd) as entries:
@@ -95,7 +95,7 @@ class ReadFileTool:
         return f"read the file {args.get('path')}"
 
     async def run(self, args: JsonObject) -> ToolOutput:
-        path = _path(args)
+        path = path_of(args)
         allow_binary = args.get("allow_binary", False)
         if not isinstance(allow_binary, bool):
             raise ToolError("allow_binary must be true or false")

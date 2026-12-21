@@ -407,3 +407,15 @@ def test_file_19_closing_a_target_twice_does_nothing_the_second_time(
     target.close()
     target.close()
     os.fstat(1)  # a second close must not have closed some other handle
+
+
+def test_file_3_a_git_config_is_protected_wherever_it_is_and_whatever_is_below_it(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / "sub" / ".git" / "config").mkdir(parents=True)
+    (world.work / "sub" / ".git" / "config" / "x").write_text("")
+    for raw in ("sub/.git/config", "sub/.git/config/x"):
+        with pytest.raises(ToolError):
+            folders.resolve(raw)
+    with folders.resolve("sub/.git") as target:
+        assert target.name == ".git"

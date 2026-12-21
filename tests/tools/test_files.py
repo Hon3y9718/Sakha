@@ -1,7 +1,6 @@
 """Acceptance tests for list_dir and read_file (docs/PLAN.md, FILE 1-4, 8, 16-18)."""
 
 import asyncio
-import json
 import os
 import signal
 from collections.abc import Callable, Iterator
@@ -14,6 +13,7 @@ from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import Safe, ToolError, ToolRegistry
 from agentos.tools.files import MAX_ENTRIES, ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
+from tests.support.schema import argument_types
 
 CAP = 100  # a small read limit so the tests can cross it
 
@@ -271,11 +271,6 @@ def test_file_18_both_tools_are_safe_describe_themselves_and_register(
         assert "somewhere/x.txt" in tool.describe({"path": "somewhere/x.txt"})
         assert tool.input_schema["required"] == ["path"]
     assert {spec.name for spec in registry.specs()} == {"list_dir", "read_file"}
-
-
-def argument_types(tool: ListDirTool | ReadFileTool) -> dict[str, str]:
-    schema = json.loads(json.dumps(tool.input_schema))
-    return {"": schema["type"]} | {k: v["type"] for k, v in schema["properties"].items()}
 
 
 def test_file_18_the_schemas_tell_the_model_the_types_of_the_arguments(
