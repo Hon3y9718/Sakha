@@ -55,6 +55,9 @@ markers = ["live: needs real providers, srt or network; run with -m live"]
 xfail_strict = true
 
 [tool.mutmut]
+# SQLite is not fork-safe: with the default fork isolation, mutants whose tests touch the
+# database crash instead of being judged.
+process_isolation = "forkserver"
 # scripts/check_licenses.py stays: it guards the license rule (CLAUDE.md testing rule 13 exception).
 source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "scripts/check_licenses.py"]
 pytest_add_cli_args_test_selection = ["tests/"]

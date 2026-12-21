@@ -19,7 +19,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 4a. [x] Audit cleanup (PLAN section 13, approved 2026-12-21): groups A-E done. Still waiting for the user: A6 (Bash deny rules for `.env` in settings.json) and E19 (CLAUDE.md says Python 3.13+, should say 3.14): groups A-E, each ending with a 3-line summary and line counts for src/, scripts/ and tests/.
 5. [x] core: `parse_config` and `Config` (CFG 1, 2, 5, 6): model, `max_steps`, `[secrets]`, `[policy]`; pydantic added. Reading the file and its permissions (CFG 3-4) move to item 20.
 6. [x] core: `Tool` (name, source, assess), `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9, 10). GATE 7-8 come with items 15 and 17.
-7. [ ] store: SQLite audit log, append-only triggers (AUD 3-5).
+7. [x] store: SQLite audit log, append-only triggers (AUD 3-5, 7-9). Branch `audit-log`. The generic event type lives in `agentos.core.audit`.
 8. [ ] store: task records (AUD 6).
 9. [ ] core: `Approver` and `ToolLoopAgent` with scripted model and approver (AG 1-13, AUD 1-2).
 10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).

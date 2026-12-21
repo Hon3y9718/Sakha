@@ -437,13 +437,18 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 9. Property: for any policy, tool name, arguments and any mix of source and `assess` outcome (Safe, Risky, raises), a call is `Allow` only if the tool is registered, is built-in or from a trusted server, assesses `Safe`, and is not in `always_risky`.
 10. A tool name must be 1 to 64 characters of letters, digits, `_` and `-`, and registering a second tool with a name already taken raises `ToolError`. Nothing can replace a registered tool, so an external tool cannot take over a built-in's name and its rules.
 
-**Audit log and store (AUD)**
-1. A completed task has, in order: `TaskStarted`, each `ModelCall`, each `ApprovalRequested`/`ApprovalAnswered`, each `ToolCall`/`ToolResult`, `TaskFinished`; each with user, task, actor, time and outcome.
-2. A denied approval is logged with outcome `Denied` and no `ToolCall` follows it.
-3. If an audit append fails, the action it describes does not run and the task fails.
-4. Audit rows cannot be updated or deleted through SQL (triggers reject it).
-5. Events survive closing and reopening the DB; `for_task` returns only that task's events in order.
-6. Task records store user, origin, input, status and times; `recent` returns newest first for one user only.
+**Audit log and store (AUD)** (item 7, `agentos.core.audit` and `agentos.store.audit`: AUD 3, 4, 5, 7, 8, 9. AUD 6 is item 8 and AUD 1-2 are the agent loop, item 9. Approved 2026-12-21)
+1. (Item 9) A completed task has, in order: `task_started`, each `model_call`, each `approval_requested` and `approval_answered`, each `tool_called` and `tool_returned`, `task_finished`; each with user, task, actor, time and outcome.
+2. (Item 9) A denied approval is logged with outcome `denied` and no `tool_called` follows it.
+3. If an event cannot be written (for example the log is closed), `SqliteAuditLog.append` raises `AuditError` and stores nothing. The agent loop (item 9) then does not run the action the event describes.
+4. Events cannot be changed or deleted through SQL: `UPDATE` and `DELETE` on the `audit_events` table fail, even from a separate connection to the file.
+5. Events survive closing and reopening the log with every field intact, and `for_task` returns only that task's events, in the order they were appended.
+6. (Item 8) Task records store user, origin, input, status and times; `recent` returns newest first for one user only.
+7. A new database file is created readable and writable only by its owner (mode 0600).
+8. The log removes secrets itself: a registered secret value never appears anywhere in the database file, whether it was in the event's detail values, detail keys or actor name. Callers do not have to remember to redact.
+9. An event kind must be 1 to 64 lowercase letters, digits or `_` and start with a letter; anything else raises `AuditError`, so audit queries and logs stay clean.
+
+An event is generic: `id`, `at`, `user`, optional `task`, `actor` (user, agent or system, with a name), `kind` (a short name), `outcome` (`ok`, `denied` or `error`) and a JSON `detail`. The items that emit events (the agent loop, the shell tool) decide which kinds exist. Details are stored as ASCII-only JSON, so invisible or bidirectional characters stay escaped. Limit: SQL triggers stop `UPDATE` and `DELETE`, not someone who deletes the file or drops the table.
 
 **Agent loop (AG)**
 1. Model replies with text only → task `Succeeded` with that text.
