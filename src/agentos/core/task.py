@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, replace
 from enum import Enum
+from typing import Protocol
 
 from agentos.core.ids import TaskId, UserId
 from agentos.core.time import Clock, Timestamp
@@ -136,3 +137,23 @@ class Task:
             )
             now = self.created_at
         return replace(self, status=status, finished_at=now)
+
+
+class TaskStoreError(Exception):
+    """A task record could not be stored or read."""
+
+
+class TaskStore(Protocol):
+    """Where task records are kept."""
+
+    def insert(self, task: Task) -> None:
+        """Stores a new task, or raises `TaskStoreError`."""
+        ...
+
+    def finish(self, task: Task) -> None:
+        """Records a finished task's outcome once, or raises `TaskStoreError`."""
+        ...
+
+    def recent(self, user: UserId, limit: int) -> list[Task]:
+        """That user's tasks, newest first, at most `limit`."""
+        ...

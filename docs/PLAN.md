@@ -437,16 +437,18 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 9. Property: for any policy, tool name, arguments and any mix of source and `assess` outcome (Safe, Risky, raises), a call is `Allow` only if the tool is registered, is built-in or from a trusted server, assesses `Safe`, and is not in `always_risky`.
 10. A tool name must be 1 to 64 characters of letters, digits, `_` and `-`, and registering a second tool with a name already taken raises `ToolError`. Nothing can replace a registered tool, so an external tool cannot take over a built-in's name and its rules.
 
-**Audit log and store (AUD)** (item 7, `agentos.core.audit` and `agentos.store.audit`: AUD 3, 4, 5, 7, 8, 9. AUD 6 is item 8 and AUD 1-2 are the agent loop, item 9. Approved 2026-12-21)
+**Audit log and store (AUD)** (item 7, `agentos.core.audit` and `agentos.store.audit`: AUD 3, 4, 5, 7, 8, 9. Item 8, `agentos.store.tasks`: AUD 6, 10, 11, approved 2026-12-21. AUD 1-2 are the agent loop, item 9)
 1. (Item 9) A completed task has, in order: `task_started`, each `model_call`, each `approval_requested` and `approval_answered`, each `tool_called` and `tool_returned`, `task_finished`; each with user, task, actor, time and outcome.
 2. (Item 9) A denied approval is logged with outcome `denied` and no `tool_called` follows it.
 3. If an event cannot be written (for example the log is closed), `SqliteAuditLog.append` raises `AuditError` and stores nothing. The agent loop (item 9) then does not run the action the event describes.
 4. Events cannot be changed or deleted through SQL: `UPDATE` and `DELETE` on the `audit_events` table fail, even from a separate connection to the file.
 5. Events survive closing and reopening the log with every field intact, and `for_task` returns only that task's events, in the order they were appended.
-6. (Item 8) Task records store user, origin, input, status and times; `recent` returns newest first for one user only.
+6. (Item 8) `SqliteTaskStore` stores a task with `insert` and its outcome with `finish`. `recent(user, limit)` returns that user's tasks, newest first (by creation time, then by the order they were stored), at most `limit` of them and none for a limit of 0 or less, and never another user's tasks. Every field comes back exactly as stored: id, user, origin, input as typed, status (with the reply or the reason) and both times, including after reopening the file.
 7. A new database file is created readable and writable only by its owner (mode 0600).
 8. The log removes secrets itself: a registered secret value never appears anywhere in the database file, whether it was in the event's detail values, detail keys or actor name. Callers do not have to remember to redact.
 9. An event kind must be 1 to 64 lowercase letters, digits or `_` and start with a letter; anything else raises `AuditError`, so audit queries and logs stay clean.
+10. (Item 8) A task's outcome is recorded once: `finish` for a task that was never stored, that already has an outcome, or that is not finished yet raises `TaskStoreError` and changes nothing. Storing the same task twice, storing a task that already has an outcome (so `finish` is the only way an outcome is recorded), or using a closed store, also raises `TaskStoreError`.
+11. (Item 8) The task store removes secrets itself, like the audit log: a registered secret in a task's input, reply or failure reason never appears in the database file.
 
 An event is generic: `id`, `at`, `user`, optional `task`, `actor` (user, agent or system, with a name), `kind` (a short name), `outcome` (`ok`, `denied` or `error`) and a JSON `detail`. The items that emit events (the agent loop, the shell tool) decide which kinds exist. Details are stored as ASCII-only JSON, so invisible or bidirectional characters stay escaped. Limit: SQL triggers stop `UPDATE` and `DELETE`, not someone who deletes the file or drops the table.
 

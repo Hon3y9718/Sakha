@@ -20,7 +20,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 5. [x] core: `parse_config` and `Config` (CFG 1, 2, 5, 6): model, `max_steps`, `[secrets]`, `[policy]`; pydantic added. Reading the file and its permissions (CFG 3-4) move to item 20.
 6. [x] core: `Tool` (name, source, assess), `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9, 10). GATE 7-8 come with items 15 and 17.
 7. [x] store: SQLite audit log, append-only triggers (AUD 3-5, 7-9). Branch `audit-log`. The generic event type lives in `agentos.core.audit`.
-8. [ ] store: task records (AUD 6).
+8. [x] store: task records (AUD 6, 10, 11). Continues on branch `audit-log`; shares the private-file opening code with the audit log.
 9. [ ] core: `Approver` and `ToolLoopAgent` with scripted model and approver (AG 1-13, AUD 1-2).
 10. [ ] models: HTTP transport, fixture transport, Anthropic adapter (MOD 1-4).
 11. [ ] models: OpenAI-compatible adapter for all listed providers (MOD 1-5).

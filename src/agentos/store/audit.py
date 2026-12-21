@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 from pathlib import Path
 from typing import cast
@@ -14,6 +13,7 @@ from agentos.core.ids import TaskId, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.secrets import Redactor
 from agentos.core.time import Timestamp
+from agentos.store.database import open_private_database
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS audit_events (
@@ -42,9 +42,7 @@ class SqliteAuditLog:
     def __init__(self, path: Path, redactor: Redactor) -> None:
         self._redactor = redactor
         try:
-            os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))  # mode applies only if new
-            self._db = sqlite3.connect(path)
-            self._db.executescript(_SCHEMA)
+            self._db = open_private_database(path, _SCHEMA)
         except (OSError, sqlite3.Error) as error:
             raise AuditError(f"cannot open the audit log {str(path)!r}: {error}") from None
 
