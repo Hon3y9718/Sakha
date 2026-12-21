@@ -566,7 +566,7 @@ Windows/Linux desktop, multi-user.
 ## 13. Audit cleanup (approved 2026-12-21, except A6 settings.json rules and E19 CLAUDE.md edit)
 
 Source: the audit by session `agentos-2f`, relayed 2026-12-21, plus CLAUDE.md's new Code style
-rules and Testing rules 10-15. Nothing below is done yet. Baseline before any change:
+rules and Testing rules 9-14 (numbered 10-15 when the audit was written). Nothing below is done yet. Baseline before any change:
 `src/` 399 lines, `scripts/` 578, `tests/` 1995 (330 tests). Every group reports the 3-line
 summary and these three counts before and after.
 

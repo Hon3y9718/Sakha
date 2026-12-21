@@ -59,7 +59,8 @@ decision changes it.
 1. Tests come from the spec, not the code. Write acceptance criteria in `docs/PLAN.md`,
    write tests from them, and confirm they fail before implementing.
 2. Never change, delete, skip, `xfail` or loosen an existing test to make code pass.
-   If a test looks wrong, stop and ask me.
+   If a test, eval case or fixture looks wrong, stop and ask me: say which acceptance
+   criterion it checks and why the test, not the code, is wrong.
 3. Assert behavior a user cares about. Don't assert whatever the code currently returns.
    A test that passes before the implementation exists is not a valid test.
 4. Mock only external boundaries (HTTP, model providers, driver, runner, clock) with
@@ -70,20 +71,17 @@ decision changes it.
 8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
-9. `.claude/hooks/guard.py` blocks `git commit`/`push`. Never work around it. Before
-   changing an existing test, eval case or fixture, or adding a skip/xfail marker, ask me:
-   say which acceptance criterion it checks and why the test, not the code, is wrong.
-10. Test AgentOS behaviour, not Python, the standard library or what pyright and ruff already
-    enforce. No tests of private names, and no monkeypatching the module under test.
-11. One test per behaviour. Prefer one property test over a long example list; keep only
+9. Test AgentOS behaviour, not Python, the standard library or what pyright and ruff already
+   enforce. No tests of private names, and no monkeypatching the module under test.
+10. One test per behaviour. Prefer one property test over a long example list; keep only
     examples that cover a distinct boundary or category. No duplicate cases or helpers.
-12. Acceptance criteria name only what a user or the invariants need. Don't write criteria
+11. Acceptance criteria name only what a user or the invariants need. Don't write criteria
     that force tests of language behaviour or speculative features.
-13. Mutation survivors: add the test to the existing test file (no `*_more.py` files).
+12. Mutation survivors: add the test to the existing test file (no `*_more.py` files).
     Skip survivors that are equivalent, cosmetic (message wording) or caught by pyright.
-14. Developer scripts in `scripts/` get light tests only (main path, secret safety, exit
+13. Developer scripts in `scripts/` get light tests only (main path, secret safety, exit
     codes) and no mutation testing. `check_licenses.py` is the exception: it guards rule 13.
-15. Before calling an item done, review its diff for dead code, duplication and tests that
+14. Before calling an item done, review its diff for dead code, duplication and tests that
     can't fail, and remove them.
 
 ## Skills
@@ -134,8 +132,12 @@ Update this when the layout changes.
 
 ## Rules
 1. If anything is unclear or you're unsure, ask me. Don't guess.
-2. Never run `git commit` or `git push`. Ask me to commit. Branches and read-only git
-   commands are fine.
+2. Never run `git commit` or `git push` (`.claude/hooks/guard.py` blocks them; never work
+   around it). Ask me to commit. Branches and read-only git
+   commands are fine. When you give me a commit command, write the message in plain
+   English saying what changed, the way a person would: no criterion ids, item numbers,
+   library names or semicolon lists. Example: "Read and check the config file", not
+   "Add parse_config (CFG 1, 2, 5, 6) with pydantic; item 5 done".
 3. No AI attribution anywhere: code, comments, docs, commit text, PR text.
 4. Plan first. Write the plan to `docs/PLAN.md` and wait for my approval before
    changing code.

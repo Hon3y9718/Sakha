@@ -55,8 +55,8 @@ markers = ["live: needs real providers, srt or network; run with -m live"]
 xfail_strict = true
 
 [tool.mutmut]
-# scripts/check_licenses.py stays: it guards CLAUDE.md rule 13 (rule 14 exception).
+# scripts/check_licenses.py stays: it guards the license rule (CLAUDE.md testing rule 13 exception).
 source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "scripts/check_licenses.py"]
 pytest_add_cli_args_test_selection = ["tests/"]
-# The key check is not mutation tested (CLAUDE.md rule 14), so its module is not copied.
+# The key check is not mutation tested (CLAUDE.md testing rule 13), so its module is not copied.
 pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py"]
