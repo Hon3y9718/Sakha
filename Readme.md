@@ -31,6 +31,78 @@ These hold for every feature:
 
 The full list is in [CLAUDE.md](CLAUDE.md).
 
+## Configuration (`config.toml`)
+
+AgentOS reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
+secrets**: a value that looks like an API key (`sk-...`, `gsk_...`, `AIza...`) is rejected.
+Unknown or misspelled keys are errors, so a typo can never silently turn a safety setting
+off. The settings are already parsed and checked (`parse_config`); the `agentos` command that
+loads the file is not built yet, so for now this is what it will accept.
+
+Only `model` is required. Everything else has a safe default.
+
+```toml
+model = "anthropic:claude-sonnet-5-5"   # provider:model (required)
+mode = "production"                     # or "development": only development reads a .env file
+max_steps = 20                          # model calls one task may make, 1 to 100
+
+[secrets]                               # which variable holds each provider's key (names only)
+anthropic = "ANTHROPIC_API_KEY"
+
+[files]
+allowed = ["~/agentos-work"]            # folders the file tools may use; none by default
+max_read_bytes = 262144                 # most one read_file returns, 1 to 4194304
+
+[shell]
+timeout_secs = 60                       # a command is killed after this long, 1 to 3600
+output_cap_bytes = 16384                # most command output shown to the model, 1 to 1048576
+allowed_domains = []                    # network is off; add "example.com", "*.example.com" or "host:443"
+path = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"   # PATH inside the sandbox
+read_only = ["~/.cargo/bin", "~/.rustup"]   # extra folders commands may read but not change
+
+[policy]
+always_risky = []                       # tools that always ask first, even if normally safe
+trusted_external = []                   # outside (MCP) servers whose own risk claims you trust
+```
+
+| Setting | What it does | Default |
+|---|---|---|
+| `model` | The model to use, as `provider:model`. Providers: `anthropic`, `gemini`, `openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`. | required |
+| `mode` | `production` or `development`. Only `development` reads a `.env` file for API keys; production never opens one. | production |
+| `max_steps` | Stops a task that keeps calling the model or tools without finishing. | 20 |
+| `[secrets]` | Maps a provider to the name of the variable (capital letters, digits, `_`) that holds its key. | `<PROVIDER>_API_KEY` |
+| `[files] allowed` | The only folders the file tools and the shell can use. With none, every file request is refused. `~` means your home folder. | none |
+| `[files] max_read_bytes` | A larger file is refused instead of being sent to the model, which keeps cost down. | 262144 |
+| `[shell] timeout_secs` | How long one shell command may run. | 60 |
+| `[shell] output_cap_bytes` | How much of a command's output the model sees (the audit log keeps up to 1 MiB). | 16384 |
+| `[shell] allowed_domains` | Hosts a shell command may reach. Anything else is refused. | none |
+| `[shell] path` | The `PATH` commands get; the rest of your environment is never passed. | see above |
+| `[shell] read_only` | Folders outside your allowed folders that commands may read. | see above |
+| `[policy] always_risky` | Tool names that need your approval on every call. | none |
+| `[policy] trusted_external` | Outside servers whose tools are judged like built-in ones. | none |
+
+### API keys
+
+Keys never go in `config.toml`. AgentOS looks for a key by name (for example
+`ANTHROPIC_API_KEY`) in this order and uses the first that has it:
+
+1. the process environment (`export ANTHROPIC_API_KEY=...`);
+2. in `development` mode only, the `.env` file in the folder you run `agentos` from (plain
+   `NAME=value` lines; nothing else in the file is read or exported);
+3. the system keychain: the macOS Keychain, Windows Credential Locker, or the Linux Secret
+   Service, through the `keyring` package.
+
+If none has it, AgentOS asks which provider the key is for and takes the key with hidden input,
+without calling any model. It saves the key in the keychain; on a machine with no keychain (a
+server) it uses the key for that run only and shows how to set the environment variable to keep
+it. You can run that prompt on its own with `uv run python -m agentos.cli.keys`. A key you type
+is never printed, logged or saved in a plain file by AgentOS.
+
+The shell tool asks for your approval before every command whatever these settings say, and
+the file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.agentos`,
+whatever `allowed` says. Settings for the chat prompt (`enabled`,
+`domain_approval_timeout_secs`) arrive with the commands that use them.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.14 (uv installs it from `.python-version`).

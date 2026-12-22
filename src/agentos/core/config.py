@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tomllib
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -74,11 +74,17 @@ class ShellConfig(BaseModel):
     read_only: tuple[PathText, ...] = ("~/.cargo/bin", "~/.rustup")
 
 
+def default_secret_name(provider: Provider) -> str:
+    """The name a provider's API key is looked up under when `[secrets]` does not give one."""
+    return f"{provider.value.upper()}_API_KEY"
+
+
 class Config(BaseModel):
     """AgentOS settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mode: Literal["production", "development"] = "production"
     model: ModelSpec
     max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
     secrets: dict[Provider, EnvVarName] = {}

@@ -1,12 +1,13 @@
-"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-9)."""
+"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-10)."""
 
 import contextlib
+import re
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
 from agentos.core.models import ModelSpec, Provider
 
 FULL = """\
@@ -257,3 +258,31 @@ def test_cfg_9_shell_settings_have_defaults_and_accept_both_ends_of_their_ranges
 def test_cfg_9_a_bad_shell_setting_is_rejected_and_named(line: str, key: str) -> None:
     with pytest.raises(ConfigError, match=rf"shell\.{key}"):
         parse_config(MODEL + f"[shell]\n{line}\n")
+
+
+# CFG 10
+
+
+def test_cfg_10_the_mode_is_production_unless_development_is_written() -> None:
+    assert parse_config(MODEL).mode == "production"
+    assert parse_config(MODEL + 'mode = "development"').mode == "development"
+    assert parse_config(MODEL + 'mode = "production"').mode == "production"
+
+
+@pytest.mark.parametrize(
+    "line", ['mode = "dev"', 'mode = "Production"', "mode = true", 'mode = ""']
+)
+def test_cfg_10_any_other_mode_is_rejected_and_named(line: str) -> None:
+    with pytest.raises(ConfigError, match="mode"):
+        parse_config(MODEL + line)
+
+
+# SEC 9 and 10: the name a provider's key is looked up under
+
+
+def test_sec_9_each_provider_has_its_own_default_secret_name_that_is_a_valid_name() -> None:
+    names = [default_secret_name(provider) for provider in Provider]
+    assert len(set(names)) == len(Provider)
+    assert all(re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", name) for name in names)
+    assert default_secret_name(Provider.ANTHROPIC) == "ANTHROPIC_API_KEY"
+    assert default_secret_name(Provider.DEEPINFRA) == "DEEPINFRA_API_KEY"

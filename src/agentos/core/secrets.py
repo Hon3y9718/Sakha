@@ -6,6 +6,7 @@ import json
 import re
 import urllib.parse
 from collections.abc import Iterable
+from typing import Protocol
 
 from agentos.core.jsonvalue import JsonValue
 
@@ -15,6 +16,18 @@ MIN_SECRET_LENGTH = 8
 
 class SecretError(ValueError):
     """A value that cannot be used as a secret. Messages never contain the value."""
+
+
+class SecretNotFoundError(SecretError):
+    """No source has the secret. The message names it and says how to add it, never a value."""
+
+
+class SecretStore(Protocol):
+    """Where API keys come from."""
+
+    def get(self, name: str) -> Secret:
+        """The secret called `name`; raises `SecretNotFoundError` if no source has it."""
+        ...
 
 
 class Secret:

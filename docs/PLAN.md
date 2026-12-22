@@ -157,11 +157,10 @@ class TaskStore(Protocol):
     def recent(self, user: UserId, limit: int) -> list[Task]: ...
 
 # core/secrets.py
-@dataclass(frozen=True) class SecretRef: name: str          # e.g. "ANTHROPIC_API_KEY"
 class Secret:                                                # repr() and str() print "[REDACTED]"
     def reveal(self) -> str: ...
 class SecretStore(Protocol):
-    def get(self, ref: SecretRef) -> Secret: ...             # raises SecretNotFoundError
+    def get(self, name: str) -> Secret: ...                  # e.g. "ANTHROPIC_API_KEY"; raises SecretNotFoundError
 class Redactor:
     def redact(self, text: str) -> str: ...
 
@@ -278,8 +277,7 @@ trusted_external = []
 - `parse_config(text)` in core only parses and validates text. The CLI (item 20) reads the file, creates `~/.agentos` 0700 with `config.toml` and `agentos.db` 0600, and warns about looser permissions.
 - Item 5 defines `model`, `max_steps`, `[secrets]` and `[policy]`. `[files]` arrives with items 13 (`allowed`) and 14 (`max_read_bytes`) and `[shell]` with item 17, each added by the item that uses it, so no setting exists before its feature. Until then a file with those sections is rejected as unknown keys.
 - Parsed with `tomllib` and validated with pydantic (`extra="forbid"`, frozen), the boundary use CLAUDE.md allows. Errors are rewrapped as `ConfigError`.
-- Secrets: macOS Keychain (service `agentos`, account = secret name), then env var fallback.
-  Step 1 documents `security add-generic-password` for setting them.
+- Secrets: process environment first, then (development mode only) `.env` in the current folder, then the keychain via `keyring` (service `agentos`, account = secret name). `mode = "production"` is the default and never reads `.env`. The first-run prompt (`agentos.cli.keys`) saves a key for the user; if there is no keychain the key is used for that run only.
 
 ## 6. Tools
 
@@ -426,7 +424,7 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 3. Property: parsing any string returns a `ModelSpec` or raises `ModelSpecError`, never anything else; a valid spec round-trips through `str()` back to the exact input.
 4. Only the first colon separates provider from model, and the model keeps its case and characters such as `:`, `/` and `.` (`ollama:llama3:8b`, `together:meta-llama/Llama-3-70b`). A model containing whitespace or a non-printable character (including zero-width and bidi characters) raises `ModelSpecError`.
 
-**Secrets (SEC)** (SEC 1-2 are item 18, the keychain store; SEC 3-8 are item 4, approved 2026-12-21, trimmed to CLAUDE.md's minimal-code rules)
+**Secrets (SEC)** (SEC 1-2 and 9-24 and CFG 10 are item 18, the secret store `agentos.cli.secrets` and the key prompt `agentos.cli.keys`, approved 2026-12-22; SEC 3-8 are item 4, approved 2026-12-21, trimmed to CLAUDE.md's minimal-code rules)
 1. Given a secret in the keychain, `get` returns it; given only an env var, `get` returns that.
 2. Given neither, `get` raises `SecretNotFoundError` naming the secret, not a value.
 3. A `Secret` never shows its value when printed, formatted or logged; it shows `[REDACTED]`.
@@ -435,6 +433,26 @@ Test names start with the id, e.g. `test_gate_3_assess_error_needs_approval`.
 6. When one secret contains another, the longest match wins, so no fragment of the longer secret is left behind.
 7. A secret is also found in its JSON-escaped spelling (ASCII and non-ASCII) and its URL-encoded spellings (`quote`, `quote_plus`), so a token with `+`, `/`, `=`, quotes or non-ASCII characters is caught in a JSON body or a URL. Not detected, by decision: base64, hex, split or reversed keys; the defence against those is that secrets never enter text at all (SEC 3, keys only in headers).
 8. `redact_json(value)` returns a copy of a JSON structure with secrets removed from every string and every dict key; it never changes its input or non-string values.
+9. (Item 18) `get(name)` looks in this order and returns the first that has the name: the process environment; in development mode only, the `.env` file in the current folder; the keychain (the `keyring` package: service `agentos`, account = the name). A source that does not have the name, or has it empty, passes the question on. A value that is there but is not a valid `Secret` is an error (SEC 11), not a reason to look elsewhere. `lookup(name)` also says where the key came from ("environment", ".env" or "keychain"), so the CLI can tell the user.
+10. (Item 18) A name that is not 1 to 64 capital letters, digits or `_`, starting with a letter, raises `SecretError` before anything is looked up.
+11. (Item 18) A value that is not a valid `Secret` (too short, whitespace at the ends, non-printable characters) raises `SecretError` naming the secret, where it came from and the problem, never the value.
+12. (Item 18) In production mode (the default) no `.env` is ever opened: a `.env` that holds the key, or is a symlink, or is readable by others, changes nothing and gives no warning. The key must come from the environment or the keychain.
+13. (Item 18) In development mode a `.env` is read as plain `NAME=value` lines: blank lines and `#` comments are skipped, an `export ` prefix and spaces around `=` are allowed, and one pair of matching single or double quotes around the value is removed. Nothing is expanded (no `$VAR`, no `\n` escapes) and there are no multi-line values. A line that does not fit is skipped and never shown. If a name appears twice, the last one wins. Only the name asked for is read: the file's other entries are never kept, exported to the environment or logged (property test over random file text).
+14. (Item 18) In development mode the `.env` is looked for only in the current folder (never in parent folders). A missing one is fine. One that is a symlink or not a regular file is not read, and the user is warned; one readable by other users is read, and the user is warned that the key is exposed (as with the config file).
+15. (Item 18) A machine with no keychain (a headless Linux server) counts as "not in the keychain". Any other keychain failure (locked, access denied, a backend error) raises `SecretError` naming the secret, without the backend's own text, so a broken keychain is never hidden.
+16. (Item 18) If no source has it, `get` raises `SecretNotFoundError` naming the secret and saying how to add it.
+17. (Item 18) No error message, `repr`, warning or log text contains a secret value (property test over random values, with a keychain stand-in whose errors echo them).
+18. (Item 18, live, `-m live`) With the real keychain, a throwaway item under its own service name is saved, found and read back exactly, and deleted afterwards.
+
+*The first-run key prompt (item 18, `agentos.cli.keys`; `uv run python -m agentos.cli.keys` runs it alone, and the `agentos` command in item 20 calls it when the chosen provider has no key). It talks only to the user and the keychain: no model, no network. It works the same in both modes.*
+19. It lists the providers that need a key (all except Ollama), asks which one the key belongs to by number or name, and asks again on anything else; after 3 wrong tries it stops and saves nothing.
+20. It asks for the key with hidden input, so the key is never echoed or kept in shell history, checks it is a valid `Secret`, and says why if not (never the value) and asks again, up to 3 tries.
+21. It saves the key in the keychain under the provider's secret name (the config's `[secrets]` name, or `<PROVIDER>_API_KEY`), reads it back to confirm, and says where it was saved. If a key of that name is already found in any source it may use, it says where and asks before saving another (default: no), and warns that anything found earlier in the order is used first.
+22. If the machine has no keychain, the key is used for this run only and nothing is written to any file. It says so and shows how to keep the key (`export NAME=<your key>` with that placeholder, never the key).
+23. It never prints the key, never puts it in an argument list or a log, makes no network call and no model call.
+24. With no terminal on standard input it does not prompt: it says how to set the key and saves nothing.
+
+Item 18 decisions (user choices 2026-12-22): environment first, then the keychain; development uses a `.env` file as well, production never does; the key prompt asks for the key itself, with no model involved; the `keyring` package is the keychain, so one code path covers the macOS Keychain, Windows Credential Locker and the Linux Secret Service, and a server with none uses environment variables or the run-only key. The mode is the config's top-level `mode` setting (CFG 10), `production` unless the user writes `development` in their own `~/.agentos/config.toml`; the store itself just takes the `.env` path or none, so tests need no mode. The `.env` reader is our own few lines and not the `python-dotenv` package: it reads only the one name asked for and exports nothing, which `python-dotenv` does by default. Only the current folder's `.env` is read, since development is the user's own checkout; the CLI says where each key came from, so a stray `.env` in a downloaded project cannot silently send your conversation to someone else's account. AgentOS's own file tools and shell sandbox keep refusing to read any `.env` (FILE 3, SH 12); only AgentOS itself reads it. It adds `keyring` (MIT) and its helper packages (on Linux also `jeepney` and `SecretStorage`, which brings `cryptography`); the license check decides each. `keyring` has no timeout, so a locked macOS Keychain shows the system unlock dialog and waits. Keys saved by AgentOS itself are readable by AgentOS without a permission pop-up; one saved by another program may ask once. A stale exported variable hides a saved key, so the prompt warns. The store and prompt take their keychain, `.env` path, environment and input and output functions as arguments, so tests use an in-memory keychain and temporary folders. There is no `SecretRef` wrapper; a secret is looked up by its plain name. New in core: `SecretStore`, `SecretNotFoundError` (a `SecretError`), `default_secret_name(provider)` and the `mode` setting.
 
 **Permission gate (GATE)** (item 6, `agentos.core.tools` and `agentos.core.gate`: GATE 1-6, 9, 10. GATE 7-8 are the file tools' rules, item 15. Proposed 2026-12-21, waiting for approval)
 1. `PermissionGate(policy).decide(registry, call)` returns `Reject`, with a reason naming the tool, for a call to a tool that is not registered.
@@ -569,6 +587,7 @@ Choices behind item 15: `write_file` asks for approval whenever `overwrite` is s
 
 *Config, item 17:*
 9. `[shell]` has `timeout_secs` (1 to 3600, default 60), `output_cap_bytes` (1 to 1048576, default 16384), `allowed_domains` (host patterns, none by default), `path` (default `~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`) and `read_only` (default `~/.cargo/bin`, `~/.rustup`). Unknown keys and wrong types are errors, as for every section. (`enabled` and `domain_approval_timeout_secs` arrive with items 20 and 21, which use them.)
+10. (Item 18) The top-level `mode` is `production` (the default) or `development`; anything else is an error naming `mode`. It decides only whether a `.env` file is read for secrets (SEC 12-14).
 
 *Shell tool, item 17, `agentos.tools.runner` (the runner client, a pydantic model per message) and `agentos.tools.shell`, checked against a scripted stand-in runner, plus a few `live` tests against the real runner:*
 16. A valid `shell` call (`command`, optional `cwd`, default the first allowed folder) always `assess`es `Risky`, so the gate asks every time. Missing or non-text arguments, a command over 20000 characters, or a `cwd` outside the allowed folders (including via `..` or a symlink) are `Refused`: no prompt, the runner is never started (SH 8).
@@ -612,7 +631,7 @@ transitive packages. The standard library covers a lot: `tomllib` (config), `sql
 |---|---|---|
 | pydantic | config, model API JSON, runner protocol (boundaries only) | MIT |
 | httpx | async HTTP for model adapters (pulls certifi, MPL-2.0, unmodified) | BSD-3-Clause |
-| keyring | macOS Keychain secrets | MIT |
+| keyring | keychain on macOS, Windows and Linux desktops (item 18) | MIT |
 | send2trash | move quarantined files to the Trash | BSD-3-Clause |
 | tomli-w | write `shell.allowed_domains` back to config | MIT |
 | pytest (dev) | tests; async tests use anyio's pytest plugin (anyio comes with httpx) | MIT |
