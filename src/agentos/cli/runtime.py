@@ -67,7 +67,8 @@ def find_key(config: Config, store: LayeredSecretStore) -> tuple[Secret, str] | 
         raise StartupError(str(error)) from None
 
 
-def _make_model(spec: ModelSpec, transport: HttpTransport, key: Secret | None) -> ModelProvider:
+def make_model(spec: ModelSpec, transport: HttpTransport, key: Secret | None) -> ModelProvider:
+    """The adapter for the model's provider."""
     match spec.provider:
         case Provider.ANTHROPIC | Provider.GEMINI:
             if key is None:
@@ -200,7 +201,7 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     agent = ToolLoopAgent(
-        _make_model(config.model, transport, key),
+        make_model(config.model, transport, key),
         registry,
         PermissionGate(config.policy),
         config.max_steps,
