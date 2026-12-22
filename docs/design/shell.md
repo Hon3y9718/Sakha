@@ -13,9 +13,14 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     `srt-runner/runner.mjs`, one Node process per run, using srt's library
     (`SandboxManager.initialize` with an ask callback, `wrapWithSandbox` with a `commandId`,
     the violation store). No npm deps besides srt, pinned by lockfile, `npm ci`.
-  - **Protocol:** strict, versioned JSON lines (`"v":1`) on control fds the command never
-    inherits. AgentOS → runner: `run`, `domain_answer`, `cancel`. Runner → AgentOS: `ready`,
-    `ask_domain`, `violation`, `exit`, `error`. Unknown or malformed messages are fatal.
+  - **Protocol:** strict, versioned JSON lines (`"v":1`, at most 1 MiB each) on the runner's
+    own stdin and stdout; the command gets fresh pipes for fds 0-2 and nothing else, and
+    everything it prints reaches AgentOS only inside `output` messages. AgentOS → runner:
+    `run`, `domain_answer`, `cancel`. Runner → AgentOS: `ready`, `started` (the command's pid,
+    so AgentOS can kill the command's own process group), `output`, `ask_domain`, `violation`,
+    `exit`, `error`. Unknown, malformed or oversized messages are fatal. The runner's stderr is
+    for its own diagnostics and is never parsed. One harmless macOS startup line
+    (`sysctl-read kern.iossupportversion`) is not reported as a violation.
   - **Fail closed:** runner crash, early exit or bad message → kill the process group, the
     run fails, audited. Never fall back to plain srt or unsandboxed.
   - **Startup check:** start the runner in `check` mode under the scrubbed env; it must
@@ -45,8 +50,8 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     credentials such as `~/.cargo/credentials.toml`, `~/.npmrc`, `~/.aws`, `~/.config/gh` are not.
   - srt passes the Seatbelt profile inline (`sandbox-exec -p`); on Linux an over-long
     profile uses an unnamed `O_TMPFILE`. No sandbox config sits where a command can write.
-  - The runner's control fds must not reach the command. If they do, use a Unix socket in
-    `~/.agentos/run/` instead.
+  - No extra control descriptors exist (macOS Node does not leak inherited fds, Linux does,
+    so using stdin and stdout is safe on both).
   - Installed with `npm ci --ignore-scripts` (srt 0.0.84 has no install scripts).
     `node-forge` is `BSD-3-Clause OR GPL-2.0`, used under BSD-3-Clause.
   - **Env:** `PATH` (from config), `HOME`, `LANG`, `TMPDIR`, `CARGO_HOME`, `RUSTUP_HOME`,
@@ -78,7 +83,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     version and record it in `docs/DECISIONS.md`. It's a research preview.
   - **srt upgrade checklist:** read the changelog; re-run the spike fixtures and the live
     SH tests; check `CLAUDE_CODE_TMPDIR` still sets the sandbox `TMPDIR`; check the
-    profile is still passed inline (no file); check the library API the runner uses
+    profile is still passed inline (no file); run `npm audit` and judge each finding (see DECISIONS, zod); check the library API the runner uses
     (`initialize`, ask callback, `wrapWithSandbox`, violation store) is unchanged; check
     there are still no install scripts and dependency licenses are on the allowlist.
   - macOS uses `sandbox-exec`. Linux (VPS) also needs `bubblewrap`, `socat` and

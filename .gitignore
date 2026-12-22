@@ -10,3 +10,6 @@ __pycache__/
 .hypothesis/
 mutants/
 .mutmut-cache
+
+# Node runner dependencies (installed with npm ci --ignore-scripts)
+srt-runner/node_modules/

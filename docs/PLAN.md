@@ -306,13 +306,20 @@ runner (`srt-runner/`) built on srt's library API.
 - **Runner:** one `node srt-runner/runner.mjs` process per shell run. It calls
   `SandboxManager.initialize(config, askCallback)`, `wrapWithSandbox(command, ..., {commandId})`,
   spawns the command with stdio pipes only, and reports through a strict, versioned JSON-lines
-  protocol on control fds that the command never inherits (verified first in item 16; if fds
-  leak, a Unix socket in `~/.agentos/run/` is used instead). No npm deps besides srt, pinned by
+  protocol on **the runner's own stdin and stdout** (revised 2026-12-21, items 16-17, reason corrected
+  2026-12-22: no extra control descriptors are used. An early test that seemed to show Node
+  leaking fds 3 and 4 on macOS was wrong, because `ls /dev/fd` lists its own directory handles;
+  a correct probe shows macOS does not leak them. srt's own CLI notes that Linux does, and the
+  headless VPS is Linux, so a channel on stdin and stdout is safe on both. The command gets
+  fresh pipes for 0, 1, 2 and nothing else). Everything the command prints reaches AgentOS only inside `output`
+  messages, so it can never be read as a protocol line. No npm deps besides srt, pinned by
   lockfile, installed with `npm ci --ignore-scripts` (srt has no install scripts).
 - **Protocol v1** (every message has `"v":1` and a known `type`; anything else is fatal):
   AgentOS → runner: `run` (command, cwd, sandbox config, env, run id), `domain_answer`
   (request id, allow), `cancel`. Runner → AgentOS: `ready` (srt version, dependency check),
-  `ask_domain` (request id, host, port), `violation` (line), `exit` (code or signal), `error`.
+  `started` (pid), `output` (stream, text), `ask_domain` (request id, host, port), `violation` (line),
+  `exit` (code or signal), `error`. One JSON object per line, at most 1 MiB; the runner's
+  stderr is for its own diagnostics, is never parsed, and is captured only up to a small limit.
 - **Fail closed:** if the runner crashes, exits without `exit`, or sends a malformed, unknown
   or wrong-version message, AgentOS kills the runner's process group and the run fails.
   Never falls back to plain srt or unsandboxed.
@@ -529,17 +536,50 @@ Choices behind item 15: `write_file` asks for approval whenever `overwrite` is s
 2. The sandbox config sent to the runner allows write only to allowed folders and the run's scratch dir; denies read in home except allowed folders, scratch and `shell.read_only` paths; denies read and write to the deny list (including `.agentos-quarantine/`, `~/.agentos`, `~/.cargo/credentials*`); denies write to `/tmp/claude`; and allows exactly the configured domains. No sandbox config is written inside an allowed folder.
 3. The command's env contains only `PATH`, `HOME`, `LANG`, `TMPDIR`, `CARGO_HOME`, `RUSTUP_HOME` and srt's proxy variables; `HOME`, `TMPDIR` and `CARGO_HOME` point into the run's scratch dir; no AgentOS keys or tokens.
 4. A command over the timeout is killed with the runner's whole process group and reported as timed out.
-5. Output over the cap is truncated for the model with a marker; the audit log has the full output.
+5. Output over the cap is truncated for the model with a marker; the audit log has the output up to a hard limit of 1 MiB per stream, with a marker beyond (so a runaway command cannot fill memory). (Revised item 17.)
 6. A blocked domain triggers one approval through the `Approver` showing the exact `host:port`; approving allows it for that run only (a second run is blocked again); denial or timeout leaves it blocked; after the run the user can add it to config.
-7. A filesystem violation reported by the runner is audited as `SandboxViolation` and shown to the user.
+7. A violation reported by the runner (a blocked write, read or network request) appears in the command's result under a "sandbox blocked" heading, so it is in the audit log, shown to the user by the CLI, and visible to the model. (Revised item 17: no separate audit event kind, because a tool cannot write audit events itself.)
 8. A working directory outside the allowed folders (including via `..` or a symlink) is refused before any approval prompt, and nothing runs.
-9. A command that writes a fake report to the control fds (e.g. `/dev/fd/3`), or prints fake violation or `ask_domain` lines on stdout/stderr, never produces a report or an approval prompt.
+9. A command that writes to fds 3 or 4 or `/dev/fd/N`, or prints fake `exit`, `violation` or `ask_domain` protocol lines on stdout or stderr, never produces a report or an approval prompt: its output arrives only as `output` text. (Revised item 16.)
 10. If the runner crashes, exits without an `exit` message, or sends malformed, unknown or wrong-version JSON, the command is killed and the run fails, audited; nothing falls back to plain srt or unsandboxed.
 11. With a fresh scratch dir, `python3 -m venv` and `npm init -y` succeed in an allowed folder (live test).
 12. Sandboxed commands can't read `~/.cargo/credentials.toml`, `~/.npmrc`, `~/.aws/`, `~/.config/gh/` (or anything else in home outside allowed folders); of the toolchain paths only `~/.cargo/bin` and `~/.rustup` are readable, and not writable.
 13. Each run's scratch dir is created 0700 and deleted after the run, whether it succeeded, failed, timed out or was cancelled.
 14. Before each command the runner checks inside the sandbox that `$TMPDIR` is the run's scratch tmp dir; if not, nothing runs and the run fails (fail closed).
 15. No sandbox profile or config is written anywhere a sandboxed command can write.
+
+**Shell tool, items 16 and 17 (approved 2026-12-21; branch `shell-tool`)**
+
+*Runner (RUN), item 16, `srt-runner/`, checked with `node --test` against the real srt 0.0.84 on macOS:*
+1. First test: a command run through the runner has only fds 0, 1 and 2 open (probed by testing each descriptor, not with `ls`, whose own handles show up), and writing to fd 3 or 4 fails. The runner never opens extra control descriptors.
+2. Everything a command prints reaches the runner's stdout only as `output` messages (JSON strings). A command that prints fake `exit`, `violation` or `ask_domain` lines produces none of those messages (the sandbox's own genuine report of a blocked write, for example to `/dev/fd/1`, is still reported); the one real `exit` comes from the runner.
+3. `runner.mjs --check` prints one `ready` message (srt version, platform, `ok`, and the dependency check's errors) and exits 0 without starting a sandbox; if the check fails it prints the same message with `ok` false and exits 1.
+4. A `run` message starts the command in the sandbox in its own process group; the runner sends `started` (the command's pid) and then its stdout and stderr as `output` messages in order per stream; `exit` (code or signal) is always the last message, and the runner then exits 0. AgentOS uses the pid to kill the command's group as well as the runner's.
+5. Inside the sandbox, writing outside the allowed folders, reading the denied home and reading a denied path inside an allowed folder fail and give `violation` messages; reading and writing inside the allowed folders works and gives none. The one harmless line macOS tools trigger at startup (`sysctl-read kern.iossupportversion`) is not reported.
+6. A request to a host not on the allowlist makes the runner send `ask_domain` (request id, host, port) and wait; `domain_answer` false denies it and true allows it for that run only.
+7. A malformed line, a line over 1 MiB, a wrong version, an unknown type, an unknown field, a second `run`, or a `domain_answer` nobody asked for gives an `error` message and exit 1. The command is never started if the problem came first.
+8. Before the command, the runner checks inside the sandbox that `$TMPDIR` equals the run's tmp dir; if not it sends `error` and the command never runs.
+9. `cancel` kills the command's whole process group, sends `exit` with the signal, and the runner exits.
+10. If the runner's stdin closes (AgentOS died), it kills the command's process group and exits.
+11. The runner writes nothing of its own to the allowed folders or the run's scratch dir (no sandbox config on disk).
+12. `package.json` carries the PolyForm license field and exact srt 0.0.84; `npm ci --ignore-scripts` from the lockfile works; the license check passes on the lockfile.
+
+*Gate, item 17:*
+11. A tool whose `assess` returns `Refused(reason)` (a new `Risk`) gets `Reject(reason)` from the gate: no approval prompt, nothing runs, and it wins over `always_risky`. A tool from an untrusted external server still gets `NeedsApproval` first, as before. The existing gate tests do not change.
+
+*Config, item 17:*
+9. `[shell]` has `timeout_secs` (1 to 3600, default 60), `output_cap_bytes` (1 to 1048576, default 16384), `allowed_domains` (host patterns, none by default), `path` (default `~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`) and `read_only` (default `~/.cargo/bin`, `~/.rustup`). Unknown keys and wrong types are errors, as for every section. (`enabled` and `domain_approval_timeout_secs` arrive with items 20 and 21, which use them.)
+
+*Shell tool, item 17, `agentos.tools.runner` (the runner client, a pydantic model per message) and `agentos.tools.shell`, checked against a scripted stand-in runner, plus a few `live` tests against the real runner:*
+16. A valid `shell` call (`command`, optional `cwd`, default the first allowed folder) always `assess`es `Risky`, so the gate asks every time. Missing or non-text arguments, a command over 20000 characters, or a `cwd` outside the allowed folders (including via `..` or a symlink) are `Refused`: no prompt, the runner is never started (SH 8).
+17. The approval text is `run in <absolute cwd>: <the full command>`, never shortened. The CLI makes it safe to display (item 19).
+18. A blocked domain is answered `deny` for now (the live approval is item 21); the result says which `host:port` was blocked.
+19. The result is the exit code (or "timed out after N seconds and was killed"), then stdout, then stderr, then any "sandbox blocked" lines; the model's copy is capped at `output_cap_bytes` (SH 5).
+20. The tool description tells the model: no network unless allowed, home is not readable, use `mktemp "$TMPDIR/name.XXXX"`, work inside the allowed folders.
+21. The shell tool is created only if the startup check passes (SH 1); otherwise creation raises `RunnerError` with the reason and the CLI does not register the tool.
+22. Every message from the runner is checked against its model (SH 10); a runner that crashes, stalls past the timeout, or sends anything unexpected is killed with its whole process group and the call fails. A cancelled call (Ctrl-C) does the same and cleans up (SH 13).
+
+Choices behind items 16 and 17: the runner's control channel is its own stdin and stdout (above), which replaces the plan's fds 3 and 4 and its Unix-socket fallback; the runner runs under a scrubbed env of `PATH`, `HOME` and `LANG` only (it is trusted code, the command is not); the runner collects violations from srt's store until 300 ms after the command exits, because the macOS log arrives a moment late; domain approval is wired to the user in item 21, and until then every unknown domain is denied; the model-facing and audit output limits are per stream; the Node runner is tested by `node:test` only (mutmut cannot mutate JavaScript), and it gets the independent blind-test review in item 23; the live tests create and remove one canary file in your real home folder to prove it is unreadable from the sandbox. Network: `npm install` of srt 0.0.84 fetches from registry.npmjs.org once, with your approval, to make the lockfile.
 
 **CLI (CLI)**
 1. Typing a request prints the agent's reply and the task id.
