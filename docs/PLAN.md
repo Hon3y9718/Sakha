@@ -602,13 +602,36 @@ Choices behind items 16 and 17: the runner's control channel is its own stdin an
 
 **CLI (CLI)**
 1. Typing a request prints the agent's reply and the task id.
-2. Only `y`/`yes` approves; empty, other text and Ctrl-D deny.
-3. Non-TTY stdin never prompts and denies risky calls.
+2. (Superseded 2026-12-22 by APR 4-5.) Only `y`/`yes` approves; empty, other text and Ctrl-D deny.
+3. (Superseded 2026-12-22 by APR 9.) Non-TTY stdin never prompts and denies risky calls.
 4. Ctrl-C during a task cancels it and returns to the prompt; Ctrl-C at an idle prompt exits.
-5. ANSI escapes and control chars in model text never reach the terminal raw in the approval prompt.
-6. The approval prompt shows the full command, never truncated (e.g. a 10 KB command appears in full), with newlines, tabs, carriage returns and other whitespace or control characters shown as visible escapes, so `ls\nrm -rf ~` displays as one line containing `\n`.
-7. Bidi and invisible characters (U+202A-202E, U+2066-2069, U+200B-200D, U+FEFF, any other `Cf`) are shown as `\u{...}` escapes. Trojan Source example: `echo "safe\u{202E}fr- mr\u{2066}" ; rm -rf ~` is displayed with `\u{202E}` and `\u{2066}` visible, and no raw bidi character reaches the terminal.
+5. (Superseded 2026-12-22 by APR 1-3.) ANSI escapes and control chars in model text never reach the terminal raw in the approval prompt.
+6. (Superseded 2026-12-22 by APR 1-4.) The approval prompt shows the full command, never truncated (e.g. a 10 KB command appears in full), with newlines, tabs, carriage returns and other whitespace or control characters shown as visible escapes, so `ls\nrm -rf ~` displays as one line containing `\n`.
+7. (Superseded 2026-12-22 by APR 1-4.) Bidi and invisible characters (U+202A-202E, U+2066-2069, U+200B-200D, U+FEFF, any other `Cf`) are shown as `\u{...}` escapes. Trojan Source example: `echo "safe\u{202E}fr- mr\u{2066}" ; rm -rf ~` is displayed with `\u{202E}` and `\u{2066}` visible, and no raw bidi character reaches the terminal.
 8. `agentos audit <id>` prints that task's events; an unknown id prints a clear error.
+
+**Terminal approver (APR)** (item 19, approved 2026-12-22. Design: docs/design/cli.md. `agentos.core.escape` (pure, so the loop can use it too), `agentos.cli.approval`, and a `comment` on core's `ApprovalDecision`. Adds the `textual` package, MIT, as a runtime dependency; it is already in the lock as a dev tool.)
+1. `escape_for_display(text)` writes a backslash as `\\`, a newline, carriage return and tab as `\n`, `\r`, `\t`, and every other control (Cc), format (Cf), surrogate (Cs), private-use (Co), unassigned (Cn), line or paragraph separator (Zl, Zp) and space-like (Zs, except the ordinary space) character as `\u{XXXX}` (capital hex, at least four digits). Every other character is unchanged. It never raises.
+2. Property, over arbitrary text including bidi and control characters: the output has no character from those categories and no ESC; and decoding the escapes gives back the original text exactly, so two different texts never look the same.
+3. Examples: `ls`, a newline, `rm -rf ~` shows as the one line `ls\nrm -rf ~`; `echo "safe\u202Efr- mr\u2066" ; rm -rf ~` shows `\u{202E}` and `\u{2066}`; `\x1b[31m` shows `\u{001B}[31m`; a literal backslash-n typed in the text shows as `\\n`, different from a newline.
+4. The approval dialog shows the tool's title, which agent asks, the whole escaped action (a 10 KB command is shown in full; the dialog scrolls instead of cutting), why it needs asking, `Do you want to proceed?`, and `1. Yes` and `2. No, and tell AgentOS what to do differently (esc)`, with the pointer starting on No.
+5. Keys: `1` or `y` (or capital `Y`) approves. `2` or `n` denies and then offers a comment line (Enter sends it, empty is fine). Esc denies with no comment. Ctrl+C cancels the whole task (the `CANCELLED` answer). Enter approves only if the user has moved the pointer onto Yes with Up or Down; otherwise it takes No. Any other key does nothing. PageUp and PageDown scroll a long action.
+6. Only key presses and mouse presses on this terminal answer. A paste event, text typed into some other widget, a pointer resting over an option, or a click anywhere but the two options never approves or denies. Clicking the text of the dialog keeps the keyboard working (found by a test that hung: the scroll area had taken the focus).
+7. A comment is trimmed and cut to 500 characters (the box takes any length; the cut happens when it is sent, because the box would otherwise refuse a long paste altogether), and reaches the model as `denied by the user: <comment>` after the same redaction as everything else the model sees, with control characters written out; with no comment it is the plain `denied by the user`. The comment is recorded in the audit log with the answer. Core's `ApprovalDecision` gains `comment` (default none), so existing code and tests are unchanged.
+8. Several requests at once are shown one at a time in the order asked; the dialog says how many more wait; each gets its own answer, and a cancelled task's waiting requests are dropped.
+9. `TerminalApprover` is an `Approver` (channel `CLI`). When the app is not running (no terminal), `request` returns `NO_APPROVER` at once and never blocks.
+10. Not a test but part of done: the dialog is rendered to screenshots at widths 50, 80 and 237 for a short command, a 10 KB command and a Trojan Source command, and the images are looked at.
+
+Approver choices: the loop and the user interface share one event loop, so the approver puts the dialog up with a callback and a future, not a thread. The `textual` code (screens, styles) is checked by headless driving plus screenshots and is not mutation tested; `escape.py` and the decision logic are, and `src/agentos/cli/escape.py` joins the mutation scope.
+
+**Agent event stream (REP)** (item 19b, approved 2026-12-22. `agentos.core.reporter`, changes to `ToolLoopAgent` and `ToolOutput`.)
+1. `AgentContext` gains `reporter` (default: a reporter that ignores everything) and `agent` (default `"main"`). Existing code that builds an `AgentContext` is unchanged.
+2. A run sends these frozen events, each with the task id, the agent name and the step: `TaskStarted`; per step `ModelCalled` (tokens in and out) and `ModelSaid` (the whole reply text; pieces arrive with streaming, item 20b); `ToolStarted` (call id, tool name, the tool's own `describe` text); `ApprovalAsked`; `ApprovalAnswered` (the answer and any comment); `ToolFinished` (call id, name, whether it worked, a one-line brief); `TaskFinished` (the status).
+3. Everything in an event is redacted. A registered secret in the model's text, in a tool's description or in its output never reaches the reporter.
+4. An event is sent only after its audit record is written, so the interface never shows something the log does not hold. The audit-before-acting order is unchanged.
+5. A reporter that raises never changes the task: the loop carries on, the audit log is unaffected, and the failure is logged by type only (no event text).
+6. `ToolOutput` gains `brief` (default empty), a one-line summary a tool may give (`Read 12 lines`). With none, the event carries the first line of the output, cut to 100 characters and redacted. No existing tool changes in this item.
+7. Reporter events never carry a way to answer or change anything: they are frozen data, and the reporter has no handle on the approver or the audit log.
 
 **Logging (TR)**
 1. A task emits `task`, `agent_step`, `model_call` and `tool_call` records with the fields in section 8; every record inside a task carries its `task_id`, and step records carry `step`.

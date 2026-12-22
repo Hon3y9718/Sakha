@@ -11,6 +11,7 @@ dependencies = [
     "keyring>=25.7.0",
     "pydantic>=2.14.4",
     "send2trash>=2.2.0",
+    "textual>=8.2.8",
 ]
 
 [project.scripts]
@@ -63,6 +64,9 @@ xfail_strict = true
 process_isolation = "forkserver"
 # scripts/check_licenses.py stays: it guards the license rule (CLAUDE.md testing rule 13 exception).
 source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/", "src/agentos/models/", "src/agentos/cli/secrets.py", "src/agentos/cli/keys.py", "scripts/check_licenses.py"]
+# The terminal screens are checked by headless driving and screenshots, not mutation testing
+# (their mutants are colours and wording), but the tests import them, so they are copied.
+also_copy = ["src/agentos/cli/approval.py", "src/agentos/cli/theme.py"]
 pytest_add_cli_args_test_selection = ["tests/"]
 # The key check is not mutation tested (CLAUDE.md testing rule 13), so its module is not copied.
 pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py"]

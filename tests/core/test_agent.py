@@ -609,3 +609,51 @@ def test_ag_16_a_secret_the_user_typed_never_goes_to_the_model(tail: str) -> Non
         ToolResultsMessage((ToolResult("old", "result [REDACTED]", is_error=False),)),
         UserMessage("use this key: [REDACTED]"),
     )
+
+
+# APR 7: a comment on a denial
+
+
+def denied_with(comment: str | None, redactor: Redactor | None = None) -> tuple[str, ListAuditLog]:
+    answer = ApprovalAnswer.DENIED if comment is None else (ApprovalAnswer.DENIED, comment)
+    send, approver = send_tool(), ScriptedApprover(answer)
+    model = ScriptedModel(calls(call("c1", "send")), says("ok"))
+    _, _, log = run_task(model, (send,), approver=approver, redactor=redactor)
+    assert send.ran_with == []
+    results = model.requests[1].messages[-1]
+    assert isinstance(results, ToolResultsMessage)
+    assert results.results[0].is_error
+    return results.results[0].content, log
+
+
+def test_apr_7_a_comment_on_a_denial_reaches_the_model_after_the_denial() -> None:
+    content, log = denied_with("use the other folder")
+    assert content == "denied by the user: use the other folder"
+    answered = next(e for e in log.events if e.kind == "approval_answered")
+    assert answered.outcome == "denied"
+    assert answered.detail["comment"] == "use the other folder"
+
+
+@pytest.mark.parametrize("comment", [None, "", "   ", "\n\t "])
+def test_apr_7_no_comment_or_a_blank_one_gives_the_plain_denial(comment: str | None) -> None:
+    content, log = denied_with(comment)
+    assert content == "denied by the user"
+    answered = next(e for e in log.events if e.kind == "approval_answered")
+    assert "comment" not in answered.detail
+
+
+def test_apr_7_a_comment_is_trimmed_cut_to_500_characters_and_control_characters_written_out() -> (
+    None
+):
+    content, _ = denied_with("  " + "a" * 600 + "  ")
+    assert content == "denied by the user: " + "a" * 500
+    content, _ = denied_with("x\ny\x1b[0m")
+    assert content == "denied by the user: x\\ny\\u{001B}[0m"
+
+
+def test_apr_7_a_secret_typed_into_a_comment_is_redacted_for_the_model_and_the_log() -> None:
+    secret = "sk-comment-0123456789abcdef"
+    content, log = denied_with(f"use {secret} instead", Redactor([Secret(secret)]))
+    assert secret not in content
+    assert "[REDACTED]" in content
+    assert secret not in str([e.detail for e in log.events])

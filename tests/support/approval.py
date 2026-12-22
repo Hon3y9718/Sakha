@@ -11,7 +11,7 @@ from agentos.core.approval import (
 class ScriptedApprover:
     """An `Approver` that gives its scripted answers in order and records every request."""
 
-    def __init__(self, *answers: ApprovalAnswer) -> None:
+    def __init__(self, *answers: ApprovalAnswer | tuple[ApprovalAnswer, str]) -> None:
         self._answers = list(answers)
         self.requests: list[ApprovalRequest] = []
 
@@ -23,4 +23,7 @@ class ScriptedApprover:
         self.requests.append(request)
         if not self._answers:
             raise AssertionError("the scripted approver was asked but has no answer left")
-        return ApprovalDecision(self._answers.pop(0), request.user, self.channel)
+        answer = self._answers.pop(0)
+        if isinstance(answer, tuple):
+            return ApprovalDecision(answer[0], request.user, self.channel, answer[1])
+        return ApprovalDecision(answer, request.user, self.channel)

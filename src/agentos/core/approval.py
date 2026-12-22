@@ -35,6 +35,7 @@ class ApprovalRequest:
     tool: str
     summary: str
     reason: str
+    agent: str = "main"  # which agent asks, for the dialog
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +45,7 @@ class ApprovalDecision:
     answer: ApprovalAnswer
     user: UserId
     channel: UserChannel
+    comment: str | None = None  # why the user said no, in their own words
 
 
 class Approver(Protocol):

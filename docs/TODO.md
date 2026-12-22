@@ -34,8 +34,16 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 16. [x] srt-runner (branch `shell-tool`). Node runner on srt 0.0.84; control channel is the runner's own stdin/stdout (Linux leaks inherited fds to commands and macOS does not, so stdio is safe on both). First test: the command sees only fds 0-2. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` with lockfile (npm registry download, needs approval), `.gitignore` for `srt-runner/node_modules/`, protocol v1 with the in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/` (RUN 1-12).
 17. [x] tools + core: shell tool on the runner: `Refused` risk and gate rule (GATE 11), `[shell]` config (CFG 9), runner client, startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations in the result, fail closed, unforgeable reports (SH 1-5, 7-15, 16-22).
 18. [x] cli: secret store (process environment, then `./.env` in development mode only, then the keychain via `keyring`) and the first-run key prompt `agentos.cli.keys`; adds the `mode` config setting and the `keyring` package; adds `SecretStore`, `SecretNotFoundError` and `default_secret_name` to core (SEC 1-2, 9-24, CFG 10). Branch `cli`.
-19. [ ] cli: CLI approver: escaped full command incl. bidi/invisible chars, non-TTY, Ctrl-D, Ctrl-C (CLI 2-7).
-20. [ ] cli: REPL, `run`, `tasks`, `audit` commands and wiring (CLI 1, 8), plus reading the config file, creating `~/.agentos` and warning about loose permissions (CFG 3-4).
+19. [x] cli: terminal approver for the interactive app: the one escape function, the approval dialog (Claude Code style, numbered options, pointer starts on No, Enter alone never approves), a denial comment to the model, an approval queue, `textual` becomes a runtime package (APR 1-10; replaces CLI 2, 3, 5, 6, 7). Branch `cli`.
+19b. [ ] core: agent event stream so the interface can show progress: `Reporter`, events, redaction, audit-first order, `ToolOutput.brief` (REP 1-7). Branch `cli`.
+20. [ ] cli: the app shell from docs/design/cli.md (phase 4): layout, input box, history, `/` menu with `/help /exit /clear /status /keys /audit /tasks`, tool lines, status line, Ctrl+C/Esc/Ctrl+D rules, `agentos run "..."`, wiring, plus reading the config file, creating `~/.agentos` and warning about loose permissions (CLI 1, 4, 8, CFG 3-4). Criteria written when it is planned.
+20b. [ ] cli: streaming replies end to end with the redaction guarantee (phase 5). The first release is items 19, 19b, 20 and 20b.
+20c. [ ] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a).
+20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b).
+20e. [ ] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c).
+20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important).
+20g. [ ] cli: agents panel and approval queue across agents (phase 7).
+20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8).
 21. [ ] cli: live blocked-domain approval and add-to-config (SH 6).
 22. [ ] Logging records and redaction filter, tested with a capture handler (TR 1-2, SEC 4).
 23. [ ] blind-test-review for gate, agent loop, file tools, shell tool.

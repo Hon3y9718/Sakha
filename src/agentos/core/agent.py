@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
+from agentos.core.escape import escape_for_display
 from agentos.core.gate import NeedsApproval, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import (
@@ -39,6 +40,15 @@ SYSTEM_PROMPT = (
 )
 
 _CLOSING_MARKER = re.compile(r"<\s*/\s*untrusted_tool_output", re.IGNORECASE)
+
+
+MAX_COMMENT_CHARS = 500
+
+
+def _clean_comment(comment: str | None, redactor: Redactor) -> str:
+    """A denial comment as the model and the log may see it: redacted, cut, escaped."""
+    redacted = redactor.redact((comment or "").strip())
+    return escape_for_display(redacted[:MAX_COMMENT_CHARS])
 
 
 def _untrusted(text: str) -> str:
@@ -171,6 +181,11 @@ class ToolLoopAgent:
             "user": answer.user.value,
             "channel": answer.channel.value,
         }
+        comment = ""
+        if answer.answer is ApprovalAnswer.DENIED:
+            comment = _clean_comment(answer.comment, ctx.redactor)
+            if comment:
+                answered["comment"] = comment
         if answer.answer is ApprovalAnswer.NO_APPROVER:
             answered["reason"] = "denied: no approver"
         approved = answer.answer is ApprovalAnswer.APPROVED
@@ -178,7 +193,8 @@ class ToolLoopAgent:
         if answer.answer is ApprovalAnswer.CANCELLED:
             raise _UserCancelled
         if answer.answer is ApprovalAnswer.DENIED:
-            return ToolResult(call.id, "denied by the user", is_error=True)
+            text = f"denied by the user: {comment}" if comment else "denied by the user"
+            return ToolResult(call.id, text, is_error=True)
         if answer.answer is ApprovalAnswer.NO_APPROVER:
             return ToolResult(call.id, "denied: no approver is available", is_error=True)
         return None  # approved: nothing to refuse

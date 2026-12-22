@@ -2,7 +2,7 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-**Status: proposal v6, 2026-12-22, for debate. Nothing here is built or approved.** It replaces
+**Status: v7, 2026-12-22. Phase 1 (the spike) is done and the look is confirmed; the rest is proposal, for debate. Nothing here is built or approved.** It replaces
 the thin CLI sketched in docs/PLAN.md (items 19-21) with an interactive terminal app that
 looks and feels like Claude Code, built around AgentOS's own features: one main agent you talk
 to, other agents you can watch, and approvals that always come from you.
@@ -17,7 +17,8 @@ to, other agents you can watch, and approvals that always come from you.
 - A denial can carry a comment to the model. Yes (small change to the approval interface).
 - A "plan first" switch comes eventually. Yes. No permission modes.
 - Stack: Textual, judged by a spike against Claude Code's behaviour, with prompt_toolkit +
-  Rich as the fallback. Yes.
+  Rich as the fallback. Yes. **Confirmed by the spike (2026-12-22): Textual it is, and you
+  said the restyled spike looks good.**
 - Skills: run as `/<skill> your prompt`; found in `~/.agentos/skills/`, the bundled ones and
   extra folders you list, never a project folder automatically; `allowed-tools` never skips
   an approval; **installable from a folder, a `.zip`, a git repository or a web address in
@@ -98,6 +99,56 @@ an `inline` mode (no alternate screen) if we ever want a lighter variant. Not ve
 Shift+Enter handling across terminals, selection and clipboard behaviour in each terminal, and
 streaming smoothness with long replies; a small spike (a day's work) settles these before the
 design is final.
+
+## The spike, and what it settled (phase 1, 2026-12-22)
+
+Two throwaway versions in the scratch folder (not in the repo).
+
+- **v1 passed 28 behaviour checks and was visibly broken.** Only the agents list was on screen;
+  the checks read widget state and never looked at the drawing. That is why every UI phase now
+  renders screenshots and looks at them (see Testing).
+- **v2 is the confirmed look** (below). On a real terminal (macOS Terminal, 237x60) it looked
+  right to you.
+- **Proven with simulated keys:** Enter sends; `\`+Enter, Ctrl+J, Shift+Enter and Alt+Enter add
+  a line; the box grows to about eight lines; Up/Down history; `/` menu with Tab; Ctrl+C
+  interrupts, then clears, then exits; Ctrl+D needs two presses; typing works while a long
+  reply streams (worst event-loop pause 44 ms); a multi-line paste arrives intact and is not
+  sent; mouse selection of transcript text works; resize works; the agents panel toggles and
+  switches views while another agent keeps streaming; every approval path.
+- **Not yet verified on real terminals** (settled in phase 4, with you at the keyboard):
+  whether Shift+Enter and Option+Enter reach the app in your terminal, and how to copy
+  selected text (Ctrl+C is "interrupt", so copy needs another key or the terminal's own
+  selection).
+- **Found by looking, not by tests:** on your terminal the approval pointer sat on "Yes" although
+  the code set "No". Fixed as a rule: Enter alone never approves (Safety rule 3).
+
+## The look (confirmed)
+
+Matches Claude Code's classic layout, using the terminal's own colours (Textual `ansi_color`)
+and one accent, orange `#d97757`:
+
+- **Welcome box** at the top: orange rounded border, `✻ Welcome to AgentOS!`, dim hints and the
+  working folder.
+- **Your messages:** a dim `>` then the text.
+- **Agent replies:** an orange `●` bullet, then markdown (headings bold, bullets plain, code
+  fences with a dim left bar and syntax colours, inline code in orange). No scrollbar.
+- **Tool calls:** `● name(argument)` with the name bold and the argument dim, then a dim
+  `  ⎿  result` line.
+- **Working line:** `✻ Working… (12s · esc to interrupt)`, orange, with the glyph animating,
+  only while a task runs.
+- **Input box:** a rounded dim border (brighter while focused), a `>` prefix, a grey
+  placeholder (`Try "summarise the files in ~/work"`), growing to eight lines.
+- **Slash menu:** under the input box, one command per line with a dim description, the
+  highlighted one in orange.
+- **Hint line** under the box: dim `? for shortcuts` on the left; on the right
+  `development · 2 agents running · 1 needs you · ctrl+a agents`.
+- **Agents panel:** hidden by default (the default screen is the plain single chat); `Ctrl+A`
+  shows a slim left list, each row a coloured dot (orange running, yellow waiting for you,
+  green done, dim idle), the name and the state.
+- **Approval dialog:** replaces the input area at the bottom: orange rounded border, a bold
+  title (the tool, such as "Shell command"), `<agent> wants to:`, the escaped action,
+  `Do you want to proceed?`, then `1. Yes` and `2. No, and tell AgentOS what to do differently
+  (esc)` with a `❯` pointer on the current row. The pointer starts on "No".
 
 ## The screen
 
@@ -332,10 +383,21 @@ system prompt.
 
 1. Approvals come only from the real terminal; with no terminal the answer is deny. A pipe, a
    script, another agent or the model can never answer a prompt.
-2. Everything from outside is shown inert: model text, tool output and file names have control
+2. Everything from outside is shown inert (the approval text most of all). The same one
+   function writes out every character that could hide something: a backslash as `\\`, a
+   newline, carriage return and tab as `\n`, `\r`, `\t`, and every other control, invisible,
+   bidirectional, private-use, unassigned or space-like character as `\u{XXXX}`, so
+   `ls` + newline + `rm -rf ~` reads as one line, `ls\nrm -rf ~`, and two different texts can
+   never look the same. (The spike showed a newline as a real line break for readability. The
+   approved rule, CLI 6, is the visible `\n`, and that is what gets built.) Everything else
+   in this rule: model text, tool output and file names have control
    characters and terminal escape sequences removed before display; markup in them is not
    interpreted; markdown links show their address and are never opened by the app.
 3. The approval text is built by AgentOS from the real arguments, never from model prose.
+   **Enter alone never approves.** Only the `1` or `y` key approves, or Enter after you moved
+   the pointer onto "Yes" yourself. The first spike showed the pointer on "Yes" on a real
+   terminal although the code set it to "No", so a safety default may not depend on where a
+   highlight happens to sit.
 4. Secrets are never echoed. The key prompt uses hidden input and is not in history. Anything
    typed into the chat goes to the history file and the audit log, which only know registered
    secrets, so the history file is 0600 and `/help` says not to paste keys into the chat.
@@ -345,16 +407,14 @@ system prompt.
 
 ## Phases (each its own plan, tests first, one commit per item)
 
-1. **Spike** (small): a throwaway Textual app to check Shift+Enter, selection and copy,
-   markdown streaming of a long reply, a modal, and switching views, in macOS Terminal and
-   iTerm2. Decides Textual or the fallback.
-2. **Terminal approver** (plan item 19): the escaped, full-length approval text, the `y`/`yes`
+1. **Spike**: done (above). Textual confirmed.
+2. **Terminal approver** (TODO item 19): the escaped, full-length approval text, the `y`/`yes`
    rule and the denial comment, as a pure function plus the modal.
-3. **Core `Reporter`** in the loop, with tests.
+3. **Core `Reporter`** in the loop, with tests (TODO item 19b).
 4. **App shell**: layout, input box, history, slash menu with `/help /exit /clear /status
    /keys /audit /tasks`, transcript with tool lines, status footer, Ctrl+C/Esc/Ctrl+D rules,
    wiring (config, database, keys, model, tools, gate), and `agentos run "..."` for one task
-   (plan item 20). Works with whole replies.
+   (TODO item 20). Works with whole replies.
 5. **Streaming** end to end with the redaction guarantee. **The first release is phases 1-5.**
 6. **Skills**, in three parts: (a) the parser, the `/skill` menu and `/<skill> prompt`, local
    install and the lock file; (b) git and web install with the network approval and commit
@@ -368,6 +428,12 @@ Skills sit before the agents panel because they matter to the single-agent chat 
 while the panel only shows its value once there is more than one agent.
 
 ## Testing
+
+- **Look at it.** Every UI phase renders screenshots of its main states (Textual's
+  `export_screenshot`, turned into an image with macOS `qlmanage`) and they are viewed before the
+  phase is called done. The first spike passed 28 behaviour checks while its layout was broken
+  (only the agents list was on screen), because those checks read widget state and never looked
+  at what was drawn. Behaviour tests alone are not enough for a UI.
 
 - `Pilot` drives the real app headless: type, press keys, assert what is on screen and what
   was sent. No real model: the scripted model drives the loop.

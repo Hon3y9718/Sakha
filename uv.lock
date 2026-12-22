@@ -16,6 +16,7 @@ dependencies = [
     { name = "keyring" },
     { name = "pydantic" },
     { name = "send2trash" },
+    { name = "textual" },
 ]
 
 [package.dev-dependencies]
@@ -33,6 +34,7 @@ requires-dist = [
     { name = "keyring", specifier = ">=25.7.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "send2trash", specifier = ">=2.2.0" },
+    { name = "textual", specifier = ">=8.2.8" },
 ]
 
 [package.metadata.requires-dev]
