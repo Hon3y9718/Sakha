@@ -60,6 +60,12 @@ class Redactor:
         # Longest first, so the longest secret wins where one contains another.
         longest_first = sorted(spellings, key=len, reverse=True)
         self._pattern = re.compile("|".join(map(re.escape, longest_first))) if spellings else None
+        self._hold = len(longest_first[0]) - 1 if spellings else 0
+
+    @property
+    def hold(self) -> int:
+        """One less than the longest way any secret can be written; 0 with no secrets."""
+        return self._hold
 
     def redact(self, text: str) -> str:
         """`text` with every secret replaced by `[REDACTED]`."""
@@ -74,6 +80,32 @@ class Redactor:
         if isinstance(value, dict):
             return {self.redact(key): self.redact_json(item) for key, item in value.items()}
         return value
+
+
+class StreamRedactor:
+    """Redacts text that arrives in pieces, so a secret cut between two pieces is never shown.
+
+    It keeps back the end of what it has seen (at most `hold` characters), because that end may be
+    the start of a secret. Call `finish` when the text is complete; if it never is (the call was
+    cancelled or failed) the kept-back end is simply never given out.
+    """
+
+    def __init__(self, redactor: Redactor) -> None:
+        self._redactor = redactor
+        self._kept = ""
+
+    def feed(self, piece: str) -> str:
+        """Adds a piece; returns the text that is now safe to show."""
+        text = self._redactor.redact(self._kept + piece)
+        cut = max(len(text) - self._redactor.hold, 0)
+        self._kept = text[cut:]
+        return text[:cut]
+
+    def finish(self) -> str:
+        """Returns what was being kept back, redacted. The text is complete."""
+        text = self._redactor.redact(self._kept)
+        self._kept = ""
+        return text
 
 
 def _spellings(value: str) -> set[str]:

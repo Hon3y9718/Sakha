@@ -43,6 +43,7 @@ async def _chat(env: Env, started: Startup) -> int:
         store=store,
         key_source=started.key_source,
         cwd=env.cwd,
+        stream_text=True,
     )
     try:
         await app.run_async()

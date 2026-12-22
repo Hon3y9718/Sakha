@@ -17,6 +17,7 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.widget import Widget
 from textual.widgets import Markdown, OptionList, Static, TextArea
+from textual.widgets.markdown import MarkdownStream
 from textual.widgets.option_list import Option
 
 from agentos.cli import slash
@@ -35,7 +36,7 @@ from agentos.core.config import Config
 from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError
 from agentos.core.models import Message
-from agentos.core.reporter import AgentEvent
+from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
 
 LIST_TASKS = 20
@@ -166,7 +167,7 @@ class ChatApp(App[None]):
         border: none; }}
     MarkdownBullet {{ color: ansi_default; }}
     MarkdownFence {{ background: ansi_default; margin: 0; border-left: tall ansi_bright_black; }}
-    MarkdownBulletList, MarkdownOrderedList {{ margin: 0; }}
+    MarkdownBulletList, MarkdownOrderedList {{ margin: 0 0 1 0; }}
     #activity {{ height: 1; padding: 0 1; color: {ACCENT}; }}
     #inputbox {{ height: auto; min-height: 3; border: round ansi_bright_black; padding: 0 1; }}
     #inputbox:focus-within {{ border: round ansi_default; }}
@@ -196,6 +197,7 @@ class ChatApp(App[None]):
         key_source: str | None,
         cwd: Path,
         clock: Callable[[], float] = time.monotonic,
+        stream_text: bool = False,
     ) -> None:
         super().__init__(ansi_color=True)
         self._runtime = runtime
@@ -205,6 +207,7 @@ class ChatApp(App[None]):
         self._key_source = key_source
         self._cwd = cwd
         self._clock = clock
+        self._stream_text = stream_text
         self._approver = TerminalApprover(self)
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
@@ -216,6 +219,7 @@ class ChatApp(App[None]):
         self._last_ctrl_c: float | None = None
         self._last_ctrl_d: float | None = None
         self._menu_names: list[str] = []
+        self._streaming: tuple[Markdown, MarkdownStream] | None = None
         # Held directly: `query_one` looks at the screen on top, which may be a dialog.
         self._transcript = VerticalScroll(id="transcript")
         self._activity = Static("", id="activity")
@@ -321,7 +325,16 @@ class ChatApp(App[None]):
                     await self._add(_error_line(f"drawing failed ({type(error).__name__})"))
 
     async def _handle(self, item: AgentEvent | _Show | _Done) -> None:
+        if isinstance(item, ModelSaying):
+            await self._piece(item.text)
+            return
+        if isinstance(item, ModelSaid) and self._streaming is not None:
+            say = block_for(item)
+            assert isinstance(say, Say)
+            await self._finish_reply(say.text)
+            return
         if isinstance(item, _Done):
+            await self._finish_reply(None)  # a reply cut short keeps the text shown so far
             self._memory = remember(self._memory, item.text, item.status)
             self._working_since = None
             self._work = None
@@ -329,7 +342,27 @@ class ChatApp(App[None]):
             return
         block = item.block if isinstance(item, _Show) else block_for(item)
         if block is not None:
+            await self._finish_reply(None)
             await self._add(_widget_for(block))
+
+    async def _piece(self, text: str) -> None:
+        """One more piece of the reply: the first opens the block, the rest are appended."""
+        if self._streaming is None:
+            markdown = Markdown("", open_links=False)
+            row = _block(Horizontal(Static(BULLET, classes="bullet"), markdown), "reply")
+            await self._add(row)
+            self._streaming = (markdown, Markdown.get_stream(markdown))
+        await self._streaming[1].write(escape_for_display(text, keep_layout=True))
+
+    async def _finish_reply(self, final: str | None) -> None:
+        """Ends the reply being streamed; with the final text, that replaces what was shown."""
+        if self._streaming is None:
+            return
+        markdown, stream = self._streaming
+        self._streaming = None
+        await stream.stop()
+        if final is not None:
+            await markdown.update(final)
 
     # Sending
 
@@ -371,7 +404,11 @@ class ChatApp(App[None]):
         status: TaskStatus = Cancelled()
         try:
             _task, status = await self._runtime.run_task(
-                text, approver=self._approver, reporter=self._reporter, history=self._memory
+                text,
+                approver=self._approver,
+                reporter=self._reporter,
+                history=self._memory,
+                stream_text=self._stream_text,
             )
         except asyncio.CancelledError:
             self._queue.put_nowait(_Show(Interrupted()))

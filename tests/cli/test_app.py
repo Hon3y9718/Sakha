@@ -1,8 +1,6 @@
 """Acceptance tests for the chat screen (docs/PLAN.md, APP 1 to 19), driving the real app."""
 
-import asyncio
 import json
-from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import pytest
@@ -14,7 +12,7 @@ from agentos.cli.approval import ApprovalScreen
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.slash import COMMANDS
 from agentos.core.task import Cancelled
-from tests.support.chat import KEY, Chat, open_chat
+from tests.support.chat import KEY, Chat, drive, until
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import FailsOnce, Held, InOrder, text_reply, tool_call_reply
 from tests.support.transport import FixtureTransport
@@ -22,29 +20,6 @@ from tests.support.transport import FixtureTransport
 HELLO = text_reply("Hello!")
 HIDING = chr(0x202E)
 NBSP = chr(0x00A0)
-
-
-def drive(
-    tmp_path: Path,
-    scenario: Callable[[Chat], Awaitable[None]],
-    transport: FixtureTransport | None = None,
-    **options: object,
-) -> FixtureTransport:
-    """Opens the chat on a scripted model, runs the scenario, and gives back the transport."""
-    used = transport or FixtureTransport(reply=HELLO)
-
-    async def go() -> None:
-        async with open_chat(tmp_path, used, **options) as chat:  # type: ignore[arg-type]
-            await scenario(chat)
-
-    asyncio.run(asyncio.wait_for(go(), 90))
-    return used
-
-
-async def until(check: Callable[[], bool], chat: Chat, seconds: float = 10.0) -> None:
-    async with asyncio.timeout(seconds):
-        while not check():
-            await chat.pilot.pause(0.02)
 
 
 def body_text(transport: FixtureTransport, index: int) -> str:

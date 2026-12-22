@@ -100,6 +100,7 @@ class Runtime:
         approver: Approver,
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
+        stream_text: bool = False,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -110,7 +111,14 @@ class Runtime:
         self.tasks.insert(task)
         status: TaskStatus = Failed("stopped unexpectedly")
         try:
-            ctx = AgentContext(approver, self.audit, self.clock, self.redactor, reporter)
+            ctx = AgentContext(
+                approver,
+                self.audit,
+                self.clock,
+                self.redactor,
+                reporter,
+                stream_text=stream_text,
+            )
             status = await self.agent.run(task, history, ctx)
         finally:
             self.tasks.finish(task.finish(status, self.clock))

@@ -33,6 +33,13 @@ class ModelCalled(_Where):
 
 
 @dataclass(frozen=True, slots=True)
+class ModelSaying(_Where):
+    """One more piece of the model's reply, redacted, as it arrives. Only when streaming."""
+
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class ModelSaid(_Where):
     """The model's text for this step, redacted. Streaming will send it in pieces."""
 
@@ -87,6 +94,7 @@ class TaskFinished(_Where):
 type AgentEvent = (
     TaskStarted
     | ModelCalled
+    | ModelSaying
     | ModelSaid
     | ToolStarted
     | ApprovalAsked

@@ -2,10 +2,11 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, overload
 
 from rich.text import Text
 from textual.pilot import Pilot
@@ -19,7 +20,9 @@ from agentos.cli.runtime import Runtime, build_runtime
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.config import Config, parse_config
 from agentos.core.secrets import Redactor, Secret
+from agentos.models.http import HttpTransport
 from tests.support.keychain import FakeKeychain
+from tests.support.replies import text_reply
 from tests.support.transport import FixtureTransport
 
 FAKE_RUNNER = str(Path(__file__).resolve().parent / "fake_runner.py")
@@ -113,13 +116,14 @@ def plain(widget: Widget) -> str:
 @asynccontextmanager
 async def open_chat(
     tmp_path: Path,
-    transport: FixtureTransport,
+    transport: HttpTransport,
     *,
     size: tuple[int, int] = (100, 30),
     config: str | None = None,
     runner: str | None = "check_ok",
     keychain: FakeKeychain | None = None,
     app_class: type[ChatApp] = ChatApp,
+    stream: bool = False,
 ) -> AsyncGenerator[Chat]:
     """Builds the runtime and the app the way startup does, and runs the app headless."""
     work = tmp_path / "work"
@@ -150,6 +154,7 @@ async def open_chat(
         key_source="environment",
         cwd=tmp_path,
         clock=clock,
+        stream_text=stream,
     )
     try:
         async with app.run_test(size=size) as pilot:
@@ -157,3 +162,42 @@ async def open_chat(
             yield Chat(app, pilot, runtime, parsed, history, keychain, clock, home, work, trashed)
     finally:
         runtime.close()
+
+
+async def until(check: Callable[[], bool], chat: Chat, seconds: float = 10.0) -> None:
+    """Waits (a little at a time) until `check()` is true."""
+    async with asyncio.timeout(seconds):
+        while not check():
+            await chat.pilot.pause(0.02)
+
+
+@overload
+def drive(
+    tmp_path: Path,
+    scenario: Callable[[Chat], Awaitable[None]],
+    transport: None = None,
+    **options: Any,
+) -> FixtureTransport: ...
+
+
+@overload
+def drive[T: HttpTransport](
+    tmp_path: Path, scenario: Callable[[Chat], Awaitable[None]], transport: T, **options: Any
+) -> T: ...
+
+
+def drive(
+    tmp_path: Path,
+    scenario: Callable[[Chat], Awaitable[None]],
+    transport: HttpTransport | None = None,
+    **options: Any,
+) -> HttpTransport:
+    """Opens the chat on a scripted model, runs the scenario, and gives back the transport."""
+    used = transport or FixtureTransport(reply=text_reply("Hello!"))
+
+    async def go() -> None:
+        async with open_chat(tmp_path, used, **options) as chat:
+            await scenario(chat)
+
+    asyncio.run(asyncio.wait_for(go(), 90))
+    return used

@@ -18,6 +18,7 @@ from agentos.core.reporter import (
     ApprovalAsked,
     ModelCalled,
     ModelSaid,
+    ModelSaying,
     TaskFinished,
     TaskStarted,
     ToolFinished,
@@ -266,6 +267,7 @@ def test_rep_4_every_event_comes_after_the_audit_record_that_backs_it() -> None:
         TaskStarted: {"task_started"},
         ModelCalled: {"model_call"},
         ModelSaid: {"model_call"},
+        ModelSaying: set[str](),  # a streamed piece is no action: no audit record backs it (STR 3)
         ToolStarted: {"tool_called", "approval_requested", "tool_rejected"},
         ApprovalAsked: {"approval_requested"},
         ApprovalAnswered: {"approval_answered"},
@@ -350,3 +352,9 @@ def test_rep_7_events_are_frozen_and_hold_nothing_that_could_answer_or_change_an
     for field in dataclasses.fields(event_type):
         assert "Approver" not in str(field.type)
         assert "AuditLog" not in str(field.type)
+
+
+def test_rep_2_a_call_to_a_tool_nobody_registered_is_shown_by_the_name_the_model_gave() -> None:
+    _, _, _, reporter = run(ScriptedModel(calls(call("c1", "ghost")), says("end")))
+    started = next(e for e in reporter.events if isinstance(e, ToolStarted))
+    assert started.summary == "ghost"

@@ -19,11 +19,13 @@ from agentos.core.models import (
     Message,
     ModelError,
     ModelErrorKind,
+    ModelResponse,
     TextPart,
     ToolCall,
     ToolResult,
     ToolResultsMessage,
     ToolSpec,
+    Usage,
     UserMessage,
 )
 from agentos.core.secrets import Redactor, Secret
@@ -657,3 +659,32 @@ def test_apr_7_a_secret_typed_into_a_comment_is_redacted_for_the_model_and_the_l
     assert secret not in content
     assert "[REDACTED]" in content
     assert secret not in str([e.detail for e in log.events])
+
+
+# AG 14, 15 and 5: every result goes back under the id of the call it answers
+
+
+def test_ag_14_every_kind_of_failed_call_gives_its_error_back_under_that_calls_own_id() -> None:
+    failing = FakeTool("failing", output=ToolError("it broke"))
+    crashing = FakeTool("crashing", output=RuntimeError("unexpected"))
+    model = ScriptedModel(
+        calls(
+            call("id-a", "failing"),
+            call("id-b", "crashing"),
+            call("id-c", "ghost"),
+            call("id-d", "send"),
+        ),
+        says("done"),
+    )
+    approver = ScriptedApprover(ApprovalAnswer.NO_APPROVER)
+    run_task(model, (failing, crashing, send_tool()), approver=approver)
+    results = model.requests[1].messages[-1]
+    assert isinstance(results, ToolResultsMessage)
+    assert [r.call_id for r in results.results] == ["id-a", "id-b", "id-c", "id-d"]
+    assert all(r.is_error for r in results.results)
+
+
+def test_ag_1_a_reply_in_several_text_parts_is_joined_with_nothing_between_them() -> None:
+    response = ModelResponse((TextPart("Hel"), TextPart("lo "), TextPart("there")), Usage(1, 1))
+    status, _, _ = run_task(ScriptedModel(response))
+    assert status == Succeeded("Hello there")

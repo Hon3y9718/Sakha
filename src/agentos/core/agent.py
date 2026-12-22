@@ -7,7 +7,7 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver
@@ -35,13 +35,14 @@ from agentos.core.reporter import (
     ApprovalAsked,
     ModelCalled,
     ModelSaid,
+    ModelSaying,
     Reporter,
     TaskFinished,
     TaskStarted,
     ToolFinished,
     ToolStarted,
 )
-from agentos.core.secrets import Redactor
+from agentos.core.secrets import Redactor, StreamRedactor
 from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus
 from agentos.core.time import Clock
 from agentos.core.tools import Tool, ToolError, ToolRegistry
@@ -100,6 +101,7 @@ class AgentContext:
     redactor: Redactor
     reporter: Reporter = IGNORE
     agent: str = "main"
+    stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
 
 
 class ToolLoopAgent:
@@ -142,10 +144,16 @@ class ToolLoopAgent:
             progress.step = step
             request = ModelRequest(SYSTEM_PROMPT, tuple(messages), self._tools.specs())
             started = time.monotonic()
+            streamer = StreamRedactor(ctx.redactor) if ctx.stream_text else None
             try:
-                response = await self._model.complete(request)
+                response = await self._model.complete(
+                    request, self._say_piece(ctx, task, step, streamer) if streamer else None
+                )
             except ModelError as error:
+                # The end the stream redactor was keeping back is dropped: it may start a secret.
                 return self._finish(ctx, task, Failed(f"model call failed: {error.kind}"), progress)
+            if streamer is not None and (tail := streamer.finish()):
+                self._report(ctx, ModelSaying(task.id, ctx.agent, step, tail))
             self._record(
                 ctx,
                 task,
@@ -179,6 +187,17 @@ class ToolLoopAgent:
             results = [await self._call_tool(call, task, ctx, progress) for call in tool_calls]
             messages.append(ToolResultsMessage(tuple(results)))
         return self._finish(ctx, task, Failed("step limit reached"), progress)
+
+    def _say_piece(
+        self, ctx: AgentContext, task: Task, step: int, streamer: StreamRedactor
+    ) -> Callable[[str], None]:
+        """What the model calls with each piece of reply text: redact it, then report it."""
+
+        def say(piece: str) -> None:
+            if shown := streamer.feed(piece):
+                self._report(ctx, ModelSaying(task.id, ctx.agent, step, shown))
+
+        return say
 
     async def _call_tool(
         self, call: ToolCall, task: Task, ctx: AgentContext, progress: _Progress

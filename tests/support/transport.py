@@ -108,3 +108,19 @@ class StreamingTransport:
             yield line
         if self._fail_after == len(self._lines):
             raise TransportError("the connection dropped")
+
+
+class StreamingSequence(StreamingTransport):
+    """Streams the first script on the first call, the second on the next, the last on after."""
+
+    def __init__(self, *scripts: list[str], **kind: object) -> None:
+        super().__init__(scripts[0], **kind)  # type: ignore[arg-type]
+        self._scripts = list(scripts)
+
+    @asynccontextmanager
+    async def stream_json(
+        self, url: str, headers: Mapping[str, str], body: JsonObject
+    ) -> AsyncGenerator[HttpStream]:
+        self._lines = self._scripts.pop(0) if len(self._scripts) > 1 else self._scripts[0]
+        async with super().stream_json(url, headers, body) as stream:
+            yield stream

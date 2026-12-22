@@ -473,3 +473,17 @@ one phase at a time, each with its own criteria, tests first, and one commit.
 - Still to try on a real terminal: whether Shift+Enter and Option+Enter reach the app
   (`\` + Enter and Ctrl+J always work), and how to copy text with the mouse.
 
+## Streaming, as built (items 20b and 20b2)
+
+- Providers stream through `complete(request, on_text)`; the agent asks for it only when the chat
+  sets `stream_text`, so `agentos run` and the tests keep whole replies.
+- A secret cut between pieces is never shown: the stream redactor keeps back the last `hold`
+  characters (one less than the longest spelling of any secret). A short reply therefore shows
+  all at once at the end; a long one trails by `hold` characters. If a call is cancelled or fails,
+  the kept-back end is dropped, because it may be the start of a secret.
+- The screen appends each escaped piece to a markdown stream; when the whole reply arrives it
+  replaces the text with the final version, which shows each link's address.
+- Still to check on the real providers (item 25): that the hand-written stream fixtures match what
+  Together, Gemini and OpenAI really send, and that OpenAI-style providers report usage when
+  streaming.
+

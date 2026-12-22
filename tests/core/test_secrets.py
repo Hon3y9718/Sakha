@@ -10,7 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from agentos.core.jsonvalue import JsonValue
-from agentos.core.secrets import REDACTED, Redactor, Secret, SecretError
+from agentos.core.secrets import REDACTED, Redactor, Secret, SecretError, StreamRedactor
 
 VALUE = "sk-live-7f3a9c0d1e2b4a56"
 OTHER = "tok-other-98d7c6b5a4f30211"
@@ -138,3 +138,132 @@ def test_sec_8_redact_json_cleans_a_copy_of_every_string_and_key() -> None:
     }
     assert isinstance(out, dict)
     assert out["a"][3] is True  # type: ignore[index]
+
+
+# STR 1 and 2: text that arrives in pieces
+
+
+def forms(value: str) -> list[str]:
+    """Every way a secret can be written: as it is, then the other spellings."""
+    return [value, *spellings(value)]
+
+
+def stream(redactor: Redactor, pieces: list[str]) -> list[str]:
+    """What a `StreamRedactor` gives out for each piece, and then for the end."""
+    streamer = StreamRedactor(redactor)
+    return [*(streamer.feed(piece) for piece in pieces), streamer.finish()]
+
+
+def test_str_1_with_no_secret_nothing_is_kept_back_and_every_piece_comes_straight_out() -> None:
+    redactor = Redactor([])
+    assert redactor.hold == 0
+    assert stream(redactor, ["one ", "", "two"]) == ["one ", "", "two", ""]
+
+
+@given(HEX_TAILS)
+def test_str_1_the_hold_is_one_less_than_the_longest_spelling(tail: str) -> None:
+    value = 'K"' + tail + "\u00e9/ z"
+    assert Redactor([Secret(value)]).hold == max(len(form) for form in forms(value)) - 1
+
+
+def test_str_1_a_secret_in_one_piece_is_replaced_and_the_end_is_given_out_at_the_finish() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    given_out = stream(redactor, [f"before {VALUE} after"])
+    assert "".join(given_out) == f"before {REDACTED} after"
+    assert given_out[0] != "".join(given_out)  # the end was kept back until the finish
+    assert VALUE not in "".join(given_out)
+
+
+def test_str_1_finishing_twice_gives_nothing_the_second_time() -> None:
+    streamer = StreamRedactor(Redactor([Secret(VALUE)]))
+    streamer.feed("some text")
+    assert streamer.finish()
+    assert streamer.finish() == ""
+
+
+def test_str_1_a_stream_that_is_dropped_without_finishing_never_shows_the_kept_back_end() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    streamer = StreamRedactor(redactor)
+    shown = streamer.feed("the key starts " + VALUE[:10])
+    assert VALUE[:10] not in shown
+    assert VALUE[:4] not in shown
+
+
+def test_str_2_a_secret_cut_at_every_position_into_two_pieces_is_never_shown() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    text = f"The key is {VALUE}, keep it safe."
+    for cut in range(len(text) + 1):
+        given_out = stream(redactor, [text[:cut], text[cut:]])
+        for so_far in range(1, len(given_out) + 1):
+            assert VALUE not in "".join(given_out[:so_far]), cut
+        assert "".join(given_out) == redactor.redact(text), cut
+
+
+def test_str_2_a_secret_cut_at_every_pair_of_positions_into_three_pieces_is_never_shown() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    text = f"a {VALUE} b"
+    for first in range(len(text) + 1):
+        for second in range(first, len(text) + 1):
+            pieces = [text[:first], text[first:second], text[second:]]
+            given_out = "".join(stream(redactor, pieces))
+            assert given_out == redactor.redact(text), (first, second)
+
+
+def test_str_2_the_json_and_url_spellings_are_held_back_for_as_long_as_they_are() -> None:
+    value = 'K"q/\u00e9 x+y=z-9f3a'
+    redactor = Redactor([Secret(value)])
+    for form in forms(value):
+        text = f"say {form} now"
+        for cut in range(len(text) + 1):
+            given_out = "".join(stream(redactor, [text[:cut], text[cut:]]))
+            assert given_out == redactor.redact(text), (form, cut)
+            assert form not in given_out
+
+
+def test_str_2_empty_pieces_and_a_secret_at_the_very_start_or_end_are_handled() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    for text in (VALUE, VALUE + "tail", "head" + VALUE, VALUE + VALUE):
+        for pieces in (["", text, ""], [text[:5], "", text[5:]], list(text)):
+            assert "".join(stream(redactor, pieces)) == redactor.redact(text)
+
+
+def test_str_2_text_that_is_only_part_of_a_secret_is_shown_in_full_at_the_finish() -> None:
+    redactor = Redactor([Secret(VALUE)])
+    assert "".join(stream(redactor, [VALUE[:8]])) == VALUE[:8]
+
+
+@given(
+    st.lists(st.tuples(FILLER, st.sampled_from([VALUE, OTHER, ""]), st.integers(0, 4)), max_size=6),
+    st.lists(st.integers(1, 12), min_size=1, max_size=8),
+)
+def test_str_2_random_text_with_secrets_cut_into_random_pieces_never_shows_a_secret(
+    parts: list[tuple[str, str, int]], sizes: list[int]
+) -> None:
+    redactor = Redactor([Secret(VALUE), Secret(OTHER)])
+    text = ""
+    for filler, secret, form in parts:
+        text += filler + (forms(secret)[form] if secret else "")
+    pieces: list[str] = []
+    position = 0
+    for size in sizes * (len(text) // max(sum(sizes), 1) + 2):
+        if position >= len(text):
+            break
+        pieces.append(text[position : position + size])
+        position += size
+    given_out = stream(redactor, pieces)
+    for so_far in range(1, len(given_out) + 1):
+        shown = "".join(given_out[:so_far])
+        assert all(form not in shown for secret in (VALUE, OTHER) for form in forms(secret))
+    assert "".join(given_out) == redactor.redact(text)
+
+
+@given(st.lists(st.text(max_size=12), max_size=6))
+def test_str_2_what_is_kept_back_never_exceeds_the_hold(pieces: list[str]) -> None:
+    redactor = Redactor([Secret(VALUE)])
+    streamer = StreamRedactor(redactor)
+    seen = ""
+    emitted = ""
+    for piece in pieces:
+        seen += piece
+        emitted += streamer.feed(piece)
+        assert len(redactor.redact(seen)) - len(emitted) <= redactor.hold
