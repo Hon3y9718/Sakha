@@ -752,3 +752,61 @@ def test_log_8_a_log_that_stops_working_is_said_once_and_the_chat_carries_on(
         assert chat.app.is_running
 
     drive(tmp_path, scenario)
+
+
+def test_app_3_a_question_mark_typed_in_a_fast_burst_lands_where_it_was_typed(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        text = "what is 7 times 8? ok? yes"
+        names = {" ": "space", "?": "question_mark"}
+        for char in text:
+            chat.app.post_message(events.Key(names.get(char, char), char))
+        await chat.pilot.pause(0.5)
+        assert chat.prompt.text == text
+        assert chat.texts("notice") == []  # no help was shown: the box was not empty
+
+    drive(tmp_path, scenario)
+
+
+def test_app_9_a_question_mark_typed_first_in_a_burst_still_shows_the_help_and_the_rest_is_kept(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        names = {" ": "space", "?": "question_mark"}
+        for char in "?abc":
+            chat.app.post_message(events.Key(names.get(char, char), char))
+        await chat.pilot.pause(0.5)
+        assert chat.prompt.text == "abc"
+        assert "/status" in chat.texts("notice")[0]
+
+    drive(tmp_path, scenario)
+
+
+def test_app_3_enter_at_the_end_of_a_fast_burst_sends_everything_typed_before_it(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        text = "what is 7 times 8? reply with only the number"
+        names = {" ": "space", "?": "question_mark"}
+        for char in text:
+            chat.app.post_message(events.Key(names.get(char, char), char))
+        chat.app.post_message(events.Key("enter", "\r"))
+        await chat.pilot.pause(0.3)
+        await chat.settle()
+        assert chat.texts("user") == [f"> {text}"]
+        assert chat.prompt.text == ""
+
+    drive(tmp_path, scenario)
+
+
+def test_app_3_a_new_line_key_in_a_fast_burst_lands_between_the_right_letters(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        for key, char in [("a", "a"), ("b", "b"), ("ctrl+j", "\n"), ("c", "c"), ("d", "d")]:
+            chat.app.post_message(events.Key(key, char))
+        await chat.pilot.pause(0.3)
+        assert chat.prompt.text == "ab\ncd"
+
+    drive(tmp_path, scenario)

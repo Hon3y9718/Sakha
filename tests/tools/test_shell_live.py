@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import socket
 import subprocess
 import tempfile
 import uuid
@@ -12,9 +13,10 @@ from pathlib import Path
 import pytest
 
 from agentos.core.config import ShellConfig
-from agentos.core.tools import ToolOutput
+from agentos.core.tools import ToolOutput, network_asker
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.shell import ShellTool, start_shell
+from tests.support.asker import Asker
 
 pytestmark = pytest.mark.live
 
@@ -245,3 +247,72 @@ def test_sh_5_live_three_megabytes_of_output_are_capped_for_the_model_and_the_au
     assert 1024 * 1024 < len(output.for_audit.encode()) < 1024 * 1024 + 500
     assert "bytes of output were not kept" in output.for_audit
     assert os.path.exists(live.work)
+
+
+# LIVE 1 and 2: asking about a blocked address on the real sandbox
+
+FETCH = "curl -s --max-time 20 http://example.com/"
+
+
+def _online() -> bool:
+    try:
+        socket.gethostbyname("example.com")
+    except OSError:
+        return False
+    return True
+
+
+def _fetches(live: Live, *answers: bool) -> tuple[Asker, ToolOutput, ToolOutput]:
+    async def go() -> tuple[Asker, ToolOutput, ToolOutput]:
+        asker = Asker(*answers)
+        tool = await start_shell(
+            live.folders, ShellConfig(), home=Path.home(), agentos_home=live.agentos
+        )
+        token = network_asker.set(asker)
+        try:
+            first = await tool.run({"command": FETCH})
+            second = await tool.run({"command": FETCH})
+        finally:
+            network_asker.reset(token)
+        return asker, first, second
+
+    if not _online():
+        pytest.skip("no internet: example.com cannot be reached")
+    return asyncio.run(go())
+
+
+def test_live_1_an_address_the_user_allows_goes_through_for_that_command_only(live: Live) -> None:
+    asker, first, second = _fetches(live, True, False)
+    assert [q[:3] for q in asker.asked] == [("example.com", 80, "")] * 2
+    assert "Example Domain" in stdout_of(first)
+    assert "was refused" not in first.for_model  # curl's harmless file-read denials may be listed
+    assert "Example Domain" not in stdout_of(second)
+    assert "example.com:80 was refused" in second.for_model
+
+
+def test_live_2_an_address_the_user_refuses_gets_no_page_and_is_named(live: Live) -> None:
+    asker, first, _ = _fetches(live, False, False)
+    assert len(asker.asked) == 2
+    assert "Example Domain" not in stdout_of(first)
+    assert "example.com:80 was refused" in first.for_model
+
+
+def test_live_2_an_address_on_your_own_machine_is_refused_with_no_question(live: Live) -> None:
+    async def go() -> tuple[Asker, ToolOutput]:
+        server = await asyncio.start_server(lambda r, w: w.close(), "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        asker = Asker(True)
+        tool = await start_shell(
+            live.folders, ShellConfig(), home=Path.home(), agentos_home=live.agentos
+        )
+        token = network_asker.set(asker)
+        try:
+            output = await tool.run({"command": f"curl -s --max-time 5 http://127.0.0.1:{port}/"})
+        finally:
+            network_asker.reset(token)
+            server.close()
+        return asker, output
+
+    asker, output = asyncio.run(go())
+    assert asker.asked == []  # the sandbox never even asked
+    assert "network-outbound" in output.for_model  # it was refused outright

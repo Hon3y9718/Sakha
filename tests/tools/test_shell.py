@@ -29,6 +29,7 @@ from agentos.core.tools import (
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError
 from agentos.tools.shell import ShellTool, run_env, sandbox_config, start_shell
+from tests.support.asker import Asker
 from tests.support.schema import argument_types
 
 FAKE = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
@@ -504,23 +505,6 @@ def test_sh_1_the_node_found_on_the_configured_path_runs_the_runner_script(
 
 
 # NET 5 and 7: asking the user about a blocked address while a command runs
-
-
-class Asker:
-    """A stand-in for the agent's asker: records every question and answers as told."""
-
-    def __init__(self, *answers: bool, cancel: bool = False) -> None:
-        self._answers = list(answers)
-        self._cancel = cancel
-        self.asked: list[tuple[str, int | None, str, float]] = []
-
-    async def allow_network(
-        self, host: str, port: int | None, note: str, timeout_secs: float
-    ) -> bool:
-        self.asked.append((host, port, note, timeout_secs))
-        if self._cancel:
-            raise UserCancelled
-        return self._answers.pop(0) if self._answers else True
 
 
 def run_asked(tool: ShellTool, asker: Asker | None, command: str = "true") -> ToolOutput:

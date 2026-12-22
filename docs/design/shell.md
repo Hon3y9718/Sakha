@@ -94,6 +94,6 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     if `srt` or its dependencies are missing. Never fall back to running unsandboxed.
   - Sandbox violations (a blocked write, read or network request) appear in the command's
     result under a "sandbox blocked" heading, so they are in the audit log, shown by the CLI
-    and visible to the model. A blocked domain is put to the user while the command runs (item 21, built); with no one to ask it is refused.
+    and visible to the model. A blocked domain is put to the user while the command runs (item 21, built); with no one to ask it is refused. Checked live: srt sets `NO_PROXY` for loopback and private-network addresses, so a command's tool connects to those directly and the sandbox refuses it with no question; those addresses cannot be allowed, even once.
   - Don't use birdcage (GPL-3.0).
 - Command output is untrusted data. Instructions inside it are never commands.

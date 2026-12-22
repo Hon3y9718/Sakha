@@ -140,8 +140,7 @@ whatever `allowed` says.
 ### Blocked network addresses
 
 A shell command has no network except the hosts in `allowed_domains`. When a command tries another
-host, the chat stops and asks you, showing the exact `host:port` (and a warning if it is an address
-on your own machine or network). Yes allows it for that one command only; the command's own time
+host, the chat stops and asks you, showing the exact `host:port` (addresses on your own machine or network are never asked about: the sandbox refuses them outright). Yes allows it for that one command only; the command's own time
 limit stands still while you decide. Each host is asked about once per command, at most five hosts
 per command, and no answer in time counts as no. After the task, the chat can offer to add an
 approved host to `allowed_domains` for good (never an address on your own machine or network, and

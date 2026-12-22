@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
+from textual import events
 from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
@@ -85,17 +86,12 @@ class PromptBox(TextArea):
     """The multi-line input box."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("enter", "send", priority=True),
-        Binding("ctrl+j", "newline", priority=True),
-        Binding("alt+enter", "newline", priority=True),
-        Binding("shift+enter", "newline", priority=True),
         Binding("ctrl+c", "interrupt", priority=True),
         Binding("ctrl+d", "eof", priority=True),
         Binding("escape", "stop_task"),
         Binding("up", "history(-1)", priority=True),
         Binding("down", "history(1)", priority=True),
         Binding("tab", "complete", priority=True),
-        Binding("question_mark", "question", priority=True),
     ]
 
     chat: ChatApp  # set by the app that owns the box
@@ -104,16 +100,6 @@ class PromptBox(TextArea):
         row, column = self.cursor_location
         lines = self.text.split("\n")
         return "\n".join([*lines[:row], lines[row][:column]])
-
-    async def action_send(self) -> None:
-        if self._before_cursor().endswith("\\"):
-            self.action_delete_left()
-            self.insert("\n")
-        else:
-            await self.chat.send_from_box()
-
-    def action_newline(self) -> None:
-        self.insert("\n")
 
     async def action_interrupt(self) -> None:
         await self.chat.control_c()
@@ -142,11 +128,28 @@ class PromptBox(TextArea):
     def action_complete(self) -> None:
         self.chat.complete_command()
 
-    async def action_question(self) -> None:
-        if self.text:
-            self.insert("?")
-        else:
+    async def _on_key(self, event: events.Key) -> None:
+        # These are handled here, in order with every other key, not as delayed actions: in a
+        # fast burst of typing (a script, a paste without brackets) a delayed Enter or `?` would
+        # act before the letters typed ahead of it had been put in.
+        if event.character == "?" and not self.text:
+            event.stop()
+            event.prevent_default()
             await self.chat.notice("\n".join(slash.help_text()))
+        elif event.key == "enter":
+            event.stop()
+            event.prevent_default()
+            if self._before_cursor().endswith("\\"):
+                self.action_delete_left()
+                self.insert("\n")
+            else:
+                await self.chat.send_from_box()
+        elif event.key in ("ctrl+j", "alt+enter", "shift+enter"):
+            event.stop()
+            event.prevent_default()
+            self.insert("\n")
+        else:
+            await super()._on_key(event)
 
 
 class ChatApp(App[None]):
