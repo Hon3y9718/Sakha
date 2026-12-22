@@ -169,3 +169,7 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-22: The `agentos.cli` package loads the command lazily, so `python -m agentos.cli.keys` still loads no model or network code (SEC 20).
 - 2026-12-22: Two CFG tests used `[shell] enabled = true` as their example of an unknown key; with the new `[shell] enabled` setting they use `verbose = true` instead (approved by the user, the checks are unchanged).
 - 2026-12-22: Item 20 mutation survivors accepted: message wording, `None` in message arguments, encoding spellings, `/` versus `//` on whole seconds, `ensure_ascii=None`, and the injected runner and trash in `run`, which never approves anything.
+- 2026-12-22: Item 20a is split into 20a (pure logic behind the chat screen, CHT) and 20a2 (the screen itself, APP), so each commit is one reviewable thing and the logic can be mutation tested without a screen.
+- 2026-12-22: A key saved with `/keys` inside the chat is used from the next start, because the running adapter and the redaction were built with the old one.
+- 2026-12-22: A message that starts with `/` followed by a path (`/etc/passwd what is it`) is sent to the agent, not treated as an unknown command.
+- 2026-12-22: Item 20a mutation survivors accepted: help and status wording and separators, encoding spellings, the temporary file's name, and a draft default that is always set before it is read.

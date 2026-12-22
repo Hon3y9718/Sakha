@@ -411,7 +411,7 @@ system prompt.
 2. **Terminal approver** (TODO item 19): the escaped, full-length approval text, the `y`/`yes`
    rule and the denial comment, as a pure function plus the modal.
 3. **Core `Reporter`** in the loop, with tests (TODO item 19b).
-4. **App shell** (TODO items 20 and 20a): layout, input box, history, slash menu with `/help /exit /clear /status
+4. **App shell** (TODO items 20, 20a and 20a2): layout, input box, history, slash menu with `/help /exit /clear /status
    /keys /audit /tasks`, transcript with tool lines, status footer, Ctrl+C/Esc/Ctrl+D rules,
    wiring (config, database, keys, model, tools, gate), and `agentos run "..."` for one task
    (TODO item 20). Works with whole replies.
