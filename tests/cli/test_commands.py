@@ -1,82 +1,29 @@
 """Acceptance tests for the plain commands (docs/PLAN.md, STA 1, 3, 4, 5, 9 to 14)."""
 
 import asyncio
-import json
 import os
 import signal
 import stat
 import subprocess
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-from agentos.cli.commands import USAGE, Env, run_cli
+from agentos.cli.commands import USAGE
 from agentos.core.jsonvalue import JsonObject
 from agentos.models.http import HttpResponse
-from tests.support.keychain import FakeKeychain
-from tests.support.transport import FixtureTransport, Sent
-
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-FAKE_RUNNER = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
-KEY = "sk-test-0123456789abcdef0123456789"
-CONFIG = 'model = "openai:gpt-test"\n[files]\nallowed = ["~/work"]\n'
-DEVELOPMENT = 'mode = "development"\n' + CONFIG
-
-
-class Terminal:
-    """A scripted terminal: answers in order, and everything printed, split by stream."""
-
-    def __init__(self, tmp_path: Path, *answers: str, interactive: bool = True) -> None:
-        self.out: list[str] = []
-        self.err: list[str] = []
-        self.answers = list(answers)
-        self.stdin = ""
-        self.home = tmp_path
-        self.agentos = tmp_path / ".agentos"
-        self.keychain = FakeKeychain()
-        self.transport = FixtureTransport(
-            reply=(FIXTURES / "openai" / "reply_text.json").read_text()
-        )
-        self.environ: dict[str, str] = {}
-        self.interactive = interactive
-        self.runner: list[str] | None = [sys.executable, FAKE_RUNNER, "check_ok"]
-
-    def env(self) -> Env:
-        return Env(
-            environ=self.environ,
-            user_home=self.home,
-            cwd=self.home,
-            interactive=self.interactive,
-            ask=lambda prompt: self.answers.pop(0),
-            ask_secret=lambda prompt: self.answers.pop(0),
-            read_stdin=lambda: self.stdin,
-            out=self.out.append,
-            err=self.err.append,
-            keychain=self.keychain,
-            transport=self.transport,
-            trash=lambda _path: None,
-            runner_command=self.runner,
-        )
-
-    def run(self, *argv: str) -> int:
-        return run_cli(argv, self.env())
-
-    @property
-    def printed(self) -> str:
-        return "\n".join([*self.out, *self.err])
-
-
-def configured(tmp_path: Path, config: str = CONFIG, **environ: str) -> Terminal:
-    term = Terminal(tmp_path)
-    term.agentos.mkdir(mode=0o700)
-    (term.agentos / "config.toml").write_text(config)
-    (term.agentos / "config.toml").chmod(0o600)
-    (tmp_path / "work").mkdir()
-    term.environ = {"OPENAI_API_KEY": KEY, **environ}
-    return term
-
+from tests.support.replies import InOrder, text_reply, tool_call_reply
+from tests.support.terminal import (
+    DEVELOPMENT,
+    FAKE_RUNNER,
+    FIXTURES,
+    KEY,
+    Terminal,
+    configured,
+)
+from tests.support.transport import FixtureTransport
 
 # STA 1: the arguments
 
@@ -113,8 +60,8 @@ def test_sta_1_help_prints_the_usage_to_standard_output(word: str, tmp_path: Pat
     assert term.out == [USAGE]
 
 
-def test_sta_1_with_no_arguments_the_usage_is_shown_until_the_chat_exists(tmp_path: Path) -> None:
-    term = Terminal(tmp_path)
+def test_sta_1_with_no_arguments_and_no_terminal_the_usage_is_shown(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
     assert term.run() == 2
     assert USAGE in term.err
 
@@ -175,44 +122,15 @@ def test_sta_9_ctrl_c_during_a_run_cancels_the_task_and_exits_130(tmp_path: Path
     assert any("cancelled" in line for line in term.out)
 
 
-class InOrder(FixtureTransport):
-    """Replies in order, the last one for every call after that."""
-
-    def __init__(self, *replies: str) -> None:
-        super().__init__()
-        self._replies = list(replies)
-
-    async def post_json(
-        self, url: str, headers: Mapping[str, str], body: JsonObject
-    ) -> HttpResponse:
-        self.sent.append(Sent(url, dict(headers), body))
-        return HttpResponse(
-            200, self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
-        )
-
-
-def openai_reply(
-    content: str | None = None, calls: Sequence[Mapping[str, object]] | None = None
-) -> str:
-    message: dict[str, object] = {"role": "assistant", "content": content}
-    if calls:
-        message["tool_calls"] = calls
-    choice = {"index": 0, "message": message, "finish_reason": "tool_calls" if calls else "stop"}
-    return json.dumps({"choices": [choice], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
-
-
 def test_sta_9_something_that_needs_approval_is_denied_with_no_approver_and_nothing_is_deleted(
     tmp_path: Path,
 ) -> None:
-    delete = {
-        "id": "c1",
-        "type": "function",
-        "function": {"name": "delete_file", "arguments": json.dumps({"path": "x.txt"})},
-    }
     term = configured(tmp_path)
     victim = tmp_path / "work" / "x.txt"
     victim.write_text("keep me")
-    term.transport = InOrder(openai_reply(calls=[delete]), openai_reply("It was not allowed."))
+    term.transport = InOrder(
+        tool_call_reply("delete_file", path="x.txt"), text_reply("It was not allowed.")
+    )
     assert term.run("run", "delete x.txt") == 0
     assert term.out == ["It was not allowed."]
     assert victim.read_text() == "keep me"

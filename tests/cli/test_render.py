@@ -1,5 +1,6 @@
 """Acceptance tests for how agent events are drawn (docs/PLAN.md, CHT 10, 11 and 12)."""
 
+import re
 import unicodedata
 
 from hypothesis import given
@@ -111,3 +112,25 @@ def test_cht_11_no_block_ever_holds_a_hiding_character_or_a_line_break_where_it_
         assert not hides(text)
         assert "\n" not in text
         assert "\t" not in text
+
+
+# APP 4: a markdown link shows where it goes
+
+
+def test_app_4_a_link_is_drawn_as_its_text_followed_by_its_address() -> None:
+    block = block_for(ModelSaid(TASK, "main", 1, "see [the docs](https://example.com/a?b=c) now"))
+    assert block == Say("see the docs (https://example.com/a?b=c) now")
+
+
+def test_app_4_every_link_shows_its_address_even_when_one_link_is_inside_another() -> None:
+    text = "[a](http://x.y/z) and [[b](http://q.r)](http://s.t)"
+    assert block_for(ModelSaid(TASK, "main", 1, text)) == Say(
+        "a (http://x.y/z) and b (http://q.r) (http://s.t)"
+    )
+
+
+@given(ANY)
+def test_app_4_no_link_is_left_for_the_markdown_widget_to_hide_the_address_of(text: str) -> None:
+    block = block_for(ModelSaid(TASK, "main", 1, text))
+    assert isinstance(block, Say)
+    assert not re.search(r"\[[^\]]*\]\([^)\s]*\)", block.text)

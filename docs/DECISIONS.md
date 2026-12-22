@@ -173,3 +173,12 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-22: A key saved with `/keys` inside the chat is used from the next start, because the running adapter and the redaction were built with the old one.
 - 2026-12-22: A message that starts with `/` followed by a path (`/etc/passwd what is it`) is sent to the agent, not treated as an unknown command.
 - 2026-12-22: Item 20a mutation survivors accepted: help and status wording and separators, encoding spellings, the temporary file's name, and a draft default that is always set before it is read.
+- 2026-12-22: Item 20a2 adds hiding-character removal on send (design doc, Input), a separate `/keys` screen (the terminal prompt cannot run inside the app), and a drawing queue so the screen can never affect the agent.
+- 2026-12-22: `strip_hiding` turns space-like characters into a plain space instead of removing them, so a pasted non-breaking space cannot glue two words together.
+- 2026-12-22: In the chat, Enter on a half-typed slash command runs the highlighted one and Tab only completes it, so `/st` then Enter shows the status.
+- 2026-12-22: While a task runs, a second message is refused with a notice and stays in the box (nothing typed is lost); queuing is item 20h.
+- 2026-12-22: The app holds direct references to its main widgets because `query_one` searches the screen on top, which is a dialog while an approval is open; and its CSS targets the default screen only, because a `Screen` rule also made every dialog opaque and hid the conversation.
+- 2026-12-22: The folder line in the welcome box shows the end of a long path, the part that tells folders apart; the full path is in `/status`.
+- 2026-12-22: Item 20a2 mutation survivors accepted: wording of the startup messages, `ask=None` in the key prompt (only used to confirm replacing a key), and a string membership change in `strip_hiding` that cannot change a single character's outcome.
+- 2026-12-22: The test terminal helper moved from the command tests to `tests/support/terminal.py` so startup tests share it.
+- 2026-12-22: `srt-runner` is marked Apache-2.0 in its package files and the one test that checks it (RUN 12), as the user asked.

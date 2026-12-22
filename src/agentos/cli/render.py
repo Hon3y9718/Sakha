@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from agentos.core.escape import escape_for_display
@@ -47,11 +48,21 @@ class Interrupted:
 type Block = Say | ToolLine | ToolResult | Failure | Interrupted
 
 
+_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
+
+
+def _show_links(markdown: str) -> str:
+    """`[text](address)` as `text (address)`, so the widget never hides where a link goes."""
+    while (shown := _LINK.sub(r"\1 (\2)", markdown)) != markdown:
+        markdown = shown
+    return markdown
+
+
 def block_for(event: AgentEvent) -> Block | None:
     """What to draw for an event, or None if it draws nothing."""
     match event:
         case ModelSaid(text=text):
-            return Say(escape_for_display(text, keep_layout=True))
+            return Say(_show_links(escape_for_display(text, keep_layout=True)))
         case ToolStarted(tool=tool, summary=summary):
             return ToolLine(escape_for_display(tool), escape_for_display(summary))
         case ToolFinished(ok=ok, brief=brief):

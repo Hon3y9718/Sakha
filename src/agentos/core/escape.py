@@ -30,3 +30,25 @@ def escape_for_display(text: str, *, keep_layout: bool = False) -> str:
     only the characters that could hide something are written out.
     """
     return "".join(_show(char, keep_layout) for char in text)
+
+
+def strip_hiding(text: str) -> tuple[str, int]:
+    """`text` without the characters that could hide something, and how many were changed.
+
+    Line breaks, tabs and plain spaces stay; a carriage return goes (so Windows line ends
+    become plain ones); a space-like character becomes a plain space so words never join.
+    """
+    kept: list[str] = []
+    changed = 0
+    for char in text:
+        category = unicodedata.category(char)
+        if char in "\n\t":
+            kept.append(char)
+        elif category == "Zs" and char != " ":
+            kept.append(" ")
+            changed += 1
+        elif category in _HIDING:
+            changed += 1
+        else:
+            kept.append(char)
+    return "".join(kept), changed

@@ -20,8 +20,9 @@ from agentos.core.task import Cancelled, Failed, Succeeded
 from agentos.models.http import HttpResponse
 from tests.support.approval import ScriptedApprover
 from tests.support.keychain import FakeKeychain
+from tests.support.replies import InOrder, tool_call_reply
 from tests.support.reporter import RecordingReporter
-from tests.support.transport import FixtureTransport, Sent
+from tests.support.transport import FixtureTransport
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 FAKE_RUNNER = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
@@ -296,46 +297,6 @@ def test_sta_14_no_notice_or_error_holds_the_key(tmp_path: Path) -> None:
 # STA 6, 8: the tools really work through the runtime
 
 
-def call(name: str, **args: str) -> str:
-    return json.dumps(
-        {
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": None,
-                        "tool_calls": [
-                            {
-                                "id": "c1",
-                                "type": "function",
-                                "function": {"name": name, "arguments": json.dumps(args)},
-                            }
-                        ],
-                    },
-                    "finish_reason": "tool_calls",
-                }
-            ],
-            "usage": {"prompt_tokens": 1, "completion_tokens": 1},
-        }
-    )
-
-
-class InOrder(FixtureTransport):
-    """Replies in order; the last reply repeats."""
-
-    def __init__(self, *replies: str) -> None:
-        super().__init__()
-        self._replies = list(replies)
-
-    async def post_json(
-        self, url: str, headers: Mapping[str, str], body: JsonObject
-    ) -> HttpResponse:
-        self.sent.append(Sent(url, dict(headers), body))
-        return HttpResponse(
-            200, self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
-        )
-
-
 def use_tool(
     tmp_path: Path,
     reply: str,
@@ -370,9 +331,9 @@ def use_tool(
 def test_sta_6_read_file_and_list_dir_work_through_the_runtime(tmp_path: Path) -> None:
     files_config(tmp_path)
     (tmp_path / "work" / "a.txt").write_text("the contents")
-    seen, _ = use_tool(tmp_path, call("read_file", path="a.txt"))
+    seen, _ = use_tool(tmp_path, tool_call_reply("read_file", path="a.txt"))
     assert "the contents" in seen
-    seen, _ = use_tool(tmp_path, call("list_dir", path="."))
+    seen, _ = use_tool(tmp_path, tool_call_reply("list_dir", path="."))
     assert "a.txt" in seen
 
 
@@ -381,7 +342,7 @@ def test_sta_6_read_file_refuses_a_file_over_the_configured_read_size(tmp_path: 
     work.mkdir()
     (work / "big.txt").write_text("x" * 5000)
     config = config_for("openai:gpt-test", f'[files]\nallowed = ["{work}"]\nmax_read_bytes = 100\n')
-    reply = call("read_file", path="big.txt")
+    reply = tool_call_reply("read_file", path="big.txt")
     transport = InOrder(reply, fixture("openai"))
 
     async def go() -> None:
@@ -397,7 +358,7 @@ def test_sta_6_read_file_refuses_a_file_over_the_configured_read_size(tmp_path: 
 
 def test_sta_6_write_file_creates_a_file_without_asking(tmp_path: Path) -> None:
     files_config(tmp_path)
-    use_tool(tmp_path, call("write_file", path="new.txt", content="hello"))
+    use_tool(tmp_path, tool_call_reply("write_file", path="new.txt", content="hello"))
     assert (tmp_path / "work" / "new.txt").read_text() == "hello"
 
 
@@ -405,10 +366,14 @@ def test_sta_6_delete_file_goes_to_the_trash_only_when_approved(tmp_path: Path) 
     files_config(tmp_path)
     victim = tmp_path / "work" / "old.txt"
     victim.write_text("bye")
-    _, trashed = use_tool(tmp_path, call("delete_file", path="old.txt"), (ApprovalAnswer.DENIED,))
+    _, trashed = use_tool(
+        tmp_path, tool_call_reply("delete_file", path="old.txt"), (ApprovalAnswer.DENIED,)
+    )
     assert trashed == []
     assert victim.exists()
-    _, trashed = use_tool(tmp_path, call("delete_file", path="old.txt"), (ApprovalAnswer.APPROVED,))
+    _, trashed = use_tool(
+        tmp_path, tool_call_reply("delete_file", path="old.txt"), (ApprovalAnswer.APPROVED,)
+    )
     assert len(trashed) == 1
     assert "old.txt" in trashed[0]
 
@@ -417,7 +382,10 @@ def test_sta_6_the_shell_tool_runs_a_command_after_approval_and_its_output_reach
     tmp_path: Path,
 ) -> None:
     seen, _ = use_tool(
-        tmp_path, call("shell", command="echo hi"), (ApprovalAnswer.APPROVED,), runner="echo_run"
+        tmp_path,
+        tool_call_reply("shell", command="echo hi"),
+        (ApprovalAnswer.APPROVED,),
+        runner="echo_run",
     )
     assert "echo hi" in seen
 

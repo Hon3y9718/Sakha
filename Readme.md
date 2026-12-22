@@ -34,12 +34,15 @@ The full list is in [CLAUDE.md](CLAUDE.md).
 ## Using it
 
 ```
+uv run agentos                                           # the chat (needs a terminal)
 uv run agentos run "what files are in my work folder?"   # one task; the reply goes to standard output
 echo "summarise this" | uv run agentos run -             # the request from standard input
 uv run agentos tasks [--limit N]                         # recent tasks
 uv run agentos audit <task-id>                           # everything that happened in one task
 uv run agentos keys                                      # add an API key
 ```
+
+In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/keys`, `/clear`, `/model`, `/exit`. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
 
 `run` cannot ask you anything, so a step that needs your approval is refused and the reply says
 so; the chat (coming next) is where you approve things. The exit code is 0 for success, 1 for a

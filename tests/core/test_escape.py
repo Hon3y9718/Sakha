@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.escape import escape_for_display
+from agentos.core.escape import escape_for_display, strip_hiding
 
 HIDING = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 ESCAPE = re.compile(r"\\\\|\\n|\\r|\\t|\\u\{([0-9A-F]{4,})\}")
@@ -133,3 +133,36 @@ def test_sta_13_with_the_layout_kept_nothing_but_line_breaks_and_tabs_can_hide(t
 
 def test_sta_13_by_default_the_line_breaks_are_still_written_out() -> None:
     assert escape_for_display("a\nb") == "a\\nb"
+
+
+# APP 17: what you type is cleaned of hiding characters
+
+
+@pytest.mark.parametrize(
+    ("text", "clean", "count"),
+    [
+        ("plain text", "plain text", 0),
+        ("two\nlines\tand a tab", "two\nlines\tand a tab", 0),
+        ("caf\u00e9 \u65e5\u672c \U0001f600", "caf\u00e9 \u65e5\u672c \U0001f600", 0),
+        ("a\x1b[31mb", "a[31mb", 1),
+        ("a" + chr(0x202E) + "b" + chr(0x200B) + "c", "abc", 2),
+        ("windows\r\nline", "windows\nline", 1),
+        ("a" + chr(0xE000) + chr(0x0378) + "b", "ab", 2),
+        ("a" + chr(0x00A0) + "b" + chr(0x2003) + "c", "a b c", 2),
+        ("\\ backslash stays", "\\ backslash stays", 0),
+    ],
+)
+def test_app_17_only_hiding_characters_are_removed_and_counted(
+    text: str, clean: str, count: int
+) -> None:
+    assert strip_hiding(text) == (clean, count)
+
+
+@given(ANY_TEXT)
+def test_app_17_what_comes_out_hides_nothing_and_clean_text_is_unchanged(text: str) -> None:
+    clean, count = strip_hiding(text)
+    for char in clean:
+        assert char in "\n\t" or unicodedata.category(char) not in HIDING
+        assert unicodedata.category(char) != "Zs" or char == " "
+    assert strip_hiding(clean) == (clean, 0)
+    assert (count == 0) == (clean == text)

@@ -1,0 +1,58 @@
+"""Opens the chat: starts up like every other command, then hands the terminal to the app."""
+
+from __future__ import annotations
+
+import asyncio
+
+from agentos.cli.app import ChatApp
+from agentos.cli.history import History, history_path
+from agentos.cli.runtime import build_runtime
+from agentos.cli.secrets import LayeredSecretStore, dotenv_path_for
+from agentos.cli.startup import Env, Startup, start_up
+
+
+def farewell(tasks_run: int) -> str:
+    """The one plain line printed when the chat closes."""
+    if tasks_run == 0:
+        return "No tasks ran this session."
+    noun = "task" if tasks_run == 1 else "tasks"
+    return f"{tasks_run} {noun} ran this session. List them with: agentos tasks"
+
+
+async def _chat(env: Env, started: Startup) -> int:
+    runtime = await build_runtime(
+        started.config,
+        home=started.home,
+        user_home=env.user_home,
+        key=started.key,
+        transport=env.transport,
+        trash=env.trash,
+        runner_command=env.runner_command,
+    )
+    # Warnings from the store were shown at startup; later ones must not draw over the screen.
+    store = LayeredSecretStore(
+        environ=env.environ,
+        dotenv=dotenv_path_for(started.config.mode, env.cwd),
+        keychain=env.keychain,
+        warn=lambda _text: None,
+    )
+    app = ChatApp(
+        runtime=runtime,
+        config=started.config,
+        history=History(history_path(started.home, env.cwd), runtime.redactor),
+        store=store,
+        key_source=started.key_source,
+        cwd=env.cwd,
+    )
+    try:
+        await app.run_async()
+    finally:
+        runtime.close()
+    return app.tasks_run
+
+
+def run_chat(env: Env) -> int:
+    """Starts everything and runs the chat until it is closed; returns the exit code."""
+    tasks_run = asyncio.run(_chat(env, start_up(env)))
+    env.out(farewell(tasks_run))
+    return 0

@@ -460,3 +460,16 @@ Nothing about the design is open. To start building, the phases above need your 
 the plan; they replace plan items 19-21 (the CLI approver, the REPL and the blocked-domain
 approval), which would be rewritten in `docs/PLAN.md` and `docs/TODO.md` from this document,
 one phase at a time, each with its own criteria, tests first, and one commit.
+
+## What building the screen taught us (item 20a2)
+
+- `query_one` searches the screen on top, so code that updates the chat while a dialog is open
+  must hold its widgets directly.
+- A `Screen { ... }` rule in the app's CSS also styles every dialog (they are `Screen`
+  subclasses) and made them opaque; style the default screen by its id (`#_default`).
+- Textual centres markdown headings and colours list bullets blue by default; both are reset in
+  the app's CSS. Plain strings in a `Static` stay strings (only `Text` has `.plain`).
+- Styled text reaches a real terminal in pieces, so a live test looks for one word, not a phrase.
+- Still to try on a real terminal: whether Shift+Enter and Option+Enter reach the app
+  (`\` + Enter and Ctrl+J always work), and how to copy text with the mouse.
+
