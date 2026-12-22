@@ -20,6 +20,9 @@ MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
 MAX_READ_BYTES_LIMIT = 4 * 1024 * 1024
 DEFAULT_MAX_READ_BYTES = 256 * 1024
+MAX_SHELL_TIMEOUT_SECS = 3600
+MAX_OUTPUT_CAP_BYTES = 1024 * 1024
+DEFAULT_SHELL_PATH = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 EnvVarName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
 
@@ -51,6 +54,26 @@ class FilesConfig(BaseModel):
     )
 
 
+# A host, `*.host` or `host:port`, as srt takes them.
+DomainPattern = Annotated[
+    str,
+    StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
+]
+PathText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")]
+
+
+class ShellConfig(BaseModel):
+    """How shell commands run: limits, the domains they may reach, and where they find tools."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    timeout_secs: Annotated[int, Field(ge=1, le=MAX_SHELL_TIMEOUT_SECS, strict=True)] = 60
+    output_cap_bytes: Annotated[int, Field(ge=1, le=MAX_OUTPUT_CAP_BYTES, strict=True)] = 16384
+    allowed_domains: tuple[DomainPattern, ...] = ()
+    path: PathText = DEFAULT_SHELL_PATH
+    read_only: tuple[PathText, ...] = ("~/.cargo/bin", "~/.rustup")
+
+
 class Config(BaseModel):
     """AgentOS settings."""
 
@@ -61,6 +84,7 @@ class Config(BaseModel):
     secrets: dict[Provider, EnvVarName] = {}
     policy: PolicyConfig = PolicyConfig()
     files: FilesConfig = FilesConfig()
+    shell: ShellConfig = ShellConfig()
 
     @field_validator("model", mode="before")
     @classmethod

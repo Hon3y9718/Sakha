@@ -28,7 +28,14 @@ class Risky:
     reason: str
 
 
-type Risk = Safe | Risky
+@dataclass(frozen=True, slots=True)
+class Refused:
+    """A call that must not run, and why. The user is not asked: the gate rejects it."""
+
+    reason: str
+
+
+type Risk = Safe | Risky | Refused
 
 
 @dataclass(frozen=True, slots=True)

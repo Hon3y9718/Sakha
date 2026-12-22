@@ -143,6 +143,11 @@ class AllowedFolders:
                     return root, names[len(prefix) :]
         raise ToolError("that path is outside the allowed folders")
 
+    @property
+    def paths(self) -> tuple[str, ...]:
+        """The real absolute path of each allowed folder."""
+        return tuple("/" + "/".join(root.real) for root in self._roots)
+
     def close(self) -> None:
         """Closes every allowed folder handle."""
         for root in self._roots:

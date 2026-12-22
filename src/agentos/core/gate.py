@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from agentos.core.config import PolicyConfig
 from agentos.core.models import ToolCall
-from agentos.core.tools import External, Risky, ToolRegistry
+from agentos.core.tools import External, Refused, Risky, ToolRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +50,8 @@ class PermissionGate:
             risk = tool.assess(call.args)
         except Exception:  # noqa: BLE001 - whatever went wrong, the call must not run unasked
             return NeedsApproval("risk evaluation failed")
+        if isinstance(risk, Refused):
+            return Reject(risk.reason)
         if isinstance(risk, Risky):
             return NeedsApproval(risk.reason)
         if tool.name in self._policy.always_risky:

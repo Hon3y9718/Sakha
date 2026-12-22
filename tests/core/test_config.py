@@ -1,4 +1,4 @@
-"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-8)."""
+"""Acceptance tests for config parsing (docs/PLAN.md, CFG 1, 2, 5-9)."""
 
 import contextlib
 
@@ -202,3 +202,58 @@ def test_cfg_8_max_read_bytes_has_a_default_and_accepts_both_ends_of_its_range()
 def test_cfg_8_any_other_max_read_bytes_is_rejected_and_named(value: str) -> None:
     with pytest.raises(ConfigError, match=r"files\.max_read_bytes"):
         parse_config(MODEL + f"[files]\nmax_read_bytes = {value}")
+
+
+# CFG 9
+
+
+def test_cfg_9_shell_settings_have_defaults_and_accept_both_ends_of_their_ranges() -> None:
+    shell = parse_config(MODEL).shell
+    assert shell.timeout_secs == 60
+    assert shell.output_cap_bytes == 16384
+    assert shell.allowed_domains == ()
+    assert shell.path == "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+    assert shell.read_only == ("~/.cargo/bin", "~/.rustup")
+    custom = parse_config(
+        MODEL
+        + "[shell]\ntimeout_secs = 3600\noutput_cap_bytes = 1\n"
+        + 'allowed_domains = ["example.com", "*.example.org", "api.example.com:443", "localhost"]\n'
+        + 'path = "/usr/bin:/bin"\nread_only = []\n'
+    ).shell
+    assert custom.timeout_secs == 3600
+    assert custom.output_cap_bytes == 1
+    assert custom.allowed_domains == (
+        "example.com",
+        "*.example.org",
+        "api.example.com:443",
+        "localhost",
+    )
+    assert custom.path == "/usr/bin:/bin"
+    assert custom.read_only == ()
+    assert parse_config(MODEL + "[shell]\ntimeout_secs = 1\noutput_cap_bytes = 1048576\n").shell
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ("timeout_secs = 0", "timeout_secs"),
+        ("timeout_secs = 3601", "timeout_secs"),
+        ('timeout_secs = "soon"', "timeout_secs"),
+        ("timeout_secs = true", "timeout_secs"),
+        ("output_cap_bytes = 0", "output_cap_bytes"),
+        ("output_cap_bytes = 1048577", "output_cap_bytes"),
+        ('allowed_domains = "example.com"', "allowed_domains"),
+        ('allowed_domains = [""]', "allowed_domains"),
+        ('allowed_domains = ["bad host"]', "allowed_domains"),
+        ('allowed_domains = ["https://example.com"]', "allowed_domains"),
+        ('allowed_domains = ["example.com/path"]', "allowed_domains"),
+        ('path = ""', "path"),
+        ("read_only = [1]", "read_only"),
+        ('read_only = [""]', "read_only"),
+        ("enabled = true", "enabled"),
+        ("timout_secs = 5", "timout_secs"),
+    ],
+)
+def test_cfg_9_a_bad_shell_setting_is_rejected_and_named(line: str, key: str) -> None:
+    with pytest.raises(ConfigError, match=rf"shell\.{key}"):
+        parse_config(MODEL + f"[shell]\n{line}\n")
