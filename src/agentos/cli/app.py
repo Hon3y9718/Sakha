@@ -26,7 +26,7 @@ from agentos.cli.approval import TerminalApprover
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
-from agentos.cli.format import audit_lines, task_lines
+from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.history import History
 from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain
 from agentos.cli.keyscreen import KeyScreen
@@ -43,8 +43,10 @@ from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import Message
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
+from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
+LIST_LOGS = 50
 CTRL_C_WINDOW_SECS = 2.0
 CTRL_D_WINDOW_SECS = 0.8
 SHUTDOWN_WAIT_SECS = 5.0
@@ -216,6 +218,7 @@ class ChatApp(App[None]):
         self._clock = clock
         self._stream_text = stream_text
         self._home = home
+        self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
         self._approver = TerminalApprover(self)
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
@@ -348,6 +351,7 @@ class ChatApp(App[None]):
             self._working_since = None
             self._work = None
             self._tick()
+            await self._say_log_failed()
             if item.task is not None:
                 await self._offer_domains(item.task)
             return
@@ -438,6 +442,13 @@ class ChatApp(App[None]):
         finally:
             self._queue.put_nowait(_Done(text, status, task_id))
 
+    async def _say_log_failed(self) -> None:
+        """Says, once, that the log stopped working; the chat itself carries on."""
+        logs = self._runtime.logs
+        if logs is not None and logs.handler.failure and not self._log_failure_said:
+            self._log_failure_said = True
+            await self.notice(f"{logs.handler.failure}; the rest of this session is not logged.")
+
     # Keeping an address the user allowed
 
     async def _offer_domains(self, task: TaskId) -> None:
@@ -522,6 +533,8 @@ class ChatApp(App[None]):
                 await self._audit(arguments)
             case "tasks":
                 await self._tasks()
+            case "logs":
+                await self._logs()
             case _:
                 await self.notice(
                     f"Model: {self._config.model}. To change it, edit `model` in "
@@ -551,6 +564,22 @@ class ChatApp(App[None]):
             await self.notice(f"the records could not be read: {escape_for_display(str(error))}")
             return
         await self.notice("\n".join(task_lines(tasks)))
+
+    async def _logs(self) -> None:
+        logs = self._runtime.logs
+        if logs is None:
+            await self.notice("the log is not being kept in this session")
+            return
+        try:
+            recent = self._runtime.tasks.recent(self._runtime.user, 1)
+            if not recent:
+                await self.notice("no task to show yet")
+                return
+            rows = logs.handler.recent(recent[0].id, None, LIST_LOGS)
+        except (TaskStoreError, LogStoreError) as error:
+            await self.notice(f"the log could not be read: {escape_for_display(str(error))}")
+            return
+        await self.notice("\n".join(log_lines(rows)))
 
     async def _audit(self, arguments: str) -> None:
         try:

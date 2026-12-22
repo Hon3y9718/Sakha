@@ -14,6 +14,7 @@ from agentos.cli.home import (
     write_config,
 )
 from agentos.cli.keys import add_key
+from agentos.cli.logs import log_level
 from agentos.cli.runtime import StartupError, find_key, key_name
 from agentos.cli.secrets import Keychain, LayeredSecretStore, dotenv_path_for
 from agentos.cli.setup import example_config, run_setup
@@ -50,6 +51,7 @@ class Startup:
     home: Path
     key: Secret | None
     key_source: str | None
+    log_level: int
 
 
 def open_home(env: Env) -> Path:
@@ -85,6 +87,7 @@ def start_up(env: Env) -> Startup:
 
     Raises `StartupError`, `HomeError`, `ConfigError` or `SetupAborted` saying what is wrong.
     """
+    level = log_level(env.environ)
     home = open_home(env)
     config = load_config(env, home)
     store = secret_store(env, config)
@@ -104,6 +107,6 @@ def start_up(env: Env) -> Startup:
         )
         found = find_key(config, store)
     if found is None:
-        return Startup(config, home, None, None)
+        return Startup(config, home, None, None, level)
     env.err(f"using {key_name(config)} from {found[1]}")
-    return Startup(config, home, found[0], found[1])
+    return Startup(config, home, found[0], found[1], level)

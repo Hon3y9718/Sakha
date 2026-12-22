@@ -372,6 +372,8 @@ runner (`srt-runner/`) built on srt's library API.
 
 ## 8. Logging
 
+(Superseded 2026-12-22 by LOG 1-10: the output goes to a table in the database, not to stderr, and there is no `--log-format`.)
+
 - stdlib `logging`, structured: each record carries fields. A `contextvars` context holds
   `task_id`, `user` and `step`, so every record inside a task carries them. Records:
   `task` start/end, `agent_step`, `model_call` (provider, model, tokens_in, tokens_out,
@@ -744,8 +746,8 @@ Choices for 20b and 20b2: the work is two commits, 20b (the providers) and 20b2 
 
 Choices for 21: the offer to keep a domain is a separate screen after the task, not a third button in the approval dialog, so the tested approval dialog and its "Enter alone never approves" rule stay exactly as they are. An address on your own machine or network can be approved for one command but is never offered for keeping, because that is the one kind of host where "always" is rarely what you mean. Adding a domain weakens a safety setting, so it only ever happens from your keyboard, on a screen that shows the exact change.
 
-**Logging (LOG)** (item 22, supersedes TR 1-2 and the output part of section 8; proposed 2026-12-22, changed the same day at the user's request: the logs go in the database, not a file. The agent loop emits records; `agentos.store.logs` writes them. Core does no I/O, so it only emits.)
-1. Records, from loggers under `agentos`: `task` (start with the origin; end with the status), `agent_step`, `model_call` (provider, model, tokens_in, tokens_out, latency_ms, result, cost as null), `tool_call` (tool, approval as none, approved, denied, no_approver or timeout, result, latency_ms). Each is a record with these as fields.
+**Logging (LOG)** (item 22, supersedes TR 1-2 and the output part of section 8; approved and built 2026-12-22, changed the same day at the user's request: the logs go in the database, not a file. The agent loop emits records; `agentos.store.logs` writes them. Core does no I/O, so it only emits.)
+1. Records, from loggers under `agentos`: `task` (start with the origin; end with the status), `agent_step`, `model_call` (provider, model, tokens_in, tokens_out, latency_ms, result, cost as null), `tool_call` (tool, approval as none, approved, denied or no_approver, result ok, error, denied or refused, latency_ms, which is none for a call that never ran). Each is a record with these as fields.
 2. A `contextvars` context set by the agent for the length of a task stamps every record in it with `task_id`, `user` and `agent`, and `step` inside a step; records from tools carry them too. Two tasks running together never mix (tested with two at once).
 3. The logs hold no content: no task text, model text, tool arguments or output (the audit log holds those); only names, ids, counts, durations and kinds.
 4. A handler writes each record as a row in a `logs` table in `<home>/agentos.db` (the same private database as the task records and the audit log, in its own table): time, level, logger, event, `task`, `user`, `agent`, `step` and the other fields as JSON. Before a row is written, the handler redacts the message, its arguments, every field (nested too) and any exception text, through the `Redactor`. If redacting fails, the record is dropped and counted, never written as it was. Property test with a secret in each of those places.

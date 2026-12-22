@@ -2,8 +2,11 @@
 
 import asyncio
 import json
+import logging
+import sqlite3
 import stat
 import sys
+import time
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -15,9 +18,10 @@ from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.approval import ApprovalAnswer
 from agentos.core.config import Config, parse_config
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Secret
+from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import Cancelled, Failed, Succeeded
 from agentos.models.http import HttpResponse
+from agentos.store.logs import SqliteLogHandler
 from tests.support.approval import ScriptedApprover
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import InOrder, tool_call_reply
@@ -458,3 +462,111 @@ def test_net_9_the_runtime_holds_the_shell_tool_when_there_is_one_and_none_when_
     broken = asyncio.run(start(files_config(tmp_path), tmp_path, runner="check_old"))
     broken.close()
     assert broken.shell is None
+
+
+# LOG 4, 5, 7, 8: the runtime keeps the log
+
+
+def logged(tmp_path: Path, level: int = logging.INFO, key: str = KEY) -> Runtime:
+    return asyncio.run(
+        build_runtime(
+            config_for("openai:g"),
+            home=tmp_path / "home",
+            user_home=tmp_path,
+            key=Secret(key),
+            transport=FixtureTransport(reply=fixture("openai")),
+            trash=lambda _path: None,
+            log_level=level,
+        )
+    )
+
+
+def test_log_4_the_records_of_a_task_land_in_the_table_under_its_id(tmp_path: Path) -> None:
+    prepare_home(tmp_path / "home")
+    runtime = logged(tmp_path)
+    try:
+        task, _ = asyncio.run(runtime.run_task("hi", approver=ScriptedApprover()))
+        assert runtime.logs is not None
+        rows = runtime.logs.handler.recent(task.id, None, 50)
+        assert [(r.event, r.fields.get("phase")) for r in rows] == [
+            ("task", "start"),
+            ("agent_step", None),
+            ("model_call", None),
+            ("task", "end"),
+        ]
+        assert {(r.task, r.user, r.agent) for r in rows} == {(str(task.id), "local", "main")}
+    finally:
+        runtime.close()
+
+
+def test_log_4_closing_the_runtime_takes_the_handler_off_and_gives_the_level_back(
+    tmp_path: Path,
+) -> None:
+    prepare_home(tmp_path / "home")
+    logger = logging.getLogger("agentos")
+    before = (list(logger.handlers), logger.level)
+    runtime = logged(tmp_path, logging.DEBUG)
+    assert len(logger.handlers) == len(before[0]) + 1
+    assert logger.level == logging.DEBUG
+    runtime.close()
+    assert (list(logger.handlers), logger.level) == before
+
+
+def test_log_7_the_level_decides_what_is_kept(tmp_path: Path) -> None:
+    prepare_home(tmp_path / "home")
+    runtime = logged(tmp_path, logging.WARNING)
+    try:
+        asyncio.run(runtime.run_task("hi", approver=ScriptedApprover()))
+        logging.getLogger("agentos.test").warning("something odd")
+        assert runtime.logs is not None
+        assert [r.message for r in runtime.logs.handler.recent(None, None, 10)] == ["something odd"]
+    finally:
+        runtime.close()
+
+
+def test_log_5_old_rows_are_deleted_when_the_runtime_starts(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    prepare_home(home)
+    old = SqliteLogHandler(home / "agentos.db", Redactor([]))
+    long_ago = logging.getLogger("agentos.old")
+    record = long_ago.makeRecord("agentos.old", logging.INFO, "", 0, "ancient", (), None)
+    record.created = time.time() - 40 * 86_400
+    fresh = long_ago.makeRecord("agentos.old", logging.INFO, "", 0, "recent", (), None)
+    old.handle(record)
+    old.handle(fresh)
+    old.close()
+    runtime = logged(tmp_path)
+    try:
+        assert runtime.logs is not None
+        assert [r.message for r in runtime.logs.handler.recent(None, None, 10)] == ["recent"]
+    finally:
+        runtime.close()
+
+
+def test_log_4_a_key_in_a_log_call_never_reaches_the_database_file(tmp_path: Path) -> None:
+    prepare_home(tmp_path / "home")
+    runtime = logged(tmp_path)
+    try:
+        logging.getLogger("agentos.test").warning("the key is %s", KEY)
+    finally:
+        runtime.close()
+    assert KEY not in (tmp_path / "home" / "agentos.db").read_bytes().decode("latin-1")
+
+
+def test_log_8_a_log_table_that_cannot_be_used_gives_a_notice_and_the_task_still_runs(
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "home"
+    prepare_home(home)
+    database = sqlite3.connect(home / "agentos.db")
+    database.execute("CREATE TABLE logs (unrelated TEXT)")  # not the table the log expects
+    database.commit()
+    database.close()
+    runtime = logged(tmp_path)
+    try:
+        assert runtime.logs is None
+        assert any("log" in notice.lower() for notice in runtime.notices)
+        _task, status = asyncio.run(runtime.run_task("hi", approver=ScriptedApprover()))
+        assert status == Succeeded("Hello!")
+    finally:
+        runtime.close()

@@ -15,6 +15,7 @@ from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
 from agentos.core.gate import NeedsApproval, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.logctx import bind_step, bind_task, log_event, unbind
 from agentos.core.models import (
     AssistantMessage,
     Message,
@@ -26,6 +27,7 @@ from agentos.core.models import (
     ToolCall,
     ToolResult,
     ToolResultsMessage,
+    Usage,
     UserMessage,
 )
 from agentos.core.reporter import (
@@ -56,6 +58,7 @@ SYSTEM_PROMPT = (
 
 _CLOSING_MARKER = re.compile(r"<\s*/\s*untrusted_tool_output", re.IGNORECASE)
 _log = logging.getLogger(__name__)
+_events = logging.getLogger("agentos.events")  # what the log table records
 BRIEF_CHARS = 100
 
 
@@ -149,6 +152,7 @@ class ToolLoopAgent:
     async def run(self, task: Task, history: Sequence[Message], ctx: AgentContext) -> TaskStatus:
         """Works on the task and returns how it ended."""
         progress = _Progress()
+        token = bind_task(task.id, task.user, ctx.agent)
         try:
             try:
                 return await self._work(task, history, ctx, progress)
@@ -156,17 +160,24 @@ class ToolLoopAgent:
                 return self._finish(ctx, task, Cancelled(), progress)
         except AuditError:
             # An action must not run unless it can be recorded, so recording failures end the task.
-            return Failed("audit log unavailable")
+            reason = "audit log unavailable"
+            log_event(_events, "task", phase="end", status="failed", reason=reason)
+            return Failed(reason)
+        finally:
+            unbind(token)
 
     async def _work(
         self, task: Task, history: Sequence[Message], ctx: AgentContext, progress: _Progress
     ) -> TaskStatus:
         self._record(ctx, task, "task_started", "ok", {"input": task.input})
+        log_event(_events, "task", phase="start", origin=task.origin.channel.value)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))
         messages = [self._redact_message(m, ctx) for m in history]
         messages.append(UserMessage(ctx.redactor.redact(task.input)))
         for step in range(1, self._max_steps + 1):
             progress.step = step
+            bind_step(step)
+            log_event(_events, "agent_step", step=step)
             request = ModelRequest(SYSTEM_PROMPT, tuple(messages), self._tools.specs())
             started = time.monotonic()
             streamer = StreamRedactor(ctx.redactor) if ctx.stream_text else None
@@ -176,9 +187,11 @@ class ToolLoopAgent:
                 )
             except ModelError as error:
                 # The end the stream redactor was keeping back is dropped: it may start a secret.
+                self._log_model_call(started, error.kind, None)
                 return self._finish(ctx, task, Failed(f"model call failed: {error.kind}"), progress)
             if streamer is not None and (tail := streamer.finish()):
                 self._report(ctx, ModelSaying(task.id, ctx.agent, step, tail))
+            self._log_model_call(started, "ok", response.usage)
             self._record(
                 ctx,
                 task,
@@ -213,6 +226,30 @@ class ToolLoopAgent:
             messages.append(ToolResultsMessage(tuple(results)))
         return self._finish(ctx, task, Failed("step limit reached"), progress)
 
+    def _log_tool_call(self, tool: str, approval: str, result: str, began: float | None) -> None:
+        log_event(
+            _events,
+            "tool_call",
+            tool=tool,
+            approval=approval,
+            result=result,
+            latency_ms=None if began is None else round((time.monotonic() - began) * 1000),
+        )
+
+    def _log_model_call(self, started: float, result: str, usage: Usage | None) -> None:
+        spec = self._model.spec
+        log_event(
+            _events,
+            "model_call",
+            provider=spec.provider.value,
+            model=spec.model,
+            tokens_in=usage.input_tokens if usage else None,
+            tokens_out=usage.output_tokens if usage else None,
+            latency_ms=round((time.monotonic() - started) * 1000),
+            result=result,
+            cost=None,  # prices come in a later step
+        )
+
     def _say_piece(
         self, ctx: AgentContext, task: Task, step: int, streamer: StreamRedactor
     ) -> Callable[[str], None]:
@@ -233,17 +270,21 @@ class ToolLoopAgent:
             self._record(ctx, task, "tool_rejected", "denied", detail)
             self._started(ctx, task, progress, call, self._tools.get(call.name))
             self._finished(ctx, task, progress, call, ok=False, text=decision.reason)
+            self._log_tool_call(call.name, "none", "refused", None)
             return ToolResult(call.id, decision.reason, is_error=True)
         tool = self._tools.get(call.name)
         assert tool is not None  # the gate only lets registered tools through
+        approval = "none"
         if isinstance(decision, NeedsApproval):
-            refusal = await self._ask(call, tool, decision.reason, task, ctx, progress)
+            approval, refusal = await self._ask(call, tool, decision.reason, task, ctx, progress)
             if refusal is not None:
+                self._log_tool_call(call.name, approval, "denied", None)
                 return refusal
         self._record(ctx, task, "tool_called", "ok", {"tool": call.name, "args": call.args})
         if not isinstance(decision, NeedsApproval):
             self._started(ctx, task, progress, call, tool)
         token = network_asker.set(_DomainAsker(self, ctx, task, call, progress))
+        began = time.monotonic()
         try:
             output = await tool.run(call.args)
         except UserCancelled:
@@ -252,6 +293,7 @@ class ToolLoopAgent:
             shown = ctx.redactor.redact(str(error))
             self._record(ctx, task, "tool_returned", "error", {"tool": call.name, "output": shown})
             self._finished(ctx, task, progress, call, ok=False, text=shown)
+            self._log_tool_call(call.name, approval, "error", began)
             return ToolResult(call.id, _untrusted(shown), is_error=True)
         except Exception as error:  # noqa: BLE001 - any tool failure becomes an error result
             self._record(
@@ -262,6 +304,7 @@ class ToolLoopAgent:
                 {"tool": call.name, "error": type(error).__name__},
             )
             self._finished(ctx, task, progress, call, ok=False, text="the tool failed unexpectedly")
+            self._log_tool_call(call.name, approval, "error", began)
             return ToolResult(call.id, "the tool failed unexpectedly", is_error=True)
         finally:
             network_asker.reset(token)
@@ -269,6 +312,7 @@ class ToolLoopAgent:
             ctx, task, "tool_returned", "ok", {"tool": call.name, "output": output.for_audit}
         )
         self._finished(ctx, task, progress, call, ok=True, text=output.brief or output.for_model)
+        self._log_tool_call(call.name, approval, "ok", began)
         return ToolResult(
             call.id, _untrusted(ctx.redactor.redact(output.for_model)), is_error=False
         )
@@ -281,8 +325,8 @@ class ToolLoopAgent:
         task: Task,
         ctx: AgentContext,
         progress: _Progress,
-    ) -> ToolResult | None:
-        """Asks the user. None means approved; a result means the call must not run."""
+    ) -> tuple[str, ToolResult | None]:
+        """Asks the user. Gives how they answered, and a result if the call must not run."""
         summary = tool.describe(call.args)
         answer, comment = await self.ask_user(
             ctx,
@@ -298,9 +342,9 @@ class ToolLoopAgent:
         elif answer is ApprovalAnswer.NO_APPROVER:
             text = "denied: no approver is available"
         else:
-            return None  # approved: nothing to refuse
+            return answer.value, None  # approved: nothing to refuse
         self._finished(ctx, task, progress, call, ok=False, text=text)
-        return ToolResult(call.id, text, is_error=True)
+        return answer.value, ToolResult(call.id, text, is_error=True)
 
     async def ask_user(
         self,
@@ -397,11 +441,14 @@ class ToolLoopAgent:
             case Failed(reason):
                 detail: JsonObject = {"status": "failed", "reason": reason}
                 self._record(ctx, task, "task_finished", "error", detail)
+                log_event(_events, "task", phase="end", status="failed", reason=reason)
             case Cancelled():
                 detail = {"status": "cancelled", "reason": "cancelled by user"}
                 self._record(ctx, task, "task_finished", "denied", detail)
+                log_event(_events, "task", phase="end", status="cancelled")
             case _:
                 self._record(ctx, task, "task_finished", "ok", {"status": "succeeded"})
+                log_event(_events, "task", phase="end", status="succeeded")
         self._report(ctx, TaskFinished(task.id, ctx.agent, progress.step, status))
         return status
 

@@ -10,6 +10,7 @@ from agentos.core.audit import AuditEvent
 from agentos.core.escape import escape_for_display
 from agentos.core.task import Cancelled, Failed, Running, Succeeded, Task
 from agentos.core.time import Timestamp
+from agentos.store.logs import LogRow
 
 REQUEST_CHARS = 60
 DETAIL_CHARS = 200
@@ -63,4 +64,23 @@ def audit_lines(events: Sequence[AuditEvent]) -> list[str]:
             )
             line += "  " + _short(detail, DETAIL_CHARS)
         lines.append(line)
+    return lines
+
+
+def log_lines(rows: Sequence[LogRow]) -> list[str]:
+    """One line per log record: time, level, event, task, agent, step and the fields."""
+    if not rows:
+        return ["no log records"]
+    lines: list[str] = []
+    for row in rows:
+        detail = (
+            json.dumps(row.fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            if row.fields
+            else row.message
+        )
+        lines.append(
+            f"{clock_text(row.at)}  {row.level:<7}  {escape_for_display(row.event)}  "
+            f"{escape_for_display(row.task or '-')}  {escape_for_display(row.agent or '-')}  "
+            f"{'-' if row.step is None else row.step}  {_short(detail, DETAIL_CHARS)}"
+        )
     return lines

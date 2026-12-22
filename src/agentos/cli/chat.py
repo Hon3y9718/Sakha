@@ -28,6 +28,7 @@ async def _chat(env: Env, started: Startup) -> int:
         transport=env.transport,
         trash=env.trash,
         runner_command=env.runner_command,
+        log_level=started.log_level,
     )
     # Warnings from the store were shown at startup; later ones must not draw over the screen.
     store = LayeredSecretStore(

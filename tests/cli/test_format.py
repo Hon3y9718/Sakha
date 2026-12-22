@@ -120,3 +120,81 @@ def test_sta_13_no_line_ever_holds_a_hiding_character_or_a_line_break(
         for char in line:
             assert unicodedata.category(char) not in HIDING
             assert unicodedata.category(char) != "Zs" or char == " "
+
+
+# LOG 6: log lines
+
+
+from agentos.cli.format import log_lines  # noqa: E402
+from agentos.store.logs import LogRow  # noqa: E402
+
+
+def row(**changes: object) -> LogRow:
+    values: dict[str, object] = {
+        "at": Timestamp(T0),
+        "level": "INFO",
+        "logger": "agentos.events",
+        "event": "model_call",
+        "task": "0198-task",
+        "user": "local",
+        "agent": "main",
+        "step": 2,
+        "message": "model_call",
+        "fields": {"model": "m", "tokens_in": 3},
+    }
+    values.update(changes)
+    return LogRow(**values)  # type: ignore[arg-type]
+
+
+def test_log_6_a_line_has_time_level_event_task_agent_step_and_the_fields() -> None:
+    assert log_lines([row()]) == [
+        '2026-12-22 14:03:11  INFO     model_call  0198-task  main  2  {"model":"m","tokens_in":3}'
+    ]
+
+
+def test_log_6_a_record_outside_a_task_shows_dashes_and_a_plain_log_shows_its_message() -> None:
+    plain = row(
+        event="log",
+        level="WARNING",
+        task=None,
+        agent=None,
+        step=None,
+        fields={},
+        message="the reporter failed: RuntimeError",
+    )
+    assert log_lines([plain]) == [
+        "2026-12-22 14:03:11  WARNING  log  -  -  -  the reporter failed: RuntimeError"
+    ]
+
+
+def test_log_6_no_rows_says_so() -> None:
+    assert log_lines([]) == ["no log records"]
+
+
+def test_log_6_long_fields_are_cut_to_two_hundred_characters_and_marked() -> None:
+    (line,) = log_lines([row(fields={"x": "y" * 500})])
+    shown = line.split("  2  ", 1)[1]
+    assert len(shown) == 201
+    assert shown.endswith("\N{HORIZONTAL ELLIPSIS}")
+
+
+def test_log_6_hiding_characters_and_line_breaks_in_any_part_are_written_out() -> None:
+    hostile = row(
+        event="x\x1b[31m",
+        agent="a" + chr(0x202E) + "b",
+        message="two\nlines" + chr(0x200B),
+        fields={},
+    )
+    plain = row(event="log", fields={}, message="one\ntwo" + chr(0x202E))
+    for line in log_lines([hostile, plain]):
+        assert "\n" not in line
+        assert "\x1b" not in line
+        assert chr(0x202E) not in line
+        assert chr(0x200B) not in line
+    assert "\\u{001B}" in log_lines([hostile])[0]
+    assert log_lines([plain])[0].endswith("one\\ntwo\\u{202E}")
+
+
+def test_log_6_fields_are_shown_in_name_order_and_accents_are_kept() -> None:
+    (line,) = log_lines([row(fields={"zebra": 1, "alpha": "caf\u00e9"})])
+    assert line.endswith('{"alpha":"caf\u00e9","zebra":1}')

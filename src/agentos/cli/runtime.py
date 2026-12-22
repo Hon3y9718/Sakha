@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from agentos.cli.errors import StartupError
+from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import AgentContext, ToolLoopAgent
 from agentos.core.approval import Approver
@@ -39,10 +42,6 @@ from agentos.tools.shell import ShellTool, start_shell
 from agentos.tools.writes import DeleteFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
-
-
-class StartupError(Exception):
-    """AgentOS cannot start. The message says why and is safe to print."""
 
 
 def key_name(config: Config) -> str | None:
@@ -93,6 +92,7 @@ class Runtime:
     notices: tuple[str, ...]
     user: UserId
     shell: ShellTool | None
+    logs: LogTable | None
 
     async def run_task(
         self,
@@ -127,6 +127,8 @@ class Runtime:
 
     def close(self) -> None:
         """Closes the stores and the folders."""
+        if self.logs is not None:
+            self.logs.close()
         self.audit.close()
         self.tasks.close()
         self.folders.close()
@@ -152,6 +154,7 @@ async def build_runtime(
     transport: HttpTransport,
     trash: Trash,
     runner_command: Sequence[str] | None = None,
+    log_level: int = logging.INFO,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong."""
     redactor = Redactor([key] if key else [])
@@ -192,6 +195,10 @@ async def build_runtime(
     except (AuditError, TaskStoreError) as error:
         folders.close()
         raise StartupError(f"cannot open the records: {error}") from None
+    clock = SystemClock()
+    logs, log_notice = open_logs(home / DATABASE_NAME, redactor, log_level, clock.now())
+    if log_notice is not None:
+        notices.append(log_notice)
     agent = ToolLoopAgent(
         _make_model(config.model, transport, key),
         registry,
@@ -204,9 +211,10 @@ async def build_runtime(
         tasks,
         folders,
         redactor,
-        SystemClock(),
+        clock,
         tuple(sorted(registry.names())),
         tuple(notices),
         UserId.local(),
         shell,
+        logs,
     )

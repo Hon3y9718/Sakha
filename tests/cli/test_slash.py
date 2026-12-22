@@ -6,7 +6,7 @@ from hypothesis import strategies as st
 
 from agentos.cli.slash import COMMANDS, complete, help_text, is_known, parse, unknown_notice
 
-NAMES = ["help", "exit", "quit", "clear", "status", "keys", "audit", "tasks", "model"]
+NAMES = ["help", "exit", "quit", "clear", "status", "keys", "audit", "tasks", "logs", "model"]
 
 
 def test_cht_6_the_commands_are_these_each_with_a_description() -> None:

@@ -3,6 +3,7 @@
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
 ## Monitoring
+- (Built, item 22: records go to the `logs` table in `agentos.db`; see docs/PLAN.md, LOG 1-10.)
 - Use stdlib `logging` with structured fields. One record per task, agent step, tool call and
   model call; a `contextvars` context stamps `task_id`, `user` and `step` on every record in a task.
 - Record per call: agent, model, tokens in/out, cost, latency, result, approval status.

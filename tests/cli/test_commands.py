@@ -1,8 +1,10 @@
 """Acceptance tests for the plain commands (docs/PLAN.md, STA 1, 3, 4, 5, 9 to 14)."""
 
 import asyncio
+import logging
 import os
 import signal
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -12,8 +14,12 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.commands import USAGE
+from agentos.cli.home import prepare_home
+from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.secrets import Redactor
 from agentos.models.http import HttpResponse
+from agentos.store.logs import SqliteLogHandler
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import (
     DEVELOPMENT,
@@ -418,3 +424,131 @@ def test_sta_5_a_provider_that_needs_no_key_runs_without_one(tmp_path: Path) -> 
     term.interactive = False
     assert term.run("run", "hi") == 0
     assert not any(line.startswith("using") for line in term.err)
+
+
+# LOG 6 and 7: reading the log
+
+
+def fields_of(line: str) -> list[str]:
+    return line.split()
+
+
+def test_log_6_logs_lists_what_a_task_logged_oldest_first(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    assert term.run("run", "hi") == 0
+    term.out.clear()
+    assert term.run("logs") == 0
+    assert [fields_of(line)[3] for line in term.out] == [
+        "task",
+        "agent_step",
+        "model_call",
+        "task",
+    ]
+    assert all(fields_of(line)[2] == "INFO" for line in term.out)
+
+
+def test_log_6_task_level_and_limit_narrow_what_is_shown(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.run("run", "first")
+    first = next(line[5:] for line in term.err if line.startswith("task "))
+    term.run("run", "second")
+    term.out.clear()
+    assert term.run("logs", "--task", first) == 0
+    assert len(term.out) == 4
+    assert all(first in line for line in term.out)
+    term.out.clear()
+    assert term.run("logs", "--limit", "3") == 0
+    assert len(term.out) == 3
+    term.out.clear()
+    assert term.run("logs", "--level", "WARNING") == 0
+    assert term.out == ["no log records"]
+    term.out.clear()
+    assert term.run("logs", "--level", "debug", "--limit", "1", "--task", first) == 0
+    assert len(term.out) == 1
+
+
+def test_log_6_a_task_with_no_records_and_a_fresh_home_both_say_so(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    assert term.run("logs") == 0
+    assert term.out == ["no log records"]
+    term.out.clear()
+    assert term.run("logs", "--task", str(TaskId.new())) == 0
+    assert term.out == ["no log records"]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["logs", "--level", "loud"],
+        ["logs", "--task", "nonsense"],
+        ["logs", "--limit", "0"],
+        ["logs", "--limit", "1001"],
+        ["logs", "--limit", "x"],
+        ["logs", "--limit"],
+        ["logs", "--bogus", "1"],
+        ["logs", "extra"],
+        ["logs", "--level", "info", "--level", "debug"],
+    ],
+)
+def test_log_6_a_bad_option_is_a_usage_error_and_prints_nothing_else(
+    argv: list[str], tmp_path: Path
+) -> None:
+    term = Terminal(tmp_path)
+    assert term.run(*argv) == 2
+    assert USAGE in term.err
+    assert term.out == []
+
+
+def test_log_6_what_is_printed_from_the_log_is_made_safe(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    prepare_home(term.agentos)
+    handler = SqliteLogHandler(term.agentos / "agentos.db", Redactor([]))
+    record = logging.getLogger("x").makeRecord(
+        "x", logging.WARNING, "", 0, "bad\x1b[31m\ntext" + chr(0x202E), (), None
+    )
+    handler.handle(record)
+    handler.close()
+    assert term.run("logs") == 0
+    (line,) = term.out
+    assert "\x1b" not in line
+    assert chr(0x202E) not in line
+    assert "\\u{001B}" in line
+
+
+def test_log_6_a_log_table_that_cannot_be_read_gives_an_error_and_exit_1(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    prepare_home(term.agentos)
+    database = sqlite3.connect(term.agentos / "agentos.db")
+    database.execute("CREATE TABLE logs (unrelated TEXT)")
+    database.commit()
+    database.close()
+    assert term.run("logs") == 1
+    assert any("log" in line for line in term.err)
+
+
+def test_log_7_a_bad_log_level_in_the_environment_stops_a_run_and_names_the_variable(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, AGENTOS_LOG="loud")
+    assert term.run("run", "hi") == 2
+    assert "AGENTOS_LOG" in term.printed
+    assert term.transport.sent == []
+
+
+def test_log_7_the_level_in_the_environment_decides_what_is_kept(tmp_path: Path) -> None:
+    term = configured(tmp_path, AGENTOS_LOG="warning")
+    assert term.run("run", "hi") == 0
+    term.out.clear()
+    assert term.run("logs") == 0
+    assert term.out == ["no log records"]
+
+
+def test_log_8_a_log_table_that_cannot_be_used_does_not_stop_a_run(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    database = sqlite3.connect(term.agentos / "agentos.db")
+    database.execute("CREATE TABLE logs (unrelated TEXT)")
+    database.commit()
+    database.close()
+    assert term.run("run", "hi") == 0
+    assert term.out == ["Hello!"]
+    assert any("not logged" in line for line in term.err)

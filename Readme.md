@@ -39,6 +39,7 @@ uv run agentos run "what files are in my work folder?"   # one task; the reply g
 echo "summarise this" | uv run agentos run -             # the request from standard input
 uv run agentos tasks [--limit N]                         # recent tasks
 uv run agentos audit <task-id>                           # everything that happened in one task
+uv run agentos logs [--task ID] [--level LEVEL] [--limit N]   # what was logged (newest last)
 uv run agentos keys                                      # add an API key
 ```
 
@@ -49,6 +50,14 @@ so; the chat (coming next) is where you approve things. The exit code is 0 for s
 failed task, 2 for a usage or settings problem and 130 if you pressed Ctrl-C. Everything
 AgentOS prints that came from outside (replies, tool output, task text) has hidden and control
 characters written out, so nothing can draw on your terminal.
+
+Logging: AgentOS keeps a log of what each task did (which steps ran, which model and tool calls, how long
+they took, how each ended) in the `logs` table of `agentos.db`, next to the audit log. The log holds
+no task text, model text or tool output (the audit log has those), every row is checked for your keys
+before it is written, and rows older than 30 days (or beyond the newest 200,000) are deleted at
+startup. Set `AGENTOS_LOG` to `debug`, `info` (the default), `warning`, `error` or `critical` to
+change how much is kept. Read it with `agentos logs` or `/logs` in the chat. If the log cannot be
+written you are told once and nothing else changes.
 
 Your files live in `~/.agentos` (or `$AGENTOS_HOME`): `config.toml` and `agentos.db`, readable
 only by you. AgentOS warns at startup if they are not.

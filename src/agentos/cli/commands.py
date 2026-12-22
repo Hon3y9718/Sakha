@@ -13,13 +13,14 @@ import keyring
 from send2trash import send2trash
 
 from agentos.cli.chat import run_chat
-from agentos.cli.format import audit_lines, task_lines
+from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
     HomeError,
     read_config,
 )
 from agentos.cli.keys import add_key
+from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
 from agentos.cli.setup import SetupAborted
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
@@ -32,9 +33,11 @@ from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
 from agentos.models.http import HttpxTransport
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.logs import LogStoreError, SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 
 DEFAULT_TASKS = 20
+DEFAULT_LOGS = 50
 MAX_TASKS = 1000
 INTERRUPTED = 130
 MODEL_TIMEOUT_SECS = 60.0
@@ -43,6 +46,8 @@ USAGE = """usage: agentos                    open the chat
        agentos run TEXT           do one task and print the reply (TEXT - reads standard input)
        agentos tasks [--limit N]  list the most recent tasks
        agentos audit TASK_ID      show what happened in one task
+       agentos logs [--task ID] [--level LEVEL] [--limit N]
+                                  show what was logged (newest last, 50 by default)
        agentos keys               add an API key
        agentos help               show this text"""
 
@@ -84,6 +89,41 @@ def _audit(env: Env, text: str) -> int:
     return 0
 
 
+def _log_options(options: Sequence[str]) -> tuple[TaskId | None, str | None, int] | None:
+    """`--task`, `--level` and `--limit`, each at most once; None if anything is wrong."""
+    if len(options) % 2:
+        return None
+    given: dict[str, str] = {}
+    for name, value in zip(options[::2], options[1::2], strict=True):
+        if name in given or name not in ("--task", "--level", "--limit"):
+            return None
+        given[name] = value
+    level = given.get("--level")
+    limit = given.get("--limit", str(DEFAULT_LOGS))
+    if (level is not None and level.lower() not in LEVEL_NAMES) or not _is_limit(limit):
+        return None
+    try:
+        task = TaskId.parse(given["--task"]) if "--task" in given else None
+    except TaskIdError:
+        return None
+    return task, level, int(limit)
+
+
+def _logs(env: Env, options: Sequence[str]) -> int:
+    parsed = _log_options(options)
+    if parsed is None:
+        env.err(USAGE)
+        return 2
+    task, level, limit = parsed
+    handler = SqliteLogHandler(open_home(env) / DATABASE_NAME, Redactor([]))
+    try:
+        for line in log_lines(handler.recent(task, level, limit)):
+            env.out(line)
+    finally:
+        handler.close()
+    return 0
+
+
 def _keys(env: Env) -> int:
     home = open_home(env)
     text = read_config(home)
@@ -108,6 +148,7 @@ async def _work(env: Env, started: Startup, text: str) -> tuple[Task, TaskStatus
         transport=env.transport,
         trash=env.trash,
         runner_command=env.runner_command,
+        log_level=started.log_level,
     )
     try:
         for notice in runtime.notices:
@@ -152,6 +193,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _tasks(env, int(number))
             case ["audit", task_id]:
                 return _audit(env, task_id)
+            case ["logs", *options]:
+                return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
             case _:
@@ -163,7 +206,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
     except TaskError as error:
         env.err(f"cannot run that: {error}")
         return 2
-    except (TaskStoreError, AuditError) as error:
+    except (TaskStoreError, AuditError, LogStoreError) as error:
         env.err(f"the records could not be used: {error}")
         return 1
 

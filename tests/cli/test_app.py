@@ -721,3 +721,34 @@ def test_app_17_hiding_characters_are_removed_on_send_and_the_notice_says_how_ma
 
     transport = FixtureTransport(reply=HELLO)
     drive(tmp_path, scenario, transport)
+
+
+# LOG 6 and 8: the log in the chat
+
+
+def test_log_6_slash_logs_shows_what_the_last_task_logged(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send("/logs")
+        assert chat.texts("notice")[-1] == "no task to show yet"
+        await chat.send("do the thing")
+        await chat.send("/logs")
+        lines = chat.texts("notice")[-1].splitlines()
+        assert [line.split()[3] for line in lines] == ["task", "agent_step", "model_call", "task"]
+
+    drive(tmp_path, scenario)
+
+
+def test_log_8_a_log_that_stops_working_is_said_once_and_the_chat_carries_on(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        assert chat.runtime.logs is not None
+        chat.runtime.logs.handler.close()  # the log goes away under the running app
+        await chat.send("first")
+        await chat.send("second")
+        said = [text for text in chat.texts("notice") if "log" in text.lower()]
+        assert len(said) == 1
+        assert chat.texts("reply") == ["Hello!", "Hello!"]
+        assert chat.app.is_running
+
+    drive(tmp_path, scenario)
