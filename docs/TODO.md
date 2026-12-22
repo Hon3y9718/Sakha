@@ -39,7 +39,8 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20. [x] cli: startup and the plain commands: home folder and permissions, first-run setup, config reading, the keys, the wiring of model, tools and stores, `agentos run`, `tasks`, `audit`, `keys`, `[shell] enabled`, `tomli-w` (STA 1-14; supersedes CLI 1, 8 and CFG 3-4). Branch `cli`. Branch `cli`.
 20a. [x] cli: the logic behind the chat screen: history file, slash commands, conversation memory, event rendering and `/status` text, all pure and mutation tested (CHT 1-12). Branch `cli`.
 20a2. [x] cli: the chat screen, the first thing you can run: layout, input, history, the `/` menu, tool lines, spinner, display safety, Ctrl+C/Esc/Ctrl+D, `agentos` opening it (APP 1-19; adds `strip_hiding` to core; supersedes CLI 4). Branch `cli`.
-20b. [ ] cli: streaming replies end to end with the redaction guarantee (phase 5). The first release is items 19, 19b, 20 and 20b.
+20b. [x] models: streaming from the providers: stream transport, server-sent events, the three adapters, `on_text` (STM 1-12). Branch `cli`..
+20b2. [ ] cli: streaming reaches the screen and secrets stay out: `StreamRedactor`, the agent's `ModelSaying`, the markdown stream, interrupt mid-reply (STR 1-10). The first release is items 19, 19b, 20, 20a, 20a2, 20b, 20b2. Plan written 2026-12-22, waiting for approval.
 20c. [ ] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a).
 20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b).
 20e. [ ] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c).

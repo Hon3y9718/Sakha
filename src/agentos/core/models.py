@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Literal, Protocol
@@ -162,6 +163,9 @@ class ModelError(Exception):
         self.kind = kind
 
 
+type TextSink = Callable[[str], None]
+
+
 class ModelProvider(Protocol):
     """A model the agent can talk to."""
 
@@ -170,6 +174,12 @@ class ModelProvider(Protocol):
         """Which provider and model this is."""
         ...
 
-    async def complete(self, request: ModelRequest) -> ModelResponse:
-        """One turn. Raises `ModelError` if the call fails."""
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
+        """One turn. Raises `ModelError` if the call fails.
+
+        With `on_text` the reply is streamed: each piece of reply text is handed over, in order,
+        as it arrives. The response returned at the end is the same either way.
+        """
         ...

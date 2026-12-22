@@ -10,6 +10,7 @@ from agentos.core.models import (
     Part,
     Provider,
     TextPart,
+    TextSink,
     ToolCall,
     Usage,
 )
@@ -38,7 +39,9 @@ class ScriptedModel:
     def spec(self) -> ModelSpec:
         return ModelSpec(Provider.OLLAMA, "scripted")
 
-    async def complete(self, request: ModelRequest) -> ModelResponse:
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
         self.requests.append(request)
         await asyncio.sleep(self._delay)
         if not self._replies:

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -24,13 +25,33 @@ class HttpResponse:
     body: str
 
 
+@dataclass(frozen=True, slots=True)
+class HttpStream:
+    """A reply still arriving: the status and its lines (without line endings) as they come.
+
+    Reading `lines` raises `TransportError` if the connection fails part-way.
+    """
+
+    status: int
+    lines: AsyncIterator[str]
+
+
 class HttpTransport(Protocol):
-    """Sends one JSON POST and returns the reply."""
+    """Sends one JSON POST and returns the reply, whole or as a stream."""
 
     async def post_json(
         self, url: str, headers: Mapping[str, str], body: JsonObject
     ) -> HttpResponse:
         """Raises `TransportError` if there is no reply; a 4xx or 5xx is still a reply."""
+        ...
+
+    def stream_json(
+        self, url: str, headers: Mapping[str, str], body: JsonObject
+    ) -> AbstractAsyncContextManager[HttpStream]:
+        """Sends one JSON POST and gives the reply as it arrives; the connection is closed on exit.
+
+        Raises `TransportError` if there is no reply; a 4xx or 5xx is still a reply.
+        """
         ...
 
 
@@ -55,6 +76,27 @@ class HttpxTransport:
             raise TransportError(f"no reply from the server ({type(error).__name__})") from None
         return HttpResponse(reply.status_code, reply.text)
 
+    @asynccontextmanager
+    async def stream_json(
+        self, url: str, headers: Mapping[str, str], body: JsonObject
+    ) -> AsyncGenerator[HttpStream]:
+        try:
+            async with (
+                httpx.AsyncClient(timeout=self._timeout, transport=self._transport) as client,
+                client.stream("POST", url, headers=dict(headers), json=body) as reply,
+            ):
+                yield HttpStream(reply.status_code, _lines(reply))
+        except httpx.HTTPError as error:
+            raise TransportError(f"no reply from the server ({type(error).__name__})") from None
+
+
+async def _lines(reply: httpx.Response) -> AsyncIterator[str]:
+    try:
+        async for line in reply.aiter_lines():
+            yield line
+    except httpx.HTTPError as error:
+        raise TransportError(f"the connection failed ({type(error).__name__})") from None
+
 
 async def send_json(
     transport: HttpTransport, url: str, headers: Mapping[str, str], body: JsonObject
@@ -67,11 +109,16 @@ async def send_json(
         reply = await transport.post_json(url, headers, body)
     except TransportError as error:
         raise ModelError("transport", str(error)) from None
-    # Gemini answers a bad key with 400, and no other provider sends this text.
-    if reply.status in (401, 403) or (reply.status == 400 and "API_KEY_INVALID" in reply.body):
-        raise ModelError("auth", "the provider rejected the key")
-    if reply.status == 429:
-        raise ModelError("rate_limited", "the provider is limiting requests")
-    if not 200 <= reply.status < 300:
-        raise ModelError("http", f"the provider answered with status {reply.status}")
+    check_status(reply.status, reply.body)
     return reply.body
+
+
+def check_status(status: int, body: str) -> None:
+    """Raises the `ModelError` a failed status means; no message repeats the provider's reply."""
+    # Gemini answers a bad key with 400, and no other provider sends this text.
+    if status in (401, 403) or (status == 400 and "API_KEY_INVALID" in body):
+        raise ModelError("auth", "the provider rejected the key")
+    if status == 429:
+        raise ModelError("rate_limited", "the provider is limiting requests")
+    if not 200 <= status < 300:
+        raise ModelError("http", f"the provider answered with status {status}")

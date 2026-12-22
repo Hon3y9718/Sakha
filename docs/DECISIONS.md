@@ -182,3 +182,9 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-22: Item 20a2 mutation survivors accepted: wording of the startup messages, `ask=None` in the key prompt (only used to confirm replacing a key), and a string membership change in `strip_hiding` that cannot change a single character's outcome.
 - 2026-12-22: The test terminal helper moved from the command tests to `tests/support/terminal.py` so startup tests share it.
 - 2026-12-22: `srt-runner` is marked Apache-2.0 in its package files and the one test that checks it (RUN 12), as the user asked.
+- 2026-12-22: Streaming is split into item 20b (providers: transport, SSE, adapters) and 20b2 (redaction across pieces, agent events, the screen), so the part that could leak a secret is reviewed on its own.
+- 2026-12-22: The model interface gains an optional `on_text` argument instead of a second method; without it nothing changes, so existing tests and `agentos run` keep the whole-reply path. The agent streams only when its context asks (the chat does).
+- 2026-12-22: Streaming fixtures are written by hand from the providers' published formats now and replaced by real recordings at the live smoke test (item 25), because recording needs live calls and the Anthropic and Groq accounts have no credit.
+- 2026-12-22: Item 20b mutation survivors accepted: message wording, `None` placeholders that are always overwritten (`finished`, token counts from a start event), the starting value of the error-body size counter, and the text of a `cast`.
+- 2026-12-22: Streamed tool calls and text blocks are assembled into one text part per block; the whole-reply path may give several adjacent text parts. The agent joins all text parts, so nothing downstream can tell.
+- 2026-12-22: Anthropic stream errors map `authentication_error` to auth and `rate_limit_error` to rate_limited; every other error event is http. Gemini and OpenAI-style error events are http.
