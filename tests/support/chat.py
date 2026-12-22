@@ -53,6 +53,7 @@ class Chat:
     clock: Ticking
     home: Path
     work: Path
+    config_path: Path
     trashed: list[str] = field(default_factory=list[str])
 
     @property
@@ -128,9 +129,13 @@ async def open_chat(
     """Builds the runtime and the app the way startup does, and runs the app headless."""
     work = tmp_path / "work"
     work.mkdir(exist_ok=True)
-    parsed = parse_config((config or CONFIG).format(work=work))
+    config_text = (config or CONFIG).format(work=work)
+    parsed = parse_config(config_text)
     home = tmp_path / "home"
     prepare_home(home)
+    config_path = home / "config.toml"
+    config_path.write_text(config_text)
+    config_path.chmod(0o600)
     command = [sys.executable, FAKE_RUNNER, runner] if runner else None
     trashed: list[str] = []
     runtime = await build_runtime(
@@ -155,11 +160,24 @@ async def open_chat(
         cwd=tmp_path,
         clock=clock,
         stream_text=stream,
+        home=home,
     )
     try:
         async with app.run_test(size=size) as pilot:
             await pilot.pause()
-            yield Chat(app, pilot, runtime, parsed, history, keychain, clock, home, work, trashed)
+            yield Chat(
+                app,
+                pilot,
+                runtime,
+                parsed,
+                history,
+                keychain,
+                clock,
+                home,
+                work,
+                config_path,
+                trashed,
+            )
     finally:
         runtime.close()
 

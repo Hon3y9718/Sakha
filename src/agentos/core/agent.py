@@ -10,7 +10,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver
+from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver, UserCancelled
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
 from agentos.core.gate import NeedsApproval, PermissionGate, Reject
@@ -45,7 +45,7 @@ from agentos.core.reporter import (
 from agentos.core.secrets import Redactor, StreamRedactor
 from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus
 from agentos.core.time import Clock
-from agentos.core.tools import Tool, ToolError, ToolRegistry
+from agentos.core.tools import Tool, ToolError, ToolRegistry, network_asker
 
 SYSTEM_PROMPT = (
     "You are AgentOS, a personal assistant acting for one user. Use the tools you are given "
@@ -80,10 +80,6 @@ def _untrusted(text: str) -> str:
     return f"<untrusted_tool_output>\n{safe}\n</untrusted_tool_output>"
 
 
-class _UserCancelled(Exception):
-    """The user cancelled while being asked to approve something."""
-
-
 @dataclass(slots=True)
 class _Progress:
     """Where a run has got to, so every event says which step it belongs to."""
@@ -102,6 +98,35 @@ class AgentContext:
     reporter: Reporter = IGNORE
     agent: str = "main"
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
+
+
+@dataclass(frozen=True, slots=True)
+class _DomainAsker:
+    """Puts a running tool's question about a network address to the user, as the call's own."""
+
+    agent: ToolLoopAgent
+    ctx: AgentContext
+    task: Task
+    call: ToolCall
+    progress: _Progress
+
+    async def allow_network(
+        self, host: str, port: int | None, note: str, timeout_secs: float
+    ) -> bool:
+        where = host if port is None else f"{host}:{port}"
+        reason = "the sandbox blocked this address" + (f"; {note}" if note else "")
+        extra: JsonObject = {"host": host} if port is None else {"host": host, "port": port}
+        answer, _ = await self.agent.ask_user(
+            self.ctx,
+            self.task,
+            self.progress,
+            self.call,
+            f"let this command connect to {where}",
+            reason,
+            extra=extra,
+            timeout_secs=timeout_secs,
+        )
+        return answer is ApprovalAnswer.APPROVED
 
 
 class ToolLoopAgent:
@@ -127,7 +152,7 @@ class ToolLoopAgent:
         try:
             try:
                 return await self._work(task, history, ctx, progress)
-            except _UserCancelled, asyncio.CancelledError:
+            except UserCancelled, asyncio.CancelledError:
                 return self._finish(ctx, task, Cancelled(), progress)
         except AuditError:
             # An action must not run unless it can be recorded, so recording failures end the task.
@@ -218,8 +243,11 @@ class ToolLoopAgent:
         self._record(ctx, task, "tool_called", "ok", {"tool": call.name, "args": call.args})
         if not isinstance(decision, NeedsApproval):
             self._started(ctx, task, progress, call, tool)
+        token = network_asker.set(_DomainAsker(self, ctx, task, call, progress))
         try:
             output = await tool.run(call.args)
+        except UserCancelled:
+            raise
         except ToolError as error:
             shown = ctx.redactor.redact(str(error))
             self._record(ctx, task, "tool_returned", "error", {"tool": call.name, "output": shown})
@@ -235,6 +263,8 @@ class ToolLoopAgent:
             )
             self._finished(ctx, task, progress, call, ok=False, text="the tool failed unexpectedly")
             return ToolResult(call.id, "the tool failed unexpectedly", is_error=True)
+        finally:
+            network_asker.reset(token)
         self._record(
             ctx, task, "tool_returned", "ok", {"tool": call.name, "output": output.for_audit}
         )
@@ -254,9 +284,50 @@ class ToolLoopAgent:
     ) -> ToolResult | None:
         """Asks the user. None means approved; a result means the call must not run."""
         summary = tool.describe(call.args)
-        requested: JsonObject = {"tool": call.name, "summary": summary, "reason": reason}
+        answer, comment = await self.ask_user(
+            ctx,
+            task,
+            progress,
+            call,
+            summary,
+            reason,
+            announce=lambda: self._started(ctx, task, progress, call, tool),
+        )
+        if answer is ApprovalAnswer.DENIED:
+            text = f"denied by the user: {comment}" if comment else "denied by the user"
+        elif answer is ApprovalAnswer.NO_APPROVER:
+            text = "denied: no approver is available"
+        else:
+            return None  # approved: nothing to refuse
+        self._finished(ctx, task, progress, call, ok=False, text=text)
+        return ToolResult(call.id, text, is_error=True)
+
+    async def ask_user(
+        self,
+        ctx: AgentContext,
+        task: Task,
+        progress: _Progress,
+        call: ToolCall,
+        summary: str,
+        reason: str,
+        *,
+        extra: JsonObject | None = None,
+        announce: Callable[[], None] | None = None,
+        timeout_secs: float | None = None,
+    ) -> tuple[ApprovalAnswer, str]:
+        """Records, reports and puts one question to the user; returns how it was answered.
+
+        A cancel ends the task (`UserCancelled`); no answer within `timeout_secs` is a denial.
+        """
+        requested: JsonObject = {
+            "tool": call.name,
+            "summary": summary,
+            "reason": reason,
+            **(extra or {}),
+        }
         self._record(ctx, task, "approval_requested", "ok", requested)
-        self._started(ctx, task, progress, call, tool)
+        if announce is not None:
+            announce()
         self._report(
             ctx,
             ApprovalAsked(
@@ -272,35 +343,52 @@ class ToolLoopAgent:
         request = ApprovalRequest(
             uuid.uuid7(), task.id, task.user, call.name, summary, reason, ctx.agent
         )
-        answer = await ctx.approver.request(request)
+        try:
+            async with asyncio.timeout(timeout_secs):
+                decision = await ctx.approver.request(request)
+        except TimeoutError:
+            return self._unanswered(ctx, task, progress, call)
         answered: JsonObject = {
-            "answer": answer.answer.value,
-            "user": answer.user.value,
-            "channel": answer.channel.value,
+            "answer": decision.answer.value,
+            "user": decision.user.value,
+            "channel": decision.channel.value,
         }
         comment = ""
-        if answer.answer is ApprovalAnswer.DENIED:
-            comment = _clean_comment(answer.comment, ctx.redactor)
+        if decision.answer is ApprovalAnswer.DENIED:
+            comment = _clean_comment(decision.comment, ctx.redactor)
             if comment:
                 answered["comment"] = comment
-        if answer.answer is ApprovalAnswer.NO_APPROVER:
+        if decision.answer is ApprovalAnswer.NO_APPROVER:
             answered["reason"] = "denied: no approver"
-        approved = answer.answer is ApprovalAnswer.APPROVED
+        approved = decision.answer is ApprovalAnswer.APPROVED
         self._record(ctx, task, "approval_answered", "ok" if approved else "denied", answered)
         self._report(
             ctx,
-            ApprovalAnswered(task.id, ctx.agent, progress.step, call.id, answer.answer, comment),
+            ApprovalAnswered(task.id, ctx.agent, progress.step, call.id, decision.answer, comment),
         )
-        if answer.answer is ApprovalAnswer.CANCELLED:
-            raise _UserCancelled
-        if answer.answer is ApprovalAnswer.DENIED:
-            text = f"denied by the user: {comment}" if comment else "denied by the user"
-        elif answer.answer is ApprovalAnswer.NO_APPROVER:
-            text = "denied: no approver is available"
-        else:
-            return None  # approved: nothing to refuse
-        self._finished(ctx, task, progress, call, ok=False, text=text)
-        return ToolResult(call.id, text, is_error=True)
+        if decision.answer is ApprovalAnswer.CANCELLED:
+            raise UserCancelled
+        return decision.answer, comment
+
+    def _unanswered(
+        self, ctx: AgentContext, task: Task, progress: _Progress, call: ToolCall
+    ) -> tuple[ApprovalAnswer, str]:
+        """Records and reports that nobody answered in time; that is a no."""
+        reason = "no answer in time"
+        answered: JsonObject = {
+            "answer": ApprovalAnswer.DENIED.value,
+            "user": task.user.value,
+            "channel": ctx.approver.channel.value,
+            "reason": reason,
+        }
+        self._record(ctx, task, "approval_answered", "denied", answered)
+        self._report(
+            ctx,
+            ApprovalAnswered(
+                task.id, ctx.agent, progress.step, call.id, ApprovalAnswer.DENIED, reason
+            ),
+        )
+        return ApprovalAnswer.DENIED, reason
 
     def _finish(
         self, ctx: AgentContext, task: Task, status: TaskStatus, progress: _Progress

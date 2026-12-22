@@ -35,7 +35,7 @@ from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerError
-from agentos.tools.shell import start_shell
+from agentos.tools.shell import ShellTool, start_shell
 from agentos.tools.writes import DeleteFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
@@ -92,6 +92,7 @@ class Runtime:
     tool_names: tuple[str, ...]
     notices: tuple[str, ...]
     user: UserId
+    shell: ShellTool | None
 
     async def run_task(
         self,
@@ -156,6 +157,7 @@ async def build_runtime(
     redactor = Redactor([key] if key else [])
     folders = _allowed_folders(config, home, user_home)
     notices: list[str] = []
+    shell: ShellTool | None = None
     registry = ToolRegistry()
     if config.files.allowed:
         for tool in (
@@ -172,7 +174,7 @@ async def build_runtime(
         )
     if config.shell.enabled:
         try:
-            shell = await start_shell(
+            started = await start_shell(
                 folders,
                 config.shell,
                 home=user_home,
@@ -182,6 +184,7 @@ async def build_runtime(
         except RunnerError as error:
             notices.append(f"The shell tool is off: {error}")
         else:
+            shell = started
             registry.register(shell)
     try:
         audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
@@ -205,4 +208,5 @@ async def build_runtime(
         tuple(sorted(registry.names())),
         tuple(notices),
         UserId.local(),
+        shell,
     )

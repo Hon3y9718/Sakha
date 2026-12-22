@@ -13,11 +13,19 @@ from typing import Any
 
 import pytest
 
+from agentos.core.approval import UserCancelled
 from agentos.core.config import PolicyConfig, ShellConfig
 from agentos.core.gate import GateDecision, NeedsApproval, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolCall
-from agentos.core.tools import Refused, Risky, ToolError, ToolOutput, ToolRegistry
+from agentos.core.tools import (
+    Refused,
+    Risky,
+    ToolError,
+    ToolOutput,
+    ToolRegistry,
+    network_asker,
+)
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError
 from agentos.tools.shell import ShellTool, run_env, sandbox_config, start_shell
@@ -493,3 +501,176 @@ def test_sh_1_the_node_found_on_the_configured_path_runs_the_runner_script(
         )
     )
     assert tool.name == "shell"
+
+
+# NET 5 and 7: asking the user about a blocked address while a command runs
+
+
+class Asker:
+    """A stand-in for the agent's asker: records every question and answers as told."""
+
+    def __init__(self, *answers: bool, cancel: bool = False) -> None:
+        self._answers = list(answers)
+        self._cancel = cancel
+        self.asked: list[tuple[str, int | None, str, float]] = []
+
+    async def allow_network(
+        self, host: str, port: int | None, note: str, timeout_secs: float
+    ) -> bool:
+        self.asked.append((host, port, note, timeout_secs))
+        if self._cancel:
+            raise UserCancelled
+        return self._answers.pop(0) if self._answers else True
+
+
+def run_asked(tool: ShellTool, asker: Asker | None, command: str = "true") -> ToolOutput:
+    async def go() -> ToolOutput:
+        token = network_asker.set(asker)
+        try:
+            return await tool.run({"command": command})
+        finally:
+            network_asker.reset(token)
+
+    return asyncio.run(go())
+
+
+NOTE = "this is an address on your own machine or network"
+
+
+def test_net_5_an_address_the_user_allows_goes_through_for_that_command_with_the_set_wait(
+    world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker(True)
+    tool = make_tool(world, folders, "ask", domain_approval_timeout_secs=30)
+    output = run_asked(tool, asker)
+    assert "answer=True" in output.for_model
+    assert "sandbox blocked" not in output.for_model
+    assert asker.asked == [("blocked.example", 443, "", 30)]
+
+
+def test_net_5_the_default_wait_is_two_minutes(world: World, folders: AllowedFolders) -> None:
+    asker = Asker(True)
+    run_asked(make_tool(world, folders, "ask"), asker)
+    assert asker.asked[0][3] == 120
+
+
+def test_net_5_an_address_the_user_refuses_is_named_in_the_result(
+    world: World, folders: AllowedFolders
+) -> None:
+    output = run_asked(make_tool(world, folders, "ask"), Asker(False))
+    assert "answer=False" in output.for_model
+    assert output.for_model.endswith(
+        "--- sandbox blocked ---\nnetwork access to blocked.example:443 was refused"
+    )
+
+
+def test_net_5_with_nobody_to_ask_every_address_is_refused(
+    world: World, folders: AllowedFolders
+) -> None:
+    output = run_asked(make_tool(world, folders, "ask"), None)
+    assert "answer=False" in output.for_model
+    assert "blocked.example:443 was refused" in output.for_model
+
+
+def test_net_5_an_address_asked_about_twice_in_one_command_is_put_to_the_user_once(
+    world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker(True)
+    output = run_asked(make_tool(world, folders, "ask_twice"), asker)
+    assert "answers=True,True" in output.for_model
+    assert len(asker.asked) == 1
+    refused = Asker(False)
+    output = run_asked(make_tool(world, folders, "ask_twice"), refused)
+    assert "answers=False,False" in output.for_model
+    assert len(refused.asked) == 1
+    assert output.for_model.count("blocked.example:443 was refused") == 1
+
+
+def test_net_5_only_five_different_addresses_are_asked_about_and_the_result_says_so(
+    world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker()
+    output = run_asked(make_tool(world, folders, "ask_many"), asker)
+    assert [host for host, *_ in asker.asked] == [f"h{n}.example" for n in range(5)]
+    assert "answers=True,True,True,True,True,False,False,False" in output.for_model
+    assert "only the first 5 addresses were asked about" in output.for_model
+    for number in (5, 6, 7):
+        assert f"h{number}.example:443 was refused" in output.for_model
+    assert "h4.example:443 was refused" not in output.for_model
+
+
+def test_net_5_the_next_command_is_blocked_again_and_asked_again(
+    world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker(True, False)
+    tool = make_tool(world, folders, "ask")
+    assert "answer=True" in run_asked(tool, asker).for_model
+    assert "answer=False" in run_asked(tool, asker).for_model
+    assert len(asker.asked) == 2
+
+
+def test_net_5_cancelling_the_question_kills_the_command_removes_its_scratch_and_goes_on_up(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ask")
+    with pytest.raises(UserCancelled):
+        run_asked(tool, Asker(cancel=True))
+    assert not scratch_of(world).exists()
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "localhost",
+        "LocalHost",
+        "localhost.",
+        "app.localhost",
+        "127.0.0.1",
+        "127.1",
+        "2130706433",
+        "0x7f000001",
+        "10.0.0.5",
+        "192.168.1.20",
+        "172.16.0.9",
+        "169.254.169.254",
+        "0.0.0.0",
+        "100.64.0.1",
+        "::1",
+        "[::1]",
+        "fe80::1",
+        "fd00::5",
+        "::ffff:127.0.0.1",
+    ],
+)
+def test_net_7_an_address_on_your_own_machine_or_network_carries_the_note(
+    host: str, world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker(False)
+    run_asked(make_tool(world, folders, "ask_command"), asker, f"{host} 8080")
+    assert asker.asked[0][:3] == (host, 8080, NOTE)
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["example.com", "localhost.example.com", "api.github.com", "8.8.8.8", "2001:4860:4860::8888"],
+)
+def test_net_7_a_public_address_has_no_note(
+    host: str, world: World, folders: AllowedFolders
+) -> None:
+    asker = Asker(False)
+    run_asked(make_tool(world, folders, "ask_command"), asker, f"{host} -")
+    assert asker.asked[0] == (host, None, "", 120)
+
+
+def test_net_9_a_domain_allowed_while_running_goes_into_the_next_commands_sandbox(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "echo_run", allowed_domains=["a.example"])
+    before = stdout_json(run(tool))["config"]["network"]["allowedDomains"]
+    assert before == ["a.example"]
+    tool.allow_domain("b.example:443")
+    after = stdout_json(run(tool))["config"]["network"]["allowedDomains"]
+    assert after == ["a.example", "b.example:443"]
+    tool.allow_domain("b.example:443")
+    again = stdout_json(run(tool))["config"]["network"]["allowedDomains"]
+    assert again == ["a.example", "b.example:443"]

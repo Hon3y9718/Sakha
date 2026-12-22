@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -96,6 +97,20 @@ class Tool(Protocol):
     async def run(self, args: JsonObject) -> ToolOutput:
         """Runs the call. May raise `ToolError` with a message safe to show the model."""
         ...
+
+
+class NetworkAsker(Protocol):
+    """Lets a tool ask the user whether a command may reach a network address, mid-run."""
+
+    async def allow_network(
+        self, host: str, port: int | None, note: str, timeout_secs: float
+    ) -> bool:
+        """True if the user allows this one address for this one call; False if not or no answer."""
+        ...
+
+
+# Set by the agent for the call now running, so a tool can ask without being handed the user.
+network_asker: ContextVar[NetworkAsker | None] = ContextVar("network_asker", default=None)
 
 
 class ToolRegistry:

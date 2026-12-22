@@ -225,6 +225,22 @@ class _Running:
             await self._drain_task
 
 
+def _unclocked(limit: asyncio.Timeout, answer: DomainAnswerer) -> DomainAnswerer:
+    """`answer`, but the command's time limit stands still while it waits for the user."""
+
+    async def wait(host: str, port: int | None) -> bool:
+        deadline = limit.when()
+        began = asyncio.get_running_loop().time()
+        limit.reschedule(None)
+        try:
+            return await answer(host, port)
+        finally:
+            if deadline is not None:
+                limit.reschedule(deadline + asyncio.get_running_loop().time() - began)
+
+    return wait
+
+
 class RunnerClient:
     """Starts one runner process per run, or per startup check."""
 
@@ -287,8 +303,8 @@ class RunnerClient:
         state = _State(capture_limit)
         timed_out = False
         try:
-            async with asyncio.timeout(timeout):
-                await self._drive(running, state, request, on_domain)
+            async with asyncio.timeout(timeout) as limit:
+                await self._drive(running, state, request, _unclocked(limit, on_domain))
         except TimeoutError:
             timed_out = True
         finally:

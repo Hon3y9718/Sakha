@@ -119,7 +119,7 @@ def run(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
             send(type="output", stream="stdout", text="x" * 65536)
         send(type="output", stream="stderr", text="small error\n")
         send(type="exit", code=0, signal=None)
-    elif scenario in ("ask", "ask_noport"):
+    elif scenario in ("ask", "ask_noport", "ask_hang"):
         send(type="started", pid=background_command(pidfile))
         port = 443 if scenario == "ask" else None
         send(type="ask_domain", request_id="q1", host="blocked.example", port=port)
@@ -131,6 +131,23 @@ def run(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
             stream="stdout",
             text=f"answer={answer['allow']} id={answer['request_id']}",
         )
+        if scenario == "ask_hang":
+            time.sleep(60)
+        send(type="exit", code=0, signal=None)
+    elif scenario in ("ask_twice", "ask_many", "ask_command"):
+        send(type="started", pid=background_command(pidfile))
+        if scenario == "ask_twice":
+            targets = [("blocked.example", 443)] * 2
+        elif scenario == "ask_many":
+            targets = [(f"h{number}.example", 443) for number in range(8)]
+        else:  # the command is "<host> <port>", with "-" for no port
+            host, port_text = str(request["command"]).split()
+            targets = [(host, None if port_text == "-" else int(port_text))]
+        answers: list[str] = []
+        for number, (host, port) in enumerate(targets):
+            send(type="ask_domain", request_id=f"q{number}", host=host, port=port)
+            answers.append(str(json.loads(sys.stdin.readline())["allow"]))
+        send(type="output", stream="stdout", text="answers=" + ",".join(answers))
         send(type="exit", code=0, signal=None)
     else:
         finish(scenario, request, pidfile)

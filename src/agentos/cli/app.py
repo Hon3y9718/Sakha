@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import importlib.metadata
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,19 +23,23 @@ from textual.widgets.option_list import Option
 
 from agentos.cli import slash
 from agentos.cli.approval import TerminalApprover
+from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
+from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.format import audit_lines, task_lines
 from agentos.cli.history import History
+from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
 from agentos.cli.runtime import Runtime
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.status import status_lines
 from agentos.cli.theme import ACCENT
-from agentos.core.audit import AuditError
+from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import Config
 from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError
+from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import Message
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
@@ -61,6 +66,7 @@ class _Done:
 
     text: str
     status: TaskStatus
+    task: TaskId | None
 
 
 class _Queued:
@@ -198,6 +204,7 @@ class ChatApp(App[None]):
         cwd: Path,
         clock: Callable[[], float] = time.monotonic,
         stream_text: bool = False,
+        home: Path,
     ) -> None:
         super().__init__(ansi_color=True)
         self._runtime = runtime
@@ -208,6 +215,8 @@ class ChatApp(App[None]):
         self._cwd = cwd
         self._clock = clock
         self._stream_text = stream_text
+        self._home = home
+        self._offered: set[str] = set()  # addresses already offered for keeping this session
         self._approver = TerminalApprover(self)
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
@@ -339,6 +348,8 @@ class ChatApp(App[None]):
             self._working_since = None
             self._work = None
             self._tick()
+            if item.task is not None:
+                await self._offer_domains(item.task)
             return
         block = item.block if isinstance(item, _Show) else block_for(item)
         if block is not None:
@@ -402,14 +413,16 @@ class ChatApp(App[None]):
 
     async def _run(self, text: str) -> None:
         status: TaskStatus = Cancelled()
+        task_id: TaskId | None = None
         try:
-            _task, status = await self._runtime.run_task(
+            task, status = await self._runtime.run_task(
                 text,
                 approver=self._approver,
                 reporter=self._reporter,
                 history=self._memory,
                 stream_text=self._stream_text,
             )
+            task_id = task.id
         except asyncio.CancelledError:
             self._queue.put_nowait(_Show(Interrupted()))
         except (TaskError, TaskStoreError) as error:
@@ -423,7 +436,73 @@ class ChatApp(App[None]):
                 _Show(Failure(f"the task stopped unexpectedly ({type(error).__name__})"))
             )
         finally:
-            self._queue.put_nowait(_Done(text, status))
+            self._queue.put_nowait(_Done(text, status, task_id))
+
+    # Keeping an address the user allowed
+
+    async def _offer_domains(self, task: TaskId) -> None:
+        """Asks, for each address allowed during the task, whether to allow it for good."""
+        try:
+            events = self._runtime.audit.for_task(task)
+        except AuditError:
+            return
+        path = self._home / CONFIG_NAME
+        for host, port in approved_domains(events):
+            pattern = offer_pattern(host, port)
+            if (
+                pattern is None
+                or pattern in self._config.shell.allowed_domains
+                or pattern in self._offered
+            ):
+                continue
+            self._offered.add(pattern)
+            question = (
+                f"Always allow {pattern} for shell commands? "
+                f"This adds it to allowed_domains in {path}."
+            )
+            if await self.push_screen_wait(ConfirmScreen("Keep this address allowed?", question)):
+                await self._keep_domain(pattern, task)
+
+    async def _keep_domain(self, pattern: str, task: TaskId) -> None:
+        """Writes the address into the config, after recording that the user asked for it."""
+        runtime = self._runtime
+        detail: JsonObject = {"setting": "shell.allowed_domains", "added": pattern}
+
+        def record(kind: str, outcome: Outcome, extra: JsonObject) -> None:
+            runtime.audit.append(
+                AuditEvent(
+                    id=uuid.uuid7(),
+                    at=runtime.clock.now(),
+                    user=runtime.user,
+                    task=task,
+                    actor=Actor("user", "cli"),
+                    kind=kind,
+                    outcome=outcome,
+                    detail={**detail, **extra},
+                )
+            )
+
+        try:
+            record(
+                "config_change_requested", "ok", {}
+            )  # nothing is changed that cannot be recorded
+        except AuditError:
+            await self._add(_error_line("the change could not be recorded, so it was not made"))
+            return
+        try:
+            add_allowed_domain(self._home, pattern)
+        except HomeError as error:
+            with contextlib.suppress(AuditError):
+                record("config_changed", "error", {"reason": "the file was left as it was"})
+            await self._add(_error_line(escape_for_display(str(error))))
+            return
+        if runtime.shell is not None:
+            runtime.shell.allow_domain(pattern)
+        try:
+            record("config_changed", "ok", {})
+        except AuditError:
+            await self._add(_error_line("the change was made but could not be recorded"))
+        await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
 
     # Commands
 

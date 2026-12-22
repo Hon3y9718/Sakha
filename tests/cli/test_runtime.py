@@ -441,3 +441,20 @@ def test_sta_8_a_task_stopped_by_an_unexpected_error_is_recorded_as_failed(tmp_p
             runtime.close()
 
     asyncio.run(go())
+
+
+# NET 9: the chat can reach the shell tool to give it a domain
+
+
+def test_net_9_the_runtime_holds_the_shell_tool_when_there_is_one_and_none_when_it_is_off(
+    tmp_path: Path,
+) -> None:
+    on = asyncio.run(start(files_config(tmp_path), tmp_path))
+    on.close()
+    assert on.shell is not None
+    off = asyncio.run(start(files_config(tmp_path, "[shell]\nenabled = false\n"), tmp_path))
+    off.close()
+    assert off.shell is None
+    broken = asyncio.run(start(files_config(tmp_path), tmp_path, runner="check_old"))
+    broken.close()
+    assert broken.shell is None

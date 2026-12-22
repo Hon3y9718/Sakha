@@ -363,3 +363,42 @@ def test_sh_7_no_more_than_fifty_violations_are_kept() -> None:
     assert len(violations) == 50
     assert violations[0] == "deny number 0"
     assert violations[-1] == "deny number 49"
+
+
+# NET 6: the command's own clock stands still while the user decides
+
+
+def slow(seconds: float, answer: bool = True):  # type: ignore[no-untyped-def]
+    async def answerer(host: str, port: int | None) -> bool:
+        await asyncio.sleep(seconds)
+        return answer
+
+    return answerer
+
+
+def test_net_6_waiting_for_the_user_longer_than_the_time_limit_does_not_time_the_command_out() -> (
+    None
+):
+    started = time.monotonic()
+    report = asyncio.run(client("ask").run(request(), timeout=0.5, on_domain=slow(1.5)))
+    assert time.monotonic() - started >= 1.4
+    assert not report.timed_out
+    assert report.stdout == "answer=True id=q1"
+
+
+def test_net_6_the_command_still_gets_only_its_own_time_after_the_answer_comes() -> None:
+    started = time.monotonic()
+    report = asyncio.run(client("ask_hang").run(request(), timeout=0.6, on_domain=slow(1.0)))
+    took = time.monotonic() - started
+    assert report.stdout == "answer=True id=q1"  # the answer arrived after the limit had passed
+    assert report.timed_out
+    assert 1.5 <= took < 6.0  # the 1.0 s of waiting, then the command's own 0.6 s
+
+
+def test_net_6_an_answer_that_fails_still_gives_the_clock_back_and_the_error_goes_on() -> None:
+    async def broken(host: str, port: int | None) -> bool:
+        await asyncio.sleep(0.2)
+        raise RuntimeError("the question could not be asked")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(client("ask").run(request(), timeout=5, on_domain=broken))

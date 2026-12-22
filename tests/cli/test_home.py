@@ -5,7 +5,15 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.home import HomeError, prepare_home, read_config, resolve_home, write_config
+from agentos.cli.home import (
+    HomeError,
+    add_allowed_domain,
+    prepare_home,
+    read_config,
+    resolve_home,
+    write_config,
+)
+from agentos.core.config import parse_config
 
 
 def mode(path: Path) -> int:
@@ -97,3 +105,120 @@ def test_sta_2_a_config_that_cannot_be_read_is_named_without_its_text(tmp_path: 
         read_config(tmp_path)
     assert "config.toml" in str(caught.value)
     assert "secret-text" not in str(caught.value)
+
+
+# NET 9: adding an address to the config without disturbing anything else
+
+
+BASE = 'model = "openai:gpt-test"\n'
+
+
+def config_with(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "config.toml"
+    path.write_text(text)
+    path.chmod(0o600)
+    return path
+
+
+def test_net_9_a_missing_shell_table_is_created_and_everything_above_it_is_untouched(
+    tmp_path: Path,
+) -> None:
+    original = BASE + '# my notes\n[files]\nallowed = ["~/work"]\n'
+    path = config_with(tmp_path, original)
+    assert add_allowed_domain(tmp_path, "api.example.com:443") is True
+    result = path.read_text()
+    assert result.startswith(original)
+    assert parse_config(result).shell.allowed_domains == ("api.example.com:443",)
+
+
+def test_net_9_a_shell_table_without_the_list_gets_it_and_keeps_its_other_settings(
+    tmp_path: Path,
+) -> None:
+    path = config_with(
+        tmp_path, BASE + "[shell]\n# how long\ntimeout_secs = 30\n[files]\nallowed = []\n"
+    )
+    assert add_allowed_domain(tmp_path, "example.com") is True
+    config = parse_config(path.read_text())
+    assert config.shell.allowed_domains == ("example.com",)
+    assert config.shell.timeout_secs == 30
+    assert "# how long" in path.read_text()
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        'allowed_domains = ["a.example"]  # one line',
+        'allowed_domains = [\n  "a.example", # the first\n  # a note between\n]',
+        "allowed_domains = []",
+    ],
+)
+def test_net_9_a_list_written_any_way_keeps_its_comments_and_gains_one_entry(
+    written: str, tmp_path: Path
+) -> None:
+    path = config_with(tmp_path, BASE + f"[shell]\n{written}\n[files]\nallowed = []\n")
+    add_allowed_domain(tmp_path, "new.example")
+    result = path.read_text()
+    assert parse_config(result).shell.allowed_domains[-1] == "new.example"
+    for comment in ("# one line", "# the first", "# a note between"):
+        assert (comment in result) == (comment in written)
+    assert result.endswith("[files]\nallowed = []\n")
+
+
+def test_net_9_an_address_already_there_changes_nothing_and_says_so(tmp_path: Path) -> None:
+    text = BASE + '[shell]\nallowed_domains = ["a.example"]\n'
+    path = config_with(tmp_path, text)
+    assert add_allowed_domain(tmp_path, "a.example") is False
+    assert path.read_text() == text
+
+
+@pytest.mark.parametrize("pattern", ["*.example.com", "*", "", "has space.example", "a\nb.example"])
+def test_net_9_only_an_exact_address_can_be_added_and_a_refusal_leaves_the_file_alone(
+    pattern: str, tmp_path: Path
+) -> None:
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_domain(tmp_path, pattern)
+    assert path.read_text() == BASE
+
+
+def test_net_9_a_config_that_is_already_invalid_or_missing_is_refused_and_left_alone(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(HomeError, match=r"config\.toml"):
+        add_allowed_domain(tmp_path, "a.example")
+    broken = config_with(tmp_path, "this is [not toml")
+    with pytest.raises(HomeError):
+        add_allowed_domain(tmp_path, "a.example")
+    assert broken.read_text() == "this is [not toml"
+    wrong = config_with(tmp_path, BASE + '[shell]\ntimeout_secs = "slow"\n')
+    with pytest.raises(HomeError):
+        add_allowed_domain(tmp_path, "a.example")
+    assert "slow" in wrong.read_text()
+
+
+def test_net_9_the_file_stays_private_and_no_temporary_file_is_left(tmp_path: Path) -> None:
+    path = config_with(tmp_path, BASE)
+    path.chmod(0o644)  # a loose file is written back private
+    add_allowed_domain(tmp_path, "a.example")
+    assert mode(path) == 0o600
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["config.toml"]
+
+
+def test_net_9_text_in_comments_that_is_not_ascii_survives(tmp_path: Path) -> None:
+    path = config_with(tmp_path, "# café 日本\n" + BASE)
+    add_allowed_domain(tmp_path, "a.example")
+    assert path.read_text().startswith("# café 日本\n")
+
+
+def test_net_9_a_folder_that_cannot_be_written_to_gives_an_error_and_leaves_the_file_alone(
+    tmp_path: Path,
+) -> None:
+    path = config_with(tmp_path, BASE)
+    tmp_path.chmod(0o500)
+    try:
+        with pytest.raises(HomeError, match="cannot write"):
+            add_allowed_domain(tmp_path, "a.example")
+    finally:
+        tmp_path.chmod(0o700)
+    assert path.read_text() == BASE
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["config.toml"]

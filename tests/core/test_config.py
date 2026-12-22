@@ -300,3 +300,22 @@ def test_cfg_9_the_shell_is_on_by_default_and_can_be_turned_off() -> None:
 def test_cfg_9_enabled_must_be_true_or_false(value: str) -> None:
     with pytest.raises(ConfigError, match=r"shell\.enabled"):
         parse_config(MODEL + f"[shell]\nenabled = {value}\n")
+
+
+# NET 4: how long a blocked-domain question may wait
+
+
+def test_net_4_the_wait_for_an_answer_is_two_minutes_by_default_and_can_be_changed() -> None:
+    assert parse_config(MODEL).shell.domain_approval_timeout_secs == 120
+    text = MODEL + "[shell]\ndomain_approval_timeout_secs = 30\n"
+    assert parse_config(text).shell.domain_approval_timeout_secs == 30
+
+
+@pytest.mark.parametrize("value", ["0", "601", "-5", '"30"', "1.5", "true"])
+def test_net_4_a_wait_outside_one_to_six_hundred_or_not_a_whole_number_is_named_and_refused(
+    value: str,
+) -> None:
+    with pytest.raises(ConfigError, match=r"shell\.domain_approval_timeout_secs"):
+        parse_config(MODEL + f"[shell]\ndomain_approval_timeout_secs = {value}\n")
+    assert parse_config(MODEL + "[shell]\ndomain_approval_timeout_secs = 600\n")
+    assert parse_config(MODEL + "[shell]\ndomain_approval_timeout_secs = 1\n")

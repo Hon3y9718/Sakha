@@ -7,6 +7,11 @@ import stat
 from collections.abc import Mapping
 from pathlib import Path
 
+import tomlkit
+from tomlkit.exceptions import TOMLKitError
+
+from agentos.core.config import ConfigError, parse_config
+
 CONFIG_NAME = "config.toml"
 DATABASE_NAME = "agentos.db"
 
@@ -65,3 +70,43 @@ def write_config(home: Path, text: str) -> None:
         raise HomeError(f"cannot write {path}: {error.strerror}") from None
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(text)
+
+
+def add_allowed_domain(home: Path, pattern: str) -> bool:
+    """Adds an exact address to `[shell] allowed_domains`; False if it was already there.
+
+    The rest of the file stays as it was, comments included. The result is checked before it is
+    written; if anything is wrong the file is left alone and `HomeError` says why.
+    """
+    path = home / CONFIG_NAME
+    if "*" in pattern:
+        raise HomeError("only an exact address can be added, never a pattern")
+    text = read_config(home)
+    if text is None:
+        raise HomeError(f"there is no {path} to add it to")
+    try:
+        document = tomlkit.parse(text)
+        shell = document.setdefault("shell", tomlkit.table())
+        domains = shell.setdefault("allowed_domains", tomlkit.array())
+        if pattern in domains:
+            return False
+        domains.append(pattern)
+        changed = tomlkit.dumps(document)
+        parse_config(changed)
+    except TOMLKitError, ConfigError, AttributeError, TypeError:
+        raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
+    _replace(path, changed)
+    return True
+
+
+def _replace(path: Path, text: str) -> None:
+    """Writes `text` as the new content of `path`, private to the user, all or nothing."""
+    temporary = path.with_name(path.name + ".new")
+    try:
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.replace(temporary, path)
+    except OSError as error:
+        temporary.unlink(missing_ok=True)
+        raise HomeError(f"cannot write {path}: {error.strerror}") from None

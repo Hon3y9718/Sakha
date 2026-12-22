@@ -2,20 +2,35 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import shutil
+import socket
 import tempfile
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from agentos.core.config import ShellConfig
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import BuiltIn, Refused, Risk, Risky, ToolError, ToolOutput, ToolSource
+from agentos.core.tools import (
+    BuiltIn,
+    NetworkAsker,
+    Refused,
+    Risk,
+    Risky,
+    ToolError,
+    ToolOutput,
+    ToolSource,
+    network_asker,
+)
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
+MAX_DOMAIN_QUESTIONS = 5  # different addresses one command may put to the user
+OWN_NETWORK_NOTE = "this is an address on your own machine or network"
 LANG = "en_US.UTF-8"
 # Names the file tools never touch (docs/PLAN.md, FILE 3 and 10), as srt path patterns.
 _PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".agentos-quarantine")
@@ -80,14 +95,21 @@ def _make_scratch() -> str:
     return scratch
 
 
-def _result(report: RunReport, timeout_secs: int, cap: int) -> ToolOutput:
+def _result(
+    report: RunReport, timeout_secs: int, cap: int, *, not_all_asked: bool = False
+) -> ToolOutput:
     if report.timed_out:
         head = f"timed out after {timeout_secs} seconds and was killed"
     elif report.signal is not None:
         head = f"killed by signal {report.signal}"
     else:
         head = f"exit code {report.code}"
-    blocked = [f"network access to {host} was refused" for host in report.blocked]
+    blocked = [f"network access to {host} was refused" for host in dict.fromkeys(report.blocked)]
+    if not_all_asked:
+        blocked.append(
+            f"only the first {MAX_DOMAIN_QUESTIONS} addresses were asked about; "
+            "the rest were refused"
+        )
     sections = [
         ("stdout", report.stdout),
         ("stderr", report.stderr),
@@ -105,8 +127,44 @@ def _result(report: RunReport, timeout_secs: int, cap: int) -> ToolOutput:
     return ToolOutput(head + ("\n" + body if body else ""), audit)
 
 
-async def _refuse_domain(host: str, port: int | None) -> bool:
-    return False  # asking the user comes with item 21
+def address_note(host: str) -> str:
+    """A warning for an address on the user's own machine or network, else nothing."""
+    name = host.strip("[]").rstrip(".").lower()
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        try:  # shorthand like 127.1 or 2130706433, which the system also reads as an address
+            address = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(name)))
+        except OSError, ValueError:
+            return OWN_NETWORK_NOTE if name == "localhost" or name.endswith(".localhost") else ""
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return "" if address.is_global else OWN_NETWORK_NOTE
+
+
+@dataclass(slots=True)
+class _Questions:
+    """Puts a command's blocked addresses to the user: each once, and only a few of them."""
+
+    asker: NetworkAsker | None
+    timeout_secs: float
+    answers: dict[tuple[str, int | None], bool] = field(
+        default_factory=dict[tuple[str, int | None], bool]
+    )
+    not_all_asked: bool = False
+
+    async def __call__(self, host: str, port: int | None) -> bool:
+        if self.asker is None:
+            return False
+        known = self.answers.get((host.lower(), port))
+        if known is not None:
+            return known
+        if len(self.answers) >= MAX_DOMAIN_QUESTIONS:
+            self.not_all_asked = True
+            return False
+        allowed = await self.asker.allow_network(host, port, address_note(host), self.timeout_secs)
+        self.answers[(host.lower(), port)] = allowed
+        return allowed
 
 
 class ShellTool:
@@ -130,6 +188,7 @@ class ShellTool:
         self._runner = runner
         self._home = os.path.realpath(home)
         self._agentos_home = os.path.realpath(agentos_home)
+        self._allowed_domains = list(config.allowed_domains)
         self.input_schema: JsonObject = {
             "type": "object",
             "properties": {
@@ -141,6 +200,11 @@ class ShellTool:
             },
             "required": ["command"],
         }
+
+    def allow_domain(self, pattern: str) -> None:
+        """Lets later commands reach this address, as if it had been in the config all along."""
+        if pattern not in self._allowed_domains:
+            self._allowed_domains.append(pattern)
 
     def _validated(self, args: JsonObject) -> tuple[str, str]:
         """The command and the absolute folder it would run in, or a `ToolError` saying why not."""
@@ -194,18 +258,24 @@ class ShellTool:
                     home=self._home,
                     agentos_home=self._agentos_home,
                     read_only=[_expand(p, self._home) for p in self._config.read_only],
-                    allowed_domains=self._config.allowed_domains,
+                    allowed_domains=tuple(self._allowed_domains),
                 ),
             )
+            questions = _Questions(network_asker.get(), self._config.domain_approval_timeout_secs)
             try:
                 report = await self._runner.run(
-                    request, timeout=self._config.timeout_secs, on_domain=_refuse_domain
+                    request, timeout=self._config.timeout_secs, on_domain=questions
                 )
             except RunnerError as error:
                 raise ToolError(f"the shell sandbox failed: {error}") from None
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
-        return _result(report, self._config.timeout_secs, self._config.output_cap_bytes)
+        return _result(
+            report,
+            self._config.timeout_secs,
+            self._config.output_cap_bytes,
+            not_all_asked=questions.not_all_asked,
+        )
 
 
 async def start_shell(

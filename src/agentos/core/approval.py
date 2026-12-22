@@ -25,6 +25,10 @@ class ApprovalAnswer(Enum):
     CANCELLED = "cancelled"
 
 
+class UserCancelled(Exception):
+    """The user cancelled the task while being asked something. Nothing may catch and carry on."""
+
+
 @dataclass(frozen=True, slots=True)
 class ApprovalRequest:
     """What the user is asked to approve: the exact action and why it needs asking."""

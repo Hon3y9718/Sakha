@@ -421,7 +421,7 @@ system prompt.
    pinning; (c) the catalogue and `use_skill`, so the agent picks skills itself.
 7. **Agents panel and approval queue**, with one agent today; a test double adds more.
 8. **`@` completion, queued messages, Ctrl+O transcript, `!` shell, Ctrl+R.**
-9. The blocked-domain approval (plan item 21), then standing orders, delegation, a "plan
+9. The blocked-domain approval (plan item 21, built), then standing orders, delegation, a "plan
    first" switch, `context: fork` skills and the rest as those steps arrive.
 
 Skills sit before the agents panel because they matter to the single-agent chat from day one,

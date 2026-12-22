@@ -21,6 +21,7 @@ DEFAULT_MAX_STEPS = 20
 MAX_READ_BYTES_LIMIT = 4 * 1024 * 1024
 DEFAULT_MAX_READ_BYTES = 256 * 1024
 MAX_SHELL_TIMEOUT_SECS = 3600
+MAX_DOMAIN_APPROVAL_SECS = 600
 MAX_OUTPUT_CAP_BYTES = 1024 * 1024
 DEFAULT_SHELL_PATH = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
@@ -69,6 +70,9 @@ class ShellConfig(BaseModel):
 
     enabled: Annotated[bool, Field(strict=True)] = True
     timeout_secs: Annotated[int, Field(ge=1, le=MAX_SHELL_TIMEOUT_SECS, strict=True)] = 60
+    domain_approval_timeout_secs: Annotated[
+        int, Field(ge=1, le=MAX_DOMAIN_APPROVAL_SECS, strict=True)
+    ] = 120
     output_cap_bytes: Annotated[int, Field(ge=1, le=MAX_OUTPUT_CAP_BYTES, strict=True)] = 16384
     allowed_domains: tuple[DomainPattern, ...] = ()
     path: PathText = DEFAULT_SHELL_PATH

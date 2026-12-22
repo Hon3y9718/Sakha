@@ -47,9 +47,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important).
 20g. [ ] cli: agents panel and approval queue across agents (phase 7).
 20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8).
-21. [ ] cli: live blocked-domain approval and add-to-config (SH 6).
-22. [ ] Logging records and redaction filter, tested with a capture handler (TR 1-2, SEC 4).
-23. [ ] blind-test-review for gate, agent loop, file tools, shell tool.
-24. [ ] `mutmut` on core, store, tools; add tests for survivors.
-25. [ ] Live smoke test marked `live` (ask before the first network call); re-record fixtures.
-26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage.
+21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
+22. [ ] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Plan updated 2026-12-22, waiting for approval.
+23. [ ] blind-test-review for gate, agent loop, file tools, shell tool, with the agents run through AgentOS on Gemini, Together or OpenAI. Plan updated 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+24. [ ] `mutmut` on core, store, tools; add tests for survivors. Plan written 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+25. [ ] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
