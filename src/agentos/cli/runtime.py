@@ -1,0 +1,200 @@
+"""Builds everything a run needs from the config: model, tools, stores and the agent."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from agentos.cli.secrets import LayeredSecretStore
+from agentos.core.agent import AgentContext, ToolLoopAgent
+from agentos.core.approval import Approver
+from agentos.core.audit import AuditError
+from agentos.core.config import Config, default_secret_name
+from agentos.core.gate import PermissionGate
+from agentos.core.ids import UserId
+from agentos.core.models import Message, ModelProvider, ModelSpec, Provider
+from agentos.core.reporter import IGNORE, Reporter
+from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
+from agentos.core.task import (
+    Channel,
+    Failed,
+    Task,
+    TaskStatus,
+    TaskStoreError,
+    UserCommand,
+)
+from agentos.core.time import Clock, SystemClock
+from agentos.core.tools import ToolError, ToolRegistry
+from agentos.models.anthropic import AnthropicModel
+from agentos.models.gemini import GeminiModel
+from agentos.models.http import HttpTransport
+from agentos.models.openai_compatible import OpenAiCompatibleModel
+from agentos.store.audit import SqliteAuditLog
+from agentos.store.tasks import SqliteTaskStore
+from agentos.tools.files import ListDirTool, ReadFileTool
+from agentos.tools.folders import AllowedFolders
+from agentos.tools.runner import RunnerError
+from agentos.tools.shell import start_shell
+from agentos.tools.writes import DeleteFileTool, Trash, WriteFileTool
+
+DATABASE_NAME = "agentos.db"
+
+
+class StartupError(Exception):
+    """AgentOS cannot start. The message says why and is safe to print."""
+
+
+def key_name(config: Config) -> str | None:
+    """The name the model's API key goes by, or None for a provider that needs none."""
+    provider = config.model.provider
+    if provider is Provider.OLLAMA:
+        return None
+    return config.secrets.get(provider) or default_secret_name(provider)
+
+
+def find_key(config: Config, store: LayeredSecretStore) -> tuple[Secret, str] | None:
+    """The key and where it came from; None if the provider needs none. Raises `StartupError`."""
+    name = key_name(config)
+    if name is None:
+        return None
+    try:
+        return store.lookup(name)
+    except SecretNotFoundError:
+        raise StartupError(
+            f"{name} was not found. Run `agentos keys` to add it, or set it in the environment."
+        ) from None
+    except SecretError as error:
+        raise StartupError(str(error)) from None
+
+
+def _make_model(spec: ModelSpec, transport: HttpTransport, key: Secret | None) -> ModelProvider:
+    match spec.provider:
+        case Provider.ANTHROPIC | Provider.GEMINI:
+            if key is None:
+                raise StartupError(f"{spec.provider.value} needs an API key")
+            adapter = AnthropicModel if spec.provider is Provider.ANTHROPIC else GeminiModel
+            return adapter(spec, transport, key)
+        case _:
+            return OpenAiCompatibleModel(spec, transport, key)
+
+
+@dataclass(slots=True)
+class Runtime:
+    """A started AgentOS: the agent, its stores and what was set up on the way."""
+
+    agent: ToolLoopAgent
+    audit: SqliteAuditLog
+    tasks: SqliteTaskStore
+    folders: AllowedFolders
+    redactor: Redactor
+    clock: Clock
+    tool_names: tuple[str, ...]
+    notices: tuple[str, ...]
+    user: UserId
+
+    async def run_task(
+        self,
+        text: str,
+        *,
+        approver: Approver,
+        reporter: Reporter = IGNORE,
+        history: Sequence[Message] = (),
+    ) -> tuple[Task, TaskStatus]:
+        """Records the task, runs it and records how it ended, whichever way that was.
+
+        Raises `TaskError` for text that cannot be a task and `TaskStoreError` if it cannot be
+        recorded; in both cases nothing has run.
+        """
+        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
+        self.tasks.insert(task)
+        status: TaskStatus = Failed("stopped unexpectedly")
+        try:
+            ctx = AgentContext(approver, self.audit, self.clock, self.redactor, reporter)
+            status = await self.agent.run(task, history, ctx)
+        finally:
+            self.tasks.finish(task.finish(status, self.clock))
+        return task, status
+
+    def close(self) -> None:
+        """Closes the stores and the folders."""
+        self.audit.close()
+        self.tasks.close()
+        self.folders.close()
+
+
+def _allowed_folders(config: Config, home: Path, user_home: Path) -> AllowedFolders:
+    paths = [
+        user_home / name[2:] if name.startswith("~/") else Path(name)
+        for name in config.files.allowed
+    ]
+    try:
+        return AllowedFolders(paths, user_home, home)
+    except ToolError as error:
+        raise StartupError(str(error)) from None
+
+
+async def build_runtime(
+    config: Config,
+    *,
+    home: Path,
+    user_home: Path,
+    key: Secret | None,
+    transport: HttpTransport,
+    trash: Trash,
+    runner_command: Sequence[str] | None = None,
+) -> Runtime:
+    """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong."""
+    redactor = Redactor([key] if key else [])
+    folders = _allowed_folders(config, home, user_home)
+    notices: list[str] = []
+    registry = ToolRegistry()
+    if config.files.allowed:
+        for tool in (
+            ListDirTool(folders),
+            ReadFileTool(folders, config.files.max_read_bytes),
+            WriteFileTool(folders),
+            DeleteFileTool(folders, trash),
+        ):
+            registry.register(tool)
+    else:
+        notices.append(
+            "No folder is allowed yet, so the file tools are off. "
+            "Add one under [files] allowed in config.toml."
+        )
+    if config.shell.enabled:
+        try:
+            shell = await start_shell(
+                folders,
+                config.shell,
+                home=user_home,
+                agentos_home=home,
+                runner_command=runner_command,
+            )
+        except RunnerError as error:
+            notices.append(f"The shell tool is off: {error}")
+        else:
+            registry.register(shell)
+    try:
+        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
+        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
+    except (AuditError, TaskStoreError) as error:
+        folders.close()
+        raise StartupError(f"cannot open the records: {error}") from None
+    agent = ToolLoopAgent(
+        _make_model(config.model, transport, key),
+        registry,
+        PermissionGate(config.policy),
+        config.max_steps,
+    )
+    return Runtime(
+        agent,
+        audit,
+        tasks,
+        folders,
+        redactor,
+        SystemClock(),
+        tuple(sorted(registry.names())),
+        tuple(notices),
+        UserId.local(),
+    )

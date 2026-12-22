@@ -31,13 +31,32 @@ These hold for every feature:
 
 The full list is in [CLAUDE.md](CLAUDE.md).
 
+## Using it
+
+```
+uv run agentos run "what files are in my work folder?"   # one task; the reply goes to standard output
+echo "summarise this" | uv run agentos run -             # the request from standard input
+uv run agentos tasks [--limit N]                         # recent tasks
+uv run agentos audit <task-id>                           # everything that happened in one task
+uv run agentos keys                                      # add an API key
+```
+
+`run` cannot ask you anything, so a step that needs your approval is refused and the reply says
+so; the chat (coming next) is where you approve things. The exit code is 0 for success, 1 for a
+failed task, 2 for a usage or settings problem and 130 if you pressed Ctrl-C. Everything
+AgentOS prints that came from outside (replies, tool output, task text) has hidden and control
+characters written out, so nothing can draw on your terminal.
+
+Your files live in `~/.agentos` (or `$AGENTOS_HOME`): `config.toml` and `agentos.db`, readable
+only by you. AgentOS warns at startup if they are not.
+
 ## Configuration (`config.toml`)
 
 AgentOS reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
 secrets**: a value that looks like an API key (`sk-...`, `gsk_...`, `AIza...`) is rejected.
 Unknown or misspelled keys are errors, so a typo can never silently turn a safety setting
-off. The settings are already parsed and checked (`parse_config`); the `agentos` command that
-loads the file is not built yet, so for now this is what it will accept.
+off. The first time you run `agentos` with no file, it asks which provider, which model and
+which folder the agent may use, and writes the file for you (readable only by you).
 
 Only `model` is required. Everything else has a safe default.
 
@@ -54,6 +73,7 @@ allowed = ["~/agentos-work"]            # folders the file tools may use; none b
 max_read_bytes = 262144                 # most one read_file returns, 1 to 4194304
 
 [shell]
+enabled = true                          # false turns the shell tool off
 timeout_secs = 60                       # a command is killed after this long, 1 to 3600
 output_cap_bytes = 16384                # most command output shown to the model, 1 to 1048576
 allowed_domains = []                    # network is off; add "example.com", "*.example.com" or "host:443"
@@ -73,6 +93,7 @@ trusted_external = []                   # outside (MCP) servers whose own risk c
 | `[secrets]` | Maps a provider to the name of the variable (capital letters, digits, `_`) that holds its key. | `<PROVIDER>_API_KEY` |
 | `[files] allowed` | The only folders the file tools and the shell can use. With none, every file request is refused. `~` means your home folder. | none |
 | `[files] max_read_bytes` | A larger file is refused instead of being sent to the model, which keeps cost down. | 262144 |
+| `[shell] enabled` | Turns the shell tool off entirely. It is also left off, with a notice, if the sandbox cannot start. | true |
 | `[shell] timeout_secs` | How long one shell command may run. | 60 |
 | `[shell] output_cap_bytes` | How much of a command's output the model sees (the audit log keeps up to 1 MiB). | 16384 |
 | `[shell] allowed_domains` | Hosts a shell command may reach. Anything else is refused. | none |
@@ -95,7 +116,7 @@ Keys never go in `config.toml`. AgentOS looks for a key by name (for example
 If none has it, AgentOS asks which provider the key is for and takes the key with hidden input,
 without calling any model. It saves the key in the keychain; on a machine with no keychain (a
 server) it uses the key for that run only and shows how to set the environment variable to keep
-it. You can run that prompt on its own with `uv run python -m agentos.cli.keys`. A key you type
+it. You can run that prompt on its own with `uv run agentos keys`. A key you type
 is never printed, logged or saved in a plain file by AgentOS.
 
 The shell tool asks for your approval before every command whatever these settings say, and

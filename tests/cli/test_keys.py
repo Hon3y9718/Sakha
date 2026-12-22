@@ -278,3 +278,24 @@ def test_sec_16_the_names_the_prompt_saves_are_found_by_the_store_afterwards() -
     assert store.get(saved or "").reveal() == KEY
     with pytest.raises(SecretNotFoundError):
         store.get("SOMETHING_ELSE_KEY")
+
+
+# STA 5: a provider that is already known is not asked for again
+
+
+def test_sta_5_a_given_provider_skips_the_provider_question_and_saves_under_its_name() -> None:
+    console = Console(secrets=[KEY])
+    keychain = FakeKeychain()
+    store = LayeredSecretStore(environ={}, dotenv=None, keychain=keychain, warn=console.say)
+    saved = add_key(
+        store,
+        {Provider.GEMINI: "MY_GEMINI"},
+        ask=console.ask,
+        ask_secret=console.ask_secret,
+        say=console.say,
+        interactive=True,
+        provider=Provider.GEMINI,
+    )
+    assert saved == "MY_GEMINI"
+    assert console.asked == []
+    assert keychain.items == {(SERVICE, "MY_GEMINI"): KEY}

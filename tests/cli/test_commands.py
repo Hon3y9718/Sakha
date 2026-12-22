@@ -1,0 +1,502 @@
+"""Acceptance tests for the plain commands (docs/PLAN.md, STA 1, 3, 4, 5, 9 to 14)."""
+
+import asyncio
+import json
+import os
+import signal
+import stat
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import pytest
+
+from agentos.cli.commands import USAGE, Env, run_cli
+from agentos.core.jsonvalue import JsonObject
+from agentos.models.http import HttpResponse
+from tests.support.keychain import FakeKeychain
+from tests.support.transport import FixtureTransport, Sent
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+FAKE_RUNNER = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
+KEY = "sk-test-0123456789abcdef0123456789"
+CONFIG = 'model = "openai:gpt-test"\n[files]\nallowed = ["~/work"]\n'
+DEVELOPMENT = 'mode = "development"\n' + CONFIG
+
+
+class Terminal:
+    """A scripted terminal: answers in order, and everything printed, split by stream."""
+
+    def __init__(self, tmp_path: Path, *answers: str, interactive: bool = True) -> None:
+        self.out: list[str] = []
+        self.err: list[str] = []
+        self.answers = list(answers)
+        self.stdin = ""
+        self.home = tmp_path
+        self.agentos = tmp_path / ".agentos"
+        self.keychain = FakeKeychain()
+        self.transport = FixtureTransport(
+            reply=(FIXTURES / "openai" / "reply_text.json").read_text()
+        )
+        self.environ: dict[str, str] = {}
+        self.interactive = interactive
+        self.runner: list[str] | None = [sys.executable, FAKE_RUNNER, "check_ok"]
+
+    def env(self) -> Env:
+        return Env(
+            environ=self.environ,
+            user_home=self.home,
+            cwd=self.home,
+            interactive=self.interactive,
+            ask=lambda prompt: self.answers.pop(0),
+            ask_secret=lambda prompt: self.answers.pop(0),
+            read_stdin=lambda: self.stdin,
+            out=self.out.append,
+            err=self.err.append,
+            keychain=self.keychain,
+            transport=self.transport,
+            trash=lambda _path: None,
+            runner_command=self.runner,
+        )
+
+    def run(self, *argv: str) -> int:
+        return run_cli(argv, self.env())
+
+    @property
+    def printed(self) -> str:
+        return "\n".join([*self.out, *self.err])
+
+
+def configured(tmp_path: Path, config: str = CONFIG, **environ: str) -> Terminal:
+    term = Terminal(tmp_path)
+    term.agentos.mkdir(mode=0o700)
+    (term.agentos / "config.toml").write_text(config)
+    (term.agentos / "config.toml").chmod(0o600)
+    (tmp_path / "work").mkdir()
+    term.environ = {"OPENAI_API_KEY": KEY, **environ}
+    return term
+
+
+# STA 1: the arguments
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["bogus"],
+        ["run"],
+        ["run", "a", "b"],
+        ["tasks", "--limit"],
+        ["tasks", "--limit", "x"],
+        ["tasks", "--limit", "0"],
+        ["tasks", "extra"],
+        ["audit"],
+        ["keys", "extra"],
+        [""],
+    ],
+)
+def test_sta_1_anything_else_prints_the_usage_to_standard_error_and_exits_2(
+    argv: list[str], tmp_path: Path
+) -> None:
+    term = Terminal(tmp_path)
+    assert term.run(*argv) == 2
+    assert USAGE in term.err
+    assert term.out == []
+    assert not term.agentos.exists()  # a typo leaves nothing behind
+
+
+@pytest.mark.parametrize("word", ["help", "--help", "-h"])
+def test_sta_1_help_prints_the_usage_to_standard_output(word: str, tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    assert term.run(word) == 0
+    assert term.out == [USAGE]
+
+
+def test_sta_1_with_no_arguments_the_usage_is_shown_until_the_chat_exists(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    assert term.run() == 2
+    assert USAGE in term.err
+
+
+# STA 9: run
+
+
+def test_sta_9_run_prints_the_reply_to_standard_output_and_the_task_id_to_standard_error(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    assert term.run("run", "say hello") == 0
+    assert term.out == ["Hello!"]
+    (line,) = [line for line in term.err if line.startswith("task ")]
+    assert len(line) > len("task ")
+    assert stat.S_IMODE((term.agentos / "agentos.db").stat().st_mode) == 0o600
+
+
+def test_sta_9_run_dash_reads_the_request_from_standard_input(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.stdin = "from stdin\n"
+    assert term.run("run", "-") == 0
+    assert "from stdin" in str(term.transport.sent[0].body)
+
+
+def test_sta_9_an_empty_request_exits_2_and_runs_nothing(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.stdin = "  \n"
+    assert term.run("run", "-") == 2
+    assert term.transport.sent == []
+
+
+def test_sta_9_a_failed_task_exits_1_with_the_reason_on_standard_error(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.transport = FixtureTransport(status=500, reply="{}")
+    assert term.run("run", "hi") == 1
+    assert term.out == []
+    assert any("failed" in line for line in term.err)
+
+
+def test_sta_9_ctrl_c_during_a_run_cancels_the_task_and_exits_130(tmp_path: Path) -> None:
+    class Interrupting(FixtureTransport):
+        async def post_json(
+            self, url: str, headers: Mapping[str, str], body: JsonObject
+        ) -> HttpResponse:
+            signal.raise_signal(signal.SIGINT)
+            await asyncio.sleep(30)
+            raise AssertionError("not reached")
+
+    term = configured(tmp_path)
+    term.transport = Interrupting()
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)  # asyncio.run needs this one
+    try:
+        assert term.run("run", "hi") == 130
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert term.run("tasks") == 0
+    assert any("cancelled" in line for line in term.out)
+
+
+class InOrder(FixtureTransport):
+    """Replies in order, the last one for every call after that."""
+
+    def __init__(self, *replies: str) -> None:
+        super().__init__()
+        self._replies = list(replies)
+
+    async def post_json(
+        self, url: str, headers: Mapping[str, str], body: JsonObject
+    ) -> HttpResponse:
+        self.sent.append(Sent(url, dict(headers), body))
+        return HttpResponse(
+            200, self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
+        )
+
+
+def openai_reply(
+    content: str | None = None, calls: Sequence[Mapping[str, object]] | None = None
+) -> str:
+    message: dict[str, object] = {"role": "assistant", "content": content}
+    if calls:
+        message["tool_calls"] = calls
+    choice = {"index": 0, "message": message, "finish_reason": "tool_calls" if calls else "stop"}
+    return json.dumps({"choices": [choice], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
+
+
+def test_sta_9_something_that_needs_approval_is_denied_with_no_approver_and_nothing_is_deleted(
+    tmp_path: Path,
+) -> None:
+    delete = {
+        "id": "c1",
+        "type": "function",
+        "function": {"name": "delete_file", "arguments": json.dumps({"path": "x.txt"})},
+    }
+    term = configured(tmp_path)
+    victim = tmp_path / "work" / "x.txt"
+    victim.write_text("keep me")
+    term.transport = InOrder(openai_reply(calls=[delete]), openai_reply("It was not allowed."))
+    assert term.run("run", "delete x.txt") == 0
+    assert term.out == ["It was not allowed."]
+    assert victim.read_text() == "keep me"
+    task_id = next(line[5:] for line in term.err if line.startswith("task "))
+    term.out.clear()
+    term.run("audit", task_id)
+    asked = [line for line in term.out if "approval_answered" in line]
+    assert len(asked) == 1
+    assert "no_approver" in asked[0]
+
+
+# STA 10, 11: tasks and audit
+
+
+def test_sta_10_tasks_lists_what_ran_and_with_none_says_so(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    assert term.run("tasks") == 0
+    assert term.out == ["no tasks yet"]
+    term.run("run", "first thing")
+    term.run("run", "second thing")
+    term.out.clear()
+    assert term.run("tasks") == 0
+    assert [line.rsplit("  ", 1)[1] for line in term.out] == ["second thing", "first thing"]
+    term.out.clear()
+    assert term.run("tasks", "--limit", "1") == 0
+    assert len(term.out) == 1
+
+
+def test_sta_11_audit_shows_one_tasks_events_and_an_unknown_id_exits_1(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.run("run", "hello")
+    task_id = next(line[5:] for line in term.err if line.startswith("task "))
+    term.out.clear()
+    assert term.run("audit", task_id) == 0
+    assert "task_started" in term.out[0]
+    assert "task_finished" in term.out[-1]
+    for bad in (task_id[:-1] + ("0" if task_id[-1] != "0" else "1"), "nonsense"):
+        term.err.clear()
+        assert term.run("audit", bad) == 1
+        assert term.err == ["no task with that id"]
+
+
+def test_sta_11_tasks_and_audit_need_no_config_and_no_key(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    assert term.run("tasks") == 0
+    assert term.out == ["no tasks yet"]
+    assert not (term.agentos / "config.toml").exists()
+
+
+# STA 3, 4: the config
+
+
+def test_sta_3_with_no_config_on_a_terminal_the_setup_writes_one_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path, "openai", "gpt-test", "")
+    term.environ = {"OPENAI_API_KEY": KEY}
+    assert term.run("run", "hi") == 0
+    assert (term.agentos / "config.toml").read_text().count("openai:gpt-test") == 1
+    assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
+    assert (tmp_path / "agentos-work").is_dir()
+
+
+def test_sta_3_with_no_config_and_no_terminal_it_exits_2_and_prints_an_example(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    assert term.run("run", "hi") == 2
+    assert "model = " in term.printed
+    assert not (term.agentos / "config.toml").exists()
+
+
+def test_sta_3_an_aborted_setup_exits_2_and_writes_nothing(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, "x", "y", "z")
+    assert term.run("run", "hi") == 2
+    assert not (term.agentos / "config.toml").exists()
+
+
+def test_sta_4_an_invalid_config_exits_2_naming_the_problem_and_not_the_value(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, 'model = "openai:m"\nmax_steps = "sk-secret-value"\n')
+    assert term.run("run", "hi") == 2
+    assert "max_steps" in term.printed
+    assert "sk-secret-value" not in term.printed
+
+
+# STA 5: the key
+
+
+def test_sta_5_a_missing_key_with_no_terminal_exits_2_saying_to_run_agentos_keys(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    term.interactive = False
+    assert term.run("run", "hi") == 2
+    assert "agentos keys" in term.printed
+    assert "OPENAI_API_KEY" in term.printed
+
+
+def test_sta_5_a_missing_key_on_a_terminal_is_asked_for_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    term.answers = [KEY]
+    assert term.run("run", "hi") == 0
+    assert term.keychain.items  # saved for next time
+    assert KEY not in term.printed
+
+
+def test_sta_5_a_dim_line_says_where_the_key_came_from_and_never_shows_it(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.run("run", "hi")
+    assert "using OPENAI_API_KEY from environment" in term.err
+    assert KEY not in term.printed
+
+
+# STA 12: keys
+
+
+def test_sta_12_keys_runs_the_key_prompt_with_the_names_from_the_config(tmp_path: Path) -> None:
+    term = configured(tmp_path, 'model = "openai:m"\n[secrets]\nopenai = "MY_OPENAI_KEY"\n')
+    term.environ = {}
+    term.answers = ["openai", KEY]
+    assert term.run("keys") == 0
+    assert ("agentos", "MY_OPENAI_KEY") in term.keychain.items
+
+
+def test_sta_12_keys_works_with_no_config(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, "gemini", KEY)
+    assert term.run("keys") == 0
+    assert ("agentos", "GEMINI_API_KEY") in term.keychain.items
+
+
+# STA 2: the home folder warnings
+
+
+def test_sta_2_a_home_folder_other_users_can_read_gets_a_warning_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.agentos.chmod(0o755)
+    assert term.run("run", "hi") == 0
+    assert any("other users" in line and "chmod 700" in line for line in term.err)
+
+
+# STA 13, 14: what is printed
+
+
+def test_sta_13_a_reply_with_escape_sequences_and_hiding_characters_is_shown_written_out(
+    tmp_path: Path,
+) -> None:
+    reply = (
+        (FIXTURES / "openai" / "reply_text.json")
+        .read_text()
+        .replace("Hello!", "line1\\nred\\u001b[31m x\\u202e")
+    )
+    term = configured(tmp_path)
+    term.transport = FixtureTransport(reply=reply)
+    assert term.run("run", "hi") == 0
+    (text,) = term.out
+    assert text == "line1\nred\\u{001B}[31m x\\u{202E}"
+
+
+def test_sta_14_the_key_is_in_no_output_even_when_the_model_reply_repeats_it(
+    tmp_path: Path,
+) -> None:
+    reply = (FIXTURES / "openai" / "reply_text.json").read_text().replace("Hello!", f"key {KEY}")
+    term = configured(tmp_path)
+    term.transport = FixtureTransport(reply=reply)
+    term.run("run", "hi")
+    term.run("audit", next(line[5:] for line in term.err if line.startswith("task ")))
+    assert KEY not in term.printed
+
+
+# STA 1: the real entry point
+
+
+def run_agentos(tmp_path: Path, *argv: str) -> subprocess.CompletedProcess[str]:
+    code = "import sys; from agentos.cli import main; raise SystemExit(main())"
+    return subprocess.run(
+        [sys.executable, "-c", code, *argv],
+        env={**os.environ, "AGENTOS_HOME": str(tmp_path / "home")},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_sta_1_the_installed_command_prints_help_and_lists_no_tasks_on_a_fresh_machine(
+    tmp_path: Path,
+) -> None:
+    helped = run_agentos(tmp_path, "help")
+    assert (helped.returncode, helped.stdout.strip()) == (0, USAGE)
+    listed = run_agentos(tmp_path, "tasks")
+    assert (listed.returncode, listed.stdout.strip()) == (0, "no tasks yet")
+    assert stat.S_IMODE((tmp_path / "home").stat().st_mode) == 0o700
+    bad = run_agentos(tmp_path, "bogus")
+    assert (bad.returncode, bad.stdout) == (2, "")
+
+
+# STA 5: a .env file counts only in development mode
+
+
+def test_sta_5_in_development_mode_the_key_may_come_from_dot_env_in_the_current_folder(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, DEVELOPMENT)
+    term.environ = {}
+    (tmp_path / ".env").write_text(f"OPENAI_API_KEY={KEY}\n")
+    (tmp_path / ".env").chmod(0o600)
+    assert term.run("run", "hi") == 0
+    assert "using OPENAI_API_KEY from .env" in term.err
+
+
+def test_sta_5_in_production_mode_dot_env_is_never_read(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    term.interactive = False
+    (tmp_path / ".env").write_text(f"OPENAI_API_KEY={KEY}\n")
+    (tmp_path / ".env").chmod(0o600)
+    assert term.run("run", "hi") == 2
+    assert "using" not in term.printed
+
+
+def test_sta_5_a_dot_env_other_users_can_read_is_warned_about(tmp_path: Path) -> None:
+    term = configured(tmp_path, DEVELOPMENT)
+    term.environ = {}
+    (tmp_path / ".env").write_text(f"OPENAI_API_KEY={KEY}\n")
+    (tmp_path / ".env").chmod(0o644)
+    term.run("run", "hi")
+    assert any(".env" in line and "other users" in line for line in term.err)
+    assert KEY not in term.printed
+
+
+# STA 12: keys exit codes
+
+
+def test_sta_12_keys_exits_1_when_nothing_was_saved(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    assert term.run("keys") == 1
+    assert term.keychain.items == {}
+
+
+# STA 1, 10: limits and a damaged database
+
+
+def test_sta_10_the_limit_may_be_one_to_a_thousand_and_no_more(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    assert term.run("tasks", "--limit", "1000") == 0
+    assert term.run("tasks", "--limit", "1") == 0
+    assert term.run("tasks", "--limit", "1001") == 2
+
+
+def test_sta_8_a_damaged_database_exits_1_and_names_the_problem_not_a_crash(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path)
+    term.agentos.mkdir(mode=0o700)
+    (term.agentos / "agentos.db").write_bytes(b"this is not a database" * 100)
+    (term.agentos / "agentos.db").chmod(0o600)
+    assert term.run("tasks") == 1
+    assert any("records" in line for line in term.err)
+
+
+# STA 6: a shell that cannot start is said so once
+
+
+def test_sta_6_a_shell_that_cannot_start_is_reported_on_standard_error_and_the_run_goes_on(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.runner = [sys.executable, FAKE_RUNNER, "check_old"]
+    assert term.run("run", "hi") == 0
+    assert sum(line.startswith("The shell tool is off") for line in term.err) == 1
+    assert term.out == ["Hello!"]
+
+
+def test_sta_5_a_provider_that_needs_no_key_runs_without_one(tmp_path: Path) -> None:
+    term = configured(tmp_path, 'model = "ollama:llama3"\n')
+    term.environ = {}
+    term.interactive = False
+    assert term.run("run", "hi") == 0
+    assert not any(line.startswith("using") for line in term.err)

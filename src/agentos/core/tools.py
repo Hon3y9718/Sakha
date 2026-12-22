@@ -116,6 +116,10 @@ class ToolRegistry:
         """The tool with this name, or None."""
         return self._tools.get(name)
 
+    def names(self) -> tuple[str, ...]:
+        """The names of the registered tools, in the order they were added."""
+        return tuple(self._tools)
+
     def specs(self) -> tuple[ToolSpec, ...]:
         """How every registered tool is described to the model."""
         return tuple(ToolSpec(t.name, t.description, t.input_schema) for t in self._tools.values())

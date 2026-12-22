@@ -101,3 +101,35 @@ def test_apr_3_trojan_source_shows_its_direction_switches() -> None:
 def test_apr_3_a_typed_backslash_n_does_not_look_like_a_newline() -> None:
     assert escape_for_display("a\\nb") == "a\\\\nb"
     assert escape_for_display("a\\nb") != escape_for_display("a\nb")
+
+
+# STA 13: printing to a terminal, line breaks kept
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("one\ntwo\tthree", "one\ntwo\tthree"),
+        ("a\\b", "a\\b"),
+        ("a\rb", "a\\rb"),
+        ("\x1b[31mred", "\\u{001B}[31mred"),
+        ("a" + chr(0x202E) + "b", "a\\u{202E}b"),
+        ("a" + chr(0x00A0) + "b", "a\\u{00A0}b"),
+    ],
+)
+def test_sta_13_with_the_layout_kept_only_the_hiding_characters_are_written_out(
+    text: str, shown: str
+) -> None:
+    assert escape_for_display(text, keep_layout=True) == shown
+
+
+@given(ANY_TEXT)
+def test_sta_13_with_the_layout_kept_nothing_but_line_breaks_and_tabs_can_hide(text: str) -> None:
+    for char in escape_for_display(text, keep_layout=True):
+        if char not in "\n\t":
+            assert unicodedata.category(char) not in HIDING
+            assert unicodedata.category(char) != "Zs" or char == " "
+
+
+def test_sta_13_by_default_the_line_breaks_are_still_written_out() -> None:
+    assert escape_for_display("a\nb") == "a\\nb"

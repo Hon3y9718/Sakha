@@ -61,7 +61,7 @@ def test_cfg_1_only_the_model_is_required() -> None:
         ('modle = "x"', "modle"),
         ('[policy]\nsafe_tools = ["shell"]', "policy.safe_tools"),
         ('[secrets]\nantropic = "ANTHROPIC_API_KEY"', "secrets.antropic"),
-        ("[shell]\nenabled = true", "shell"),  # sections arrive with their features
+        ("[shell]\nverbose = true", "shell"),  # sections arrive with their features
     ],
 )
 def test_cfg_2_unknown_keys_are_rejected_and_named(extra: str, path: str) -> None:
@@ -251,7 +251,7 @@ def test_cfg_9_shell_settings_have_defaults_and_accept_both_ends_of_their_ranges
         ('path = ""', "path"),
         ("read_only = [1]", "read_only"),
         ('read_only = [""]', "read_only"),
-        ("enabled = true", "enabled"),
+        ("verbose = true", "verbose"),
         ("timout_secs = 5", "timout_secs"),
     ],
 )
@@ -286,3 +286,17 @@ def test_sec_9_each_provider_has_its_own_default_secret_name_that_is_a_valid_nam
     assert all(re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", name) for name in names)
     assert default_secret_name(Provider.ANTHROPIC) == "ANTHROPIC_API_KEY"
     assert default_secret_name(Provider.DEEPINFRA) == "DEEPINFRA_API_KEY"
+
+
+# CFG 9 (item 20): the shell can be turned off
+
+
+def test_cfg_9_the_shell_is_on_by_default_and_can_be_turned_off() -> None:
+    assert parse_config(MODEL).shell.enabled is True
+    assert parse_config(MODEL + "[shell]\nenabled = false\n").shell.enabled is False
+
+
+@pytest.mark.parametrize("value", ['"no"', "0", "1", '"false"'])
+def test_cfg_9_enabled_must_be_true_or_false(value: str) -> None:
+    with pytest.raises(ConfigError, match=r"shell\.enabled"):
+        parse_config(MODEL + f"[shell]\nenabled = {value}\n")

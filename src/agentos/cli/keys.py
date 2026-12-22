@@ -5,7 +5,7 @@ from __future__ import annotations
 import getpass
 import os
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 import keyring
 
@@ -18,13 +18,20 @@ TRIES = 3
 _ASKS_FOR_KEY = [provider for provider in Provider if provider is not Provider.OLLAMA]
 
 
-def _choose_provider(ask: Callable[[str], str], say: Callable[[str], None]) -> Provider | None:
-    say("Which provider is the key for?")
-    for number, provider in enumerate(_ASKS_FOR_KEY, start=1):
+def choose_provider(
+    ask: Callable[[str], str],
+    say: Callable[[str], None],
+    providers: Sequence[Provider],
+    heading: str = "Which provider is the key for?",
+    prompt: str = "Which provider is this key for? (number or name): ",
+) -> Provider | None:
+    """Lists the providers and asks for one by number or name; None after three wrong answers."""
+    say(heading)
+    for number, provider in enumerate(providers, start=1):
         say(f"  {number}. {provider.value}")
     for _ in range(TRIES):
-        answer = ask("Which provider is this key for? (number or name): ").strip().lower()
-        for number, provider in enumerate(_ASKS_FOR_KEY, start=1):
+        answer = ask(prompt).strip().lower()
+        for number, provider in enumerate(providers, start=1):
             if answer in (str(number), provider.value):
                 return provider
         say("That is not one of the providers listed.")
@@ -48,15 +55,16 @@ def add_key(
     ask_secret: Callable[[str], str],
     say: Callable[[str], None],
     interactive: bool,
+    provider: Provider | None = None,
 ) -> str | None:
-    """Asks for a provider and its key and saves it; returns the secret's name, or None."""
+    """Asks for a provider (unless given) and its key and saves it; returns its name, or None."""
     if not interactive:
         say(
             "There is no terminal to ask on. Run `uv run python -m agentos.cli.keys` in a "
             "terminal, or set the key yourself, for example: export ANTHROPIC_API_KEY=<your key>"
         )
         return None
-    provider = _choose_provider(ask, say)
+    provider = provider or choose_provider(ask, say, _ASKS_FOR_KEY)
     if provider is None:
         say("Nothing was saved.")
         return None

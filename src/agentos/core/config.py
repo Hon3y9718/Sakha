@@ -67,6 +67,7 @@ class ShellConfig(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    enabled: Annotated[bool, Field(strict=True)] = True
     timeout_secs: Annotated[int, Field(ge=1, le=MAX_SHELL_TIMEOUT_SECS, strict=True)] = 60
     output_cap_bytes: Annotated[int, Field(ge=1, le=MAX_OUTPUT_CAP_BYTES, strict=True)] = 16384
     allowed_domains: tuple[DomainPattern, ...] = ()

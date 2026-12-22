@@ -1,0 +1,66 @@
+"""Plain-text lines for tasks and audit events, safe to print on a terminal."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from agentos.core.audit import AuditEvent
+from agentos.core.escape import escape_for_display
+from agentos.core.task import Cancelled, Failed, Running, Succeeded, Task
+from agentos.core.time import Timestamp
+
+REQUEST_CHARS = 60
+DETAIL_CHARS = 200
+_ELLIPSIS = "\N{HORIZONTAL ELLIPSIS}"
+
+
+def clock_text(at: Timestamp) -> str:
+    """A moment as `2026-12-22 14:03:11` in UTC."""
+    return datetime.fromtimestamp(at.millis // 1000, UTC).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _short(text: str, limit: int) -> str:
+    shown = escape_for_display(text[:limit])
+    return shown + _ELLIPSIS if len(text) > limit else shown
+
+
+def _status_word(task: Task) -> str:
+    match task.status:
+        case Running():
+            return "running"
+        case Succeeded():
+            return "succeeded"
+        case Failed():
+            return "failed"
+        case Cancelled():
+            return "cancelled"
+
+
+def task_lines(tasks: Sequence[Task]) -> list[str]:
+    """One line per task: id, time, status and the start of the request."""
+    if not tasks:
+        return ["no tasks yet"]
+    return [
+        f"{task.id}  {clock_text(task.created_at)}  {_status_word(task)}  "
+        f"{_short(task.input, REQUEST_CHARS)}"
+        for task in tasks
+    ]
+
+
+def audit_lines(events: Sequence[AuditEvent]) -> list[str]:
+    """One line per event: time, actor, kind, outcome and a short detail."""
+    lines: list[str] = []
+    for event in events:
+        line = (
+            f"{clock_text(event.at)}  {event.actor.kind}:{escape_for_display(event.actor.name)}  "
+            f"{event.kind}  {event.outcome}"
+        )
+        if event.detail:
+            detail = json.dumps(
+                event.detail, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
+            line += "  " + _short(detail, DETAIL_CHARS)
+        lines.append(line)
+    return lines
