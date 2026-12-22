@@ -59,6 +59,7 @@ class ToolOutput:
 
     for_model: str
     for_audit: str
+    brief: str = ""  # one line for the user interface ("Read 12 lines"); empty means first line
 
 
 class Tool(Protocol):

@@ -195,7 +195,7 @@ For the UI to show them, core gains two small things, planned with the delegatio
 not built now: a task's parent and agent name, and the `Reporter` events below carrying the
 task id so the UI can route each event to the right view.
 
-## The agent tells the UI what it is doing (a core change)
+## The agent tells the UI what it is doing (built, item 19b)
 
 Today the loop returns a final status and writes audit records. It gains a `Reporter`: a
 callable that receives events (model call started, text chunk, tool call, tool result,
