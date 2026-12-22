@@ -282,7 +282,7 @@ test('RUN 11: the runner leaves nothing of its own in the allowed folder or the 
 test('RUN 12: the package is licensed, private and pins srt exactly with no install scripts', () => {
   const here = path.dirname(RUNNER);
   const pkg = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8'));
-  assert.equal(pkg.license, 'PolyForm-Noncommercial-1.0.0');
+  assert.equal(pkg.license, 'Apache-2.0');
   assert.equal(pkg.private, true);
   assert.deepEqual(pkg.dependencies, { '@anthropic-ai/sandbox-runtime': '0.0.84' });
   const lock = JSON.parse(fs.readFileSync(path.join(here, 'package-lock.json'), 'utf8'));
