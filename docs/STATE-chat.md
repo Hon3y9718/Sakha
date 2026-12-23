@@ -21,3 +21,4 @@ Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a
 Plan approved 2026-12-23 with Q1-Q4 as recommended; `cli` merged in and PyYAML added before wave 1.
 Merged in wave 1: 20g-a (PR #9), 20h-a (PR #10), 20c-a (PR #13). Wave 1 done.
 `cli` (item 35) merged into `chat` 2026-12-23; the CHT 11 raw character escaped with the user's yes.
+Resumed 2026-12-23 by a new PM: `cli` merged into `chat` again (guard fixes, review plan); suite 2409 passed. Wave 2 restarted: 20e-a and 20c-b finish in their old worktrees (`agent-a2832ab66c093c4ae`, `agent-af6fd632ef986ae01`); 20d-a restarted fresh on `chat-20d-fetch` (the stale worktree `agent-af8815d666095b4f4` is left untouched).
