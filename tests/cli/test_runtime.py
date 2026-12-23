@@ -31,7 +31,7 @@ from tests.support.transport import FixtureTransport
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 FAKE_RUNNER = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
 KEY = "sk-test-0123456789abcdef0123456789"
-FILE_TOOLS = ("delete_file", "list_dir", "read_file", "write_file")
+FILE_TOOLS = ("delete_file", "edit_file", "list_dir", "read_file", "write_file")
 
 
 def fixture(provider: str) -> str:

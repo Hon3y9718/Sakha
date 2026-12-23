@@ -1,7 +1,8 @@
-"""Acceptance tests for write_file and delete_file (docs/PLAN.md, GATE 7-8, FILE 5-7, 11, 20-25)."""
+"""Acceptance tests for write_file, delete_file, edit_file (PLAN: GATE 7-8, FILE 5-25, CODE 1-3)."""
 
 import asyncio
 import contextlib
+import hashlib
 import os
 import resource
 import signal
@@ -18,7 +19,7 @@ from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolCall
 from agentos.core.tools import Risky, Safe, ToolError, ToolOutput, ToolRegistry
 from agentos.tools.folders import AllowedFolders
-from agentos.tools.writes import DeleteFileTool, WriteFileTool, quarantine
+from agentos.tools.writes import DeleteFileTool, EditFileTool, WriteFileTool, quarantine
 from tests.support.schema import argument_types
 
 
@@ -76,7 +77,7 @@ class StandInTrash:
         os.rename(path, self._bin / f"{len(self.calls)}-{Path(path).name}")
 
 
-def run(tool: WriteFileTool | DeleteFileTool, args: JsonObject) -> ToolOutput:
+def run(tool: WriteFileTool | DeleteFileTool | EditFileTool, args: JsonObject) -> ToolOutput:
     return asyncio.run(tool.run(args))
 
 
@@ -87,7 +88,7 @@ def contents(path: Path) -> str:
 # GATE 7 and 8
 
 
-def decide(tool: WriteFileTool | DeleteFileTool, args: JsonObject) -> GateDecision:
+def decide(tool: WriteFileTool | DeleteFileTool | EditFileTool, args: JsonObject) -> GateDecision:
     registry = ToolRegistry()
     registry.register(tool)
     return PermissionGate(PolicyConfig()).decide(registry, ToolCall("c1", tool.name, args))
@@ -479,3 +480,242 @@ def test_file_24_a_move_that_fails_leaves_no_empty_quarantine_folder_behind(
     with folders.resolve("ghost.txt") as target, pytest.raises(ToolError):
         quarantine(target)
     assert [p.name for p in (world.work / ".agentos-quarantine").iterdir()] == ["old"]
+
+
+# CODE 1-3: edit_file
+
+EDIT_LIMIT = 10_000
+
+
+def editor(folders: AllowedFolders) -> EditFileTool:
+    return EditFileTool(folders, EDIT_LIMIT)
+
+
+def test_code_1_a_unique_text_is_replaced_and_the_rest_and_the_mode_are_kept(
+    world: World, folders: AllowedFolders
+) -> None:
+    path = world.work / "run.sh"
+    path.write_text("#!/bin/sh\necho one\necho two\n")
+    run(editor(folders), {"path": "run.sh", "old": "echo one", "new": "echo 1"})
+    assert contents(path) == "#!/bin/sh\necho 1\necho two\n"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o755
+    assert sorted(p.name for p in world.work.iterdir() if p.name.startswith(".agentos-tmp")) == []
+
+
+def test_code_1_text_found_no_times_or_several_times_changes_nothing_and_says_how_many(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / "a.txt").write_text("x\nx\ny\n")
+    with pytest.raises(ToolError, match="0 matches"):
+        run(editor(folders), {"path": "a.txt", "old": "z", "new": "w"})
+    with pytest.raises(ToolError, match="2 matches"):
+        run(editor(folders), {"path": "a.txt", "old": "x", "new": "w"})
+    assert contents(world.work / "a.txt") == "x\nx\ny\n"
+
+
+def test_code_1_replace_all_changes_every_match(world: World, folders: AllowedFolders) -> None:
+    (world.work / "a.txt").write_text("x\nx\ny\n")
+    run(editor(folders), {"path": "a.txt", "old": "x", "new": "w", "replace_all": True})
+    assert contents(world.work / "a.txt") == "w\nw\ny\n"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../outside/secret.txt",
+        "out_file_link",
+        "sub_link/b.txt",
+        ".env",
+        ".ssh/id_rsa",
+        ".agentos-quarantine/old/x/y",
+        "missing.txt",
+        "sub",
+    ],
+)
+def test_code_1_protected_outside_symlinked_missing_and_folder_paths_change_nothing(
+    path: str, world: World, folders: AllowedFolders
+) -> None:
+    with pytest.raises(ToolError):
+        run(editor(folders), {"path": path, "old": "E", "new": "X"})
+    assert contents(world.outside / "secret.txt") == "SECRET"
+    assert contents(world.work / ".env") == "KEY=1"
+    assert [p.name for p in (world.work / "sub").iterdir()] == ["b.txt"]
+    assert not (world.work / "missing.txt").exists()
+
+
+def test_code_1_a_symlink_swapped_in_after_assessment_is_never_edited_through(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = editor(folders)
+    args: JsonObject = {"path": "a.txt", "old": "old", "new": "X"}
+    tool.assess(args)
+    (world.work / "a.txt").unlink()
+    (world.work / "a.txt").symlink_to(world.outside / "secret.txt")
+    with pytest.raises(ToolError):
+        run(tool, {"path": "a.txt", "old": "SECRET", "new": "X"})
+    assert contents(world.outside / "secret.txt") == "SECRET"
+
+
+def test_code_1_a_write_that_fails_part_way_leaves_the_file_and_the_folder_as_they_were(
+    world: World, folders: AllowedFolders
+) -> None:
+    before = sorted(p.name for p in world.work.iterdir())
+    with file_size_limit(10), pytest.raises(ToolError):
+        run(editor(folders), {"path": "a.txt", "old": "old", "new": "x" * 100})
+    assert contents(world.work / "a.txt") == "old"
+    assert sorted(p.name for p in world.work.iterdir()) == before
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {},
+        {"old": "old", "new": "x"},
+        {"path": "a.txt", "new": "x"},
+        {"path": "a.txt", "old": "old"},
+        {"path": 1, "old": "old", "new": "x"},
+        {"path": "a.txt", "old": 5, "new": "x"},
+        {"path": "a.txt", "old": "old", "new": 5},
+        {"path": "a.txt", "old": "", "new": "x"},
+        {"path": "a.txt", "old": "old", "new": "x", "replace_all": "yes"},
+        {"path": "a.txt", "old": "old", "new": "lone \ud800 surrogate"},
+    ],
+)
+def test_code_1_bad_arguments_give_a_tool_error_and_change_nothing(
+    args: JsonObject, world: World, folders: AllowedFolders
+) -> None:
+    with pytest.raises(ToolError):
+        run(editor(folders), args)
+    assert contents(world.work / "a.txt") == "old"
+
+
+def test_code_1_a_file_that_is_binary_or_over_the_read_limit_is_refused(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / "bin.dat").write_bytes(b"ab\xff\xfe")
+    (world.work / "big.txt").write_text("a" * (EDIT_LIMIT + 1))
+    for name in ("bin.dat", "big.txt"):
+        with pytest.raises(ToolError):
+            run(editor(folders), {"path": name, "old": "a", "new": "b"})
+    assert (world.work / "bin.dat").read_bytes() == b"ab\xff\xfe"
+    assert contents(world.work / "big.txt") == "a" * (EDIT_LIMIT + 1)
+
+
+@pytest.mark.parametrize("args", [{"path": "a.txt", "old": "old", "new": "x"}, {}, {"path": 5}])
+def test_code_2_an_edit_always_needs_approval(args: JsonObject, folders: AllowedFolders) -> None:
+    assert isinstance(decide(editor(folders), args), NeedsApproval)
+    assert editor(folders).assess({"path": "a.txt"}) == Risky("edit a.txt")
+
+
+def test_code_2_the_approval_shows_the_path_and_the_lines_removed_and_added_with_escapes(
+    world: World, folders: AllowedFolders
+) -> None:
+    text = editor(folders).describe({"path": "a.txt", "old": "one\ntwo", "new": "three\x1b[31m"})
+    assert str(world.work / "a.txt") in text
+    assert "- one" in text
+    assert "- two" in text
+    assert "+ three\\u001b[31m" in text
+    assert "\x1b" not in text
+    assert text.split("\n")[1:] == ["- one", "- two", "+ three\\u001b[31m"]
+
+
+def test_code_2_a_long_change_is_cut_by_lines_and_by_width_and_says_so(
+    folders: AllowedFolders,
+) -> None:
+    old = "\n".join(f"line{n}" for n in range(100))
+    text = editor(folders).describe({"path": "a.txt", "old": old, "new": "y" * 500})
+    assert "- line0" in text
+    assert "line99" not in text
+    assert "80 more lines" in text
+    assert "y" * 200 + "..." in text
+    assert "y" * 201 not in text
+
+
+def test_code_2_a_line_exactly_at_the_limits_is_shown_whole_without_a_cut_mark(
+    folders: AllowedFolders,
+) -> None:
+    old = "\n".join(["two words"] * 19 + ["z" * 200])
+    text = editor(folders).describe({"path": "a.txt", "old": old, "new": "x"})
+    assert "- two words" in text
+    assert "- " + "z" * 200 in text
+    assert "..." not in text
+
+
+def test_code_2_describing_a_call_that_will_be_refused_still_works(
+    folders: AllowedFolders,
+) -> None:
+    tool = editor(folders)
+    assert "../outside/secret.txt" in tool.describe(
+        {"path": "../outside/secret.txt", "old": "a", "new": "b"}
+    )
+    tool.describe({})
+    tool.describe({"path": 5, "old": 1, "new": None})
+
+
+@pytest.mark.parametrize(
+    ("before", "old", "new", "all_", "lines", "touched"),
+    [
+        ("a\nb\n", "b", "B", False, 2, "line 2"),
+        ("a\nb", "b", "c", False, 2, "line 2"),
+        ("a\nb\nc\nd\n", "b\nc", "B1\nB2\nB3", False, 5, "lines 2-4"),
+        ("x\ny\nx\n", "x", "z", True, 3, "lines 1, 3"),
+        ("a\nb", "b", "c\n", False, 2, "line 2"),
+    ],
+)
+def test_code_3_the_result_gives_the_new_line_count_and_the_lines_touched(
+    before: str,
+    old: str,
+    new: str,
+    all_: bool,
+    lines: int,
+    touched: str,
+    world: World,
+    folders: AllowedFolders,
+) -> None:
+    (world.work / "a.txt").write_text(before)
+    args: JsonObject = {"path": "a.txt", "old": old, "new": new, "replace_all": all_}
+    output = run(editor(folders), args)
+    assert f"now {lines} lines" in output.for_model
+    assert touched in output.for_model
+
+
+def test_code_3_the_audit_text_has_the_path_sizes_and_hashes_and_never_the_text(
+    world: World, folders: AllowedFolders
+) -> None:
+    before, after = "keep\nclassified-old\n", "keep\nclassified-new!\n"
+    (world.work / "a.txt").write_text(before)
+    output = run(
+        editor(folders), {"path": "a.txt", "old": "classified-old", "new": "classified-new!"}
+    )
+    audit = output.for_audit
+    assert str(world.work / "a.txt") in audit
+    assert f"{len(before)} -> {len(after)} bytes" in audit
+    assert hashlib.sha256(before.encode()).hexdigest() in audit
+    assert hashlib.sha256(after.encode()).hexdigest() in audit
+    assert "classified" not in audit
+
+
+def test_code_1_the_tool_registers_and_describes_its_arguments(folders: AllowedFolders) -> None:
+    tool = editor(folders)
+    ToolRegistry().register(tool)
+    assert argument_types(tool) == {
+        "": "object",
+        "path": "string",
+        "old": "string",
+        "new": "string",
+        "replace_all": "boolean",
+    }
+    assert tool.input_schema["required"] == ["path", "old", "new"]
+
+
+def test_code_3_a_replacement_in_many_places_lists_the_first_ones_and_counts_the_rest(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / "a.txt").write_text("x\n" * 30)
+    args: JsonObject = {"path": "a.txt", "old": "x", "new": "y", "replace_all": True}
+    output = run(editor(folders), args)
+    assert "lines 1, 2, 3" in output.for_model
+    assert "and 10 more" in output.for_model
+    assert "30 replacements" in output.for_audit
+    (world.work / "a.txt").write_text("x\n" * 20)
+    assert "and" not in run(editor(folders), args).for_model.split("changed")[1]

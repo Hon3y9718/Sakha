@@ -54,10 +54,14 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 24. [ ] `mutmut` on core, store, tools; add tests for survivors. Plan written 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
 25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
 26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
-27. [ ] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
+27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
 28. [ ] Step 1b, tools: `glob` and `search` (CODE 4-6).
 29. [ ] Step 1b, tools: `read_file` in line ranges (CODE 7).
 30. [ ] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
 31. [ ] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
 32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
-Items 27-32 are planned for before 23 and 24 (waiting for the user's approval, 2026-12-22).
+33. [ ] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
+34. [ ] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
+35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
+36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
+Items 27-32 are approved (2026-12-23); 33-36 (ASK) wait for the user's approval. All are planned for before 23 and 24.

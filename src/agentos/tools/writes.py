@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import stat
@@ -11,11 +12,14 @@ from collections.abc import Callable
 
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import BuiltIn, Risk, Risky, Safe, ToolError, ToolOutput, ToolSource
-from agentos.tools.files import path_of
+from agentos.tools.files import escaped, path_of, read_bytes
 from agentos.tools.folders import DIR_FLAGS, AllowedFolders, Target, why_refused
 
 QUARANTINE = ".agentos-quarantine"
 PREVIEW_CHARS = 200  # how much of the new text the approval prompt shows
+EDIT_PREVIEW_LINES = 20  # how many removed and how many added lines an edit approval shows
+EDIT_PREVIEW_WIDTH = 200
+MAX_RANGES = 20  # how many touched line ranges the result lists
 type Trash = Callable[[str], None]
 
 
@@ -213,4 +217,120 @@ class DeleteFileTool:
             os.rmdir(os.path.dirname(held))
         return ToolOutput(
             f"moved {target.path} to the Trash", f"moved {target.path} to the Trash (via {held})"
+        )
+
+
+def _shown(sign: str, text: str) -> list[str]:
+    """The lines of `text` for an approval, each marked with `sign`, cut by count and by width."""
+    lines = text.split("\n")
+    shown = [
+        f"{sign} {escaped(line[:EDIT_PREVIEW_WIDTH])}"
+        + ("..." if len(line) > EDIT_PREVIEW_WIDTH else "")
+        for line in lines[:EDIT_PREVIEW_LINES]
+    ]
+    if len(lines) > EDIT_PREVIEW_LINES:
+        shown.append(f"{sign} ... {len(lines) - EDIT_PREVIEW_LINES} more lines")
+    return shown
+
+
+def _line_count(text: str) -> int:
+    return text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+
+
+def _touched(parts: list[str], new: str) -> str:
+    """The line numbers, in the new file, that the replacements cover."""
+    extra = new.count("\n")
+    last_offset = max(extra - int(new.endswith("\n")), 0)
+    line = 1 + parts[0].count("\n")
+    ranges: list[str] = []
+    for part in parts[1:]:
+        ranges.append(str(line) if last_offset == 0 else f"{line}-{line + last_offset}")
+        line += extra + part.count("\n")
+    listed = ", ".join(ranges[:MAX_RANGES])
+    if len(ranges) > MAX_RANGES:
+        listed += f" and {len(ranges) - MAX_RANGES} more"
+    return f"{'line' if len(ranges) == 1 and last_offset == 0 else 'lines'} {listed}"
+
+
+class EditFileTool:
+    """Replaces exact text in an existing file. Always needs approval."""
+
+    name = "edit_file"
+    description = (
+        "Change part of an existing text file: replace the exact text `old` with `new`. "
+        "`old` must occur exactly once unless replace_all is set; otherwise nothing changes. "
+        "The user is always asked first."
+    )
+    source: ToolSource = BuiltIn()
+
+    def __init__(self, folders: AllowedFolders, max_read_bytes: int) -> None:
+        self._folders = folders
+        self._max = max_read_bytes
+        self.input_schema: JsonObject = {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "The file to edit. A relative path starts in the first "
+                    "allowed folder.",
+                },
+                "old": {"type": "string", "description": "The exact text to replace."},
+                "new": {"type": "string", "description": "The text to put in its place."},
+                "replace_all": {
+                    "type": "boolean",
+                    "description": "Replace every match, not just a single one.",
+                },
+            },
+            "required": ["path", "old", "new"],
+        }
+
+    def assess(self, args: JsonObject) -> Risk:
+        """Always risky, whatever the arguments."""
+        return Risky(f"edit {args.get('path')}")
+
+    def describe(self, args: JsonObject) -> str:
+        old, new = args.get("old"), args.get("new")
+        lines = [
+            f"edit {_where(self._folders, args)}",
+            *_shown("-", old if isinstance(old, str) else ""),
+            *_shown("+", new if isinstance(new, str) else ""),
+        ]
+        return "\n".join(lines)
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        path = path_of(args)
+        old, new, replace_all = args.get("old"), args.get("new"), args.get("replace_all", False)
+        if not isinstance(old, str) or not old:
+            raise ToolError("old must be the text to replace, and not empty")
+        if not isinstance(new, str):
+            raise ToolError("new must be text")
+        if not isinstance(replace_all, bool):
+            raise ToolError("replace_all must be true or false")
+        try:
+            new.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ToolError("new must be valid text") from None
+        with self._folders.resolve(path) as target:
+            data = read_bytes(target, self._max)
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                raise ToolError("the file is not UTF-8 text") from None
+            found = text.count(old)
+            if found == 0:
+                raise ToolError(f"old was found 0 matches in {target.path}; nothing was changed")
+            if found > 1 and not replace_all:
+                raise ToolError(
+                    f"old was found {found} matches in {target.path}; add surrounding text "
+                    "to make it unique, or set replace_all. Nothing was changed"
+                )
+            parts = text.split(old)
+            result = new.join(parts).encode("utf-8")
+            _replace(target, result)
+        count = _line_count(result.decode("utf-8"))
+        return ToolOutput(
+            f"edited {target.path}: now {count} lines; changed {_touched(parts, new)}",
+            f"edited {target.path}: {len(data)} -> {len(result)} bytes, "
+            f"sha256 {hashlib.sha256(data).hexdigest()} -> {hashlib.sha256(result).hexdigest()}, "
+            f"{found} replacements",
         )

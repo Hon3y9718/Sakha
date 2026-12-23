@@ -1,7 +1,7 @@
 # AgentOS
 
 ## What this is
-A source-available (PolyForm Noncommercial 1.0.0), agent-first personal assistant
+An open-source (Apache-2.0), agent-first personal assistant
 runtime, written in Python. Think Jarvis: it has its own intelligence and tools, and it
 does tasks on its user's behalf by voice, text or chat.
 
@@ -160,7 +160,7 @@ Update this when the layout changes.
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
-12. `pyproject.toml` has `license = "PolyForm-Noncommercial-1.0.0"` and
+12. `pyproject.toml` has `license = "Apache-2.0"` and
     `license-files = ["LICENSE"]`. Other manifests (`package.json`, `pubspec.yaml`) use
     the same SPDX ID.
 13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0

@@ -189,5 +189,4 @@ docs/                 PLAN.md (what and why), TODO.md, DECISIONS.md, design/
 
 ## License
 
-Free for personal and noncommercial use under the
-[PolyForm Noncommercial License 1.0.0](LICENSE). For commercial use, contact uk481281@gmail.com.
+Open source under the [Apache License 2.0](LICENSE).

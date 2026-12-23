@@ -39,7 +39,7 @@ from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerError
 from agentos.tools.shell import ShellTool, start_shell
-from agentos.tools.writes import DeleteFileTool, Trash, WriteFileTool
+from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
 
@@ -176,6 +176,7 @@ async def build_runtime(
             ListDirTool(folders),
             ReadFileTool(folders, config.files.max_read_bytes),
             WriteFileTool(folders),
+            EditFileTool(folders, config.files.max_read_bytes),
             DeleteFileTool(folders, trash),
         ):
             registry.register(tool)
