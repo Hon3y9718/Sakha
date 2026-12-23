@@ -4,7 +4,8 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from agentos.core.shellrisk import Tier, classify, is_trusted
+from agentos.core.config import ShellConfig
+from agentos.core.shellrisk import Tier, classify, is_trusted, rule_for, rules_to_offer
 
 READ_ONLY_LINES = [
     "ls -la src",
@@ -316,3 +317,93 @@ def test_ask_11_rule_for_the_first_part_does_not_cover_a_different_second_part(
 def test_ask_11_line_is_never_less_risky_than_any_part(parts: list[str], joiner: str) -> None:
     whole = classify(joiner.join(parts)).tier
     assert all(whole >= classify(p).tier or whole is Tier.FORBIDDEN for p in parts)
+
+
+# ASK 5, 6, 7: the rules offered for an approved tier 1 line
+
+TIER_1_PARTS = st.sampled_from(
+    [
+        *("pytest -q", "make test", "git add -A", "git commit -m msg", "uv run pytest -x"),
+        *("npm test", "cargo build", "go test ./...", "mkdir out", "mytool --go", "python x.py"),
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    ("words", "rule"),
+    [
+        (["pytest", "-q"], ("pytest",)),
+        (["make"], ("make",)),
+        (["git", "add", "-A"], ("git", "add")),
+        (["npm", "test"], ("npm", "test")),
+        (["cargo", "build", "--release"], ("cargo", "build")),
+        (["go", "test", "./..."], ("go", "test")),
+        (["uv", "run", "pytest", "-q"], ("uv", "run", "pytest")),
+        (["npm", "run", "lint"], ("npm", "run", "lint")),
+        (["s3cmd", "ls"], ("s3cmd",)),
+        (["a" * 64], ("a" * 64,)),
+    ],
+)
+def test_ask_6_a_rule_is_the_name_and_subcommand_and_for_uv_run_the_command_it_runs(
+    words: list[str], rule: tuple[str, ...]
+) -> None:
+    assert rule_for(words) == rule
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        *(["./run.sh"], ["scripts/test"], ["git"], ["uv", "run"], ["uv", "run", "--frozen", "x"]),
+        ["git", "add x"],  # one quoted word is not two rule words
+        *(["na$me"], ["cargo", "--version"], ["a" * 70], ["127.0.0.1"], ["7z"]),
+    ],
+)
+def test_ask_6_no_rule_is_offered_when_it_would_be_too_broad_or_not_a_plain_name(
+    words: list[str],
+) -> None:
+    assert rule_for(words) is None
+
+
+@given(st.lists(TIER_1_PARTS, min_size=1, max_size=3), JOINERS)
+def test_ask_5_the_offered_rules_once_saved_let_the_same_line_run_without_asking(
+    parts: list[str], joiner: str
+) -> None:
+    line = joiner.join(parts)
+    assume(classify(line).tier is Tier.PROJECT)  # a pipe into `python` is tier 3
+    rules = rules_to_offer(line, [])
+    assert rules
+    assert is_trusted(line, rules)
+    for rule in rules:  # every offered rule is one the config accepts
+        ShellConfig.model_validate({"trusted": [" ".join(rule)]})
+    assert rules_to_offer(line, rules) == ()
+
+
+@given(
+    st.lists(st.sampled_from(READ_ONLY_LINES + [line for line, _ in TIER_LINES]), min_size=1),
+    TIER_1_PARTS,
+    JOINERS,
+)
+def test_ask_7_a_line_above_tier_1_gets_no_offer_and_no_offer_makes_it_trusted(
+    others: list[str], project: str, joiner: str
+) -> None:
+    line = joiner.join([*others, project])
+    rules = rules_to_offer(line, [])
+    if classify(line).tier is not Tier.PROJECT:
+        assert rules == ()
+    assert not is_trusted(line, rules) or classify(line).tier is Tier.PROJECT
+
+
+@pytest.mark.parametrize("line", ["curl x", "rm y", "sudo ls", "pytest > out", "pytest | sh"])
+def test_ask_7_tier_2_3_4_and_unclear_lines_get_no_offer(line: str) -> None:
+    assert rules_to_offer(line, []) == ()
+
+
+@given(st.sampled_from(READ_ONLY_LINES), TIER_1_PARTS)
+def test_ask_5_a_read_only_part_of_a_line_is_never_offered(read_only: str, project: str) -> None:
+    offered = rules_to_offer(f"{read_only} && {project}", [])
+    assert offered == rules_to_offer(project, [])
+
+
+def test_ask_5_a_part_already_covered_by_a_saved_rule_is_not_offered_again() -> None:
+    assert rules_to_offer("git add . && pytest", [("git", "add")]) == (("pytest",),)
+    assert rules_to_offer("uv run pytest", [("uv",)]) == ()

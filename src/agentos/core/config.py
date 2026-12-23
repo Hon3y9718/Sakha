@@ -21,6 +21,7 @@ from agentos.core.models import (
     ModelSpecError,
     Provider,
 )
+from agentos.core.shellrisk import MAX_RULE_CHARS, RULE_PATTERN
 
 MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
@@ -67,11 +68,9 @@ DomainPattern = Annotated[
     StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
 ]
 PathText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")]
-_RULE_WORD = r"[A-Za-z0-9._+][A-Za-z0-9._+-]*"
 # A saved shell rule: one to three plain words, as in `pytest` or `git add`.
 ShellRule = Annotated[
-    str,
-    StringConstraints(max_length=64, pattern=rf"^{_RULE_WORD}( {_RULE_WORD}){{0,2}}$"),
+    str, StringConstraints(max_length=MAX_RULE_CHARS, pattern=f"^{RULE_PATTERN}$")
 ]
 
 

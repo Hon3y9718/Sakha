@@ -21,10 +21,12 @@ def status_lines(
     tasks_run: int,
     key_source: str | None,
     notes: Sequence[str] = (),
+    trusted: int = 0,
 ) -> list[str]:
     """Where things stand: model, mode, folders, tools, tasks so far and where the key came from."""
     shown_folders = ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
     shown_tools = ", ".join(map(escape_for_display, tools)) or "no tools"
+    shown_trusted = f"{trusted} shell command{'s' * (trusted != 1)}" if trusted else "none"
     key = f"from the {key_source}" if key_source else "no key needed"
     return [
         f"Model:   {escape_for_display(model)}",
@@ -34,4 +36,5 @@ def status_lines(
         f"Tasks:   {tasks_run} this session",
         f"Key:     {key}",
         f"Notes:   {shown_notes(notes)}",
+        f"Trusted: {shown_trusted}",
     ]

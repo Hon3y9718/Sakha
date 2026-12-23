@@ -60,14 +60,7 @@ class ListDirTool:
 
     async def run(self, args: JsonObject) -> ToolOutput:
         with self._folders.resolve(path_of(args)) as target:
-            fd = target.open(os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                with os.scandir(fd) as entries:
-                    found = sorted((e.name, _kind(e)) for e in entries if not target.hides(e.name))
-            except OSError:
-                raise ToolError("the folder could not be listed") from None
-            finally:
-                os.close(fd)
+            found = visible_entries(target)
         lines = [f"{kind}\t{escaped(name)}" for name, kind in found[:MAX_ENTRIES]]
         if len(found) > MAX_ENTRIES:
             lines.append(f"... and {len(found) - MAX_ENTRIES} more")
@@ -210,6 +203,18 @@ def read_bytes(target: Target, limit: int) -> bytes:
     if len(data) > limit:
         raise ToolError(f"the file is over the limit of {limit} bytes")
     return data
+
+
+def visible_entries(target: Target) -> list[tuple[str, str]]:
+    """The (name, type) of each unprotected entry of the folder `target`, in name order."""
+    fd = target.open(os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with os.scandir(fd) as entries:
+            return sorted((e.name, _kind(e)) for e in entries if not target.hides(e.name))
+    except OSError:
+        raise ToolError("the folder could not be listed") from None
+    finally:
+        os.close(fd)
 
 
 def _kind(entry: DirEntry[str]) -> str:

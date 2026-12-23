@@ -89,6 +89,8 @@ def test_guard_main_cannot_be_reached_by_a_push_a_force_or_a_checkout(command: s
         "gh pr merge 5 --squash --delete-branch 2>&1 | tail -3",
         "git status > out.txt",
         "gh auth status",
+        "gh run view 5 --log-failed",
+        "gh run list --limit 3",
     ],
 )
 def test_guard_ordinary_work_on_other_branches_is_allowed(command: str) -> None:
