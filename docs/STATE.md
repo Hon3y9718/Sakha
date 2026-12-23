@@ -7,9 +7,9 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `cli` | main session | 1 | none | 35 (`cli-35-trust-offer`) | after 35: the live checks 36 then 32 (approved, run by the PM) | 23, 24, 26 not started (they need the user) |
+| `cli` | main session | 1 | none | review fixes 37-40 starting | 36 then 32 (live, approved) after fixes 37-39 are merged | 23, 24, 26 and finding 5 (guard hook) need the user |
 
-Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5 and #6), 34 (PR #7), 30 (PR #8).
+Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12).
 
 ## Resume checklist
 
