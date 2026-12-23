@@ -56,6 +56,15 @@ def test_guard_nothing_changes_main_while_it_is_checked_out(command: str) -> Non
         "git add . && git push origin main",
         "git add .\ngit push origin main",
         "git push origin main > /dev/null 2>&1",
+        "git push origin ci:heads/main",
+        "git push origin ci:refs/heads/main",
+        "git push origin 'refs/heads/*:refs/heads/*'",
+        "git push origin '*:*'",
+        "git push origin ci:refs/tags/v1",
+        "env git push origin main",
+        "nohup git push origin main",
+        "bash -lc 'git push origin main'",
+        "git -c alias.p=push p origin HEAD:main",
         "sh -c 'git push origin main'",
         "FOO=1 git push origin main",
         "git checkout main",
@@ -118,6 +127,32 @@ def test_guard_a_pull_request_into_main_or_of_unknown_target_is_not_merged_here(
     base: str | None,
 ) -> None:
     assert refused("gh pr merge 5 --squash", base=base)
+
+
+def test_guard_a_commit_aimed_at_a_checkout_that_is_on_main_is_refused() -> None:
+    def branch_of(path: str) -> str:
+        return "main" if path == "/the/main/checkout" else "cli"
+
+    def blocked(command: str) -> bool:
+        return guard.check(command, "cli", branch_of=branch_of) is not None
+
+    assert blocked("cd /the/main/checkout && git commit -m x")
+    assert blocked("git -C /the/main/checkout merge cli")
+    assert not blocked("cd /somewhere/else && git commit -m x")
+    assert not blocked("git -C /somewhere/else commit -m x")
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "sk-proj-" + "a1" * 20,
+        "sk-ant-api03-" + "b2" * 20,
+        "gsk_" + "c3" * 25,
+        "tgp_v1_" + "d4" * 20,
+    ],
+)
+def test_guard_the_key_formats_this_project_uses_are_found(key: str) -> None:
+    assert guard.KEY_TEXT.search(f"KEY = '{key}'")
 
 
 def test_guard_a_push_that_would_add_a_secret_is_refused() -> None:

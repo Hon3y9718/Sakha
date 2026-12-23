@@ -27,8 +27,10 @@ GH_ALLOWED = {
     ("issue", "view"), ("issue", "list"), ("run", "view"), ("run", "list"),
 }
 SHELLS = {"sh", "bash", "zsh"}
+WRAPPERS = {"env", "command", "exec", "nohup", "time", "nice"}  # run the next word as a command
 KEY_TEXT = re.compile(
-    r"sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|gh[opsu]_[A-Za-z0-9]{30,}|github_pat_\w{40,}"
+    r"sk-[A-Za-z0-9]{20,}|sk-(proj|ant)-[\w-]{20,}|gsk_\w{40,}|tgp_v1_[\w-]{30,}"
+    r"|AIza[0-9A-Za-z_-]{35}|gh[opsu]_[A-Za-z0-9]{30,}|github_pat_\w{40,}"
     r"|xox[baprs]-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
 )
 KEY_FILE = re.compile(
@@ -65,18 +67,26 @@ def check(
     branch: str,
     pr_base: Callable[[list[str]], str | None] = lambda args: None,
     pushed: Callable[[], str | None] = lambda: None,
+    branch_of: Callable[[str], str] | None = None,
 ) -> str | None:
-    """Why the command is refused, or None. `branch` is the checked-out branch."""
+    """Why the command is refused, or None. `branch` is the checked-out branch.
+
+    `branch_of(path)` names the branch checked out in another folder (after `cd` or `git -C`).
+    """
+    here = branch
     for part in words(command):
-        while part and re.fullmatch(r"\w+=.*", part[0]):
-            part = part[1:]
+        part = bare(part)
         if not part:
             continue
         program = os.path.basename(part[0])
-        if program in SHELLS and "-c" in part[:-1]:
-            reason = check(part[part.index("-c") + 1], branch, pr_base, pushed)
+        flags = [i for i, a in enumerate(part) if i and re.fullmatch(r"-[a-z]*c[a-z]*", a)]
+        if program == "cd" and len(part) > 1 and branch_of:
+            here = branch_of(part[1])
+            reason = None
+        elif program in SHELLS and flags and flags[0] + 1 < len(part):
+            reason = check(part[flags[0] + 1], here, pr_base, pushed, branch_of)
         elif program == "git":
-            reason = git(part[1:], branch, pushed)
+            reason = git(part[1:], here, pushed, branch_of)
         elif program == "gh":
             reason = gh(part[1:], pr_base)
         else:
@@ -84,6 +94,20 @@ def check(
         if reason:
             return reason
     return None
+
+
+def bare(part: list[str]) -> list[str]:
+    """The command with leading `VAR=x` words and wrappers such as `env` or `nohup` removed."""
+    while part:
+        if re.fullmatch(r"\w+=.*", part[0]):
+            part = part[1:]
+        elif os.path.basename(part[0]) in WRAPPERS:
+            part = part[1:]
+            while part and part[0].startswith("-"):
+                part = part[1:]
+        else:
+            break
+    return part
 
 
 def subcommand(args: list[str]) -> tuple[str, list[str]]:
@@ -94,7 +118,17 @@ def subcommand(args: list[str]) -> tuple[str, list[str]]:
     return (args[index], args[index + 1 :]) if index < len(args) else ("", [])
 
 
-def git(args: list[str], branch: str, pushed: Callable[[], str | None]) -> str | None:
+def git(
+    args: list[str],
+    branch: str,
+    pushed: Callable[[], str | None],
+    branch_of: Callable[[str], str] | None = None,
+) -> str | None:
+    for i, arg in enumerate(args[:-1]):
+        if arg == "-c" and args[i + 1].lower().startswith("alias."):
+            return "git aliases are not allowed here"
+        if arg == "-C" and branch_of:
+            branch = branch_of(args[i + 1])
     sub, rest = subcommand(args)
     if sub in CHANGES_BRANCH and branch in PROTECTED:
         return f"git {sub} is not allowed on {branch}: it changes only through a pull request the user merges"
@@ -122,10 +156,14 @@ def push(args: list[str], branch: str) -> str | None:
             return "forced pushes are not allowed"
         if spec.startswith(":"):
             return "deleting a remote branch is not allowed"
-        destination = spec.split(":")[-1].removeprefix("refs/heads/")
+        if "*" in spec:
+            return "wildcard pushes are not allowed"
+        destination = spec.split(":")[-1].removeprefix("refs/heads/").removeprefix("heads/")
+        if destination.startswith("refs/"):
+            return "push only plain branch names"
         if destination == "HEAD":
             destination = branch
-        if not destination or destination in PROTECTED:
+        if not destination or destination.lower() in PROTECTED:
             return "only a pull request changes main; push a branch and open one"
     return None
 
@@ -187,7 +225,14 @@ def main() -> None:
             print(f"gh could not read the pull request: {view.stderr.strip()[:200]}", file=sys.stderr)
         return view.stdout.strip() if view.returncode == 0 and view.stdout.strip() else None
 
-    reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd))
+    def branch_of(path: str) -> str:
+        found = subprocess.run(
+            ["git", "-C", os.path.join(cwd, os.path.expanduser(path)), "rev-parse", "--abbrev-ref", "HEAD"],
+            capture_output=True, text=True, check=False,
+        ).stdout.strip()
+        return found if found and found != "HEAD" else "main"  # unknown counts as main
+
+    reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd), branch_of)
     if reason:
         print(f"Blocked by AgentOS guard: {reason}.", file=sys.stderr)
         sys.exit(2)
