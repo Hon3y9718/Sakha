@@ -130,3 +130,13 @@ Wave 2 (after 44 and 45; 49 also after 37 and 39):
 Wave 3:
 50. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16).
 51. [ ] Step 7, live, by hand: one small delegation per enabled agent, only after the user's yes and a named budget (DELEG 17).
+Build step 10, mobile app (plan MOB in PLAN, docs/design/mobile.md). Proposed 2026-12-23, waiting for the user's approval and decisions D1-D7. Items 42 and 43 are on the `ci` branch.
+44. [ ] Step 10, wave 1, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
+45. [ ] Step 10, wave 1, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Needs step 4.
+46. [ ] Step 10, wave 2, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14).
+47. [ ] Step 10, wave 3, mobile: send a task, follow it live, cancel it (MOB 4-6).
+48. [ ] Step 10, wave 3, mobile: the approvals screen, unlock to approve, answers already given elsewhere (MOB 7, 8).
+49. [ ] Step 10, wave 3, mobile: push-to-talk with on-device speech to text only (MOB 11).
+50. [ ] Step 10, wave 3, mobile: what the app does when the server cannot be reached (MOB 12).
+51. [ ] Step 10, wave 4, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for decision D2.
+52. [ ] Step 10, wave 4, live: pair a real phone with a real server and run the whole flow by hand (MOB 16).
