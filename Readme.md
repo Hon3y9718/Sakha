@@ -76,6 +76,7 @@ Only `model` is required. Everything else has a safe default.
 model = "anthropic:claude-sonnet-5-5"   # provider:model (required)
 mode = "production"                     # or "development": only development reads a .env file
 max_steps = 20                          # model calls one task may make, 1 to 100
+max_output_tokens = 4096                # longest model reply, 1 to 32768
 
 [secrets]                               # which variable holds each provider's key (names only)
 anthropic = "ANTHROPIC_API_KEY"
@@ -103,6 +104,7 @@ trusted_external = []                   # outside (MCP) servers whose own risk c
 | `model` | The model to use, as `provider:model`. Providers: `anthropic`, `gemini`, `openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`. | required |
 | `mode` | `production` or `development`. Only `development` reads a `.env` file for API keys; production never opens one. | production |
 | `max_steps` | Stops a task that keeps calling the model or tools without finishing. | 20 |
+| `max_output_tokens` | The longest reply one model call may give. A larger value lets the agent write a long file in one go but can cost more per call. A reply cut off at this length ends the task with a note saying so. | 4096 |
 | `[secrets]` | Maps a provider to the name of the variable (capital letters, digits, `_`) that holds its key. | `<PROVIDER>_API_KEY` |
 | `[files] allowed` | The only folders the file tools and the shell can use. With none, every file request is refused. `~` means your home folder. | none |
 | `[files] max_read_bytes` | A larger file is refused instead of being sent to the model, which keeps cost down. | 262144 |

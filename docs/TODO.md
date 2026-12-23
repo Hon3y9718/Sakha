@@ -56,11 +56,11 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
 27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
 28. [x] Step 1b, tools: `glob` and `search` (CODE 4-6).
-29. [ ] Step 1b, tools: `read_file` in line ranges (CODE 7).
+29. [x] Step 1b, tools: `read_file` in line ranges (CODE 7).
 30. [ ] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
 31. [ ] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
 32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
-33. [ ] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
+33. [x] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
 34. [ ] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
 35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
 36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
