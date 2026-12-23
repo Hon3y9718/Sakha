@@ -11,10 +11,20 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 | 45a protocols, error lines, test fakes and fixtures | voice-audio | merged, PR #36 |
 | 45b real engine adapters | - | waits for the user (license check, see below) |
 | 46 model setup logic | voice-setup | merged, PR #40 (command not registered yet; real model list later) |
-| 47 push-to-talk session | voice-session | running |
+| 47 push-to-talk session | voice-session | PAUSED, uncommitted (see below) |
 | 49 wake-word session | - | after 47 |
 | 48, 50 chat wiring | - | wait for the chat extras in `cli` |
 | 51 live checks | - | needs the user's yes |
+
+## Paused 2026-12-23 (user's order: off the critical path)
+- Item 47's worker was stopped at its mutation step. Its code and tests are uncommitted in worktree
+  `.claude/worktrees/agent-a9c67210ff7f74633` on local branch `voice-session` (from f542a59, not
+  pushed): `src/agentos/voice/session.py`, `tests/voice/test_session.py`, maybe small additions to
+  `tests/support/voice.py` and a local mutmut edit to `pyproject.toml` (only the `source_paths`
+  entry may be committed; the narrowed test selection must not). On resume: review that state,
+  start a worker there to finish mutation, commit, push and open the PR into `voice`.
+- Next after 47: item 49 (wake-word session, same file). Then 45b once the user answers the
+  license questions; 48 and 50 after the chat extras land in `cli`; 51 only with the user's yes.
 
 ## PM decisions (to copy into DECISIONS.md after the integration)
 - Item 45 is split: 45a (protocols, plain error lines, fakes, fixtures, architecture test) now;
