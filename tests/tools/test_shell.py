@@ -204,6 +204,27 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/.agentos-quarantine",
         )
     ] + ["/h/.agentos", "/h/.cargo/credentials*"]
+    plantable = [
+        f"{root}/**/{name}{tail}"
+        for root in ("/w/a", "/w/b")
+        for name in (
+            ".gitconfig",
+            ".gitmodules",
+            ".bashrc",
+            ".bash_profile",
+            ".zshrc",
+            ".zprofile",
+            ".profile",
+            ".ripgreprc",
+            ".mcp.json",
+            ".vscode",
+            ".idea",
+            ".claude/commands",
+            ".claude/agents",
+            ".git/hooks",
+        )
+        for tail in ("", "/**")
+    ] + [f"{root}/**/.git" for root in ("/w/a", "/w/b")]
     assert sandbox_config(
         roots=["/w/a", "/w/b"],
         scratch="/s",
@@ -216,7 +237,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             "denyRead": ["/h", *deny],
             "allowRead": ["/w/a", "/w/b", "/s", "/h/.cargo/bin", "/h/.rustup"],
             "allowWrite": ["/w/a", "/w/b", "/s"],
-            "denyWrite": [*deny, "/tmp/claude", "/private/tmp/claude"],
+            "denyWrite": [*deny, *plantable, "/tmp/claude", "/private/tmp/claude"],
         },
         "network": {"allowedDomains": ["example.com"]},
     }
@@ -768,3 +789,35 @@ def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
     assert isinstance(decision, NeedsApproval)
     assert decision.reason.startswith(start)
     assert len(decision.reason) > len(start) + 2
+
+
+def test_fix_1_every_allowed_folder_denies_writes_to_what_a_later_program_would_run() -> None:
+    config = sandbox_config(
+        roots=["/w/a", "/w/b"],
+        scratch="/s",
+        home="/h",
+        agentos_home="/h/.agentos",
+        read_only=[],
+        allowed_domains=[],
+    )
+    filesystem = config["filesystem"]
+    assert isinstance(filesystem, dict)
+    denied = filesystem["denyWrite"]
+    assert isinstance(denied, list)
+    for root in ("/w/a", "/w/b"):
+        for name in (
+            ".git/hooks",
+            ".gitmodules",
+            ".gitconfig",
+            ".vscode",
+            ".idea",
+            ".mcp.json",
+            ".claude/commands",
+            ".claude/agents",
+            ".bashrc",
+            ".zshrc",
+            ".profile",
+        ):
+            assert f"{root}/**/{name}" in denied
+            assert f"{root}/**/{name}/**" in denied
+        assert f"{root}/**/.git" in denied

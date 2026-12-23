@@ -28,7 +28,7 @@ from agentos.core.tools import (
     ToolSource,
     network_asker,
 )
-from agentos.tools.folders import AllowedFolders
+from agentos.tools.folders import SRT_PROTECTED, AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
@@ -61,12 +61,20 @@ def sandbox_config(
     """The srt rules for one run, from absolute paths."""
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
+    # srt anchors its own list at the runner's folder, so repeat it for each allowed folder
+    plantable = [
+        f"{root}/**/{name}{tail}"
+        for root in roots
+        for name in (*SRT_PROTECTED, ".git/hooks")
+        for tail in ("", "/**")
+    ]
+    plantable += [f"{root}/**/.git" for root in roots]
     return {
         "filesystem": {
             "denyRead": [home, *protected],
             "allowRead": [*roots, scratch, *read_only],
             "allowWrite": [*roots, scratch],
-            "denyWrite": [*protected, "/tmp/claude", "/private/tmp/claude"],
+            "denyWrite": [*protected, *plantable, "/tmp/claude", "/private/tmp/claude"],
         },
         "network": {"allowedDomains": list(allowed_domains)},
     }

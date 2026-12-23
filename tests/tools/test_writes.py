@@ -719,3 +719,34 @@ def test_code_3_a_replacement_in_many_places_lists_the_first_ones_and_counts_the
     assert "30 replacements" in output.for_audit
     (world.work / "a.txt").write_text("x\n" * 20)
     assert "and" not in run(editor(folders), args).for_model.split("changed")[1]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".git/hooks/pre-commit",
+        "sub/.GIT/hooks/pre-commit",
+        ".git",
+        ".vscode/tasks.json",
+        ".bashrc",
+        ".claude/commands/x.md",
+    ],
+)
+def test_fix_1_the_file_tools_refuse_to_plant_files_that_run_later(
+    path: str, world: World, folders: AllowedFolders
+) -> None:
+    (world.work / ".git" / "hooks").mkdir(parents=True)
+    (world.work / ".git" / "hooks" / "pre-commit").write_text("old")
+    (world.work / ".bashrc").write_text("old")
+    for call in (
+        lambda: run(WriteFileTool(folders), {"path": path, "content": "x"}),
+        lambda: run(WriteFileTool(folders), {"path": path, "content": "x", "overwrite": True}),
+        lambda: run(editor(folders), {"path": path, "old": "old", "new": "new"}),
+        lambda: run(DeleteFileTool(folders, StandInTrash(world.bin)), {"path": path}),
+    ):
+        with pytest.raises(ToolError):
+            call()
+    assert not (world.work / ".vscode").exists()
+    assert (world.work / ".git" / "hooks" / "pre-commit").read_text() == "old"
+    assert (world.work / ".bashrc").read_text() == "old"
+    assert not (world.work / "sub" / ".GIT").exists()

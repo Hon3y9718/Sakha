@@ -162,7 +162,7 @@ class WriteFileTool:
             data = content.encode("utf-8")
         except UnicodeEncodeError:
             raise ToolError("content must be valid text") from None
-        with self._folders.resolve(path) as target:
+        with self._folders.resolve(path, write=True) as target:
             if overwrite:
                 _replace(target, data)
             else:
@@ -201,7 +201,7 @@ class DeleteFileTool:
         return f"move {_where(self._folders, args)} to the Trash"
 
     async def run(self, args: JsonObject) -> ToolOutput:
-        with self._folders.resolve(path_of(args)) as target:
+        with self._folders.resolve(path_of(args), write=True) as target:
             try:
                 info = os.lstat(target.name, dir_fd=target.parent_fd)
             except OSError as error:
@@ -310,7 +310,7 @@ class EditFileTool:
             new.encode("utf-8")
         except UnicodeEncodeError:
             raise ToolError("new must be valid text") from None
-        with self._folders.resolve(path) as target:
+        with self._folders.resolve(path, write=True) as target:
             data = read_bytes(target, self._max)
             try:
                 text = data.decode("utf-8")
