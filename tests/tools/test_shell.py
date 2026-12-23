@@ -667,6 +667,19 @@ def test_net_9_a_domain_allowed_while_running_goes_into_the_next_commands_sandbo
     assert again == ["a.example", "b.example:443"]
 
 
+def test_ask_5_a_command_trusted_while_running_stops_asking_from_the_next_call(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    args: JsonObject = {"command": "pytest -q && git add ."}
+    assert isinstance(tool.assess(args), Risky)
+    tool.trust(("pytest",))
+    assert isinstance(tool.assess(args), Risky)
+    tool.trust(("git", "add"))
+    assert isinstance(tool.assess(args), Safe)
+    assert dict(asyncio.run(tool.run(args)).audit_fields) == {"tier": "1", "rule": "trusted"}
+
+
 # ASK 4, 6, 7, 9 and 10: the tier decides whether the user is asked
 
 

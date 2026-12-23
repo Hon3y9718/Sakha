@@ -177,6 +177,12 @@ _FLAGS: dict[tuple[str, str], Tier] = {
 }
 # Commands that run the rest of their words as a command: key and how many words to skip.
 _WRAPPERS = {"uv run": 2, "sudo": 1}
+# Commands whose saved rule also names what they run: `uv run pytest`, not all of `uv run`.
+_RUNNERS = frozenset(("uv run", "npm run"))
+_RULE_WORD = r"[A-Za-z0-9._+][A-Za-z0-9._+-]*"
+# A saved rule: one to three plain words, as in `pytest` or `git add`. The config uses it too.
+RULE_PATTERN = rf"{_RULE_WORD}( {_RULE_WORD}){{0,2}}"
+MAX_RULE_CHARS = 64
 _UNCLEAR_COMMANDS = frozenset(
     (
         *("eval", "source", ".", "exec", "alias", "function", "command", "builtin"),
@@ -386,10 +392,46 @@ def classify(line: str) -> Risk:
     return _analyse(line)[0]
 
 
+def _covered(command: tuple[str, ...], rules: Collection[tuple[str, ...]]) -> bool:
+    return any(r and command[: len(r)] == r for r in rules)
+
+
 def is_trusted(line: str, rules: Collection[tuple[str, ...]]) -> bool:
     """True when the line is tier 1 and every part starts with the words of some rule."""
     risk, verdicts = _analyse(line)
     return risk.tier is Tier.PROJECT and all(
-        tier is Tier.PROJECT and any(r and cmd[: len(r)] == r for r in rules)
+        tier is Tier.PROJECT and _covered(cmd, rules)
         for cmd, (tier, _) in zip(risk.commands, verdicts, strict=True)
     )
+
+
+def rule_for(words: Sequence[str]) -> tuple[str, ...] | None:
+    """The rule to save for a command: its name, plus its subcommand, plus what `uv run` runs.
+
+    None when that is not a valid rule (a command given with a path, an option where the
+    subcommand should be, odd characters), so nothing is offered then.
+    """
+    size = 2 if words[0] in _DEFAULT_SUB else 1
+    if " ".join(words[:2]) in _RUNNERS:
+        size = 3
+    rule = tuple(words[:size])
+    if len(rule) < size or any(" " in w for w in rule) or not words[0][:1].isalpha():
+        return None  # a name that starts with a digit is more likely an address than a command
+    text = " ".join(rule)
+    return rule if len(text) <= MAX_RULE_CHARS and re.fullmatch(RULE_PATTERN, text) else None
+
+
+def rules_to_offer(line: str, trusted: Collection[tuple[str, ...]]) -> tuple[tuple[str, ...], ...]:
+    """Rules to offer after the user approved a tier 1 line: one for each tier 1 part not covered.
+
+    A line of any other tier gets none, and neither does a read-only part.
+    """
+    risk, verdicts = _analyse(line)
+    if risk.tier is not Tier.PROJECT:
+        return ()
+    offers = (
+        rule_for(cmd)
+        for cmd, (tier, _) in zip(risk.commands, verdicts, strict=True)
+        if tier is Tier.PROJECT and not _covered(cmd, trusted)
+    )
+    return tuple(dict.fromkeys(rule for rule in offers if rule))
