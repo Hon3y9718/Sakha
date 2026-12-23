@@ -6,7 +6,7 @@ the criteria are CHAT 1-34 in `docs/PLAN.md`.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 2 | none | 20d-a, 20e-b | wave 3: 20g-b, 20e-b, 20f-a | nothing |
+| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 2 | none | 20e-b, 20f-a | wave 3: 20g-b, 20e-b, 20f-a | nothing |
 
 Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a;
 4 = 20h-b, 20d-b, 20f-b; 5 = 20f-c, then the pull request `chat` into `cli`.
@@ -25,3 +25,6 @@ Resumed 2026-12-23 by a new PM: `cli` merged into `chat` again (guard fixes, rev
 Merged in wave 2: 20e-a (PR #15).
 Mutation rule changed by the user (CLAUDE.md testing rule 7, on `cli` 42b3079): per item only security-critical code is mutation tested (skills install, fetch, hashing, archive checks, unpacking, hosts, anything touching approvals or the sandbox); screens, slash commands, panels and glue wait for the final sweep. Merge `cli` before wave 3.
 Merged in wave 2: 20c-b (PR #27); item 20c done. `cli` merged in again (suite 2545). Wave 3 order: 20e-b now (owns cli/app.py too, for `/skills use|reset`), 20g-b after it (shares cli/app.py), 20f-a after 20d-a merges.
+Running now: 20d-a (`chat-20d-fetch`), 20e-b (`chat-20e-wiring`), 20f-b (`chat-20f-drafts`, moved up from wave 4: it touches only skills/drafts.py and tools/skilltool.py and does not register the tool).
+Merged in wave 3: 20d-a (PR #28). 20f-a started. PM review worktree: `.claude/worktrees/chat-pm-review` (branch `chat-pm-review`, local only).
+Merged in wave 3: 20f-b (PR #30).
