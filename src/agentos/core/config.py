@@ -61,6 +61,12 @@ DomainPattern = Annotated[
     StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
 ]
 PathText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")]
+_RULE_WORD = r"[A-Za-z0-9._+][A-Za-z0-9._+-]*"
+# A saved shell rule: one to three plain words, as in `pytest` or `git add`.
+ShellRule = Annotated[
+    str,
+    StringConstraints(max_length=64, pattern=rf"^{_RULE_WORD}( {_RULE_WORD}){{0,2}}$"),
+]
 
 
 class ShellConfig(BaseModel):
@@ -77,6 +83,7 @@ class ShellConfig(BaseModel):
     allowed_domains: tuple[DomainPattern, ...] = ()
     path: PathText = DEFAULT_SHELL_PATH
     read_only: tuple[PathText, ...] = ("~/.cargo/bin", "~/.rustup")
+    trusted: tuple[ShellRule, ...] = ()
 
 
 def default_secret_name(provider: Provider) -> str:

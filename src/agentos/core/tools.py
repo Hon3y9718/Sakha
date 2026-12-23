@@ -61,6 +61,7 @@ class ToolOutput:
     for_model: str
     for_audit: str
     brief: str = ""  # one line for the user interface ("Read 12 lines"); empty means first line
+    audit_fields: tuple[tuple[str, str], ...] = ()  # extra named values for the audit record
 
 
 class Tool(Protocol):

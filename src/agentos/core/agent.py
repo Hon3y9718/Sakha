@@ -312,9 +312,9 @@ class ToolLoopAgent:
             return ToolResult(call.id, "the tool failed unexpectedly", is_error=True)
         finally:
             network_asker.reset(token)
-        self._record(
-            ctx, task, "tool_returned", "ok", {"tool": call.name, "output": output.for_audit}
-        )
+        detail: JsonObject = {**dict(output.audit_fields), "tool": call.name}
+        detail["output"] = output.for_audit
+        self._record(ctx, task, "tool_returned", "ok", detail)
         self._finished(ctx, task, progress, call, ok=True, text=output.brief or output.for_model)
         self._log_tool_call(call.name, approval, "ok", began)
         return ToolResult(
