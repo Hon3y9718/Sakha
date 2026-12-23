@@ -102,3 +102,15 @@ Build step 4, headless server (SRV in PLAN; proposed 2026-12-23, waiting for the
 53. [ ] Step 4, wave 4: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35).
 54. [ ] Step 4, wave 5: live end to end on the VPS, by the PM, after the user approves the model and its cost (SRV 39).
 Items 44-50 (step 5, evals) are proposed 2026-12-23 and wait for the user's approval and the five questions in PLAN's EVAL section.
+Build step 7, coding-agent delegation (DELEG in PLAN; proposed 2026-12-23, waiting for the user's approval and answers). Numbers start at 44 because the `ci` branch holds 42 and 43.
+Wave 1:
+44. [ ] Step 7, spike (no model calls): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
+45. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4).
+46. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
+Wave 2 (after 44 and 45; 49 also after 37 and 39):
+47. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9).
+48. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9).
+49. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14).
+Wave 3:
+50. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16).
+51. [ ] Step 7, live, by hand: one small delegation per enabled agent, only after the user's yes and a named budget (DELEG 17).
