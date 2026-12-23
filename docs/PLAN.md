@@ -911,6 +911,12 @@ Security questions for the user (each with my recommendation):
 - Q3 (20f) The sandboxed `git clone`. Why: it runs the `git` program and contacts a host you name. Recommended: https only, public repositories only (no credentials at all), inside the shell sandbox with only that host allowed, or skip it entirely if the GitHub and GitLab archive path is enough for you.
 - Q4 (20h) `!` and `@`. Why: `!` runs a command with no second question. Recommended: `@` lists only inside the allowed folders; `!` runs in the sandbox, tier 4 is still refused, blocked domains still ask, and the agent sees the output only if you say yes.
 
+**Agent roles (ROLE)** (written 2026-12-23, approved by the user the same day: three agent definitions in `.claude/agents/` so agents show under their own names)
+1. `pm` (Opus) runs a step branch as CLAUDE.md's Workflow section says, with all tools, and starts `worker` agents.
+2. `worker` (Sonnet) builds one item and opens a pull request into the step branch; it has no agent-starting tool.
+3. `reviewer` (Opus) is read-only by its tool list (Read, Glob, Grep, Bash): it has no Write or Edit tool, and its instructions forbid commits, pushes and network calls.
+4. Each file repeats the limits that apply to its role (no `.env`, no real calls, no docs or settings, nothing on `main`, plain-English commits with no attribution).
+
 **Provider key check (KEY)** (`scripts/check_keys.py`, a developer tool: tells you whether the keys in `.env` are accepted, without any key reaching a log, a prompt or this session)
 1. Each provider is called with GET at its list-models URL with the key in a header only, never in the URL: Together, OpenAI and Groq with `Authorization: Bearer`, Gemini with `x-goog-api-key`, Anthropic with `x-api-key` plus `anthropic-version`.
 2. HTTP 200 reports OK; 401, 403 and 429 report plain meanings; a failed connection or timeout reports `could not connect`. Error bodies are never shown beyond short identifiers.
