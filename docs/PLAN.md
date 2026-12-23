@@ -843,6 +843,14 @@ Not in this step: a second model call to judge each command (it costs money, and
 3. (item 39) A read-only git command runs without asking only when the folder it runs in belongs to a git repository whose `.git` is a real folder (not a file or a link) inside the allowed folder; otherwise it is tier 1. Every shell command runs with git's system config off and the repository settings that start programs turned off where git allows it from the environment (`GIT_CONFIG_NOSYSTEM`, and `core.fsmonitor` and `diff.external` set to empty), so a repository's own settings cannot start a program from a read-only command. Tests: a unit test of the tier decision with a `.git` file and with a real `.git` folder, the SH 3 environment test, and a live test where `git status` in a repository whose config names an fsmonitor program does not run it.
 4. (item 40) A git command with any word that names a protected path (`.env*`, `.ssh`, `*.keychain`, `*.keychain-db`, also inside `HEAD:.env` or `-- .env`) is at least tier 1, because the sandbox cannot block the copies git keeps of those files. Test: a property test over git tier 0 commands with such a word.
 
+**Guard hook fixes (GUARD)** (item 41, found by the independent review of 2026-12-23, approved by the user the same day: `.claude/hooks/guard.py` and its tests)
+1. A push destination is refused if it contains `*`, names anything under `refs/` other than `refs/heads/`, or resolves to main or master however it is spelled (`heads/main`, `refs/heads/main`, `HEAD` while on main).
+2. The key scan also finds OpenAI `sk-proj-`, Anthropic `sk-ant-`, Groq `gsk_` and Together `tgp_v1_` keys.
+3. `env`, `command`, `exec`, `nohup` and `time` in front of a command, and a shell started with combined flags such as `bash -lc`, are looked through, so the command inside is checked.
+4. `git -c alias.<name>=...` is refused, so an alias cannot hide a push.
+5. A commit, merge or push aimed at another folder (`cd <path> && git ...`, `git -C <path> ...`) is judged by the branch checked out there, not by the folder the hook runs in; an unknown branch counts as main.
+6. Still not stopped, and said so in the hook: a program that runs git for the agent (`python -c`, `eval`, a script file). GitHub branch protection on main is the real wall.
+
 **Provider key check (KEY)** (`scripts/check_keys.py`, a developer tool: tells you whether the keys in `.env` are accepted, without any key reaching a log, a prompt or this session)
 1. Each provider is called with GET at its list-models URL with the key in a header only, never in the URL: Together, OpenAI and Groq with `Authorization: Bearer`, Gemini with `x-goog-api-key`, Anthropic with `x-api-key` plus `anthropic-version`.
 2. HTTP 200 reports OK; 401, 403 and 429 report plain meanings; a failed connection or timeout reports `could not connect`. Error bodies are never shown beyond short identifiers.
