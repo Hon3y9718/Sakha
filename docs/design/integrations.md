@@ -37,3 +37,10 @@ example "fix the failing build in my website repo".
 - **Results:** summary and diff to the user; full transcript to the audit log. Agent
   output is untrusted data.
 - Coding agents count as external tools: risky by default (see `docs/DECISIONS.md`).
+- **Step 7 plan (proposed 2026-12-23, DELEG in `docs/PLAN.md`, waiting for the user):** three
+  points above may change with the user's answers. Isolation: a separate local copy instead of
+  a worktree, because a worktree shares the user's `.git` and the agent could plant a hook
+  there. Agent sandbox: srt stays the outer wall; the agent's own sandbox stays on only if it
+  runs nested inside srt on macOS (the spike checks). Credentials: a config folder used only
+  for delegated runs, logged into once by the user, so the sandbox never exposes the agent's
+  normal folder. Nothing here is built until the user approves.
