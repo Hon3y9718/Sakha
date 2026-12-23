@@ -732,7 +732,9 @@ def test_ask_7_a_forbidden_command_is_refused_without_a_question_and_nothing_sta
     tool = make_tool(world, folders, "ok", trusted=(("dd",),))
     args: JsonObject = {"command": "dd if=x of=y"}
     assert isinstance(tool.assess(args), Refused)
-    assert isinstance(decide(tool, args), Reject)
+    rejected = decide(tool, args)
+    assert isinstance(rejected, Reject)
+    assert rejected.reason.startswith("tier 4")
     assert not runner_started(world)
 
 
