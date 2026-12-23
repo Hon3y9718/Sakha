@@ -1,0 +1,22 @@
+# State: headless (build step 4)
+
+Branch `headless`, created from `origin/cli` on 2026-12-23. PM notes so a new session can resume.
+Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 70, 75, 76, 94.
+
+| Item | What | Branch | PR | State |
+|---|---|---|---|---|
+| 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | | running |
+| 56 | pending approvals for devices, desktop and phone channels | headless-pending | | running |
+| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | | running |
+| 58 | Linux sandbox on the VPS | | | waits for the user's VPS |
+| 65 | HTTP API: auth, pairing, tasks | | | after 45 |
+| 68 | approvals and event stream routes | | | after 56, 65 |
+| 69 | metrics, health, `agentos monitor` | | | after 57, 65, 68 |
+| 70 | `agentos serve`, `agentos devices` | | | after 45, 65 |
+| 75 | `agentos remote` | | | after 68, 70 |
+| 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
+| 94 | live end to end on the VPS | | | the user, last |
+
+Notes:
+- Chat's agents panel (20g) did not change `core/approval.py`, so 56 starts now.
+- Voice (PR #41 on `voice`) already changes `core/config.py` and `core/task.py` ahead of the build order; 57 adds whole new sections at the end of `Config`, so the merge into `main` is an append.
