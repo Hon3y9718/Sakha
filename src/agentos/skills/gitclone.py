@@ -17,13 +17,17 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from agentos.core.audit import Actor, AuditEvent, AuditLog, Outcome
+from agentos.core.audit import AuditLog, Outcome
 from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.logctx import log_event
 from agentos.core.time import Clock
 from agentos.skills.checks import MAX_BYTES, MAX_FILES, CheckError, check
-from agentos.skills.fetch import MAX_DOWNLOAD, FetchedSkill, FetchError, HostNotApproved
+from agentos.skills.fetch import (
+    MAX_DOWNLOAD,
+    FetchedSkill,
+    FetchError,
+    HostNotApproved,
+    record_fetch,
+)
 from agentos.skills.sources import CloneSource
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest, clean
 
@@ -103,21 +107,7 @@ async def clone_skill(
         raise FetchError(f"cannot read the clone ({type(error).__name__})") from None
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-        detail: JsonObject = {"host": source.host, "commit": commit, "size": size}
-        audit.append(
-            AuditEvent(
-                id=uuid.uuid7(),
-                at=clock.now(),
-                user=user,
-                task=None,
-                actor=Actor("user", "cli"),
-                kind="skill_fetched",
-                outcome=outcome,
-                detail=detail,
-            )
-        )
-        level = logging.INFO if outcome == "ok" else logging.WARNING
-        log_event(_events, "skill_fetched", level, **detail, outcome=outcome)
+        record_fetch(audit, clock, user, source.host, commit, size, outcome)
     return FetchedSkill(checked, commit, size)
 
 

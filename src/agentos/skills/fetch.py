@@ -97,22 +97,35 @@ async def fetch_skill(
         outcome = "denied"
         raise
     finally:
-        detail: JsonObject = {"host": source.host, "commit": commit, "size": download.size}
-        audit.append(
-            AuditEvent(
-                id=uuid.uuid7(),
-                at=clock.now(),
-                user=user,
-                task=None,
-                actor=Actor("user", "cli"),
-                kind="skill_fetched",
-                outcome=outcome,
-                detail=detail,
-            )
-        )
-        level = logging.INFO if outcome == "ok" else logging.WARNING
-        log_event(_events, "skill_fetched", level, **detail, outcome=outcome)
+        record_fetch(audit, clock, user, source.host, commit, download.size, outcome)
     return FetchedSkill(checked, commit, download.size)
+
+
+def record_fetch(
+    audit: AuditLog,
+    clock: Clock,
+    user: UserId,
+    host: str,
+    commit: str | None,
+    size: int,
+    outcome: Outcome,
+) -> None:
+    """Writes the `skill_fetched` audit event and log record (never the content)."""
+    detail: JsonObject = {"host": host, "commit": commit, "size": size}
+    audit.append(
+        AuditEvent(
+            id=uuid.uuid7(),
+            at=clock.now(),
+            user=user,
+            task=None,
+            actor=Actor("user", "cli"),
+            kind="skill_fetched",
+            outcome=outcome,
+            detail=detail,
+        )
+    )
+    level = logging.INFO if outcome == "ok" else logging.WARNING
+    log_event(_events, "skill_fetched", level, **detail, outcome=outcome)
 
 
 class _Download:
