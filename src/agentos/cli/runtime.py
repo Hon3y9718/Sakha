@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,9 +13,10 @@ from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent
 from agentos.core.approval import Approver
 from agentos.core.audit import AuditError
-from agentos.core.config import Config, default_secret_name
+from agentos.core.config import Config, SkillsConfig, default_secret_name
 from agentos.core.gate import PermissionGate
 from agentos.core.ids import UserId
+from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     Message,
@@ -35,11 +36,14 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock
-from agentos.core.tools import ToolError, ToolRegistry
+from agentos.core.tools import ToolError, ToolOutput, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
 from agentos.models.openai_compatible import OpenAiCompatibleModel
+from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads, loadable
+from agentos.skills.library import FoundSkill, find
+from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
@@ -47,10 +51,39 @@ from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
 from agentos.tools.runner import RunnerError
 from agentos.tools.search import GlobTool, SearchTool
-from agentos.tools.shell import ShellTool, start_shell
+from agentos.tools.shell import ShellTool, loaded_skill_folders, start_shell
+from agentos.tools.skilltool import UseSkillTool
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
+LOAD_COUNT_TASKS = 200  # how many recent tasks the skill load counts look back over
+
+
+class _TrackedUseSkill(UseSkillTool):
+    """`use_skill` that notes which skill folders this task opened, for the shell sandbox."""
+
+    def __init__(
+        self,
+        home: Path,
+        folders: Sequence[Path],
+        only: Sequence[str],
+        session: Callable[[], Sequence[str] | None],
+        max_read_bytes: int,
+    ) -> None:
+        super().__init__(home, folders, only, session, max_read_bytes)
+        self._where = (home, folders, only, session)
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        output = await super().run(args)
+        opened = loaded_skill_folders.get()
+        if opened is not None:
+            home, folders, only, session = self._where
+            opened.update(
+                skill.folder
+                for skill, _ in loadable(find(home, folders), only, session())
+                if skill.name == args.get("name")
+            )
+        return output
 
 
 def key_name(config: Config) -> str | None:
@@ -121,6 +154,37 @@ class Runtime:
     max_output_tokens: int
     notes: tuple[ProjectNote, ...]
     trash: Trash
+    home: Path
+    skills: SkillsConfig
+    skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
+
+    def found_skills(self) -> tuple[FoundSkill, ...]:
+        """Every skill, checked now; raises `LockError` if the lock file is damaged."""
+        return find(self.home, [Path(folder) for folder in self.skills.folders])
+
+    def skill_loads(self) -> dict[str, int]:
+        """How often the agent loaded each skill, counted from the audit log of recent tasks."""
+        events = (
+            event
+            for task in self.tasks.recent(self.user, LOAD_COUNT_TASKS)
+            for event in self.audit.for_task(task.id)
+        )
+        return count_loads(events)
+
+    def catalogue(self) -> Catalogue:
+        """The skills catalogue the agent's next task starts with (empty if none can be offered)."""
+        try:
+            found = self.found_skills()
+        except LockError:
+            return Catalogue("", 0)
+        return build_catalogue(
+            found,
+            only=self.skills.only,
+            session=self.skills_session,
+            loads=self.skill_loads(),
+            catalogue_chars=self.skills.catalogue_chars,
+            description_chars=self.skills.description_chars,
+        )
 
     async def run_task(
         self,
@@ -140,6 +204,9 @@ class Runtime:
         self.tasks.insert(task)
         status: TaskStatus = Failed("stopped unexpectedly")
         try:
+            agent = self.agent.with_system_prompt(
+                system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
+            )
             ctx = AgentContext(
                 approver,
                 self.audit,
@@ -148,7 +215,11 @@ class Runtime:
                 reporter,
                 stream_text=stream_text,
             )
-            status = await self.agent.run(task, history, ctx)
+            opened = loaded_skill_folders.set(set())
+            try:
+                status = await agent.run(task, history, ctx)
+            finally:
+                loaded_skill_folders.reset(opened)
         finally:
             self.tasks.finish(task.finish(status, self.clock))
         return task, status
@@ -231,14 +302,23 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
+    runtime: Runtime | None = None
+    registry.register(
+        _TrackedUseSkill(
+            home,
+            [Path(folder) for folder in config.skills.folders],
+            config.skills.only,
+            lambda: runtime.skills_session if runtime else None,
+            config.files.max_read_bytes,
+        )
+    )
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
         PermissionGate(config.policy),
         config.max_steps,
-        system_prompt=system_prompt(SYSTEM_PROMPT, notes),
     )
-    return Runtime(
+    runtime = Runtime(
         agent,
         audit,
         tasks,
@@ -254,4 +334,7 @@ async def build_runtime(
         config.max_output_tokens,
         notes,
         trash,
+        home,
+        config.skills,
     )
+    return runtime

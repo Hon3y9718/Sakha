@@ -148,3 +148,11 @@ def test_chat_10_the_hint_counts_the_catalogue_cost_of_every_enabled_skill(tmp_p
     assert skills_hint(enabled, 250, 1) == (
         f"2 skills enabled, about {2 * each} tokens on every request (estimate). /skills to trim."
     )
+
+
+def test_chat_18_the_hint_says_how_many_skills_the_catalogue_left_out(tmp_path: Path) -> None:
+    enabled = _enabled(tmp_path, 2)
+    assert skills_hint(enabled, 250, 5, left_out=3) == "3 left out of the agent's catalogue"
+    hint = skills_hint(enabled, 250, 1, left_out=3)
+    assert hint is not None
+    assert hint.endswith("; 3 left out of the agent's catalogue")

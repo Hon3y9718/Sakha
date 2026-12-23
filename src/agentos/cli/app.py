@@ -82,7 +82,8 @@ LIST_LOGS = 50
 MENU_DESCRIPTION = 80
 SKILLS_USAGE = (
     "/skills install <folder or .zip> to add one.\n"
-    "/skills [enable|disable|update|review|remove] <name>; /skills alone lists them."
+    "/skills [enable|disable|update|review|remove] <name>; /skills alone lists them.\n"
+    "/skills use <names> limits the agent to those skills for this session; /skills reset ends it."
 )
 CTRL_C_WINDOW_SECS = 2.0
 CTRL_D_WINDOW_SECS = 0.8
@@ -761,7 +762,12 @@ class ChatApp(App[None]):
     def _refresh_hint(self) -> None:
         """Puts the skills warning, if there is one, after "? for shortcuts"."""
         config = self._config.skills
-        hint = skills_hint(self._usable_skills(), config.description_chars, config.warn_above)
+        hint = skills_hint(
+            self._usable_skills(),
+            config.description_chars,
+            config.warn_above,
+            self._runtime.catalogue().left_out,
+        )
         self._hint_left.update("? for shortcuts" + (f" \u00b7 {hint}" if hint else ""))
 
     async def _invocable(self, name: str) -> FoundSkill | None:
@@ -799,6 +805,10 @@ class ChatApp(App[None]):
                     await self._review_skill(rest)
                 case "remove" if rest:
                     await self._remove_skill(rest)
+                case "use" if rest:
+                    await self._limit_skills(rest.split())
+                case "reset" if not rest:
+                    await self._limit_skills(None)
                 case _:
                     await self.notice(SKILLS_USAGE)
         except (LockError, LibraryError, CheckError) as error:
@@ -809,8 +819,33 @@ class ChatApp(App[None]):
         if not found:
             await self.notice("No skills yet. " + SKILLS_USAGE.splitlines()[0])
             return
-        lines = list_lines(found, self._config.skills.description_chars, slash.builtin_names())
+        lines = list_lines(
+            found,
+            self._config.skills.description_chars,
+            slash.builtin_names(),
+            self._runtime.skill_loads(),
+        )
+        if (session := self._runtime.skills_session) is not None:
+            lines.append(f"This session uses only: {escape_for_display(', '.join(session))}")
+        if left_out := self._runtime.catalogue().left_out:
+            lines.append(f"{left_out} skills left out of the agent's catalogue (it is full).")
+        self._refresh_hint()
         await self.notice("\n".join(lines))
+
+    async def _limit_skills(self, names: list[str] | None) -> None:
+        """Limits what the agent is offered this session to `names`, or lifts the limit."""
+        if names is not None:
+            usable = {skill.name for skill in self._usable_skills()}
+            if unknown := [name for name in names if name not in usable]:
+                await self.notice(f"Not an enabled skill: {escape_for_display(', '.join(unknown))}")
+                return
+        self._runtime.skills_session = None if names is None else tuple(names)
+        self._refresh_hint()
+        await self.notice(
+            "The agent is offered every enabled skill again."
+            if names is None
+            else f"The agent is offered only {escape_for_display(', '.join(names))} this session."
+        )
 
     def _lock_entry(self, name: str) -> LockEntry | None:
         return next((entry for entry in read_lock(self._home) if entry.name == name), None)

@@ -9,6 +9,7 @@ import socket
 import tempfile
 import uuid
 from collections.abc import Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,6 +38,10 @@ OWN_NETWORK_NOTE = "this is an address on your own machine or network"
 LANG = "en_US.UTF-8"
 # Names the file tools never touch (docs/PLAN.md, FILE 3 and 10), as srt path patterns.
 _PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".agentos-quarantine")
+# The folders of the skills the running task has loaded; the agent's runtime sets a set per task.
+loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
+    "loaded_skill_folders", default=None
+)
 _RUNNER_SCRIPT = Path(__file__).resolve().parents[3] / "srt-runner" / "runner.mjs"
 
 _DESCRIPTION = (
@@ -57,16 +62,20 @@ def sandbox_config(
     agentos_home: str,
     read_only: Sequence[str],
     allowed_domains: Sequence[str],
+    skill_folders: Sequence[str] = (),
 ) -> JsonObject:
-    """The srt rules for one run, from absolute paths."""
+    """The srt rules for one run, from absolute paths.
+
+    `skill_folders` can be read, so their scripts run, but are never writable.
+    """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
     return {
         "filesystem": {
             "denyRead": [home, *protected],
-            "allowRead": [*roots, scratch, *read_only],
+            "allowRead": [*roots, scratch, *read_only, *skill_folders],
             "allowWrite": [*roots, scratch],
-            "denyWrite": [*protected, "/tmp/claude", "/private/tmp/claude"],
+            "denyWrite": [*protected, *skill_folders, "/tmp/claude", "/private/tmp/claude"],
         },
         "network": {"allowedDomains": list(allowed_domains)},
     }
@@ -292,6 +301,9 @@ class ShellTool:
                     agentos_home=self._agentos_home,
                     read_only=[_expand(p, self._home) for p in self._config.read_only],
                     allowed_domains=tuple(self._allowed_domains),
+                    skill_folders=sorted(
+                        os.path.realpath(p) for p in loaded_skill_folders.get() or ()
+                    ),
                 ),
             )
             questions = _Questions(network_asker.get(), self._config.domain_approval_timeout_secs)

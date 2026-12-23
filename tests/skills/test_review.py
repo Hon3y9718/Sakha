@@ -180,3 +180,14 @@ def test_chat_7_a_skill_without_a_tools_line_says_none_are_listed(tmp_path: Path
     text = review_text(checked, source="s", commit=None, old=None, description_chars=250)
     assert "Expects these tools: none listed (this never changes what you are asked)" in text
     assert "Commit:" not in text
+
+
+def test_chat_21_the_list_puts_the_most_loaded_skills_first_and_keeps_name_order_among_equals(
+    tmp_path: Path,
+) -> None:
+    for name in ("alpha", "beta", "gamma", "delta"):
+        make(tmp_path, name, {})
+    lines = list_lines(
+        find(tmp_path / "none", [tmp_path]), 250, builtins=(), loads={"gamma": 5, "delta": 2}
+    )
+    assert [line.split()[0] for line in lines] == ["gamma", "delta", "alpha", "beta"]
