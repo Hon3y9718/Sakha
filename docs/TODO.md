@@ -69,4 +69,13 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 39. [ ] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3).
 40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
+44. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7).
+45. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Waits for the user's choice of engines.
+46. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12).
+47. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11).
+48. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16).
+49. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15).
+50. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15).
+51. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
+Items 44-51 (voice) are proposed 2026-12-23 and wait for the user's approval and answers; their numbers are provisional until the other steps' plans are merged.
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
