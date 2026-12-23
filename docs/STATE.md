@@ -7,9 +7,10 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `cli` | main session | 1 | none | review fixes 37-40 starting | 36 then 32 (live, approved) after fixes 37-39 are merged | 23, 24, 26 and finding 5 (guard hook) need the user |
+| `cli` | pm (resumed 2026-12-23) | 1 | none | 37 (FIX 1), 38+40 (FIX 2, 4) finishing in their old worktrees; 39 after 37 | 36 then 32 (live, approved) after fixes 37-39 are merged | 23, 24, 26 and finding 5 (guard hook) need the user |
 
-Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12).
+Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard).
+The live checks' test file waits, uncommitted, in the `pm-live` worktree (`tests/cli/test_coding_live.py`).
 
 ## Resume checklist
 
