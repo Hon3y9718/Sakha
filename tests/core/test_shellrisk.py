@@ -536,3 +536,21 @@ def test_fix_4_a_git_read_that_names_a_protected_path_is_never_tier_0_or_trusted
 def test_fix_4_a_git_read_of_an_ordinary_path_is_still_tier_0() -> None:
     assert classify("git diff HEAD:src/environment.py").tier is Tier.READ_ONLY
     assert classify("git log -- docs/envelope.md").tier is Tier.READ_ONLY
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git show HEAD -- '*.env'",
+        "git log -p -- '.en?'",
+        "git diff HEAD~1 -- '[.]env'",
+        "git log -p -- ':(icase).ENV'",
+        "git log -p -- ':(glob)**/.env'",
+        "git show HEAD::(icase).env",
+        "git show 'HEAD:*.env'",
+    ],
+)
+def test_fix_4_a_git_read_with_a_pathspec_pattern_is_never_tier_0_or_trusted(line: str) -> None:
+    assert classify(line).tier >= Tier.PROJECT
+    assert not is_trusted(line, _all_rules(line))
+    assert rules_to_offer(line, []) == ()

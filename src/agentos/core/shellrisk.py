@@ -246,6 +246,7 @@ _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # Names the sandbox hides (.env*, .ssh, *.keychain*), found in a path, `rev:path` or `--opt=path`.
 _PROTECTED = re.compile(r"\.env.*|\.ssh|.*\.keychain(-db)?", re.I)
 _PATH_SEPARATORS = re.compile(r"[/:=]")
+_PATHSPEC_PATTERN = re.compile(r"[*?\[]|:\(")  # git expands these itself, even when quoted
 
 
 class _Unclear(Exception):
@@ -330,8 +331,10 @@ def _safe(spec: _Spec, args: Sequence[_Word]) -> bool:
     return spec.operands is None or operands <= spec.operands
 
 
-def _names_protected(word: str) -> bool:
-    return any(_PROTECTED.fullmatch(name) for name in _PATH_SEPARATORS.split(word))
+def _may_name_protected(word: str) -> bool:
+    return bool(_PATHSPEC_PATTERN.search(word)) or any(
+        _PROTECTED.fullmatch(name) for name in _PATH_SEPARATORS.split(word)
+    )
 
 
 def _inline_code(name: str, args: Sequence[str]) -> bool:
@@ -367,7 +370,7 @@ def _part(words: Sequence[_Word]) -> _Verdict:
     tier = _TIERS.get(key, _DEFAULT_SUB.get(name))
     if key in _READ and "/" not in command:
         tier = Tier.READ_ONLY if _safe(_READ[key], words[len(key.split()) :]) else Tier.PROJECT
-    if key in _READ and key.startswith("git ") and any(_names_protected(t) for t in texts[1:]):
+    if key in _READ and key.startswith("git ") and any(_may_name_protected(t) for t in texts[1:]):
         return unclear  # git keeps copies of protected files that the sandbox cannot hide
     if tier is None:
         return _UNKNOWN
