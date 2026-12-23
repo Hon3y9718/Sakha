@@ -831,6 +831,17 @@ Goal: stop asking about harmless commands (`ls`, `grep -n x file`, `git status`)
 13. (item 36, live, by hand) A real model builds and tests a small project through the chat: `ls`, `grep` and `git status` go without a question, the test run asks once and then goes, and `rm` and a network command still ask.
 Not in this step: a second model call to judge each command (it costs money, and a prompt-injected model could be talked into approving, so it could only ever make the answer stricter; the user can ask for it later), and Windows or PowerShell commands.
 
+**Continuous integration (CI)** (item 37, written 2026-12-23 AFTER the workflow was built, which broke rule 4; the workflow is on pull request 11 and is not merged until the user approves this plan. Design: docs/design/ci.md. Files: `.github/workflows/ci.yml`. No new package; adds four GitHub-hosted actions pinned to commits.)
+Goal: the checks that rule 11 asks for before an item is done also run on GitHub for every pull request, so a change that breaks them cannot be merged unnoticed, and the package build is proved on every change.
+1. On every pull request, on every push to `main` and on demand, GitHub runs `uv sync --frozen`, `ruff check`, `ruff format --check`, `pyright` (strict), the whole test suite and the license check, on Ubuntu and on macOS. A failure on either system fails the run.
+2. The same events run the shell runner's tests (`npm ci --ignore-scripts`, `node --test` in `srt-runner/`) on Ubuntu.
+3. When both pass, the package is built (`uv build`) and the wheel and source archive are kept as an artifact for 14 days.
+4. The workflow has read-only access to the repository, keeps no token after checkout and uses no secret. It never runs the live checks (they need provider keys and spend credit), mutation testing or the blind review.
+5. Every action it uses is pinned to a full commit hash with its version in a comment, so a moved tag cannot change what runs.
+6. A run is cancelled when a newer one starts for the same branch.
+7. CI is only a check until GitHub is told to require it: the user turns on a rule for `main` that needs a pull request and these jobs, with 0 required approvals. Nothing in the repository can do that.
+Not in this item: a release or publish job (nothing to publish yet), a scheduled mutation run, secret scanning on GitHub (the guard hook already scans pushes).
+
 **Provider key check (KEY)** (`scripts/check_keys.py`, a developer tool: tells you whether the keys in `.env` are accepted, without any key reaching a log, a prompt or this session)
 1. Each provider is called with GET at its list-models URL with the key in a header only, never in the URL: Together, OpenAI and Groq with `Authorization: Bearer`, Gemini with `x-goog-api-key`, Anthropic with `x-api-key` plus `anthropic-version`.
 2. HTTP 200 reports OK; 401, 403 and 429 report plain meanings; a failed connection or timeout reports `could not connect`. Error bodies are never shown beyond short identifiers.
