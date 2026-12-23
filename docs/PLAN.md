@@ -674,7 +674,7 @@ What the screen draws (`render`, `status`):
 2. The screen has the welcome box (version, model, folder, mode and any notices), a transcript, a "Working…" line, the input box, the slash menu and the hint line, in the confirmed look. The transcript is kept per agent so the agents panel (item 20g) can be added.
 3. Enter sends; `\` + Enter, Ctrl+J, Shift+Enter and Alt+Enter add a line; a multi-line paste arrives intact and is not sent; the box grows to eight lines.
 4. A sent message shows `> text`, then one block per event (CHT 10): the reply as markdown after an orange `●`, `● tool(summary)` and a dim `⎿  brief` (red when it failed), a red error line, a dim "Interrupted". Markdown links show their address and clicking one opens nothing (`open_links` off).
-5. While a task runs, the "Working… (Ns · esc to interrupt)" line animates, and sending another message is refused with a one-line notice (queuing is item 20h).
+5. While a task runs, the "Working… (Ns · esc to interrupt)" line animates, and sending another message is refused with a one-line notice (queuing is item 20h). (The refusal is superseded by CHAT 31, 2026-12-23: the message is queued.)
 6. Approvals use the terminal approver (APR) on this app. A task is run as one asyncio task, so Esc or Ctrl+C can cancel it (it ends as cancelled and is recorded as that).
 7. Later messages see the earlier ones (CHT 9); `/clear` also clears the screen and the memory.
 8. Up and Down at the first or last line walk the history (CHT 5); a message is added to it when sent.
@@ -831,7 +831,7 @@ Goal: stop asking about harmless commands (`ls`, `grep -n x file`, `git status`)
 13. (item 36, live, by hand) A real model builds and tests a small project through the chat: `ls`, `grep` and `git status` go without a question, the test run asks once and then goes, and `rm` and a network command still ask.
 Not in this step: a second model call to judge each command (it costs money, and a prompt-injected model could be talked into approving, so it could only ever make the answer stricter; the user can ask for it later), and Windows or PowerShell commands.
 
-**Chat extras (CHAT)** (items 20c-20h, step branch `chat` run by the second PM, proposed 2026-12-23, waiting for approval. Design: docs/design/cli.md phases 6a-6c, 7 and 8. Adds the `PyYAML` package (MIT, already in the lock through a dev tool) as a runtime dependency, safe loading only. A new package `agentos.skills`; `agentos.core` may not import it (added to `src/agentos/core/ruff.toml`).)
+**Chat extras (CHAT)** (items 20c-20h, step branch `chat` run by the second PM, proposed 2026-12-23, approved by the user 2026-12-23 with Q1-Q4 as recommended. Design: docs/design/cli.md phases 6a-6c, 7 and 8. Adds the `PyYAML` package (MIT, already in the lock through a dev tool) as a runtime dependency, safe loading only. A new package `agentos.skills`; `agentos.core` may not import it (added to `src/agentos/core/ruff.toml`).)
 
 Goal: teach AgentOS your own routines as skills (folders with a `SKILL.md`, the Agent Skills format), let you and the agent use them, and finish the chat screen (agents panel, `@`, queued messages, full transcript, `!`, Ctrl+R). Nothing here weakens a rule: a skill can only narrow what the agent does, every install is your reviewed choice, and approvals still come only from your keyboard (invariants 2 and 8).
 
@@ -883,7 +883,7 @@ Goal: teach AgentOS your own routines as skills (folders with a `SKILL.md`, the 
 
 Not in this step: bundled skills (none exist yet), a `search_skills` tool, `context: fork`, honouring `disallowed-tools`, noticing repeated routines by itself (you ask for a draft, or the agent proposes one during a task), private repositories or any credential, `@` for agent names, connectors or standing orders, a "plan first" switch.
 
-Existing tests this changes: CHT 6's exact command list and the `/s` completion case gain `skills` (20c) and `agents` (20g), and STA 6's tool list gains `use_skill` (20e) and `propose_skill` (20f): exact-list updates the PM may approve. APP 5's "a second message while busy is refused" is replaced by CHAT 31: that one needs the user's yes.
+Existing tests this changes: CHT 6's exact command list and the `/s` completion case gain `skills` (20c) and `agents` (20g), and STA 6's tool list gains `use_skill` (20e) and `propose_skill` (20f): exact-list updates the PM may approve. APP 5's "a second message while busy is refused" is replaced by CHAT 31 (approved by the user 2026-12-23).
 
 How the work is split. Each item is a logic part (new pure or small modules, mutation tested) and, where it has one, a screen part (Textual screens are driven with `Pilot` and looked at in screenshots, not mutation tested). Pull requests go into `chat`, branches `chat-<item>-<name>`. Shared files are done one pull request at a time: `cli/app.py` (20c-b, 20g-b, 20h-b, 20f-c), `cli/skillscreen.py` (20c-b, 20e-b, 20d-b, 20f-c), `cli/slash.py` (20c-b, 20g-b, 20h-b), `cli/runtime.py` (20c-b, 20e-b, 20f-c), `tools/skilltool.py` (20e-a, 20f-b).
 
