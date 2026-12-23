@@ -32,7 +32,7 @@ intervals = st.builds(
 )
 onces = st.builds(
     Once,
-    st.datetimes(min_value=datetime(1000, 1, 1), max_value=datetime(9000, 1, 1)).map(
+    st.datetimes(min_value=datetime(2000, 1, 1), max_value=datetime(2999, 12, 31)).map(
         lambda d: d.replace(second=0, microsecond=0)
     ),
 )
@@ -82,6 +82,8 @@ def test_sched_1_canonical_text_round_trips_and_spelling_does_not_matter(
         ("every 90 minutes", "every 90 minutes"),
         ("every 24 hours", "every 24 hours"),
         ("every 9999 minutes", "every 9999 minutes"),
+        ("once at 2999-12-31 23:59", "once at 2999-12-31 23:59"),
+        ("once at 2000-01-01 00:00", "once at 2000-01-01 00:00"),
         ("every Weekday at 9:59", "every weekday at 09:59"),
     ],
 )
@@ -113,6 +115,8 @@ def test_sched_1_minimum_interval_can_be_lowered() -> None:
         ("once at 2027-02-30 09:00", "does not exist"),
         ("once at 2027-13-01 09:00", "does not exist"),
         ("once at 2027-3-01 09:00", "YYYY-MM-DD"),
+        ("once at 1999-12-31 23:59", "year"),
+        ("once at 3000-01-01 00:00", "year"),
         ("once at 2027-03-01", "once at"),
         ("once at 2027-03-01 09:00 now", "once at"),
         ("every day at 09:00 and more", "expected"),
@@ -277,3 +281,21 @@ def test_sched_4_interval_runs_ignore_the_clock_change() -> None:
     found = next_run(Interval(24 * 60), after, NEW_YORK, anchor)
     assert found is not None
     assert found.millis - anchor.millis == 24 * 60 * MINUTE
+
+
+EXTREME_ZONES = st.sampled_from([ZoneInfo("Etc/GMT-14"), ZoneInfo("Etc/GMT+12"), NEW_YORK, UTC])
+texts = st.integers(1, 9999).map(lambda y: f"once at {y:04d}-12-31 23:59") | st.sampled_from(
+    ["once at 0001-01-01 00:00", "once at 9999-12-31 23:59", "once at 2000-01-01 00:00"]
+)
+
+
+@given(texts, instants, EXTREME_ZONES)
+def test_sched_3_a_parsed_schedule_never_makes_next_run_fail(
+    text: str, after: Timestamp, zone: tzinfo
+) -> None:
+    try:
+        schedule = parse_schedule(text)
+    except ScheduleError:
+        return
+    result = next_run(schedule, after, zone, Timestamp(0))
+    assert result is None or result > after

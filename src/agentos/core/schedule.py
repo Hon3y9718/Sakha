@@ -87,6 +87,8 @@ def _once(words: list[str]) -> Once:
     if match is None:
         raise ScheduleError("the date must look like YYYY-MM-DD")
     at = _clock(words[3])
+    if not 2000 <= int(match[1]) <= 2999:
+        raise ScheduleError("the year must be 2000 to 2999")
     try:
         when = datetime(int(match[1]), int(match[2]), int(match[3]), at.hour, at.minute)
     except ValueError:
