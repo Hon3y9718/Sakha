@@ -3,27 +3,36 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
+from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent
+from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver
-from agentos.core.audit import AuditError
-from agentos.core.config import Config, SkillsConfig, default_secret_name
-from agentos.core.gate import PermissionGate
+from agentos.core.audit import AuditError, AuditEvent
+from agentos.core.config import Config, PolicyConfig, SkillsConfig, default_secret_name
+from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
 from agentos.core.ids import UserId
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
+    AssistantMessage,
     Message,
     ModelProvider,
+    ModelRequest,
+    ModelResponse,
     ModelSpec,
     Provider,
+    TextPart,
+    TextSink,
+    ToolCall,
+    Usage,
+    UserMessage,
 )
 from agentos.core.prompt import ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
@@ -37,7 +46,7 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock
-from agentos.core.tools import ToolError, ToolRegistry
+from agentos.core.tools import Refused, ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
@@ -105,6 +114,53 @@ def make_model(
             return adapter(spec, transport, key, max_output_tokens)
         case _:
             return OpenAiCompatibleModel(spec, transport, key, max_output_tokens)
+
+
+class _TypedGate(PermissionGate):
+    """Lets a `!` line through unless the shell refuses it: typing the line was the approval."""
+
+    def __init__(self, shell: ShellTool) -> None:
+        super().__init__(PolicyConfig())
+        self._shell = shell
+
+    def decide(self, registry: ToolRegistry, call: ToolCall) -> GateDecision:
+        risk = self._shell.assess(call.args)
+        return Reject(risk.reason) if isinstance(risk, Refused) else Allow()
+
+
+class _TypedCommand:
+    """Stands in for the model on a `!` line: it asks for the typed command once, then stops."""
+
+    spec = ModelSpec(Provider.OLLAMA, "typed-by-user")
+
+    def __init__(self, command: str) -> None:
+        self._calls: tuple[ToolCall, ...] = (ToolCall("typed", "shell", {"command": command}),)
+
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
+        calls, self._calls = self._calls, ()
+        return ModelResponse(calls, Usage(0, 0))
+
+
+def typed_shell_result(events: Sequence[AuditEvent]) -> tuple[bool, str]:
+    """Whether a `!` task's command ran, and what it printed or why it was refused."""
+    for event in events:
+        detail = event.detail
+        if event.kind == "tool_returned":
+            return True, str(detail.get("output", detail.get("error", "")))
+        if event.kind == "tool_rejected":
+            return False, str(detail.get("reason", ""))
+    return False, ""
+
+
+def share_output(history: Sequence[Message], command: str, output: str) -> tuple[Message, ...]:
+    """`history` plus the output of a `!` command, as untrusted data, trimmed to the newest."""
+    note = f"I ran `!{command}` myself in the shell. Its output:\n{untrusted(output)}"
+    kept = (*history, UserMessage(note), AssistantMessage((TextPart("Noted."),)))
+    while len(kept) > MAX_MESSAGES:
+        kept = kept[2:]
+    return kept
 
 
 def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
@@ -182,10 +238,8 @@ class Runtime:
         Raises `TaskError` for text that cannot be a task and `TaskStoreError` if it cannot be
         recorded; in both cases nothing has run.
         """
-        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
-        self.tasks.insert(task)
-        status: TaskStatus = Failed("stopped unexpectedly")
-        try:
+
+        async def work(task: Task) -> TaskStatus:
             agent = self.agent.with_system_prompt(
                 system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
             )
@@ -199,9 +253,38 @@ class Runtime:
             )
             opened = loaded_skill_folders.set(set())
             try:
-                status = await agent.run(task, history, ctx)
+                return await agent.run(task, history, ctx)
             finally:
                 loaded_skill_folders.reset(opened)
+
+        return await self._tracked(text, work)
+
+    async def run_typed_shell(
+        self, command: str, *, approver: Approver, reporter: Reporter = IGNORE
+    ) -> tuple[Task, TaskStatus]:
+        """Runs a command the user typed after `!` as a task of its own, through the shell tool.
+
+        Typing it is the approval for everything the shell would ask about; what it refuses, and
+        a blocked address, are decided as for the agent. Needs the shell to be on.
+        """
+        shell = self.shell
+        assert shell is not None  # the caller says the shell is off before getting here
+        registry = ToolRegistry()
+        registry.register(shell)
+        agent = ToolLoopAgent(
+            _TypedCommand(command), registry, _TypedGate(shell), 2, "typed-by-user"
+        )
+        ctx = AgentContext(approver, self.audit, self.clock, self.redactor, reporter)
+        return await self._tracked(f"!{command}", lambda task: agent.run(task, (), ctx))
+
+    async def _tracked(
+        self, text: str, work: Callable[[Task], Awaitable[TaskStatus]]
+    ) -> tuple[Task, TaskStatus]:
+        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
+        self.tasks.insert(task)
+        status: TaskStatus = Failed("stopped unexpectedly")
+        try:
+            status = await work(task)
         finally:
             self.tasks.finish(task.finish(status, self.clock))
         return task, status
