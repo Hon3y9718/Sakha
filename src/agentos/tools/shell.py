@@ -6,6 +6,7 @@ import ipaddress
 import os
 import shutil
 import socket
+import stat
 import tempfile
 import uuid
 from collections.abc import Sequence
@@ -29,7 +30,7 @@ from agentos.core.tools import (
     ToolSource,
     network_asker,
 )
-from agentos.tools.folders import AllowedFolders
+from agentos.tools.folders import SRT_PROTECTED, AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
@@ -70,12 +71,26 @@ def sandbox_config(
     """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
+    # srt anchors its own list at the runner's folder, so repeat it for each allowed folder
+    plantable = [
+        f"{root}/**/{name}{tail}"
+        for root in roots
+        for name in (*SRT_PROTECTED, ".git/hooks")
+        for tail in ("", "/**")
+    ]
+    plantable += [f"{root}/**/.git" for root in roots]
     return {
         "filesystem": {
             "denyRead": [home, *protected],
             "allowRead": [*roots, scratch, *read_only, *skill_folders],
             "allowWrite": [*roots, scratch],
-            "denyWrite": [*protected, *skill_folders, "/tmp/claude", "/private/tmp/claude"],
+            "denyWrite": [
+                *protected,
+                *plantable,
+                *skill_folders,
+                "/tmp/claude",
+                "/private/tmp/claude",
+            ],
         },
         "network": {"allowedDomains": list(allowed_domains)},
     }
@@ -90,6 +105,13 @@ def run_env(*, path: str, scratch: str, home: str) -> dict[str, str]:
         "TMPDIR": f"{scratch}/tmp",
         "CARGO_HOME": f"{scratch}/cargo",
         "RUSTUP_HOME": f"{home}/.rustup",
+        # system config off, and the repository settings that start programs emptied
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "core.fsmonitor",
+        "GIT_CONFIG_VALUE_0": "",
+        "GIT_CONFIG_KEY_1": "diff.external",
+        "GIT_CONFIG_VALUE_1": "",
     }
 
 
@@ -99,6 +121,20 @@ def _expand(text: str, home: str) -> str:
 
 def _expand_path(path: str, home: str) -> str:
     return ":".join(_expand(part, home) for part in path.split(":"))
+
+
+def _odd_dot_git(cwd: str, roots: Sequence[str]) -> bool:
+    """True if the nearest `.git` from cwd up to its allowed folder is a file or a link."""
+    here = Path(cwd)
+    for root in map(Path, roots):
+        if root == here or root in here.parents:
+            for folder in (here, *here.parents):
+                try:
+                    return not stat.S_ISDIR(os.lstat(folder / ".git").st_mode)
+                except OSError:
+                    if folder == root:
+                        return False
+    return False
 
 
 def _make_scratch() -> str:
@@ -261,13 +297,19 @@ class ShellTool:
     def assess(self, args: JsonObject) -> Risk:
         """Safe if read-only or trusted, refused if forbidden or it could not run, else risky."""
         try:
-            command, _ = self._validated(args)
+            command, cwd = self._validated(args)
         except ToolError as error:
             return Refused(str(error))
         risk = classify(command)
         if risk.tier is Tier.FORBIDDEN:
             return Refused(f"{_tier_text(risk)}: {risk.reason}")
-        if risk.tier is Tier.READ_ONLY or is_trusted(command, self._trusted):
+        if risk.tier is Tier.READ_ONLY:
+            if any(words[0] == "git" for words in risk.commands) and _odd_dot_git(
+                cwd, self._folders.paths
+            ):
+                return Risky("tier 1: .git here is a file or a link, not a real repository folder")
+            return Safe()
+        if is_trusted(command, self._trusted):
             return Safe()
         return Risky(f"{_tier_text(risk)}: {risk.reason}")
 
@@ -289,11 +331,17 @@ class ShellTool:
                 id=uuid.uuid7().hex,
                 command=command,
                 cwd=cwd,
-                env=run_env(
-                    path=_expand_path(self._config.path, self._home),
-                    scratch=scratch,
-                    home=self._home,
-                ),
+                env={
+                    **run_env(
+                        path=_expand_path(self._config.path, self._home),
+                        scratch=scratch,
+                        home=self._home,
+                    ),
+                    # git never looks for a repository above an allowed folder
+                    "GIT_CEILING_DIRECTORIES": ":".join(
+                        dict.fromkeys(str(Path(root).parent) for root in self._folders.paths)
+                    ),
+                },
                 config=sandbox_config(
                     roots=self._folders.paths,
                     scratch=scratch,
