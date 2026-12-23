@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
     AssistantMessage,
     Message,
     ModelError,
@@ -31,10 +32,10 @@ from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
 from agentos.models.sse import stream_sse, tool_arguments
 
-MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
 MAX_BLOCKS = 256  # the most content blocks one reply may hold
 URL = "https://api.anthropic.com/v1/messages"
 VERSION = "2023-06-01"
+_CUT_OFF = "max_tokens"  # the stop reason of a reply that hit the limit
 
 
 class _Block(BaseModel):
@@ -53,17 +54,25 @@ class _UsageIn(BaseModel):
 class _Reply(BaseModel):
     content: list[_Block]
     usage: _UsageIn
+    stop_reason: str | None = None
 
 
 class AnthropicModel(ModelProvider):
     """A `ModelProvider` for Claude models."""
 
-    def __init__(self, spec: ModelSpec, transport: HttpTransport, key: Secret) -> None:
+    def __init__(
+        self,
+        spec: ModelSpec,
+        transport: HttpTransport,
+        key: Secret,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    ) -> None:
         if spec.provider is not Provider.ANTHROPIC:
             raise ValueError(f"{spec.provider.value} does not use the Anthropic protocol")
         self._spec = spec
         self._transport = transport
         self._key = key
+        self._limit = max_output_tokens
 
     @property
     def spec(self) -> ModelSpec:
@@ -79,14 +88,14 @@ class AnthropicModel(ModelProvider):
         }
         body = self._body(request)
         if on_text is None:
-            return _parse(await send_json(self._transport, URL, headers, body))
+            return _parse(await send_json(self._transport, URL, headers, body), self._limit)
         body["stream"] = True
-        return await _stream(self._transport, URL, headers, body, on_text)
+        return await _stream(self._transport, URL, headers, body, on_text, self._limit)
 
     def _body(self, request: ModelRequest) -> JsonObject:
         body: JsonObject = {
             "model": self._spec.model,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": self._limit,
             "system": request.system,
             "messages": [_wire(message) for message in request.messages],
         }
@@ -126,21 +135,23 @@ def _wire(message: Message) -> JsonObject:
             return {"role": "user", "content": list(answers)}
 
 
-def _parse(reply: str) -> ModelResponse:
+def _parse(reply: str, limit: int) -> ModelResponse:
     """Turns the reply text into a response; the message never repeats it."""
     try:
         parsed = _Reply.model_validate_json(reply)
     except ValidationError:
         raise ModelError("malformed", "the provider's reply could not be understood") from None
+    cut_off = parsed.stop_reason == _CUT_OFF
     parts: list[Part] = []
     for block in parsed.content:
         if block.type == "text" and block.text:
             parts.append(TextPart(block.text))
-        elif block.type == "tool_use":
+        elif block.type == "tool_use" and not cut_off:
             if block.id is None or block.name is None or block.input is None:
                 raise ModelError("malformed", "a tool call in the reply was incomplete")
             parts.append(ToolCall(block.id, block.name, block.input))
-    return ModelResponse(tuple(parts), Usage(parsed.usage.input_tokens, parsed.usage.output_tokens))
+    usage = Usage(parsed.usage.input_tokens, parsed.usage.output_tokens)
+    return ModelResponse(tuple(parts), usage, limit if cut_off else None)
 
 
 class _StreamUsage(BaseModel):
@@ -156,6 +167,7 @@ class _Piece(BaseModel):
     type: str | None = None
     text: str | None = None
     partial_json: str | None = None
+    stop_reason: str | None = None
 
 
 class _ErrorIn(BaseModel):
@@ -192,11 +204,12 @@ async def _stream(
     headers: dict[str, str],
     body: JsonObject,
     on_text: TextSink,
+    limit: int,
 ) -> ModelResponse:
     """Reads a streamed reply, handing over text as it comes; same response as `_parse`."""
     blocks: dict[int, _Open] = {}
     tokens_in = tokens_out = 0
-    finished = False
+    finished = cut_off = False
     async with aclosing(stream_sse(transport, url, headers, body)) as events:
         async for payload in events:
             if not payload:
@@ -227,6 +240,7 @@ async def _stream(
                         opened.pieces.append(event.delta.partial_json or "")
                 case "message_delta" if event.usage is not None:
                     tokens_out = event.usage.output_tokens
+                    cut_off = event.delta is not None and event.delta.stop_reason == _CUT_OFF
                 case "message_stop":
                     finished = True
                     break
@@ -248,8 +262,8 @@ async def _stream(
     for _index, opened in sorted(blocks.items()):
         if opened.kind == "text" and opened.pieces:
             parts.append(TextPart("".join(opened.pieces)))
-        elif opened.kind == "tool_use":
+        elif opened.kind == "tool_use" and not cut_off:
             if opened.id is None or opened.name is None:
                 raise ModelError("malformed", "a tool call in the reply was incomplete")
             parts.append(ToolCall(opened.id, opened.name, tool_arguments("".join(opened.pieces))))
-    return ModelResponse(tuple(parts), Usage(tokens_in, tokens_out))
+    return ModelResponse(tuple(parts), Usage(tokens_in, tokens_out), limit if cut_off else None)

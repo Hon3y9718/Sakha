@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.models import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
     AssistantMessage,
     Message,
     ModelError,
@@ -30,7 +31,7 @@ from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
 from agentos.models.sse import stream_sse
 
-MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
+_CUT_OFF = "MAX_TOKENS"  # the finish reason of a reply that hit the limit
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -51,6 +52,7 @@ class _Content(BaseModel):
 
 class _Candidate(BaseModel):
     content: _Content
+    finishReason: str | None = None
 
 
 class _UsageIn(BaseModel):
@@ -67,12 +69,19 @@ class _Reply(BaseModel):
 class GeminiModel(ModelProvider):
     """A `ModelProvider` for Gemini. Its tool calls carry no ids, so the adapter makes them."""
 
-    def __init__(self, spec: ModelSpec, transport: HttpTransport, key: Secret) -> None:
+    def __init__(
+        self,
+        spec: ModelSpec,
+        transport: HttpTransport,
+        key: Secret,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    ) -> None:
         if spec.provider is not Provider.GEMINI:
             raise ValueError(f"{spec.provider.value} does not use the Gemini protocol")
         self._spec = spec
         self._transport = transport
         self._key = key
+        self._limit = max_output_tokens
 
     @property
     def spec(self) -> ModelSpec:
@@ -84,18 +93,20 @@ class GeminiModel(ModelProvider):
         model = quote(self._spec.model, safe="")
         headers = {"Content-Type": "application/json", "x-goog-api-key": self._key.reveal()}
         turn = sum(isinstance(message, AssistantMessage) for message in request.messages)
+        body = _body(request, self._limit)
         if on_text is None:
             url = f"{BASE_URL}/{model}:generateContent"
-            return _parse(await send_json(self._transport, url, headers, _body(request)), turn)
+            reply = await send_json(self._transport, url, headers, body)
+            return _parse(reply, turn, self._limit)
         url = f"{BASE_URL}/{model}:streamGenerateContent?alt=sse"
-        return await _stream(self._transport, url, headers, _body(request), on_text, turn)
+        return await _stream(self._transport, url, headers, body, on_text, turn, self._limit)
 
 
-def _body(request: ModelRequest) -> JsonObject:
+def _body(request: ModelRequest, limit: int) -> JsonObject:
     body: JsonObject = {
         "systemInstruction": {"parts": [{"text": request.system}]},
         "contents": list(_contents(request.messages)),
-        "generationConfig": {"maxOutputTokens": MAX_TOKENS},
+        "generationConfig": {"maxOutputTokens": limit},
     }
     if request.tools:
         body["tools"] = [
@@ -139,25 +150,27 @@ def _contents(messages: tuple[Message, ...]) -> list[JsonObject]:
     return contents
 
 
-def _parse(reply: str, turn: int) -> ModelResponse:
+def _parse(reply: str, turn: int, limit: int) -> ModelResponse:
     """Turns the reply text into a response; the message never repeats it."""
     try:
         parsed = _Reply.model_validate_json(reply)
     except ValidationError:
         raise ModelError("malformed", "the provider's reply could not be understood") from None
+    cut_off = parsed.candidates[0].finishReason == _CUT_OFF
     parts: list[Part] = []
     calls = 0
     for part in parsed.candidates[0].content.parts:
         if part.text:
             parts.append(TextPart(part.text))
-        if part.functionCall:
+        if part.functionCall and not cut_off:
             call = part.functionCall
             call_id = call.id or f"gemini-call-{turn}-{calls}"
             parts.append(ToolCall(call_id, call.name, call.args))
             calls += 1
     usage = parsed.usageMetadata
     output_tokens = usage.candidatesTokenCount + usage.thoughtsTokenCount  # thinking is billed
-    return ModelResponse(tuple(parts), Usage(usage.promptTokenCount, output_tokens))
+    counts = Usage(usage.promptTokenCount, output_tokens)
+    return ModelResponse(tuple(parts), counts, limit if cut_off else None)
 
 
 class _StreamCandidate(BaseModel):
@@ -184,12 +197,13 @@ async def _stream(
     body: JsonObject,
     on_text: TextSink,
     turn: int,
+    limit: int,
 ) -> ModelResponse:
     """Reads a streamed reply, handing over text as it comes; same response as `_parse`."""
     parts: list[Part] = []
     calls = 0
     usage = Usage(0, 0)
-    finished = False
+    finished = cut_off = False
     async with aclosing(stream_sse(transport, url, headers, body)) as events:
         async for payload in events:
             if not payload:
@@ -227,6 +241,9 @@ async def _stream(
                         parts.append(ToolCall(call_id, call.name, call.args))
                         calls += 1
                 finished = finished or candidate.finishReason is not None
+                cut_off = cut_off or candidate.finishReason == _CUT_OFF
     if not finished:
         raise ModelError("malformed", "the provider's reply ended early")
-    return ModelResponse(tuple(parts), usage)
+    if cut_off:  # the finish reason may come after the call it cuts short
+        parts = [part for part in parts if isinstance(part, TextPart)]
+    return ModelResponse(tuple(parts), usage, limit if cut_off else None)

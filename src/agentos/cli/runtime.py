@@ -16,7 +16,13 @@ from agentos.core.audit import AuditError
 from agentos.core.config import Config, default_secret_name
 from agentos.core.gate import PermissionGate
 from agentos.core.ids import UserId
-from agentos.core.models import Message, ModelProvider, ModelSpec, Provider
+from agentos.core.models import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    Message,
+    ModelProvider,
+    ModelSpec,
+    Provider,
+)
 from agentos.core.prompt import ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
@@ -70,23 +76,30 @@ def find_key(config: Config, store: LayeredSecretStore) -> tuple[Secret, str] | 
         raise StartupError(str(error)) from None
 
 
-def make_model(spec: ModelSpec, transport: HttpTransport, key: Secret | None) -> ModelProvider:
-    """The adapter for the model's provider."""
+def make_model(
+    spec: ModelSpec,
+    transport: HttpTransport,
+    key: Secret | None,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+) -> ModelProvider:
+    """The adapter for the model's provider, asking for replies of at most `max_output_tokens`."""
     match spec.provider:
         case Provider.ANTHROPIC | Provider.GEMINI:
             if key is None:
                 raise StartupError(f"{spec.provider.value} needs an API key")
             adapter = AnthropicModel if spec.provider is Provider.ANTHROPIC else GeminiModel
-            return adapter(spec, transport, key)
+            return adapter(spec, transport, key, max_output_tokens)
         case _:
-            return OpenAiCompatibleModel(spec, transport, key)
+            return OpenAiCompatibleModel(spec, transport, key, max_output_tokens)
 
 
 def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
     """Makes the next task use `spec`; the key is hidden from now on in everything recorded."""
     if key is not None:
         runtime.redactor.add(key)
-    runtime.agent = runtime.agent.with_model(make_model(spec, runtime.transport, key))
+    runtime.agent = runtime.agent.with_model(
+        make_model(spec, runtime.transport, key, runtime.max_output_tokens)
+    )
 
 
 @dataclass(slots=True)
@@ -105,6 +118,7 @@ class Runtime:
     shell: ShellTool | None
     transport: HttpTransport
     logs: LogTable | None
+    max_output_tokens: int
     notes: tuple[ProjectNote, ...]
 
     async def run_task(
@@ -217,7 +231,7 @@ async def build_runtime(
         notices.append(log_notice)
     notes = load_notes(folders)
     agent = ToolLoopAgent(
-        make_model(config.model, transport, key),
+        make_model(config.model, transport, key, config.max_output_tokens),
         registry,
         PermissionGate(config.policy),
         config.max_steps,
@@ -236,5 +250,6 @@ async def build_runtime(
         shell,
         transport,
         logs,
+        config.max_output_tokens,
         notes,
     )
