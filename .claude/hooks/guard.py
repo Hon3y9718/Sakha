@@ -24,7 +24,7 @@ GH_ALLOWED = {
     ("pr", "create"), ("pr", "view"), ("pr", "list"), ("pr", "diff"), ("pr", "review"),
     ("pr", "comment"), ("pr", "checks"), ("pr", "status"), ("pr", "edit"), ("pr", "ready"),
     ("pr", "close"), ("pr", "merge"), ("repo", "view"), ("auth", "status"),
-    ("issue", "view"), ("issue", "list"),
+    ("issue", "view"), ("issue", "list"), ("run", "view"), ("run", "list"),
 }
 SHELLS = {"sh", "bash", "zsh"}
 KEY_TEXT = re.compile(
