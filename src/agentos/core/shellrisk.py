@@ -176,7 +176,7 @@ _FLAGS: dict[tuple[str, str], Tier] = {
     ("git reset", "--hard"): _D,
 }
 # Commands that run the rest of their words as a command: key and how many words to skip.
-_WRAPPERS = {"uv run": 2, "sudo": 1}
+_WRAPPERS = {"uv run": 2, "sudo": 1, "doas": 1}
 # Commands whose saved rule also names what they run: `uv run pytest`, not all of `uv run`.
 _RUNNERS = frozenset(("uv run", "npm run"))
 _RULE_WORD = r"[A-Za-z0-9._+][A-Za-z0-9._+-]*"
@@ -186,11 +186,20 @@ MAX_RULE_CHARS = 64
 _UNCLEAR_COMMANDS = frozenset(
     (
         *("eval", "source", ".", "exec", "alias", "function", "command", "builtin"),
-        *("env", "xargs", "nohup", "time", "nice", "timeout", "watch", "setsid", "sed", "awk"),
+        *("env", "xargs", "nohup", "nice", "timeout", "watch", "setsid", "sed", "awk"),
         *("export", "unset", "set", "declare", "typeset", "local", "readonly", "trap", "shopt"),
-        *("enable", "hash"),
+        *("enable", "hash", "caffeinate", "arch", "script", "stdbuf", "chroot", "flock"),
+        *("unbuffer", "xcrun", "ionice", "taskset", "chrt", "runuser", "setpriv", "firejail"),
+        *("sandbox-exec", "systemd-run", "busybox", "strace", "ltrace", "fakeroot", "parallel"),
+        *("screen", "tmux", "entr"),
     )
 )
+# Shell keywords: never a command name, so a part that starts with one is unclear.
+_RESERVED = _o(
+    "if then elif else fi for while until do done case esac select coproc function time ! [[ ]]"
+)
+# Words that never become a saved rule: they run or hide other commands.
+_NO_RULE = _RESERVED | _UNCLEAR_COMMANDS | {w for w in _WRAPPERS if " " not in w}
 # Interpreters run code given on the command line with one of these short options.
 _INLINE = {
     "sh": "c",
@@ -234,6 +243,10 @@ _UNCLEAR_CHARS = {
     "&": "background job",
 }
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+# Names the sandbox hides (.env*, .ssh, *.keychain*), found in a path, `rev:path` or `--opt=path`.
+_PROTECTED = re.compile(r"\.env.*|\.ssh|.*\.keychain(-db)?", re.I)
+_PATH_SEPARATORS = re.compile(r"[/:=]")
+_PATHSPEC_PATTERN = re.compile(r"[*?\[]|:\(")  # git expands these itself, even when quoted
 
 
 class _Unclear(Exception):
@@ -279,6 +292,8 @@ def _words(line: str) -> tuple[list[list[_Word]], list[str]]:
             joiners.append(op)
             parts.append([])
             i += len(op) - 1
+        elif c == "!" and word is None and not parts[-1] and line[i + 1 : i + 2] in ("", " "):
+            word = ["!"]  # a lone `!` that starts a command negates it
         elif c in _UNCLEAR_CHARS:
             raise _Unclear(_UNCLEAR_CHARS[c])
         else:
@@ -316,6 +331,12 @@ def _safe(spec: _Spec, args: Sequence[_Word]) -> bool:
     return spec.operands is None or operands <= spec.operands
 
 
+def _may_name_protected(word: str) -> bool:
+    return bool(_PATHSPEC_PATTERN.search(word)) or any(
+        _PROTECTED.fullmatch(name) for name in _PATH_SEPARATORS.split(word)
+    )
+
+
 def _inline_code(name: str, args: Sequence[str]) -> bool:
     shorts = _INLINE[name]
     return any(
@@ -337,6 +358,8 @@ def _part(words: Sequence[_Word]) -> _Verdict:
     unclear = (Tier.UNCLEAR, _REASON[Tier.UNCLEAR])
     if _ASSIGNMENT.match(command):
         return Tier.UNCLEAR, "unclear: variable assignment"
+    if name in _RESERVED:  # the rest of the part is still read, so a forbidden command shows
+        return _riskiest([unclear, _part(words[1:])]) if len(words) > 1 else unclear
     if name in _UNCLEAR_COMMANDS or (name in _INLINE and _inline_code(name, texts[1:])):
         return unclear
     key = name
@@ -347,6 +370,8 @@ def _part(words: Sequence[_Word]) -> _Verdict:
     tier = _TIERS.get(key, _DEFAULT_SUB.get(name))
     if key in _READ and "/" not in command:
         tier = Tier.READ_ONLY if _safe(_READ[key], words[len(key.split()) :]) else Tier.PROJECT
+    if key in _READ and key.startswith("git ") and any(_may_name_protected(t) for t in texts[1:]):
+        return unclear  # git keeps copies of protected files that the sandbox cannot hide
     if tier is None:
         return _UNKNOWN
     verdicts = [(tier, _REASON[tier])]
@@ -411,6 +436,8 @@ def rule_for(words: Sequence[str]) -> tuple[str, ...] | None:
     None when that is not a valid rule (a command given with a path, an option where the
     subcommand should be, odd characters), so nothing is offered then.
     """
+    if words[0] in _NO_RULE:
+        return None
     size = 2 if words[0] in _DEFAULT_SUB else 1
     if " ".join(words[:2]) in _RUNNERS:
         size = 3
