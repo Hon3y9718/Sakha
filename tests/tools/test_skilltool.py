@@ -202,11 +202,22 @@ def test_chat_19_the_approval_text_names_the_skill(home: Path) -> None:
     assert tool(home).describe({"name": "report"}) == "load the skill report"
 
 
-def test_chat_19_the_block_is_the_one_a_slash_command_sends_with_no_arguments(home: Path) -> None:
+def test_chat_19_a_load_by_the_agent_does_not_claim_the_user_asked_for_it(home: Path) -> None:
     install_skill(home, "report")
     digest = check(skills_dir(home) / "report").hash
     text = call(tool(home), name="report").for_model
-    assert text == skill_message("report", digest, "Steps of report.\n", "")
+    assert text == (
+        f'The user reviewed and installed the skill "report" (sha256 {digest}). '
+        "You loaded it for this task. Follow its instructions.\n"
+        f'<skill name="report" sha256="{digest}">\nSteps of report.\n</skill>'
+    )
+
+
+def test_chat_19_an_arguments_placeholder_is_emptied_in_a_load_by_the_agent() -> None:
+    text = skill_message("report", "h", "Do $ARGUMENTS now.", None)
+    assert "$ARGUMENTS" not in text
+    assert "Do  now." in text
+    assert "ARGUMENTS:" not in skill_message("report", "h", "Do it.", None)
 
 
 def test_chat_19_the_refusal_says_the_skill_is_not_available(home: Path) -> None:

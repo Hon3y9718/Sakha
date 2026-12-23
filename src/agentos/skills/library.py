@@ -179,17 +179,27 @@ def remove(home: Path, name: str, trash: Trash) -> None:
     write_lock(home, kept)
 
 
-def skill_message(name: str, digest: str, body: str, prompt: str) -> str:
-    """The one message that runs a skill: its body in a block naming it, with the prompt in."""
-    if "$ARGUMENTS" in body:
-        instructions = body.replace("$ARGUMENTS", prompt)
+def skill_message(name: str, digest: str, body: str, prompt: str | None) -> str:
+    """The message that runs a skill: its body in a block naming it, with the prompt in.
+
+    `prompt` is None when the agent loaded the skill itself: nothing is claimed about the user.
+    """
+    if prompt is None:
+        lead = (
+            f'The user reviewed and installed the skill "{name}" (sha256 {digest}). '
+            "You loaded it for this task. Follow its instructions."
+        )
+        instructions = body.replace("$ARGUMENTS", "").rstrip("\n")
     else:
-        instructions = f"{body.rstrip('\n')}\n\nARGUMENTS: {prompt}"
-    return (
-        f'The user reviewed and installed the skill "{name}" (sha256 {digest}) and asked you to '
-        f'use it now. Follow its instructions.\n<skill name="{name}" sha256="{digest}">\n'
-        f"{instructions}\n</skill>"
-    )
+        lead = (
+            f'The user reviewed and installed the skill "{name}" (sha256 {digest}) and asked '
+            "you to use it now. Follow its instructions."
+        )
+        if "$ARGUMENTS" in body:
+            instructions = body.replace("$ARGUMENTS", prompt)
+        else:
+            instructions = f"{body.rstrip('\n')}\n\nARGUMENTS: {prompt}"
+    return f'{lead}\n<skill name="{name}" sha256="{digest}">\n{instructions}\n</skill>'
 
 
 def update(

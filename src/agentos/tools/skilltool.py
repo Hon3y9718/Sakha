@@ -80,7 +80,7 @@ class UseSkillTool:
             raise ToolError(_UNAVAILABLE)
         skill, checked = match
         if file is None:
-            text = skill_message(name, checked.hash, checked.skill.body, "")
+            text = skill_message(name, checked.hash, checked.skill.body, None)
             return ToolOutput(text, f"loaded skill {name} (sha256 {checked.hash})")
         roots = AllowedFolders([skill.folder], skill.folder, skill.folder / ".agentos")
         try:
