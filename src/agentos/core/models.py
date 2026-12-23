@@ -160,12 +160,17 @@ class Usage:
     output_tokens: int
 
 
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
+MAX_OUTPUT_TOKENS_LIMIT = 32768
+
+
 @dataclass(frozen=True, slots=True)
 class ModelResponse:
     """The model's reply and what it cost in tokens."""
 
     parts: tuple[Part, ...]
     usage: Usage
+    cut_off_at: int | None = None  # set to the token limit when the reply stopped at it
 
 
 type ModelErrorKind = Literal["auth", "rate_limited", "http", "malformed", "transport"]
