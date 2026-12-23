@@ -6,7 +6,7 @@ the criteria are CHAT 1-34 in `docs/PLAN.md`.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 2 | none | 20c-b, 20d-a, 20e-a | wave 3: 20g-b, 20e-b, 20f-a | nothing |
+| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 2 | none | 20c-b, 20d-a | wave 3: 20g-b, 20e-b, 20f-a | nothing |
 
 Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a;
 4 = 20h-b, 20d-b, 20f-b; 5 = 20f-c, then the pull request `chat` into `cli`.
@@ -21,3 +21,6 @@ Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a
 Plan approved 2026-12-23 with Q1-Q4 as recommended; `cli` merged in and PyYAML added before wave 1.
 Merged in wave 1: 20g-a (PR #9), 20h-a (PR #10), 20c-a (PR #13). Wave 1 done.
 `cli` (item 35) merged into `chat` 2026-12-23; the CHT 11 raw character escaped with the user's yes.
+Resumed 2026-12-23 by a new PM: `cli` merged into `chat` again (guard fixes, review plan); suite 2409 passed. Wave 2 restarted: 20e-a and 20c-b finish in their old worktrees (`agent-a2832ab66c093c4ae`, `agent-af6fd632ef986ae01`); 20d-a restarted fresh on `chat-20d-fetch` (the stale worktree `agent-af8815d666095b4f4` is left untouched).
+Merged in wave 2: 20e-a (PR #15).
+Mutation rule changed by the user (CLAUDE.md testing rule 7, on `cli` 42b3079): per item only security-critical code is mutation tested (skills install, fetch, hashing, archive checks, unpacking, hosts, anything touching approvals or the sandbox); screens, slash commands, panels and glue wait for the final sweep. Merge `cli` before wave 3.
