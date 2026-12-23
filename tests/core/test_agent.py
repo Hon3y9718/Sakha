@@ -200,6 +200,26 @@ def test_ag_15_a_call_the_gate_rejects_gives_the_model_an_error_and_the_task_car
     assert [e.outcome for e in rejected] == ["denied"]
 
 
+# CODE 12
+
+
+def test_code_12_a_call_with_arguments_that_are_not_valid_json_is_answered_and_never_run() -> None:
+    echo = FakeTool("echo")
+    broken = ToolCall("c1", "echo", {}, bad_arguments=True)
+    model = ScriptedModel(calls(broken), says("ok"))
+    status, _, log = run_task(model, (echo,))
+    assert status == Succeeded("ok")
+    assert echo.ran_with == []
+    results = model.requests[1].messages[-1]
+    assert isinstance(results, ToolResultsMessage)
+    (result,) = results.results
+    assert (result.call_id, result.is_error) == ("c1", True)
+    assert "JSON" in result.content
+    kinds = [e.kind for e in log.events if e.kind in ("tool_called", "tool_rejected")]
+    assert kinds == ["tool_rejected"]
+    assert [e.outcome for e in log.events if e.kind == "tool_rejected"] == ["denied"]
+
+
 # AG 16
 
 

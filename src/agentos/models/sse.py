@@ -7,7 +7,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from typing import cast
 
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ModelError
+from agentos.core.models import ModelError, ToolCall
 from agentos.models.http import HttpTransport, TransportError, check_status
 
 MAX_EVENT_CHARS = 1024 * 1024
@@ -65,12 +65,15 @@ async def stream_sse(
         raise ModelError("transport", str(error)) from None
 
 
-def tool_arguments(text: str) -> JsonObject:
-    """The arguments of a tool call put together from pieces; empty text means none."""
+def tool_call(call_id: str, name: str, text: str) -> ToolCall:
+    """A tool call whose arguments came as text, maybe in pieces; empty text means none.
+
+    Text that is not valid JSON marks the call bad (never repeated), so the agent can ask again.
+    """
     try:
         arguments = json.loads(text or "{}")
     except ValueError:
-        raise ModelError("malformed", "a tool call's arguments were not valid JSON") from None
+        return ToolCall(call_id, name, {}, bad_arguments=True)
     if not isinstance(arguments, dict):
         raise ModelError("malformed", "a tool call's arguments were not a JSON object")
-    return cast("JsonObject", arguments)
+    return ToolCall(call_id, name, cast("JsonObject", arguments))

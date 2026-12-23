@@ -89,6 +89,9 @@ class ToolCall:
     id: str
     name: str
     args: JsonObject
+    bad_arguments: bool = (
+        False  # the model sent arguments that were not valid JSON; `args` is empty
+    )
 
 
 @dataclass(frozen=True, slots=True)
