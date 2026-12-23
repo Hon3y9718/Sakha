@@ -13,10 +13,6 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 
-from pydantic import TypeAdapter, ValidationError
-
-from agentos.core.config import ShellRule
-
 MAX_LINE = 2000
 
 
@@ -183,7 +179,10 @@ _FLAGS: dict[tuple[str, str], Tier] = {
 _WRAPPERS = {"uv run": 2, "sudo": 1}
 # Commands whose saved rule also names what they run: `uv run pytest`, not all of `uv run`.
 _RUNNERS = frozenset(("uv run", "npm run"))
-_RULE = TypeAdapter(ShellRule)
+_RULE_WORD = r"[A-Za-z0-9._+][A-Za-z0-9._+-]*"
+# A saved rule: one to three plain words, as in `pytest` or `git add`. The config uses it too.
+RULE_PATTERN = rf"{_RULE_WORD}( {_RULE_WORD}){{0,2}}"
+MAX_RULE_CHARS = 64
 _UNCLEAR_COMMANDS = frozenset(
     (
         *("eval", "source", ".", "exec", "alias", "function", "command", "builtin"),
@@ -418,11 +417,8 @@ def rule_for(words: Sequence[str]) -> tuple[str, ...] | None:
     rule = tuple(words[:size])
     if len(rule) < size or any(" " in w for w in rule) or not words[0][:1].isalpha():
         return None  # a name that starts with a digit is more likely an address than a command
-    try:
-        _RULE.validate_python(" ".join(rule))
-    except ValidationError:
-        return None
-    return rule
+    text = " ".join(rule)
+    return rule if len(text) <= MAX_RULE_CHARS and re.fullmatch(RULE_PATTERN, text) else None
 
 
 def rules_to_offer(line: str, trusted: Collection[tuple[str, ...]]) -> tuple[tuple[str, ...], ...]:

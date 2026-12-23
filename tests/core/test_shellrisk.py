@@ -341,6 +341,7 @@ TIER_1_PARTS = st.sampled_from(
         (["uv", "run", "pytest", "-q"], ("uv", "run", "pytest")),
         (["npm", "run", "lint"], ("npm", "run", "lint")),
         (["s3cmd", "ls"], ("s3cmd",)),
+        (["a" * 64], ("a" * 64,)),
     ],
 )
 def test_ask_6_a_rule_is_the_name_and_subcommand_and_for_uv_run_the_command_it_runs(
