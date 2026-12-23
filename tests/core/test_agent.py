@@ -19,11 +19,13 @@ from agentos.core.models import (
     Message,
     ModelError,
     ModelErrorKind,
+    ModelResponse,
     TextPart,
     ToolCall,
     ToolResult,
     ToolResultsMessage,
     ToolSpec,
+    Usage,
     UserMessage,
 )
 from agentos.core.secrets import Redactor, Secret
@@ -609,3 +611,119 @@ def test_ag_16_a_secret_the_user_typed_never_goes_to_the_model(tail: str) -> Non
         ToolResultsMessage((ToolResult("old", "result [REDACTED]", is_error=False),)),
         UserMessage("use this key: [REDACTED]"),
     )
+
+
+# APR 7: a comment on a denial
+
+
+def denied_with(comment: str | None, redactor: Redactor | None = None) -> tuple[str, ListAuditLog]:
+    answer = ApprovalAnswer.DENIED if comment is None else (ApprovalAnswer.DENIED, comment)
+    send, approver = send_tool(), ScriptedApprover(answer)
+    model = ScriptedModel(calls(call("c1", "send")), says("ok"))
+    _, _, log = run_task(model, (send,), approver=approver, redactor=redactor)
+    assert send.ran_with == []
+    results = model.requests[1].messages[-1]
+    assert isinstance(results, ToolResultsMessage)
+    assert results.results[0].is_error
+    return results.results[0].content, log
+
+
+def test_apr_7_a_comment_on_a_denial_reaches_the_model_after_the_denial() -> None:
+    content, log = denied_with("use the other folder")
+    assert content == "denied by the user: use the other folder"
+    answered = next(e for e in log.events if e.kind == "approval_answered")
+    assert answered.outcome == "denied"
+    assert answered.detail["comment"] == "use the other folder"
+
+
+@pytest.mark.parametrize("comment", [None, "", "   ", "\n\t "])
+def test_apr_7_no_comment_or_a_blank_one_gives_the_plain_denial(comment: str | None) -> None:
+    content, log = denied_with(comment)
+    assert content == "denied by the user"
+    answered = next(e for e in log.events if e.kind == "approval_answered")
+    assert "comment" not in answered.detail
+
+
+def test_apr_7_a_comment_is_trimmed_cut_to_500_characters_and_control_characters_written_out() -> (
+    None
+):
+    content, _ = denied_with("  " + "a" * 600 + "  ")
+    assert content == "denied by the user: " + "a" * 500
+    content, _ = denied_with("x\ny\x1b[0m")
+    assert content == "denied by the user: x\\ny\\u{001B}[0m"
+
+
+def test_apr_7_a_secret_typed_into_a_comment_is_redacted_for_the_model_and_the_log() -> None:
+    secret = "sk-comment-0123456789abcdef"
+    content, log = denied_with(f"use {secret} instead", Redactor([Secret(secret)]))
+    assert secret not in content
+    assert "[REDACTED]" in content
+    assert secret not in str([e.detail for e in log.events])
+
+
+# AG 14, 15 and 5: every result goes back under the id of the call it answers
+
+
+def test_ag_14_every_kind_of_failed_call_gives_its_error_back_under_that_calls_own_id() -> None:
+    failing = FakeTool("failing", output=ToolError("it broke"))
+    crashing = FakeTool("crashing", output=RuntimeError("unexpected"))
+    model = ScriptedModel(
+        calls(
+            call("id-a", "failing"),
+            call("id-b", "crashing"),
+            call("id-c", "ghost"),
+            call("id-d", "send"),
+        ),
+        says("done"),
+    )
+    approver = ScriptedApprover(ApprovalAnswer.NO_APPROVER)
+    run_task(model, (failing, crashing, send_tool()), approver=approver)
+    results = model.requests[1].messages[-1]
+    assert isinstance(results, ToolResultsMessage)
+    assert [r.call_id for r in results.results] == ["id-a", "id-b", "id-c", "id-d"]
+    assert all(r.is_error for r in results.results)
+
+
+def test_ag_1_a_reply_in_several_text_parts_is_joined_with_nothing_between_them() -> None:
+    response = ModelResponse((TextPart("Hel"), TextPart("lo "), TextPart("there")), Usage(1, 1))
+    status, _, _ = run_task(ScriptedModel(response))
+    assert status == Succeeded("Hello there")
+
+
+# MODEL 10
+
+
+def test_model_10_an_agent_with_another_model_keeps_the_tools_and_leaves_the_old_one_alone() -> (
+    None
+):
+    registry = ToolRegistry()
+    registry.register(FakeTool("echo"))
+    clock = FixedClock(Timestamp(T0))
+    old, new = ScriptedModel(says("old")), ScriptedModel(says("new"))
+    agent = ToolLoopAgent(old, registry, PermissionGate(PolicyConfig()), 10)
+    other = agent.with_model(new)
+    ctx = AgentContext(ScriptedApprover(), ListAuditLog(), clock, Redactor([]))
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(other.run(task, (), ctx)) == Succeeded("new")
+    assert [t.name for t in new.requests[0].tools] == ["echo"]
+    assert old.requests == []
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(agent.run(task, (), ctx)) == Succeeded("old")
+
+
+def test_model_10_a_new_model_still_asks_before_a_risky_tool_and_the_agent_keeps_its_name() -> None:
+    risky = FakeTool("danger", assessment=Risky("do harm"))
+    registry = ToolRegistry()
+    registry.register(risky)
+    clock = FixedClock(Timestamp(T0))
+    agent = ToolLoopAgent(
+        ScriptedModel(says("unused")), registry, PermissionGate(PolicyConfig()), 5, "coder"
+    )
+    new = ScriptedModel(calls(call("c1", "danger")), says("done"))
+    approver, log = ScriptedApprover(ApprovalAnswer.DENIED), ListAuditLog()
+    ctx = AgentContext(approver, log, clock, Redactor([]))
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(agent.with_model(new).run(task, (), ctx)) == Succeeded("done")
+    assert len(approver.requests) == 1  # the gate asked
+    assert risky.ran_with == []  # and the denial held
+    assert {e.actor.name for e in log.events if e.actor.kind == "agent"} == {"coder"}

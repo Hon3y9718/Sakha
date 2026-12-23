@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -28,7 +29,14 @@ class Risky:
     reason: str
 
 
-type Risk = Safe | Risky
+@dataclass(frozen=True, slots=True)
+class Refused:
+    """A call that must not run, and why. The user is not asked: the gate rejects it."""
+
+    reason: str
+
+
+type Risk = Safe | Risky | Refused
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +60,7 @@ class ToolOutput:
 
     for_model: str
     for_audit: str
+    brief: str = ""  # one line for the user interface ("Read 12 lines"); empty means first line
 
 
 class Tool(Protocol):
@@ -90,6 +99,20 @@ class Tool(Protocol):
         ...
 
 
+class NetworkAsker(Protocol):
+    """Lets a tool ask the user whether a command may reach a network address, mid-run."""
+
+    async def allow_network(
+        self, host: str, port: int | None, note: str, timeout_secs: float
+    ) -> bool:
+        """True if the user allows this one address for this one call; False if not or no answer."""
+        ...
+
+
+# Set by the agent for the call now running, so a tool can ask without being handed the user.
+network_asker: ContextVar[NetworkAsker | None] = ContextVar("network_asker", default=None)
+
+
 class ToolRegistry:
     """The tools the agent knows about, by name."""
 
@@ -107,6 +130,10 @@ class ToolRegistry:
     def get(self, name: str) -> Tool | None:
         """The tool with this name, or None."""
         return self._tools.get(name)
+
+    def names(self) -> tuple[str, ...]:
+        """The names of the registered tools, in the order they were added."""
+        return tuple(self._tools)
 
     def specs(self) -> tuple[ToolSpec, ...]:
         """How every registered tool is described to the model."""

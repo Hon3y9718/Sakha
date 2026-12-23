@@ -6,6 +6,7 @@ import json
 import re
 import urllib.parse
 from collections.abc import Iterable
+from typing import Protocol
 
 from agentos.core.jsonvalue import JsonValue
 
@@ -15,6 +16,18 @@ MIN_SECRET_LENGTH = 8
 
 class SecretError(ValueError):
     """A value that cannot be used as a secret. Messages never contain the value."""
+
+
+class SecretNotFoundError(SecretError):
+    """No source has the secret. The message names it and says how to add it, never a value."""
+
+
+class SecretStore(Protocol):
+    """Where API keys come from."""
+
+    def get(self, name: str) -> Secret:
+        """The secret called `name`; raises `SecretNotFoundError` if no source has it."""
+        ...
 
 
 class Secret:
@@ -43,10 +56,26 @@ class Redactor:
     """Replaces known secret values, and their JSON and URL spellings, with `[REDACTED]`."""
 
     def __init__(self, secrets: Iterable[Secret]) -> None:
-        spellings = {form for secret in secrets for form in _spellings(secret.reveal())}
+        self._spellings = {form for secret in secrets for form in _spellings(secret.reveal())}
+        self._compile()
+
+    def _compile(self) -> None:
         # Longest first, so the longest secret wins where one contains another.
-        longest_first = sorted(spellings, key=len, reverse=True)
-        self._pattern = re.compile("|".join(map(re.escape, longest_first))) if spellings else None
+        longest_first = sorted(self._spellings, key=len, reverse=True)
+        self._pattern = (
+            re.compile("|".join(map(re.escape, longest_first))) if self._spellings else None
+        )
+        self._hold = len(longest_first[0]) - 1 if self._spellings else 0
+
+    def add(self, secret: Secret) -> None:
+        """Hides this secret from now on, wherever this redactor is shared."""
+        self._spellings |= set(_spellings(secret.reveal()))
+        self._compile()
+
+    @property
+    def hold(self) -> int:
+        """One less than the longest way any secret can be written; 0 with no secrets."""
+        return self._hold
 
     def redact(self, text: str) -> str:
         """`text` with every secret replaced by `[REDACTED]`."""
@@ -61,6 +90,32 @@ class Redactor:
         if isinstance(value, dict):
             return {self.redact(key): self.redact_json(item) for key, item in value.items()}
         return value
+
+
+class StreamRedactor:
+    """Redacts text that arrives in pieces, so a secret cut between two pieces is never shown.
+
+    It keeps back the end of what it has seen (at most `hold` characters), because that end may be
+    the start of a secret. Call `finish` when the text is complete; if it never is (the call was
+    cancelled or failed) the kept-back end is simply never given out.
+    """
+
+    def __init__(self, redactor: Redactor) -> None:
+        self._redactor = redactor
+        self._kept = ""
+
+    def feed(self, piece: str) -> str:
+        """Adds a piece; returns the text that is now safe to show."""
+        text = self._redactor.redact(self._kept + piece)
+        cut = max(len(text) - self._redactor.hold, 0)
+        self._kept = text[cut:]
+        return text[:cut]
+
+    def finish(self) -> str:
+        """Returns what was being kept back, redacted. The text is complete."""
+        text = self._redactor.redact(self._kept)
+        self._kept = ""
+        return text
 
 
 def _spellings(value: str) -> set[str]:

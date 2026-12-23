@@ -28,17 +28,40 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 10. [x] models: HTTP transport, fixture transport, OpenAI-compatible adapter for OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama (MOD 1-6). Branch `model-adapters`. httpx added.
 11. [x] models: Gemini adapter, including generated stable tool-call ids (MOD 1-4, 7-10). No new package.
 12. [x] models: Anthropic adapter (MOD 1-4, 11-12), checked against recorded fixtures only: the Anthropic account has no credit. No new package.
-13. [ ] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis (FILE 1-3, 9-10).
-14. [ ] tools: `list_dir`, `read_file` (FILE 4, 8).
-15. [ ] tools: `write_file`, `delete_file` via quarantine then Trash (GATE 7-8, FILE 5-7, 11).
-16. [ ] srt-runner. First: fd-inheritance test (a command that lists `/dev/fd` and writes to fds 3/4 must fail); if it doesn't fail, switch to a Unix socket in `~/.agentos/run/` before anything else. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` of srt 0.0.84 with lockfile (ask first: npm registry download), npm license check, protocol v1 with in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/`.
-17. [ ] tools: shell tool on the runner: startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations, fail closed, unforgeable reports (SH 1-5, 7-15).
-18. [ ] cli: keychain + env `SecretStore` (SEC 1-2).
-19. [ ] cli: CLI approver: escaped full command incl. bidi/invisible chars, non-TTY, Ctrl-D, Ctrl-C (CLI 2-7).
-20. [ ] cli: REPL, `run`, `tasks`, `audit` commands and wiring (CLI 1, 8), plus reading the config file, creating `~/.agentos` and warning about loose permissions (CFG 3-4).
-21. [ ] cli: live blocked-domain approval and add-to-config (SH 6).
-22. [ ] Logging records and redaction filter, tested with a capture handler (TR 1-2, SEC 4).
-23. [ ] blind-test-review for gate, agent loop, file tools, shell tool.
-24. [ ] `mutmut` on core, store, tools; add tests for survivors.
-25. [ ] Live smoke test marked `live` (ask before the first network call); re-record fixtures.
-26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage.
+13. [x] tools: allowed-folder resolution with dir_fd and O_NOFOLLOW, deny list, hypothesis, `[files] allowed` in config (FILE 1-3, 9-10, 12-15, 19, CFG 7). Branch `file-tools`. No new package.
+14. [x] tools: `list_dir`, `read_file`, `[files] max_read_bytes` in config (FILE 4, 8, 16-18, CFG 8). No new package.
+15. [x] tools: `write_file`, `delete_file` via quarantine then Trash; adds `send2trash` (GATE 7-8, FILE 5-7, 11, 20-25).
+16. [x] srt-runner (branch `shell-tool`). Node runner on srt 0.0.84; control channel is the runner's own stdin/stdout (Linux leaks inherited fds to commands and macOS does not, so stdio is safe on both). First test: the command sees only fds 0-2. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` with lockfile (npm registry download, needs approval), `.gitignore` for `srt-runner/node_modules/`, protocol v1 with the in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/` (RUN 1-12).
+17. [x] tools + core: shell tool on the runner: `Refused` risk and gate rule (GATE 11), `[shell]` config (CFG 9), runner client, startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations in the result, fail closed, unforgeable reports (SH 1-5, 7-15, 16-22).
+18. [x] cli: secret store (process environment, then `./.env` in development mode only, then the keychain via `keyring`) and the first-run key prompt `agentos.cli.keys`; adds the `mode` config setting and the `keyring` package; adds `SecretStore`, `SecretNotFoundError` and `default_secret_name` to core (SEC 1-2, 9-24, CFG 10). Branch `cli`.
+19. [x] cli: terminal approver for the interactive app: the one escape function, the approval dialog (Claude Code style, numbered options, pointer starts on No, Enter alone never approves), a denial comment to the model, an approval queue, `textual` becomes a runtime package (APR 1-10; replaces CLI 2, 3, 5, 6, 7). Branch `cli`.
+19b. [x] core: agent event stream so the interface can show progress: `Reporter`, events, redaction, audit-first order, `ToolOutput.brief` (REP 1-7). Branch `cli`.
+20. [x] cli: startup and the plain commands: home folder and permissions, first-run setup, config reading, the keys, the wiring of model, tools and stores, `agentos run`, `tasks`, `audit`, `keys`, `[shell] enabled`, `tomli-w` (STA 1-14; supersedes CLI 1, 8 and CFG 3-4). Branch `cli`. Branch `cli`.
+20a. [x] cli: the logic behind the chat screen: history file, slash commands, conversation memory, event rendering and `/status` text, all pure and mutation tested (CHT 1-12). Branch `cli`.
+20a2. [x] cli: the chat screen, the first thing you can run: layout, input, history, the `/` menu, tool lines, spinner, display safety, Ctrl+C/Esc/Ctrl+D, `agentos` opening it (APP 1-19; adds `strip_hiding` to core; supersedes CLI 4). Branch `cli`.
+20b. [x] models: streaming from the providers: stream transport, server-sent events, the three adapters, `on_text` (STM 1-12). Branch `cli`..
+20b2. [x] cli: streaming reaches the screen and secrets stay out: `StreamRedactor`, the agent's `ModelSaying`, the markdown stream, interrupt mid-reply (STR 1-10). The first release is items 19, 19b, 20, 20a, 20a2, 20b, 20b2.
+20c. [ ] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a).
+20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b).
+20e. [ ] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c).
+20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important).
+20g. [ ] cli: agents panel and approval queue across agents (phase 7).
+20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8).
+20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
+21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
+22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
+23. [ ] blind-test-review for gate, agent loop, file tools, shell tool, with the agents run through AgentOS on Gemini, Together or OpenAI. Plan updated 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+24. [ ] `mutmut` on core, store, tools; add tests for survivors. Plan written 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
+26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
+27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
+28. [x] Step 1b, tools: `glob` and `search` (CODE 4-6).
+29. [ ] Step 1b, tools: `read_file` in line ranges (CODE 7).
+30. [ ] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
+31. [ ] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
+32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
+33. [ ] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
+34. [ ] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
+35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
+36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
+Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.

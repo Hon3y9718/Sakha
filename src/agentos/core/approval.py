@@ -25,6 +25,10 @@ class ApprovalAnswer(Enum):
     CANCELLED = "cancelled"
 
 
+class UserCancelled(Exception):
+    """The user cancelled the task while being asked something. Nothing may catch and carry on."""
+
+
 @dataclass(frozen=True, slots=True)
 class ApprovalRequest:
     """What the user is asked to approve: the exact action and why it needs asking."""
@@ -35,6 +39,7 @@ class ApprovalRequest:
     tool: str
     summary: str
     reason: str
+    agent: str = "main"  # which agent asks, for the dialog
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +49,7 @@ class ApprovalDecision:
     answer: ApprovalAnswer
     user: UserId
     channel: UserChannel
+    comment: str | None = None  # why the user said no, in their own words
 
 
 class Approver(Protocol):

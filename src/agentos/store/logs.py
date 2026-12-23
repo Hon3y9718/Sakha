@@ -1,0 +1,180 @@
+"""Log records in the local SQLite file, as rows that carry the task they belong to."""
+
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+
+from agentos.core.ids import TaskId
+from agentos.core.jsonvalue import JsonObject, JsonValue
+from agentos.core.secrets import Redactor
+from agentos.core.time import Timestamp
+from agentos.store.database import open_private_database
+
+MAX_MESSAGE_CHARS = 500
+MAX_FIELDS_CHARS = 8000
+BUSY_WAIT_MS = 250  # the longest a write waits for another writer before giving up
+DAY_MS = 86_400_000
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS logs (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    levelno INTEGER NOT NULL,
+    level TEXT NOT NULL,
+    logger TEXT NOT NULL,
+    event TEXT NOT NULL,
+    task TEXT,
+    user TEXT,
+    agent TEXT,
+    step INTEGER,
+    message TEXT NOT NULL,
+    fields TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS logs_task ON logs (task, seq);
+CREATE INDEX IF NOT EXISTS logs_at ON logs (at);
+"""
+
+
+class LogStoreError(Exception):
+    """The log table could not be opened or read."""
+
+
+@dataclass(frozen=True, slots=True)
+class LogRow:
+    """One stored record."""
+
+    at: Timestamp
+    level: str
+    logger: str
+    event: str
+    task: str | None
+    user: str | None
+    agent: str | None
+    step: int | None
+    message: str
+    fields: JsonObject
+
+
+type _Stored = tuple[int, str, str, str, str | None, str | None, str | None, int | None, str, str]
+
+
+class SqliteLogHandler(logging.Handler):
+    """A logging handler that writes each record as a row, with secrets removed first.
+
+    It never raises into the code that logged: a record it cannot redact, encode or store is
+    dropped and counted, and the first storage failure is kept in `failure`.
+    """
+
+    def __init__(self, path: Path, redactor: Redactor) -> None:
+        super().__init__()
+        self._redactor = redactor
+        self.dropped = 0
+        self.failure: str | None = None
+        try:
+            self._db = open_private_database(path, _SCHEMA)
+            self._db.execute(f"PRAGMA busy_timeout = {BUSY_WAIT_MS}")
+        except (OSError, sqlite3.Error) as error:
+            raise LogStoreError(f"cannot open the log table in {str(path)!r}: {error}") from None
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            row = self._row(record)
+        except Exception:  # noqa: BLE001 - a record that cannot be made safe is dropped, not raised
+            self.dropped += 1
+            return
+        try:
+            with self._db:
+                self._db.execute(
+                    "INSERT INTO logs VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", row
+                )
+        except sqlite3.Error as error:
+            self.dropped += 1
+            if self.failure is None:
+                self.failure = f"the log could not be written ({type(error).__name__})"
+
+    def _row(self, record: logging.LogRecord) -> tuple[object, ...]:
+        redact = self._redactor
+        message = redact.redact(record.getMessage())[:MAX_MESSAGE_CHARS]
+        raw: object = getattr(record, "data", None)
+        fields: JsonObject = (
+            cast("JsonObject", redact.redact_json(cast("JsonValue", raw)))
+            if isinstance(raw, dict)
+            else {}
+        )
+        if record.exc_info and record.exc_info[0] is not None:
+            fields = {**fields, "exception": record.exc_info[0].__name__}
+        encoded = json.dumps(fields)
+        if len(encoded) > MAX_FIELDS_CHARS:
+            encoded = json.dumps({"truncated": True})
+        return (
+            int(record.created * 1000),
+            record.levelno,
+            record.levelname,
+            redact.redact(record.name),
+            str(getattr(record, "event", "log")),
+            getattr(record, "task_id", None),
+            getattr(record, "user", None),
+            getattr(record, "agent", None),
+            getattr(record, "step", None),
+            message,
+            encoded,
+        )
+
+    def recent(self, task: TaskId | None, level: str | None, limit: int) -> list[LogRow]:
+        """The newest `limit` rows (of one task, and of this level or worse), oldest first."""
+        minimum = 0
+        if level is not None:
+            numbers = logging.getLevelNamesMapping()
+            if level.upper() not in numbers:
+                raise LogStoreError(f"{level!r} is not a log level")
+            minimum = numbers[level.upper()]
+        if limit <= 0:
+            return []
+        try:
+            rows: list[_Stored] = self._db.execute(  # type: ignore[assignment]
+                "SELECT at, level, logger, event, task, user, agent, step, message, fields FROM ("
+                "SELECT * FROM logs WHERE (? IS NULL OR task = ?) AND levelno >= ? "
+                "ORDER BY seq DESC LIMIT ?) ORDER BY seq",
+                (str(task) if task else None, str(task) if task else None, minimum, limit),
+            ).fetchall()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return [
+            LogRow(
+                Timestamp(at),
+                level_name,
+                logger,
+                event,
+                task_id,
+                user,
+                agent,
+                step,
+                message,
+                cast("JsonObject", json.loads(fields)),
+            )
+            for at, level_name, logger, event, task_id, user, agent, step, message, fields in rows
+        ]
+
+    def trim(self, now: Timestamp, max_age_days: int, keep_newest: int) -> int:
+        """Deletes rows older than the age and all but the newest `keep_newest`; gives the count."""
+        try:
+            with self._db:
+                old = self._db.execute(
+                    "DELETE FROM logs WHERE at < ?", (now.millis - max_age_days * DAY_MS,)
+                ).rowcount
+                extra = self._db.execute(
+                    "DELETE FROM logs WHERE seq <= (SELECT MAX(seq) FROM logs) - ?", (keep_newest,)
+                ).rowcount
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot trim the log: {error}") from None
+        return old + extra
+
+    def close(self) -> None:
+        """Closes the file. Later records are dropped."""
+        self._db.close()
+        super().close()

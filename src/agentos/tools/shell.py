@@ -1,0 +1,299 @@
+"""The shell tool: runs one command at a time inside the srt sandbox, after the user approves."""
+
+from __future__ import annotations
+
+import ipaddress
+import os
+import shutil
+import socket
+import tempfile
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from agentos.core.config import ShellConfig
+from agentos.core.jsonvalue import JsonObject
+from agentos.core.tools import (
+    BuiltIn,
+    NetworkAsker,
+    Refused,
+    Risk,
+    Risky,
+    ToolError,
+    ToolOutput,
+    ToolSource,
+    network_asker,
+)
+from agentos.tools.folders import AllowedFolders
+from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
+
+MAX_COMMAND_CHARS = 20000
+MAX_DOMAIN_QUESTIONS = 5  # different addresses one command may put to the user
+OWN_NETWORK_NOTE = "this is an address on your own machine or network"
+LANG = "en_US.UTF-8"
+# Names the file tools never touch (docs/PLAN.md, FILE 3 and 10), as srt path patterns.
+_PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".agentos-quarantine")
+_RUNNER_SCRIPT = Path(__file__).resolve().parents[3] / "srt-runner" / "runner.mjs"
+
+_DESCRIPTION = (
+    "Run a shell command in an allowed folder, inside a sandbox. The user is asked before every "
+    "command. It can read and write only the allowed folders and a private scratch folder, and "
+    "cannot read the home folder. There is no network unless a domain is allowed. HOME and "
+    "$TMPDIR point into the scratch folder; make temporary files with "
+    'mktemp "$TMPDIR/name.XXXX". Give cwd as a folder inside the allowed folders.'
+)
+
+
+def sandbox_config(
+    *,
+    roots: Sequence[str],
+    scratch: str,
+    home: str,
+    agentos_home: str,
+    read_only: Sequence[str],
+    allowed_domains: Sequence[str],
+) -> JsonObject:
+    """The srt rules for one run, from absolute paths."""
+    protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
+    protected += [agentos_home, f"{home}/.cargo/credentials*"]
+    return {
+        "filesystem": {
+            "denyRead": [home, *protected],
+            "allowRead": [*roots, scratch, *read_only],
+            "allowWrite": [*roots, scratch],
+            "denyWrite": [*protected, "/tmp/claude", "/private/tmp/claude"],
+        },
+        "network": {"allowedDomains": list(allowed_domains)},
+    }
+
+
+def run_env(*, path: str, scratch: str, home: str) -> dict[str, str]:
+    """The only environment a command gets."""
+    return {
+        "PATH": path,
+        "HOME": f"{scratch}/home",
+        "LANG": LANG,
+        "TMPDIR": f"{scratch}/tmp",
+        "CARGO_HOME": f"{scratch}/cargo",
+        "RUSTUP_HOME": f"{home}/.rustup",
+    }
+
+
+def _expand(text: str, home: str) -> str:
+    return home + text[1:] if text == "~" or text.startswith("~/") else text
+
+
+def _expand_path(path: str, home: str) -> str:
+    return ":".join(_expand(part, home) for part in path.split(":"))
+
+
+def _make_scratch() -> str:
+    scratch = os.path.realpath(tempfile.mkdtemp(prefix="agentos-shell-"))  # created 0700
+    for name in ("home", "tmp", "cargo"):
+        os.mkdir(os.path.join(scratch, name), 0o700)
+    return scratch
+
+
+def _result(
+    report: RunReport, timeout_secs: int, cap: int, *, not_all_asked: bool = False
+) -> ToolOutput:
+    if report.timed_out:
+        head = f"timed out after {timeout_secs} seconds and was killed"
+    elif report.signal is not None:
+        head = f"killed by signal {report.signal}"
+    else:
+        head = f"exit code {report.code}"
+    blocked = [f"network access to {host} was refused" for host in dict.fromkeys(report.blocked)]
+    if not_all_asked:
+        blocked.append(
+            f"only the first {MAX_DOMAIN_QUESTIONS} addresses were asked about; "
+            "the rest were refused"
+        )
+    sections = [
+        ("stdout", report.stdout),
+        ("stderr", report.stderr),
+        ("sandbox blocked", "\n".join([*blocked, *report.violations])),
+    ]
+    body = "\n".join(f"--- {name} ---\n{text}" for name, text in sections if text)
+    audit = head + ("\n" + body if body else "")
+    if report.dropped:
+        audit += f"\n[{report.dropped} bytes of output were not kept]"
+    data = body.encode()
+    if len(data) > cap:
+        omitted = len(data) - cap
+        body = data[:cap].decode(errors="ignore")
+        body += f"\n[output truncated: {omitted} bytes omitted; the audit log has more]"
+    return ToolOutput(head + ("\n" + body if body else ""), audit)
+
+
+def address_note(host: str) -> str:
+    """A warning for an address on the user's own machine or network, else nothing."""
+    name = host.strip("[]").rstrip(".").lower()
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        try:  # shorthand like 127.1 or 2130706433, which the system also reads as an address
+            address = ipaddress.ip_address(socket.inet_ntoa(socket.inet_aton(name)))
+        except OSError, ValueError:
+            return OWN_NETWORK_NOTE if name == "localhost" or name.endswith(".localhost") else ""
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return "" if address.is_global else OWN_NETWORK_NOTE
+
+
+@dataclass(slots=True)
+class _Questions:
+    """Puts a command's blocked addresses to the user: each once, and only a few of them."""
+
+    asker: NetworkAsker | None
+    timeout_secs: float
+    answers: dict[tuple[str, int | None], bool] = field(
+        default_factory=dict[tuple[str, int | None], bool]
+    )
+    not_all_asked: bool = False
+
+    async def __call__(self, host: str, port: int | None) -> bool:
+        if self.asker is None:
+            return False
+        known = self.answers.get((host.lower(), port))
+        if known is not None:
+            return known
+        if len(self.answers) >= MAX_DOMAIN_QUESTIONS:
+            self.not_all_asked = True
+            return False
+        allowed = await self.asker.allow_network(host, port, address_note(host), self.timeout_secs)
+        self.answers[(host.lower(), port)] = allowed
+        return allowed
+
+
+class ShellTool:
+    """Runs a shell command in an allowed folder, inside the sandbox."""
+
+    name = "shell"
+    description = _DESCRIPTION
+    source: ToolSource = BuiltIn()
+
+    def __init__(
+        self,
+        folders: AllowedFolders,
+        config: ShellConfig,
+        runner: RunnerClient,
+        *,
+        home: Path,
+        agentos_home: Path,
+    ) -> None:
+        self._folders = folders
+        self._config = config
+        self._runner = runner
+        self._home = os.path.realpath(home)
+        self._agentos_home = os.path.realpath(agentos_home)
+        self._allowed_domains = list(config.allowed_domains)
+        self.input_schema: JsonObject = {
+            "type": "object",
+            "properties": {
+                "command": {"type": "string", "description": "The shell command to run."},
+                "cwd": {
+                    "type": "string",
+                    "description": "The folder to run it in. Defaults to the first allowed folder.",
+                },
+            },
+            "required": ["command"],
+        }
+
+    def allow_domain(self, pattern: str) -> None:
+        """Lets later commands reach this address, as if it had been in the config all along."""
+        if pattern not in self._allowed_domains:
+            self._allowed_domains.append(pattern)
+
+    def _validated(self, args: JsonObject) -> tuple[str, str]:
+        """The command and the absolute folder it would run in, or a `ToolError` saying why not."""
+        command = args.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ToolError("command must be non-empty text")
+        if len(command) > MAX_COMMAND_CHARS or "\0" in command:
+            raise ToolError(f"command must be at most {MAX_COMMAND_CHARS} characters, without NUL")
+        try:
+            command.encode()
+        except UnicodeEncodeError:
+            raise ToolError("command must be valid text") from None
+        cwd = args.get("cwd", ".")
+        if not isinstance(cwd, str):
+            raise ToolError("cwd must be text")
+        with self._folders.resolve(cwd) as target:
+            os.close(target.open(os.O_RDONLY | os.O_DIRECTORY))  # it must be a folder
+            return command, target.path
+
+    def assess(self, args: JsonObject) -> Risk:
+        """Always risky; refused outright if it could not run."""
+        try:
+            self._validated(args)
+        except ToolError as error:
+            return Refused(str(error))
+        return Risky("run a shell command")
+
+    def describe(self, args: JsonObject) -> str:
+        try:
+            command, cwd = self._validated(args)
+        except ToolError:
+            return f"run in {args.get('cwd', '.')}: {args.get('command')}"
+        return f"run in {cwd}: {command}"
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        command, cwd = self._validated(args)
+        scratch = _make_scratch()
+        try:
+            request = RunRequest(
+                id=uuid.uuid7().hex,
+                command=command,
+                cwd=cwd,
+                env=run_env(
+                    path=_expand_path(self._config.path, self._home),
+                    scratch=scratch,
+                    home=self._home,
+                ),
+                config=sandbox_config(
+                    roots=self._folders.paths,
+                    scratch=scratch,
+                    home=self._home,
+                    agentos_home=self._agentos_home,
+                    read_only=[_expand(p, self._home) for p in self._config.read_only],
+                    allowed_domains=tuple(self._allowed_domains),
+                ),
+            )
+            questions = _Questions(network_asker.get(), self._config.domain_approval_timeout_secs)
+            try:
+                report = await self._runner.run(
+                    request, timeout=self._config.timeout_secs, on_domain=questions
+                )
+            except RunnerError as error:
+                raise ToolError(f"the shell sandbox failed: {error}") from None
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        return _result(
+            report,
+            self._config.timeout_secs,
+            self._config.output_cap_bytes,
+            not_all_asked=questions.not_all_asked,
+        )
+
+
+async def start_shell(
+    folders: AllowedFolders,
+    config: ShellConfig,
+    *,
+    home: Path,
+    agentos_home: Path,
+    runner_command: Sequence[str] | None = None,
+) -> ShellTool:
+    """Checks that srt works here and returns the tool, or raises `RunnerError` saying why not."""
+    real_home = os.path.realpath(home)
+    path = _expand_path(config.path, real_home)
+    if runner_command is None:
+        node = shutil.which("node", path=path)
+        if node is None:
+            raise RunnerError("node was not found on the shell path")
+        runner_command = [node, str(_RUNNER_SCRIPT)]
+    runner = RunnerClient(runner_command, {"PATH": path, "HOME": real_home, "LANG": LANG})
+    await runner.check()
+    return ShellTool(folders, config, runner, home=home, agentos_home=agentos_home)

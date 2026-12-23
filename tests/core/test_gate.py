@@ -1,4 +1,4 @@
-"""Acceptance tests for the permission gate (docs/PLAN.md, GATE 1-6 and 9)."""
+"""Acceptance tests for the permission gate (docs/PLAN.md, GATE 1-6, 9 and 11)."""
 
 import pytest
 from hypothesis import given
@@ -7,7 +7,16 @@ from hypothesis import strategies as st
 from agentos.core.config import PolicyConfig
 from agentos.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
 from agentos.core.models import ToolCall
-from agentos.core.tools import BuiltIn, External, Risk, Risky, Safe, ToolError, ToolRegistry
+from agentos.core.tools import (
+    BuiltIn,
+    External,
+    Refused,
+    Risk,
+    Risky,
+    Safe,
+    ToolError,
+    ToolRegistry,
+)
 from tests.support.tools import FakeTool
 
 
@@ -139,3 +148,27 @@ def test_gate_9_a_call_is_allowed_only_when_every_check_passes(
     assert isinstance(decision, Allow) is should_allow
     if called not in registered:
         assert isinstance(decision, Reject)
+
+
+# GATE 11
+
+
+def test_gate_11_a_refused_call_is_rejected_with_its_reason_even_if_the_tool_is_always_risky() -> (
+    None
+):
+    tool = FakeTool("shell", assessment=Refused("cwd is outside the allowed folders"))
+    for policy in (PolicyConfig(), PolicyConfig(always_risky=("shell",))):
+        decision = decide(tool, policy)
+        assert decision == Reject("cwd is outside the allowed folders")
+
+
+def test_gate_11_an_untrusted_external_tool_still_needs_approval_and_is_not_asked() -> None:
+    tool = FakeTool("lookup", External("github"), Refused("no"))
+    assert isinstance(decide(tool), NeedsApproval)
+    assert tool.assess_calls == 0
+
+
+def test_gate_11_a_refused_call_is_never_allowed_by_any_policy() -> None:
+    policy = PolicyConfig(trusted_external=("github",))
+    for source in (BuiltIn(), External("github")):
+        assert isinstance(decide(FakeTool("t", source, Refused("no")), policy), Reject)

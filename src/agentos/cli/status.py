@@ -1,0 +1,30 @@
+"""The text `/status` shows."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from agentos.core.escape import escape_for_display
+
+
+def status_lines(
+    *,
+    model: str,
+    mode: str,
+    folders: Sequence[str],
+    tools: Sequence[str],
+    tasks_run: int,
+    key_source: str | None,
+) -> list[str]:
+    """Where things stand: model, mode, folders, tools, tasks so far and where the key came from."""
+    shown_folders = ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
+    shown_tools = ", ".join(map(escape_for_display, tools)) or "no tools"
+    key = f"from the {key_source}" if key_source else "no key needed"
+    return [
+        f"Model:   {escape_for_display(model)}",
+        f"Mode:    {escape_for_display(mode)}",
+        f"Folders: {shown_folders}",
+        f"Tools:   {shown_tools}",
+        f"Tasks:   {tasks_run} this session",
+        f"Key:     {key}",
+    ]

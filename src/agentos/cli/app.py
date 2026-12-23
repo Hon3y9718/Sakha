@@ -1,0 +1,853 @@
+"""The chat screen."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import importlib.metadata
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar
+
+from rich.text import Text
+from textual import events
+from textual.app import App, ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal, VerticalScroll
+from textual.widget import Widget
+from textual.widgets import Markdown, OptionList, Static, TextArea
+from textual.widgets.markdown import MarkdownStream
+from textual.widgets.option_list import Option
+
+from agentos.cli import slash
+from agentos.cli.approval import TerminalApprover
+from agentos.cli.confirm import ConfirmScreen
+from agentos.cli.conversation import remember
+from agentos.cli.domains import approved_domains, offer_pattern
+from agentos.cli.format import audit_lines, log_lines, task_lines
+from agentos.cli.history import History
+from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain, set_default_model
+from agentos.cli.keyscreen import KeyScreen
+from agentos.cli.modelscreen import ModelScreen
+from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
+from agentos.cli.runtime import Runtime, switch_model
+from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.status import status_lines
+from agentos.cli.theme import ACCENT
+from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
+from agentos.core.config import Config, default_secret_name
+from agentos.core.escape import escape_for_display, strip_hiding
+from agentos.core.ids import TaskId, TaskIdError
+from agentos.core.jsonvalue import JsonObject
+from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
+from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
+from agentos.core.secrets import Secret, SecretError
+from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
+from agentos.models.hosts import provider_host
+from agentos.store.logs import LogStoreError
+
+LIST_TASKS = 20
+LIST_LOGS = 50
+CTRL_C_WINDOW_SECS = 2.0
+CTRL_D_WINDOW_SECS = 0.8
+SHUTDOWN_WAIT_SECS = 5.0
+_GLYPHS = "✻✽✶✳✢✳✶✽"
+BULLET = "●"
+RESULT_MARK = "⎿"
+
+
+@dataclass(frozen=True, slots=True)
+class _Show:
+    """Something to draw that did not come from the agent."""
+
+    block: Block
+
+
+@dataclass(frozen=True, slots=True)
+class _Done:
+    """The task is over: what was asked and how it ended."""
+
+    text: str
+    status: TaskStatus
+    task: TaskId | None
+
+
+class _Queued:
+    """A `Reporter` that only queues what it hears, so drawing can never touch the agent."""
+
+    def __init__(self, queue: asyncio.Queue[AgentEvent | _Show | _Done]) -> None:
+        self._queue = queue
+
+    def report(self, event: AgentEvent) -> None:
+        self._queue.put_nowait(event)
+
+
+class PromptBox(TextArea):
+    """The multi-line input box."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("ctrl+c", "interrupt", priority=True),
+        Binding("ctrl+d", "eof", priority=True),
+        Binding("escape", "stop_task"),
+        Binding("up", "history(-1)", priority=True),
+        Binding("down", "history(1)", priority=True),
+        Binding("tab", "complete", priority=True),
+    ]
+
+    chat: ChatApp  # set by the app that owns the box
+
+    def _before_cursor(self) -> str:
+        row, column = self.cursor_location
+        lines = self.text.split("\n")
+        return "\n".join([*lines[:row], lines[row][:column]])
+
+    async def action_interrupt(self) -> None:
+        await self.chat.control_c()
+
+    async def action_eof(self) -> None:
+        if self.text:
+            self.action_delete_right()
+        else:
+            await self.chat.control_d()
+
+    async def action_stop_task(self) -> None:
+        await self.chat.stop_task()
+
+    def action_history(self, step: int) -> None:
+        if self.chat.menu_is_open:
+            self.chat.move_in_menu(step)
+            return
+        row, last = self.cursor_location[0], self.text.count("\n")
+        if (step < 0 and row == 0) or (step > 0 and row == last):
+            self.chat.recall(step)
+        elif step < 0:
+            self.action_cursor_up()
+        else:
+            self.action_cursor_down()
+
+    def action_complete(self) -> None:
+        self.chat.complete_command()
+
+    async def _on_key(self, event: events.Key) -> None:
+        # These are handled here, in order with every other key, not as delayed actions: in a
+        # fast burst of typing (a script, a paste without brackets) a delayed Enter or `?` would
+        # act before the letters typed ahead of it had been put in.
+        if event.character == "?" and not self.text:
+            event.stop()
+            event.prevent_default()
+            await self.chat.notice("\n".join(slash.help_text()))
+        elif event.key == "enter":
+            event.stop()
+            event.prevent_default()
+            if self._before_cursor().endswith("\\"):
+                self.action_delete_left()
+                self.insert("\n")
+            else:
+                await self.chat.send_from_box()
+        elif event.key in ("ctrl+j", "alt+enter", "shift+enter"):
+            event.stop()
+            event.prevent_default()
+            self.insert("\n")
+        else:
+            await super()._on_key(event)
+
+
+class ChatApp(App[None]):
+    """The interactive chat on a started runtime."""
+
+    TITLE = "AgentOS"
+    CSS = f"""
+    #_default {{ background: ansi_default; color: ansi_default; }}
+    #transcript {{ height: 1fr; background: ansi_default; scrollbar-size-vertical: 0;
+                   scrollbar-background: ansi_default; scrollbar-color: ansi_bright_black;
+                   padding: 0 1; }}
+    #welcome {{ border: round {ACCENT}; padding: 0 2; margin: 1 0 0 0; height: auto;
+                width: 1fr; max-width: 62; }}
+    .user {{ margin: 1 0 0 0; height: auto; color: ansi_bright_black; }}
+    .reply {{ height: auto; margin: 1 0 0 0; }}
+    .bullet {{ width: 2; color: {ACCENT}; }}
+    .tool {{ height: auto; margin: 1 0 0 0; }}
+    .result {{ height: auto; color: ansi_bright_black; }}
+    .result.bad {{ color: ansi_red; }}
+    .error {{ height: auto; margin: 1 0 0 0; color: ansi_red; }}
+    .interrupted {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
+    .notice {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
+    Markdown {{ background: ansi_default; margin: 0; padding: 0; width: 1fr; height: auto; }}
+    MarkdownH1, MarkdownH2, MarkdownH3 {{ background: ansi_default; color: ansi_default;
+        text-style: bold; text-align: left; content-align: left top; margin: 0; padding: 0;
+        border: none; }}
+    MarkdownBullet {{ color: ansi_default; }}
+    MarkdownFence {{ background: ansi_default; margin: 0; border-left: tall ansi_bright_black; }}
+    MarkdownBulletList, MarkdownOrderedList {{ margin: 0 0 1 0; }}
+    #activity {{ height: 1; padding: 0 1; color: {ACCENT}; }}
+    #inputbox {{ height: auto; min-height: 3; border: round ansi_bright_black; padding: 0 1; }}
+    #inputbox:focus-within {{ border: round ansi_default; }}
+    #chevron {{ width: 2; color: ansi_default; }}
+    PromptBox {{ height: auto; max-height: 8; background: ansi_default; border: none;
+                 padding: 0; width: 1fr; color: ansi_default; }}
+    PromptBox:focus {{ border: none; background: ansi_default; }}
+    PromptBox > .text-area--cursor-line {{ background: ansi_default; }}
+    PromptBox > .text-area--placeholder {{ color: ansi_bright_black; }}
+    #menu {{ height: auto; max-height: 9; background: ansi_default; border: none;
+             padding: 0 3; display: none; }}
+    #menu > .option-list--option-highlighted {{ background: ansi_default; color: {ACCENT};
+        text-style: bold; }}
+    #hints {{ height: 1; padding: 0 2; color: ansi_bright_black; }}
+    #hint-left {{ width: 1fr; }}
+    #hint-right {{ width: auto; }}
+    Toast {{ background: ansi_default; border: round ansi_bright_black; }}
+    """
+
+    def __init__(
+        self,
+        *,
+        runtime: Runtime,
+        config: Config,
+        history: History,
+        store: LayeredSecretStore,
+        key_source: str | None,
+        cwd: Path,
+        clock: Callable[[], float] = time.monotonic,
+        stream_text: bool = False,
+        home: Path,
+    ) -> None:
+        super().__init__(ansi_color=True)
+        self._runtime = runtime
+        self._config = config
+        self._history = history
+        self._store = store
+        self._key_source = key_source
+        self._cwd = cwd
+        self._clock = clock
+        self._stream_text = stream_text
+        self._home = home
+        self._log_failure_said = False
+        self._offered: set[str] = set()  # addresses already offered for keeping this session
+        self._used = {config.model.provider}  # providers this session has already talked to
+        self._approver = TerminalApprover(self)
+        self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
+        self._reporter = _Queued(self._queue)
+        self._memory: tuple[Message, ...] = ()
+        self._work: asyncio.Task[None] | None = None
+        self._tasks_run = 0
+        self._working_since: float | None = None
+        self._frame = 0
+        self._last_ctrl_c: float | None = None
+        self._last_ctrl_d: float | None = None
+        self._menu_names: list[str] = []
+        self._streaming: tuple[Markdown, MarkdownStream] | None = None
+        # Held directly: `query_one` looks at the screen on top, which may be a dialog.
+        self._transcript = VerticalScroll(id="transcript")
+        self._activity = Static("", id="activity")
+        self._prompt = PromptBox(
+            id="prompt",
+            show_line_numbers=False,
+            soft_wrap=True,
+            tab_behavior="focus",
+            placeholder='Try "summarise the files in ~/work"',
+            theme="css",
+        )
+        self._menu = OptionList(id="menu")
+        self._hint_right = Static(f"{config.mode} · {config.model}", id="hint-right")
+        self._prompt.chat = self
+
+    @property
+    def config(self) -> Config:
+        """The settings in use; the model changes when the user switches it."""
+        return self._config
+
+    @property
+    def busy(self) -> bool:
+        """Whether a task is running."""
+        return self._work is not None
+
+    @property
+    def tasks_run(self) -> int:
+        """How many tasks this session has started."""
+        return self._tasks_run
+
+    @property
+    def menu_is_open(self) -> bool:
+        """Whether the slash menu is showing."""
+        return bool(self._menu_names)
+
+    # The screen
+
+    def compose(self) -> ComposeResult:
+        yield self._transcript
+        yield self._activity
+        with Horizontal(id="inputbox"):
+            yield Static(">", id="chevron")
+            yield self._prompt
+        yield self._menu
+        with Horizontal(id="hints"):
+            yield Static("? for shortcuts", id="hint-left")
+            yield self._hint_right
+
+    async def on_mount(self) -> None:
+        await self._add(self._welcome())
+        self._prompt.focus()
+        self.set_interval(0.12, self._tick)
+        self.run_worker(self._draw(), exit_on_error=False)
+
+    def _welcome(self) -> Static:
+        try:
+            version = f" v{importlib.metadata.version('agentos')}"
+        except importlib.metadata.PackageNotFoundError:
+            version = ""
+        lines = [
+            Text.assemble(
+                (f"{BULLET} "[:0] + "✻ ", ACCENT),
+                ("Welcome to ", "bold"),
+                ("AgentOS", f"bold {ACCENT}"),
+                (f"!{version}", "bold"),
+            ),
+            Text(""),
+            Text("  /help for help", style="dim"),
+            Text(f"  model: {self._config.model} · mode: {self._config.mode}", style="dim"),
+            Text(f"  folder: {_tail(escape_for_display(str(self._cwd)))}", style="dim"),
+        ]
+        lines += [
+            Text(f"  {escape_for_display(note)}", style="dim") for note in self._runtime.notices
+        ]
+        widget = Static(Text("\n").join(lines), id="welcome")
+        widget.add_class("welcome")
+        return widget
+
+    async def _add(self, widget: Widget) -> None:
+        await self._transcript.mount(widget)
+        self._transcript.scroll_end(animate=False)
+
+    async def notice(self, text: str) -> None:
+        """Adds a dim line (or lines) of information to the transcript."""
+        await self._add(_block(Static(Text(text)), "notice"))
+
+    def _tick(self) -> None:
+        if self._working_since is None:
+            self._activity.update("")
+            return
+        self._frame += 1
+        seconds = int(self._clock() - self._working_since)
+        self._activity.update(
+            Text(
+                f"{_GLYPHS[self._frame % len(_GLYPHS)]} Working… ({seconds}s · esc to interrupt)",
+                style=ACCENT,
+            )
+        )
+
+    # Drawing what the agent reports
+
+    async def _draw(self) -> None:
+        while True:
+            item = await self._queue.get()
+            try:
+                await self._handle(item)
+            except Exception as error:  # noqa: BLE001 - drawing must never stop the screen
+                with contextlib.suppress(Exception):
+                    await self._add(_error_line(f"drawing failed ({type(error).__name__})"))
+
+    async def _handle(self, item: AgentEvent | _Show | _Done) -> None:
+        if isinstance(item, ModelSaying):
+            await self._piece(item.text)
+            return
+        if isinstance(item, ModelSaid) and self._streaming is not None:
+            say = block_for(item)
+            assert isinstance(say, Say)
+            await self._finish_reply(say.text)
+            return
+        if isinstance(item, _Done):
+            await self._finish_reply(None)  # a reply cut short keeps the text shown so far
+            self._memory = remember(self._memory, item.text, item.status)
+            self._working_since = None
+            self._work = None
+            self._tick()
+            await self._say_log_failed()
+            if item.task is not None:
+                await self._offer_domains(item.task)
+            return
+        block = item.block if isinstance(item, _Show) else block_for(item)
+        if block is not None:
+            await self._finish_reply(None)
+            await self._add(_widget_for(block))
+
+    async def _piece(self, text: str) -> None:
+        """One more piece of the reply: the first opens the block, the rest are appended."""
+        if self._streaming is None:
+            markdown = Markdown("", open_links=False)
+            row = _block(Horizontal(Static(BULLET, classes="bullet"), markdown), "reply")
+            await self._add(row)
+            self._streaming = (markdown, Markdown.get_stream(markdown))
+        await self._streaming[1].write(escape_for_display(text, keep_layout=True))
+
+    async def _finish_reply(self, final: str | None) -> None:
+        """Ends the reply being streamed; with the final text, that replaces what was shown."""
+        if self._streaming is None:
+            return
+        markdown, stream = self._streaming
+        self._streaming = None
+        await stream.stop()
+        if final is not None:
+            await markdown.update(final)
+
+    # Sending
+
+    async def send_from_box(self) -> None:
+        """Enter: runs the highlighted command if the menu is open, else sends the text."""
+        box = self._prompt
+        text = box.text
+        if self._menu_names:
+            text = f"/{self._menu_names[self._menu.highlighted or 0]}"
+        clean, hidden = strip_hiding(text)
+        if not clean.strip():
+            return
+        if self._work is not None:
+            await self.notice("A task is running. Press Esc to interrupt it, or wait for it.")
+            return
+        box.clear()
+        warning = self._history.add(clean)
+        await self._add(_user_line(clean))
+        if warning:
+            await self.notice(escape_for_display(warning))
+        if hidden:
+            await self.notice(
+                f"{hidden} hiding character(s) were removed or replaced in what you sent."
+            )
+        parsed = slash.parse(clean)
+        if parsed is None:
+            await self._start(clean)
+        elif not slash.is_known(parsed[0]):
+            await self.notice(slash.unknown_notice(parsed[0]))
+        else:
+            await self._command(*parsed)
+
+    async def _start(self, text: str) -> None:
+        self._tasks_run += 1
+        self._working_since = self._clock()
+        self._work = asyncio.create_task(self._run(text))
+
+    async def _run(self, text: str) -> None:
+        status: TaskStatus = Cancelled()
+        task_id: TaskId | None = None
+        try:
+            task, status = await self._runtime.run_task(
+                text,
+                approver=self._approver,
+                reporter=self._reporter,
+                history=self._memory,
+                stream_text=self._stream_text,
+            )
+            task_id = task.id
+        except asyncio.CancelledError:
+            self._queue.put_nowait(_Show(Interrupted()))
+        except (TaskError, TaskStoreError) as error:
+            status = Failed("records")
+            self._queue.put_nowait(
+                _Show(Failure(f"the records could not be used: {escape_for_display(str(error))}"))
+            )
+        except Exception as error:  # noqa: BLE001 - nothing a task does may stop the app
+            status = Failed("unexpected")
+            self._queue.put_nowait(
+                _Show(Failure(f"the task stopped unexpectedly ({type(error).__name__})"))
+            )
+        finally:
+            self._queue.put_nowait(_Done(text, status, task_id))
+
+    async def _say_log_failed(self) -> None:
+        """Says, once, that the log stopped working; the chat itself carries on."""
+        logs = self._runtime.logs
+        if logs is not None and logs.handler.failure and not self._log_failure_said:
+            self._log_failure_said = True
+            await self.notice(f"{logs.handler.failure}; the rest of this session is not logged.")
+
+    # Keeping an address the user allowed
+
+    async def _offer_domains(self, task: TaskId) -> None:
+        """Asks, for each address allowed during the task, whether to allow it for good."""
+        try:
+            events = self._runtime.audit.for_task(task)
+        except AuditError:
+            return
+        path = self._home / CONFIG_NAME
+        for host, port in approved_domains(events):
+            pattern = offer_pattern(host, port)
+            if (
+                pattern is None
+                or pattern in self._config.shell.allowed_domains
+                or pattern in self._offered
+            ):
+                continue
+            self._offered.add(pattern)
+            question = (
+                f"Always allow {pattern} for shell commands? "
+                f"This adds it to allowed_domains in {path}."
+            )
+            if await self.push_screen_wait(ConfirmScreen("Keep this address allowed?", question)):
+                await self._keep_domain(pattern, task)
+
+    def _record(
+        self, kind: str, outcome: Outcome, detail: JsonObject, task: TaskId | None = None
+    ) -> None:
+        """Appends what the user asked for to the audit log; raises `AuditError` if it cannot."""
+        runtime = self._runtime
+        runtime.audit.append(
+            AuditEvent(
+                id=uuid.uuid7(),
+                at=runtime.clock.now(),
+                user=runtime.user,
+                task=task,
+                actor=Actor("user", "cli"),
+                kind=kind,
+                outcome=outcome,
+                detail=detail,
+            )
+        )
+
+    async def _change_config(
+        self,
+        detail: JsonObject,
+        write: Callable[[], None],
+        task: TaskId | None = None,
+    ) -> bool:
+        """Records the request, makes the change, records the result; says so if either fails."""
+        try:
+            self._record("config_change_requested", "ok", detail, task)
+        except AuditError:
+            await self._add(_error_line("the change could not be recorded, so it was not made"))
+            return False
+        try:
+            write()
+        except HomeError as error:
+            with contextlib.suppress(AuditError):
+                self._record(
+                    "config_changed",
+                    "error",
+                    {**detail, "reason": "the file was left as it was"},
+                    task,
+                )
+            await self._add(_error_line(escape_for_display(str(error))))
+            return False
+        try:
+            self._record("config_changed", "ok", detail, task)
+        except AuditError:
+            await self._add(_error_line("the change was made but could not be recorded"))
+        return True
+
+    async def _keep_domain(self, pattern: str, task: TaskId) -> None:
+        """Writes the address into the config, after recording that the user asked for it."""
+        detail: JsonObject = {"setting": "shell.allowed_domains", "added": pattern}
+        shell = self._runtime.shell
+
+        def write() -> None:
+            add_allowed_domain(self._home, pattern)
+            if shell is not None:
+                shell.allow_domain(pattern)
+
+        if await self._change_config(detail, write, task):
+            await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
+
+    # Choosing the model
+
+    def _find_key(self, provider: Provider) -> tuple[Secret, str] | None:
+        name = self._config.secrets.get(provider) or default_secret_name(provider)
+        try:
+            return self._store.lookup(name)
+        except SecretError:
+            return None
+
+    def _has_key(self, provider: Provider) -> bool:
+        return self._find_key(provider) is not None
+
+    async def _model_command(self, arguments: str) -> None:
+        if not arguments:
+            self.push_screen(ModelScreen(self._config.model, self._has_key), self._switch_to)
+            return
+        try:
+            spec = ModelSpec.parse(arguments)
+        except ModelSpecError:
+            await self.notice(
+                "That is not a model. Write it as provider:model, for example openai:gpt-4.1."
+            )
+            return
+        await self._switch_to(spec)
+
+    async def _kept(self, why: str) -> None:
+        await self.notice(f"Kept {self._config.model}: {why}.")
+
+    async def _switch_to(self, spec: ModelSpec | None) -> None:
+        if spec is None:
+            return
+        if spec == self._config.model:
+            await self.notice(f"Already using {spec}.")
+            return
+        found = self._find_key(spec.provider)
+        if found is None and spec.provider is not Provider.OLLAMA:
+            self.push_screen(
+                KeyScreen(self._store, self._config.secrets, spec.provider),
+                lambda line: self._key_added(spec, line),
+            )
+            return
+        await self._confirm_host(spec, found)
+
+    async def _key_added(self, spec: ModelSpec, line: str | None) -> None:
+        if line:
+            await self.notice(line)
+        found = self._find_key(spec.provider)
+        if found is None:
+            await self._kept(f"no key for {spec.provider.value} was added")
+            return
+        await self._confirm_host(spec, found)
+
+    async def _confirm_host(self, spec: ModelSpec, found: tuple[Secret, str] | None) -> None:
+        if spec.provider in self._used:
+            await self._apply(spec, found)
+            return
+        host = provider_host(spec.provider)
+        question = (
+            f"This session has not used {spec.provider.value} yet. Your messages and this "
+            f"conversation would be sent to {host}. Switch to {spec}?"
+        )
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._apply(spec, found)
+            else:
+                await self._kept("you chose not to send it to a new provider")
+
+        self.push_screen(ConfirmScreen("Switch provider?", question), answered)
+
+    async def _apply(self, spec: ModelSpec, found: tuple[Secret, str] | None) -> None:
+        try:
+            self._record(
+                "model_changed", "ok", {"from": str(self._config.model), "to": str(spec)}
+            )  # nothing is changed that cannot be recorded
+        except AuditError:
+            await self._add(_error_line("the change could not be recorded, so it was not made"))
+            return
+        switch_model(self._runtime, spec, found[0] if found else None)
+        self._config = self._config.model_copy(update={"model": spec})
+        self._used.add(spec.provider)
+        if found:
+            self._key_source = found[1]
+        self._hint_right.update(f"{self._config.mode} · {spec}")
+        await self.notice(f"Now using {spec}. The conversation so far goes with it.")
+        path = self._home / CONFIG_NAME
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                detail: JsonObject = {"setting": "model", "to": str(spec)}
+                if await self._change_config(detail, lambda: set_default_model(self._home, spec)):
+                    await self.notice(f"Saved {spec} as the default in {path}.")
+
+        question = f'Use it as the default from now on? This writes model = "{spec}" to {path}.'
+        self.push_screen(ConfirmScreen("Make this the default?", question), answered)
+
+    # Commands
+
+    async def _command(self, name: str, arguments: str) -> None:
+        match name:
+            case "help":
+                await self.notice("\n".join(slash.help_text()))
+            case "exit" | "quit":
+                await self.leave()
+            case "clear":
+                await self._clear()
+            case "status":
+                await self.notice("\n".join(self._status()))
+            case "keys":
+                self.push_screen(KeyScreen(self._store, self._config.secrets), self._key_done)
+            case "audit":
+                await self._audit(arguments)
+            case "tasks":
+                await self._tasks()
+            case "logs":
+                await self._logs()
+            case _:
+                await self._model_command(arguments)
+
+    def _status(self) -> list[str]:
+        return status_lines(
+            model=str(self._config.model),
+            mode=self._config.mode,
+            folders=self._config.files.allowed,
+            tools=self._runtime.tool_names,
+            tasks_run=self._tasks_run,
+            key_source=self._key_source,
+        )
+
+    async def _clear(self) -> None:
+        self._memory = ()
+        for widget in list(self._transcript.children):
+            if not widget.has_class("welcome"):
+                await widget.remove()
+
+    async def _tasks(self) -> None:
+        try:
+            tasks = self._runtime.tasks.recent(self._runtime.user, LIST_TASKS)
+        except TaskStoreError as error:
+            await self.notice(f"the records could not be read: {escape_for_display(str(error))}")
+            return
+        await self.notice("\n".join(task_lines(tasks)))
+
+    async def _logs(self) -> None:
+        logs = self._runtime.logs
+        if logs is None:
+            await self.notice("the log is not being kept in this session")
+            return
+        try:
+            recent = self._runtime.tasks.recent(self._runtime.user, 1)
+            if not recent:
+                await self.notice("no task to show yet")
+                return
+            rows = logs.handler.recent(recent[0].id, None, LIST_LOGS)
+        except (TaskStoreError, LogStoreError) as error:
+            await self.notice(f"the log could not be read: {escape_for_display(str(error))}")
+            return
+        await self.notice("\n".join(log_lines(rows)))
+
+    async def _audit(self, arguments: str) -> None:
+        try:
+            if arguments:
+                try:
+                    task = TaskId.parse(arguments)
+                except TaskIdError:
+                    await self.notice("no task with that id")
+                    return
+            else:
+                recent = self._runtime.tasks.recent(self._runtime.user, 1)
+                if not recent:
+                    await self.notice("no task to show yet")
+                    return
+                task = recent[0].id
+            events_ = self._runtime.audit.for_task(task)
+        except (TaskStoreError, AuditError) as error:
+            await self.notice(f"the records could not be read: {escape_for_display(str(error))}")
+            return
+        await self.notice("\n".join(audit_lines(events_)) if events_ else "no task with that id")
+
+    async def _key_done(self, result: str | None) -> None:
+        if result:
+            await self.notice(result)
+
+    # The slash menu and history
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        menu = self._menu
+        matches = slash.complete(event.text_area.text)
+        self._menu_names = [name for name, _ in matches]
+        menu.clear_options()
+        menu.add_options(
+            [
+                Option(Text.assemble((f"/{name}", "bold"), (f"  {description}", "dim")))
+                for name, description in matches
+            ]
+        )
+        menu.display = bool(matches)
+        if matches:
+            menu.highlighted = 0
+
+    def move_in_menu(self, step: int) -> None:
+        """Moves the highlight in the open slash menu."""
+        if step < 0:
+            self._menu.action_cursor_up()
+        else:
+            self._menu.action_cursor_down()
+
+    def complete_command(self) -> None:
+        """Tab: fills in the highlighted command."""
+        if not self._menu_names:
+            return
+        box = self._prompt
+        box.text = f"/{self._menu_names[self._menu.highlighted or 0]}"
+        box.move_cursor(box.document.end)
+
+    def recall(self, step: int) -> None:
+        """Up or Down at the edge of the box: an older or newer sent message."""
+        box = self._prompt
+        text = self._history.previous(box.text) if step < 0 else self._history.next()
+        if text is not None:
+            box.text = text
+            box.move_cursor(box.document.end)
+
+    # Stopping
+
+    async def stop_task(self) -> None:
+        """Esc: interrupts the running task, if there is one."""
+        if self._work is not None:
+            self._work.cancel()
+
+    async def control_c(self) -> None:
+        """Ctrl+C: interrupts a task; at an idle prompt clears the box, and twice quickly leaves."""
+        if self._work is not None:
+            self._work.cancel()
+            return
+        now = self._clock()
+        if self._last_ctrl_c is not None and now - self._last_ctrl_c < CTRL_C_WINDOW_SECS:
+            await self.leave()
+            return
+        self._last_ctrl_c = now
+        self._prompt.clear()
+        await self.notice("Press Ctrl+C again to exit.")
+
+    async def control_d(self) -> None:
+        """Ctrl+D on an empty box: twice quickly leaves."""
+        now = self._clock()
+        if self._last_ctrl_d is not None and now - self._last_ctrl_d < CTRL_D_WINDOW_SECS:
+            await self.leave()
+            return
+        self._last_ctrl_d = now
+        await self.notice("Press Ctrl+D again to exit.")
+
+    async def leave(self) -> None:
+        """Stops any running task (it is recorded as cancelled) and closes the app."""
+        work = self._work
+        if work is not None:
+            work.cancel()
+            with contextlib.suppress(asyncio.CancelledError, TimeoutError):
+                async with asyncio.timeout(SHUTDOWN_WAIT_SECS):
+                    await asyncio.wait([work])
+        self.exit()
+
+    def on_unmount(self) -> None:
+        """However the app closes, a task still running is stopped."""
+        if self._work is not None:
+            self._work.cancel()
+
+
+def _tail(path: str, width: int = 44) -> str:
+    """The end of a long path, which is the part that tells folders apart."""
+    return path if len(path) <= width else "\u2026" + path[-(width - 1) :]
+
+
+def _block(widget: Static | Horizontal, kind: str) -> Widget:
+    widget.add_class(kind)
+    return widget
+
+
+def _user_line(text: str) -> Widget:
+    return _block(Static(Text(f"> {text}")), "user")
+
+
+def _error_line(text: str) -> Widget:
+    return _block(Static(Text(f"{BULLET} {text}")), "error")
+
+
+def _widget_for(block: Block) -> Widget:
+    match block:
+        case Say(text):
+            row = Horizontal(Static(BULLET, classes="bullet"), Markdown(text, open_links=False))
+            return _block(row, "reply")
+        case ToolLine(name, summary):
+            line = Text.assemble((f"{BULLET} ", ACCENT), (name, "bold"), (f"({summary})", "dim"))
+            return _block(Static(line), "tool")
+        case ToolResult(brief, ok):
+            result = _block(Static(Text(f"  {RESULT_MARK}  {brief}")), "result")
+            if not ok:
+                result.add_class("bad")
+            return result
+        case Failure(reason):
+            return _error_line(reason)
+        case Interrupted():
+            return _block(Static(Text("Interrupted")), "interrupted")

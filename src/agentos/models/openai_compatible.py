@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from contextlib import aclosing
+from dataclasses import dataclass, field
 from typing import Annotated, Literal, cast
 
 from pydantic import BaseModel, Field, ValidationError
 
-from agentos.core.jsonvalue import JsonObject
+from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.models import (
     AssistantMessage,
     Message,
@@ -20,6 +21,7 @@ from agentos.core.models import (
     Part,
     Provider,
     TextPart,
+    TextSink,
     ToolCall,
     ToolResultsMessage,
     Usage,
@@ -27,8 +29,10 @@ from agentos.core.models import (
 )
 from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
+from agentos.models.sse import stream_sse, tool_arguments
 
 MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
+MAX_CALLS = 256  # the most tool calls one reply may hold
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,12 +101,19 @@ class OpenAiCompatibleModel(ModelProvider):
     def spec(self) -> ModelSpec:
         return self._spec
 
-    async def complete(self, request: ModelRequest) -> ModelResponse:
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
         headers = {"Content-Type": "application/json"}
         if self._key is not None:
             headers["Authorization"] = f"Bearer {self._key.reveal()}"
         url = f"{self._endpoint.base_url}/chat/completions"
-        return _parse(await send_json(self._transport, url, headers, self._body(request)))
+        body = self._body(request)
+        if on_text is None:
+            return _parse(await send_json(self._transport, url, headers, body))
+        body["stream"] = True
+        body["stream_options"] = {"include_usage": True}
+        return await _stream(self._transport, url, headers, body, on_text)
 
     def _body(self, request: ModelRequest) -> JsonObject:
         messages: list[JsonObject] = [{"role": "system", "content": request.system}]
@@ -166,4 +177,90 @@ def _parse(reply: str) -> ModelResponse:
     except ValidationError, ValueError:
         raise ModelError("malformed", "the provider's reply could not be understood") from None
     usage = Usage(parsed.usage.prompt_tokens, parsed.usage.completion_tokens)
+    return ModelResponse(tuple(parts), usage)
+
+
+class _FunctionDelta(BaseModel):
+    name: str | None = None
+    arguments: str | None = None
+
+
+class _ToolDelta(BaseModel):
+    index: Annotated[int, Field(ge=0, le=MAX_CALLS)]
+    id: str | None = None
+    function: _FunctionDelta | None = None
+
+
+class _Delta(BaseModel):
+    content: str | None = None
+    tool_calls: list[_ToolDelta] | None = None
+
+
+class _StreamChoice(BaseModel):
+    delta: _Delta = _Delta()
+    finish_reason: str | None = None
+
+
+class _StreamChunk(BaseModel):
+    choices: list[_StreamChoice] | None = None
+    usage: _UsageIn | None = None
+    error: JsonValue | None = None
+
+
+@dataclass(slots=True)
+class _Call:
+    id: str | None = None
+    name: str | None = None
+    arguments: list[str] = field(default_factory=list[str])
+
+
+async def _stream(
+    transport: HttpTransport,
+    url: str,
+    headers: dict[str, str],
+    body: JsonObject,
+    on_text: TextSink,
+) -> ModelResponse:
+    """Reads a streamed reply, handing over text as it comes; same response as `_parse`."""
+    text: list[str] = []
+    calls: dict[int, _Call] = {}
+    usage = Usage(0, 0)
+    finished = False
+    async with aclosing(stream_sse(transport, url, headers, body)) as events:
+        async for payload in events:
+            if payload == "[DONE]":
+                finished = True
+                break
+            if not payload:
+                continue
+            try:
+                chunk = _StreamChunk.model_validate_json(payload)
+            except ValidationError:
+                raise ModelError(
+                    "malformed", "the provider's reply could not be understood"
+                ) from None
+            if chunk.error is not None:
+                raise ModelError("http", "the provider reported an error while replying")
+            if chunk.choices is None and chunk.usage is None:
+                raise ModelError("malformed", "the provider's reply could not be understood")
+            if chunk.usage is not None:
+                usage = Usage(chunk.usage.prompt_tokens, chunk.usage.completion_tokens)
+            for choice in chunk.choices or []:
+                if choice.delta.content:
+                    text.append(choice.delta.content)
+                    on_text(choice.delta.content)
+                for delta in choice.delta.tool_calls or []:
+                    call = calls.setdefault(delta.index, _Call())
+                    call.id = delta.id or call.id
+                    if delta.function is not None:
+                        call.name = delta.function.name or call.name
+                        call.arguments.append(delta.function.arguments or "")
+                finished = finished or choice.finish_reason is not None
+    if not finished:
+        raise ModelError("malformed", "the provider's reply ended early")
+    parts: list[Part] = [TextPart("".join(text))] if text else []
+    for _index, call in sorted(calls.items()):
+        if call.id is None or call.name is None:
+            raise ModelError("malformed", "a tool call in the reply was incomplete")
+        parts.append(ToolCall(call.id, call.name, tool_arguments("".join(call.arguments))))
     return ModelResponse(tuple(parts), usage)

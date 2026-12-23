@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from contextlib import aclosing
 from typing import Annotated
 from urllib.parse import quote
 
 from pydantic import BaseModel, Field, ValidationError
 
-from agentos.core.jsonvalue import JsonObject
+from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.models import (
     AssistantMessage,
     Message,
@@ -19,6 +20,7 @@ from agentos.core.models import (
     Part,
     Provider,
     TextPart,
+    TextSink,
     ToolCall,
     ToolResultsMessage,
     Usage,
@@ -26,6 +28,7 @@ from agentos.core.models import (
 )
 from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
+from agentos.models.sse import stream_sse
 
 MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -75,12 +78,17 @@ class GeminiModel(ModelProvider):
     def spec(self) -> ModelSpec:
         return self._spec
 
-    async def complete(self, request: ModelRequest) -> ModelResponse:
-        url = f"{BASE_URL}/{quote(self._spec.model, safe='')}:generateContent"
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
+        model = quote(self._spec.model, safe="")
         headers = {"Content-Type": "application/json", "x-goog-api-key": self._key.reveal()}
-        reply = await send_json(self._transport, url, headers, _body(request))
         turn = sum(isinstance(message, AssistantMessage) for message in request.messages)
-        return _parse(reply, turn)
+        if on_text is None:
+            url = f"{BASE_URL}/{model}:generateContent"
+            return _parse(await send_json(self._transport, url, headers, _body(request)), turn)
+        url = f"{BASE_URL}/{model}:streamGenerateContent?alt=sse"
+        return await _stream(self._transport, url, headers, _body(request), on_text, turn)
 
 
 def _body(request: ModelRequest) -> JsonObject:
@@ -150,3 +158,75 @@ def _parse(reply: str, turn: int) -> ModelResponse:
     usage = parsed.usageMetadata
     output_tokens = usage.candidatesTokenCount + usage.thoughtsTokenCount  # thinking is billed
     return ModelResponse(tuple(parts), Usage(usage.promptTokenCount, output_tokens))
+
+
+class _StreamCandidate(BaseModel):
+    content: _Content = _Content()
+    finishReason: str | None = None
+
+
+class _StreamUsage(BaseModel):
+    promptTokenCount: int = 0
+    candidatesTokenCount: int = 0
+    thoughtsTokenCount: int = 0
+
+
+class _StreamReply(BaseModel):
+    candidates: list[_StreamCandidate] | None = None
+    usageMetadata: _StreamUsage | None = None
+    error: JsonValue | None = None
+
+
+async def _stream(
+    transport: HttpTransport,
+    url: str,
+    headers: dict[str, str],
+    body: JsonObject,
+    on_text: TextSink,
+    turn: int,
+) -> ModelResponse:
+    """Reads a streamed reply, handing over text as it comes; same response as `_parse`."""
+    parts: list[Part] = []
+    calls = 0
+    usage = Usage(0, 0)
+    finished = False
+    async with aclosing(stream_sse(transport, url, headers, body)) as events:
+        async for payload in events:
+            if not payload:
+                continue
+            try:
+                reply = _StreamReply.model_validate_json(payload)
+            except ValidationError:
+                raise ModelError(
+                    "malformed", "the provider's reply could not be understood"
+                ) from None
+            if reply.error is not None:
+                raise ModelError("http", "the provider reported an error while replying")
+            if reply.candidates is None and reply.usageMetadata is None:
+                raise ModelError("malformed", "the provider's reply could not be understood")
+            if reply.usageMetadata is not None:
+                counts = reply.usageMetadata  # a running total: the last one is the answer
+                usage = Usage(
+                    counts.promptTokenCount, counts.candidatesTokenCount + counts.thoughtsTokenCount
+                )
+            for candidate in (reply.candidates or [])[:1]:
+                for part in candidate.content.parts:
+                    if part.text:
+                        on_text(part.text)
+                        previous = parts[-1] if parts else None
+                        merged = (
+                            previous.text + part.text if isinstance(previous, TextPart) else None
+                        )
+                        if merged is None:
+                            parts.append(TextPart(part.text))
+                        else:
+                            parts[-1] = TextPart(merged)
+                    if part.functionCall:
+                        call = part.functionCall
+                        call_id = call.id or f"gemini-call-{turn}-{calls}"
+                        parts.append(ToolCall(call_id, call.name, call.args))
+                        calls += 1
+                finished = finished or candidate.finishReason is not None
+    if not finished:
+        raise ModelError("malformed", "the provider's reply ended early")
+    return ModelResponse(tuple(parts), usage)

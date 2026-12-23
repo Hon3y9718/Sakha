@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tomllib
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -18,6 +18,12 @@ from agentos.core.models import ModelSpec, ModelSpecError, Provider
 
 MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
+MAX_READ_BYTES_LIMIT = 4 * 1024 * 1024
+DEFAULT_MAX_READ_BYTES = 256 * 1024
+MAX_SHELL_TIMEOUT_SECS = 3600
+MAX_DOMAIN_APPROVAL_SECS = 600
+MAX_OUTPUT_CAP_BYTES = 1024 * 1024
+DEFAULT_SHELL_PATH = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 
 EnvVarName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
 
@@ -38,15 +44,58 @@ class PolicyConfig(BaseModel):
     trusted_external: tuple[str, ...] = ()
 
 
+class FilesConfig(BaseModel):
+    """The folders the file tools may use (none by default) and the most one read returns."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    allowed: tuple[Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")], ...] = ()
+    max_read_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES_LIMIT, strict=True)] = (
+        DEFAULT_MAX_READ_BYTES
+    )
+
+
+# A host, `*.host` or `host:port`, as srt takes them.
+DomainPattern = Annotated[
+    str,
+    StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
+]
+PathText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")]
+
+
+class ShellConfig(BaseModel):
+    """How shell commands run: limits, the domains they may reach, and where they find tools."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: Annotated[bool, Field(strict=True)] = True
+    timeout_secs: Annotated[int, Field(ge=1, le=MAX_SHELL_TIMEOUT_SECS, strict=True)] = 60
+    domain_approval_timeout_secs: Annotated[
+        int, Field(ge=1, le=MAX_DOMAIN_APPROVAL_SECS, strict=True)
+    ] = 120
+    output_cap_bytes: Annotated[int, Field(ge=1, le=MAX_OUTPUT_CAP_BYTES, strict=True)] = 16384
+    allowed_domains: tuple[DomainPattern, ...] = ()
+    path: PathText = DEFAULT_SHELL_PATH
+    read_only: tuple[PathText, ...] = ("~/.cargo/bin", "~/.rustup")
+
+
+def default_secret_name(provider: Provider) -> str:
+    """The name a provider's API key is looked up under when `[secrets]` does not give one."""
+    return f"{provider.value.upper()}_API_KEY"
+
+
 class Config(BaseModel):
     """AgentOS settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    mode: Literal["production", "development"] = "production"
     model: ModelSpec
     max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
     secrets: dict[Provider, EnvVarName] = {}
     policy: PolicyConfig = PolicyConfig()
+    files: FilesConfig = FilesConfig()
+    shell: ShellConfig = ShellConfig()
 
     @field_validator("model", mode="before")
     @classmethod

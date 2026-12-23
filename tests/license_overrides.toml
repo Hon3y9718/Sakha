@@ -31,3 +31,43 @@ name = "colorama"
 version = "0.4.6"
 license = "BSD-3-Clause"
 reason = "Classifier only says BSD License; wheel LICENSE.txt is the standard 3-clause text. Windows-only, never installed on macOS or Linux (reviewed 2026-12-19)"
+
+# Added 2026-12-22 with the owner's approval, for `keyring`'s Windows- and Linux-only packages.
+# Not installed on macOS, so no metadata is readable here; each license was read from the
+# package's own METADATA on PyPI (License-Expression or License) on that date.
+
+[[override]]
+name = "cffi"
+version = "2.1.1"
+license = "MIT-0"
+reason = "Linux/Windows only (via cryptography); PyPI METADATA License-Expression is MIT-0, which the owner approved on 2026-12-22"
+
+[[override]]
+name = "cryptography"
+version = "51.0.1"
+license = "Apache-2.0 OR BSD-3-Clause"
+reason = "Linux only (via SecretStorage); PyPI METADATA License-Expression is Apache-2.0 OR BSD-3-Clause"
+
+[[override]]
+name = "jeepney"
+version = "0.9.0"
+license = "MIT"
+reason = "Linux only (via SecretStorage); PyPI METADATA License-Expression is MIT"
+
+[[override]]
+name = "pycparser"
+version = "3.12"
+license = "BSD-3-Clause"
+reason = "Linux/Windows only (via cffi); PyPI METADATA License-Expression is BSD-3-Clause"
+
+[[override]]
+name = "pywin32-ctypes"
+version = "0.2.3"
+license = "BSD-3-Clause"
+reason = "Windows only; PyPI METADATA License is BSD-3-Clause"
+
+[[override]]
+name = "secretstorage"
+version = "3.5.0"
+license = "BSD-3-Clause"
+reason = "Linux only (keyring's Secret Service backend); PyPI METADATA License-Expression is BSD-3-Clause"

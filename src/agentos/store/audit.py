@@ -70,10 +70,17 @@ class SqliteAuditLog:
 
     def for_task(self, task: TaskId) -> list[AuditEvent]:
         """That task's events, in the order they were appended."""
+        return self._events("task = ?", (str(task),), task)
+
+    def without_task(self) -> list[AuditEvent]:
+        """The events that belong to no task (a setting changed in the chat), in order."""
+        return self._events("task IS NULL", (), None)
+
+    def _events(self, where: str, values: tuple[str, ...], task: TaskId | None) -> list[AuditEvent]:
         rows = self._db.execute(
             "SELECT id, at, user, actor_kind, actor_name, kind, outcome, detail "
-            "FROM audit_events WHERE task = ? ORDER BY seq",
-            (str(task),),
+            f"FROM audit_events WHERE {where} ORDER BY seq",
+            values,
         )
         return [
             AuditEvent(
