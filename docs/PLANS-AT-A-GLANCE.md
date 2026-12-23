@@ -15,8 +15,8 @@ the draft pull requests below, in `docs/PLAN.md` under each step's section. Noth
 | 9 | Voice | #22 `plan-voice` | 8 |
 | 10 | Mobile app | #18 `plan-mobile` | 9 |
 
-Item numbers in the pull requests clash (each planner started at 44). They are renumbered into one sequence when
-the plans are merged. Every plan follows the same rules: agents act only on a user command or standing order,
+Item numbers in the pull requests clashed (each planner started at 44). Steps 3, 4, 5, 7, 8, 9 and 10 are now
+items 44-99 in one sequence (`docs/TODO.md`, with the build order); connectors and MCP are being replanned together. Every plan follows the same rules: agents act only on a user command or standing order,
 risky actions always need the user's approval, every action is audited, secrets never reach logs or prompts, and
 no caller or sub-agent can approve anything.
 
