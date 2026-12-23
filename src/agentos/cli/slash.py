@@ -94,7 +94,11 @@ def help_text() -> list[str]:
         "  Ctrl+A shows or hides the agents panel; Up, Down and Enter there pick an agent",
         "  Ctrl+C interrupts, then clears the box, then (pressed twice) exits",
         "  Ctrl+D on an empty box (pressed twice) exits",
-        "  Up and Down bring back what you sent before",
+        "  Up and Down bring back what you sent before; Ctrl+R searches them",
+        "  Ctrl+O shows every tool call in full",
+        "  @ and part of a path lists files (Tab inserts the path); nothing is read",
+        "  Enter while a task runs queues the message (at most 5)",
+        "  !command runs a shell command yourself, then asks if the agent may see the output",
         "Do not paste an API key into the chat: what you type is saved in the history. "
         "Use /keys instead.",
     ]

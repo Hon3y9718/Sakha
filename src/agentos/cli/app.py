@@ -40,13 +40,24 @@ from agentos.cli.home import (
     set_default_model,
 )
 from agentos.cli.keyscreen import KeyScreen
+from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
-from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
-from agentos.cli.runtime import Runtime, switch_model
+from agentos.cli.render import (
+    Block,
+    Failure,
+    Interrupted,
+    Say,
+    ToolLine,
+    ToolResult,
+    block_for,
+    transcript_lines,
+)
+from agentos.cli.runtime import Runtime, share_output, switch_model, typed_shell_result
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.skillscreen import SkillReviewScreen
 from agentos.cli.status import shown_notes, skills_hint, status_lines
 from agentos.cli.theme import ACCENT
+from agentos.cli.transcriptscreen import TranscriptScreen
 from agentos.cli.trust import approved_shell_lines
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import Config, default_secret_name
@@ -57,7 +68,7 @@ from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.secrets import Secret, SecretError
 from agentos.core.shellrisk import rules_to_offer
-from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
+from agentos.core.task import Cancelled, Failed, Succeeded, TaskError, TaskStatus, TaskStoreError
 from agentos.models.hosts import provider_host
 from agentos.skills.checks import CheckedSkill, CheckError, check
 from agentos.skills.library import (
@@ -80,6 +91,7 @@ from agentos.skills.skill import is_plain
 from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
+MAX_QUEUED = 5
 LIST_LOGS = 50
 MENU_DESCRIPTION = 80
 SKILLS_USAGE = (
@@ -109,6 +121,24 @@ class _Done:
     text: str
     status: TaskStatus
     task: TaskId | None
+    shell: bool = False  # a `!` line, not a message for the agent
+
+
+@dataclass(frozen=True, slots=True)
+class _Waiting:
+    """A message typed while a task ran, and the dim line that shows it."""
+
+    text: str
+    line: Widget
+
+
+@dataclass(slots=True)
+class _Search:
+    """Ctrl+R: what is being looked for, where the match is, and the draft to give back."""
+
+    draft: str
+    query: str = ""
+    found: int | None = None
 
 
 class _Queued:
@@ -131,11 +161,12 @@ class PromptBox(TextArea):
         Binding("up", "history(-1)", priority=True),
         Binding("down", "history(1)", priority=True),
         Binding("tab", "complete", priority=True),
+        Binding("ctrl+r", "search", priority=True),
     ]
 
     chat: ChatApp  # set by the app that owns the box
 
-    def _before_cursor(self) -> str:
+    def before_cursor(self) -> str:
         row, column = self.cursor_location
         lines = self.text.split("\n")
         return "\n".join([*lines[:row], lines[row][:column]])
@@ -152,7 +183,12 @@ class PromptBox(TextArea):
     async def action_stop_task(self) -> None:
         await self.chat.stop_task()
 
+    def action_search(self) -> None:
+        self.chat.search_history()
+
     def action_history(self, step: int) -> None:
+        if self.chat.searching:
+            return
         if self.chat.menu_is_open:
             self.chat.move_in_menu(step)
             return
@@ -171,14 +207,18 @@ class PromptBox(TextArea):
         # These are handled here, in order with every other key, not as delayed actions: in a
         # fast burst of typing (a script, a paste without brackets) a delayed Enter or `?` would
         # act before the letters typed ahead of it had been put in.
-        if event.character == "?" and not self.text:
+        if self.chat.searching:
+            event.stop()
+            event.prevent_default()
+            self.chat.search_key(event)
+        elif event.character == "?" and not self.text:
             event.stop()
             event.prevent_default()
             await self.chat.notice("\n".join(slash.help_text()))
         elif event.key == "enter":
             event.stop()
             event.prevent_default()
-            if self._before_cursor().endswith("\\"):
+            if self.before_cursor().endswith("\\"):
                 self.action_delete_left()
                 self.insert("\n")
             else:
@@ -196,7 +236,8 @@ class ChatApp(App[None]):
 
     TITLE = "AgentOS"
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("ctrl+a", "toggle_agents", priority=True, show=False)
+        Binding("ctrl+a", "toggle_agents", priority=True, show=False),
+        Binding("ctrl+o", "show_transcript", priority=True, show=False),
     ]
     CSS = f"""
     #_default {{ background: ansi_default; color: ansi_default; }}
@@ -219,6 +260,7 @@ class ChatApp(App[None]):
     .error {{ height: auto; margin: 1 0 0 0; color: ansi_red; }}
     .interrupted {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
     .notice {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
+    .queued {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; text-style: dim; }}
     .skill {{ height: auto; margin: 1 0 0 0; background: ansi_default; border-top: none;
               padding: 0; color: ansi_bright_black; }}
     .skill > Contents {{ padding: 0 0 0 2; }}
@@ -288,6 +330,10 @@ class ChatApp(App[None]):
         self._last_ctrl_d: float | None = None
         self._menu_names: list[str] = []
         self._menu_skills: set[str] = set()  # the names in the menu that are skills
+        self._mention: Mention | None = None  # the `@word` the menu lists paths for
+        self._mention_paths: list[str] = []
+        self._waiting: list[_Waiting] = []
+        self._search: _Search | None = None
         self._streaming: tuple[Markdown, MarkdownStream] | None = None
         # Held directly: `query_one` looks at the screen on top, which may be a dialog.
         self._transcript = VerticalScroll(id="transcript")
@@ -329,8 +375,8 @@ class ChatApp(App[None]):
 
     @property
     def busy(self) -> bool:
-        """Whether a task is running."""
-        return self._work is not None
+        """Whether a task is running or messages are waiting to be sent."""
+        return self._work is not None or bool(self._waiting)
 
     @property
     def tasks_run(self) -> int:
@@ -339,8 +385,13 @@ class ChatApp(App[None]):
 
     @property
     def menu_is_open(self) -> bool:
-        """Whether the slash menu is showing."""
-        return bool(self._menu_names)
+        """Whether the slash or path menu is showing."""
+        return bool(self._menu_names or self._mention_paths)
+
+    @property
+    def searching(self) -> bool:
+        """Whether Ctrl+R is looking through the history."""
+        return self._search is not None
 
     # The screen
 
@@ -438,14 +489,18 @@ class ChatApp(App[None]):
             return
         if isinstance(item, _Done):
             await self._finish_reply(None)  # a reply cut short keeps the text shown so far
-            self._memory = remember(self._memory, item.text, item.status)
+            if not item.shell:
+                self._memory = remember(self._memory, item.text, item.status)
             self._working_since = None
             self._work = None
             self._tick()
             await self._say_log_failed()
             if item.task is not None:
+                if item.shell:
+                    await self._share_typed_output(item.text, item.status, item.task)
                 await self._offer_domains(item.task)
                 await self._offer_commands(item.task)
+            await self._send_next()
             return
         block = item.block if isinstance(item, _Show) else block_for(item)
         if block is not None:
@@ -488,18 +543,32 @@ class ChatApp(App[None]):
         if not clean.strip():
             return
         await self._view(MAIN)
-        if self._work is not None:
+        queue = self.busy
+        if queue and clean.startswith(("/", "!")):
             await self.notice("A task is running. Press Esc to interrupt it, or wait for it.")
+            return
+        if queue and len(self._waiting) >= MAX_QUEUED:
+            await self.notice(f"{MAX_QUEUED} messages are already waiting. Wait or press Esc.")
             return
         box.clear()
         warning = self._history.add(clean)
-        await self._add(_user_line(clean))
+        if queue:
+            line = _block(Static(Text(f"> {clean}  (queued)")), "queued")
+            self._waiting.append(_Waiting(clean, line))
+            await self._add(line)
+        else:
+            await self._add(_user_line(clean))
         if warning:
             await self.notice(escape_for_display(warning))
         if hidden:
             await self.notice(
                 f"{hidden} hiding character(s) were removed or replaced in what you sent."
             )
+        if queue:
+            return
+        if clean.startswith("!"):
+            await self._start_shell(clean[1:].strip())
+            return
         parsed = slash.parse(clean)
         called = slash.parse_skill_call(clean)
         skill = None
@@ -514,22 +583,71 @@ class ChatApp(App[None]):
         else:
             await self._command(*parsed)
 
-    async def _start(self, text: str) -> None:
+    async def _start(self, text: str, *, shell: bool = False) -> None:
         self._tasks_run += 1
         self._working_since = self._clock()
-        self._work = asyncio.create_task(self._run(text))
+        self._work = asyncio.create_task(self._run(text, shell))
 
-    async def _run(self, text: str) -> None:
+    async def _send_next(self) -> None:
+        """Sends the oldest waiting message, if any, now that the task is over."""
+        if not self._waiting:
+            return
+        waiting = self._waiting.pop(0)
+        await waiting.line.remove()
+        await self._add(_user_line(waiting.text))
+        await self._start(waiting.text)
+
+    async def _unqueue(self) -> None:
+        """Puts the waiting messages back in the box, unsent."""
+        waiting, self._waiting = self._waiting, []
+        if not waiting:
+            return
+        for item in waiting:
+            await item.line.remove()
+        box = self._prompt
+        texts = [item.text for item in waiting]
+        box.text = "\n".join([*texts, box.text] if box.text else texts)
+        box.move_cursor(box.document.end)
+
+    async def _start_shell(self, command: str) -> None:
+        """A `!` line: runs it as a task of its own; the typed line is the user's approval."""
+        if not command:
+            await self.notice("Type a command after !, for example !ls.")
+        elif self._runtime.shell is None:
+            await self.notice("The shell tool is off, so ! cannot run anything.")
+        else:
+            await self._start(command, shell=True)
+
+    async def _share_typed_output(self, command: str, status: TaskStatus, task: TaskId) -> None:
+        """Shows what a `!` command printed, then asks whether the agent may see it."""
+        try:
+            ran, text = typed_shell_result(self._runtime.audit.for_task(task))
+        except AuditError:
+            await self._add(_error_line("the result could not be read from the audit log"))
+            return
+        if not ran or not isinstance(status, Succeeded):
+            return  # a refusal or failure is already on screen
+        await self.notice(escape_for_display(text, keep_layout=True) or "(no output)")
+        question = "Let the agent see this? (y/N)"
+        if await self.push_screen_wait(ConfirmScreen("Share the output?", question)):
+            self._memory = share_output(self._memory, command, text)
+
+    async def _run(self, text: str, shell: bool) -> None:
         status: TaskStatus = Cancelled()
         task_id: TaskId | None = None
         try:
-            task, status = await self._runtime.run_task(
-                text,
-                approver=self._approver,
-                reporter=self._reporter,
-                history=self._memory,
-                stream_text=self._stream_text,
-            )
+            if shell:
+                task, status = await self._runtime.run_typed_shell(
+                    text, approver=self._approver, reporter=self._reporter
+                )
+            else:
+                task, status = await self._runtime.run_task(
+                    text,
+                    approver=self._approver,
+                    reporter=self._reporter,
+                    history=self._memory,
+                    stream_text=self._stream_text,
+                )
             task_id = task.id
         except asyncio.CancelledError:
             self._queue.put_nowait(_Show(Interrupted()))
@@ -544,7 +662,7 @@ class ChatApp(App[None]):
                 _Show(Failure(f"the task stopped unexpectedly ({type(error).__name__})"))
             )
         finally:
-            self._queue.put_nowait(_Done(text, status, task_id))
+            self._queue.put_nowait(_Done(text, status, task_id, shell))
 
     async def _say_log_failed(self) -> None:
         """Says, once, that the log stopped working; the chat itself carries on."""
@@ -808,6 +926,11 @@ class ChatApp(App[None]):
         self._paint_hint()
 
     def _paint_hint(self) -> None:
+        if self._search is not None:
+            shown = escape_for_display(self._search.query)
+            failed = "" if self._search.found is not None or not shown else "  (no match)"
+            self._hint_left.update(f"reverse search: {shown}{failed}")
+            return
         notes = [note for note in (self._skills_hint, self._agents.hint()) if note]
         self._hint_left.update("? for shortcuts" + "".join(f" \u00b7 {note}" for note in notes))
 
@@ -846,6 +969,18 @@ class ChatApp(App[None]):
             return
         self._panel.display = not self._panel.display
         (self._panel if self._panel.display else self._prompt).focus()
+
+    async def action_show_transcript(self) -> None:
+        """Ctrl+O: the full transcript of the agent on show, from the audit log."""
+        if len(self.screen_stack) > 1:
+            return
+        tasks = dict.fromkeys(event.task for event in self._agents.events(self._viewing))
+        try:
+            events = [event for task in tasks for event in self._runtime.audit.for_task(task)]
+        except AuditError as error:
+            await self.notice(f"the records could not be read: {escape_for_display(str(error))}")
+            return
+        await self.push_screen(TranscriptScreen(transcript_lines(events)))
 
     async def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         if event.option_list is self._panel:
@@ -1203,19 +1338,30 @@ class ChatApp(App[None]):
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         menu = self._menu
         text = event.text_area.text
-        skills = self._menu_entries() if text.startswith("/") else []
-        matches = slash.complete_with_skills(text, skills)
+        searching = self._search is not None
+        skills = self._menu_entries() if text.startswith("/") and not searching else []
+        matches = [] if searching else slash.complete_with_skills(text, skills)
+        mention = None
+        paths: list[str] = []
+        if not matches and not searching:
+            before = self._prompt.before_cursor()
+            mention = mention_at(before, len(before))
+            if mention is not None:
+                paths = completions(mention.partial, self._runtime.folders)
         self._menu_names = [name for name, _ in matches]
         self._menu_skills = {n for n, _, _ in skills if not slash.is_known(n)}
+        self._mention = mention if paths else None
+        self._mention_paths = paths
         menu.clear_options()
         menu.add_options(
             [
                 Option(Text.assemble((f"/{name}", "bold"), (f"  {description}", "dim")))
                 for name, description in matches
             ]
+            + [Option(Text(escape_for_display(path))) for path in paths]
         )
-        menu.display = bool(matches)
-        if matches:
+        menu.display = bool(matches or paths)
+        if matches or paths:
             menu.highlighted = 0
 
     def move_in_menu(self, step: int) -> None:
@@ -1226,10 +1372,17 @@ class ChatApp(App[None]):
             self._menu.action_cursor_down()
 
     def complete_command(self) -> None:
-        """Tab: fills in the highlighted command."""
+        """Tab: fills in the highlighted command, or inserts the highlighted path as text."""
+        box = self._prompt
+        if self._mention is not None:
+            before = box.before_cursor()
+            path = self._mention_paths[self._menu.highlighted or 0]
+            kept = before[: self._mention.start] + "@" + path
+            box.text = kept + box.text[len(before) :]
+            box.move_cursor((kept.count("\n"), len(kept) - (kept.rfind("\n") + 1)))
+            return
         if not self._menu_names:
             return
-        box = self._prompt
         box.text = f"/{self._menu_names[self._menu.highlighted or 0]}"
         box.move_cursor(box.document.end)
 
@@ -1241,16 +1394,69 @@ class ChatApp(App[None]):
             box.text = text
             box.move_cursor(box.document.end)
 
+    def search_history(self) -> None:
+        """Ctrl+R: starts looking back through the history, or finds the next older match."""
+        if self._search is None:
+            self._search = _Search(self._prompt.text)
+            self._menu.display = False
+            self._menu_names, self._mention_paths, self._mention = [], [], None
+        elif self._search.found is not None:
+            self._find(self._search.found)
+        self._paint_hint()
+
+    def search_key(self, event: events.Key) -> None:
+        """A key pressed while searching: Enter keeps the match, Esc gives back the draft."""
+        search = self._search
+        assert search is not None
+        if event.key in ("enter", "escape"):
+            self._end_search(keep=event.key == "enter")
+            return
+        if event.key == "backspace":
+            search.query = search.query[:-1]
+        elif event.is_printable and event.character:
+            search.query += event.character
+        else:
+            return
+        self._find(None)
+        self._paint_hint()
+
+    def _find(self, before: int | None) -> None:
+        """Looks for the query among the messages older than `before`; shows a match."""
+        search = self._search
+        assert search is not None
+        found = self._history.search(search.query, before) if search.query else None
+        if found is None:
+            if before is None:
+                search.found = None
+            return
+        search.found = found
+        self._prompt.text = self._history.entries[found]
+        self._prompt.move_cursor(self._prompt.document.end)
+
+    def _end_search(self, *, keep: bool) -> None:
+        search = self._search
+        assert search is not None
+        self._search = None
+        if not keep:
+            self._prompt.text = search.draft
+            self._prompt.move_cursor(self._prompt.document.end)
+        self._paint_hint()
+
     # Stopping
 
     async def stop_task(self) -> None:
-        """Esc: interrupts the running task, if there is one."""
+        """Esc: interrupts the running task, if there is one; queued messages come back."""
         if self._work is not None:
+            await self._unqueue()
             self._work.cancel()
 
     async def control_c(self) -> None:
         """Ctrl+C: interrupts a task; at an idle prompt clears the box, and twice quickly leaves."""
+        if self._search is not None:
+            self._end_search(keep=False)
+            return
         if self._work is not None:
+            await self._unqueue()
             self._work.cancel()
             return
         now = self._clock()
@@ -1273,6 +1479,7 @@ class ChatApp(App[None]):
     async def leave(self) -> None:
         """Stops any running task (it is recorded as cancelled) and closes the app."""
         work = self._work
+        self._waiting = []  # nothing is sent once the app is closing
         if work is not None:
             work.cancel()
             with contextlib.suppress(asyncio.CancelledError, TimeoutError):
