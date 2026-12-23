@@ -237,8 +237,8 @@ def test_chat_32_events_that_are_not_tool_calls_add_nothing() -> None:
 def test_chat_32_hiding_characters_are_written_out_but_lines_stay_lines() -> None:
     lines = transcript_lines(
         [
-            audit("tool_called", tool="t‮", args={"q": "a​b"}),
-            audit("tool_returned", tool="t", output="one‮two\nthree"),
+            audit("tool_called", tool="t\u202e", args={"q": "a\u200bb"}),
+            audit("tool_returned", tool="t", output="one\u202etwo\nthree"),
         ]
     )
     text = "\n".join(lines)
