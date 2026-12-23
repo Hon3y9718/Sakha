@@ -39,6 +39,9 @@ decision changes it.
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
+- `ci.md`: GitHub checks on every pull request
+- `mobile.md`: Flutter app, pairing, phone approvals
+- `voice.md`: push-to-talk and wake word, on-device
 
 ## Code style
 - Python 3.13+, pinned in `.python-version`. Managed with `uv`.
@@ -121,6 +124,8 @@ Current stage: step 1, switching from Rust to Python (see `docs/DECISIONS.md`).
 - Licenses: `uv run python scripts/check_licenses.py`
 - API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
 - Runner tests: `cd srt-runner && node --test`
+- Evals: `uv run agentos eval`
+- Mobile: `cd mobile && flutter test && flutter analyze && dart format .`
 
 ## Layout
 ```
@@ -131,6 +136,10 @@ src/agentos/models/     model provider adapters
 src/agentos/tools/      file tools, shell tool (via srt-runner)
 src/agentos/cli/        the `agentos` command
 src/agentos/skills/     skill files: parser, lock file, install, catalogue
+src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
+src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
+mobile/                 Flutter app (Dart)
+evals/                  eval cases and recorded replies
 srt-runner/             Node runner for srt (shell sandbox)
 tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
 ```
@@ -189,8 +198,7 @@ Update this when the layout changes.
   `TODO.md`, `DECISIONS.md` and `STATE.md` (workers do not edit them). **Workers** (Sonnet)
   each do one item: tests first, code, mutation tests, then a PR that states the criteria
   covered, the test counts and the mutation result.
-- **Scale:** at most 2 step branches at once and about 6 workers in total, in waves of 4 to
-  6 items per step. Items that share a file run one after the other. `docs/STATE.md` says
+- **Scale:** up to 15 agents at once across all PMs, in waves of 4 to 6 items per step. Items that share a file run one after the other. `docs/STATE.md` says
   where each step is, so a new session can resume. On a usage limit the PM stops starting
   work, writes `STATE.md` and resumes later.
 - **Decisions:** the PM answers worker questions with its recommendation and records it in
