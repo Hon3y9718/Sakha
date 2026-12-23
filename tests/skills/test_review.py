@@ -165,7 +165,12 @@ def test_chat_7_the_review_reads_in_this_order(tmp_path: Path) -> None:
         "Tokens: catalogue about 3 tokens, loaded about 3 tokens (estimate)",
         "SKILL.md, whole:",
         "-----",
-        *f"---\nname: report\ndescription: Does a job.\nallowed-tools: shell read_file\n---\nDo it.  \n".splitlines(),
+        "---",
+        "name: report",
+        "description: Does a job.",
+        "allowed-tools: shell read_file",
+        "---",
+        "Do it.  ",
         "-----",
     ]
 
