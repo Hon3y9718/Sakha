@@ -67,7 +67,11 @@ decision changes it.
    recorded fixtures. Never mock the unit under test.
 5. Every bug fix starts with a failing test that reproduces it.
 6. Use property tests (`hypothesis`) for parsers, the permission gate and the scheduler.
-7. Run mutation testing (`mutmut`) on core, store and tools before calling them done.
+7. Run mutation testing (`mutmut`) per item, before calling it done, on security-critical
+   code: the permission gate, agent loop, audit log, secrets and redaction, model adapters,
+   the file and shell tools, the shell risk reader and the guard hook. All other code
+   (screens, slash commands, glue) is covered once by the final mutation sweep (TODO item
+   24), run one module at a time with no other agents running.
 8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
