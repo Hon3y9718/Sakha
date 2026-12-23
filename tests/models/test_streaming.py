@@ -307,11 +307,20 @@ def test_stm_11_tool_arguments_that_are_not_an_object_are_malformed(wire: Wire) 
     )
 
 
-def test_stm_11_openai_and_anthropic_arguments_that_are_not_valid_json_are_malformed() -> None:
+def test_stm_11_and_code_12_arguments_that_are_not_valid_json_mark_the_call_bad() -> None:
     for wire in (WIRES[0], WIRES[2]):
-        error, _ = fails(wire, wire.stream(calls=[("call_a", "read_file", ['{"path": '])]))
-        assert error.kind == "malformed", wire.name
-        assert '{"path"' not in str(error)
+        response, _, _ = streamed(wire, wire.stream(calls=[("call_a", "read_file", ['{"path": '])]))
+        (call,) = [p for p in response.parts if isinstance(p, ToolCall)]
+        assert call.bad_arguments, wire.name
+        assert (call.id, call.name, call.args) == ("call_a", "read_file", {}), wire.name
+        assert '{"path"' not in repr(response), wire.name
+
+
+def test_stm_11_a_call_that_sends_no_arguments_text_has_no_arguments() -> None:
+    for wire in (WIRES[0], WIRES[2]):
+        response, _, _ = streamed(wire, wire.stream(calls=[("call_a", "list_dir", [])]))
+        (call,) = [p for p in response.parts if isinstance(p, ToolCall)]
+        assert (call.args, call.bad_arguments) == ({}, False), wire.name
 
 
 def test_stm_11_an_openai_call_with_no_id_or_no_name_is_malformed() -> None:

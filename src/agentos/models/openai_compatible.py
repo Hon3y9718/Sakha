@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -30,7 +30,7 @@ from agentos.core.models import (
 )
 from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
-from agentos.models.sse import stream_sse, tool_arguments
+from agentos.models.sse import stream_sse, tool_call
 
 _CUT_OFF = "length"  # the finish reason of a reply that hit the limit
 MAX_CALLS = 256  # the most tool calls one reply may hold
@@ -180,11 +180,8 @@ def _parse(reply: str, limit: int) -> ModelResponse:
         cut_off = parsed.choices[0].finish_reason == _CUT_OFF
         parts: list[Part] = [TextPart(message.content)] if message.content else []
         for call in [] if cut_off else message.tool_calls or []:
-            arguments = json.loads(call.function.arguments)
-            if not isinstance(arguments, dict):
-                raise ValueError("tool arguments are not a JSON object")
-            parts.append(ToolCall(call.id, call.function.name, cast("JsonObject", arguments)))
-    except ValidationError, ValueError:
+            parts.append(tool_call(call.id, call.function.name, call.function.arguments))
+    except ValidationError:
         raise ModelError("malformed", "the provider's reply could not be understood") from None
     usage = Usage(parsed.usage.prompt_tokens, parsed.usage.completion_tokens)
     return ModelResponse(tuple(parts), usage, limit if cut_off else None)
@@ -274,5 +271,5 @@ async def _stream(
     for _index, call in sorted({} if cut_off else calls.items()):
         if call.id is None or call.name is None:
             raise ModelError("malformed", "a tool call in the reply was incomplete")
-        parts.append(ToolCall(call.id, call.name, tool_arguments("".join(call.arguments))))
+        parts.append(tool_call(call.id, call.name, "".join(call.arguments)))
     return ModelResponse(tuple(parts), usage, limit if cut_off else None)

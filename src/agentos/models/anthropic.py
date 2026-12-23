@@ -30,7 +30,7 @@ from agentos.core.models import (
 )
 from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
-from agentos.models.sse import stream_sse, tool_arguments
+from agentos.models.sse import stream_sse, tool_call
 
 MAX_BLOCKS = 256  # the most content blocks one reply may hold
 URL = "https://api.anthropic.com/v1/messages"
@@ -265,5 +265,5 @@ async def _stream(
         elif opened.kind == "tool_use" and not cut_off:
             if opened.id is None or opened.name is None:
                 raise ModelError("malformed", "a tool call in the reply was incomplete")
-            parts.append(ToolCall(opened.id, opened.name, tool_arguments("".join(opened.pieces))))
+            parts.append(tool_call(opened.id, opened.name, "".join(opened.pieces)))
     return ModelResponse(tuple(parts), Usage(tokens_in, tokens_out), limit if cut_off else None)
