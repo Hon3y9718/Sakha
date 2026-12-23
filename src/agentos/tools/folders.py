@@ -28,7 +28,7 @@ class Target:
         parent_fd: int,
         name: str,
         path: str,
-        protected: Callable[[str], bool],
+        protected: Callable[[tuple[str, ...]], bool],
         root_fd: int,
         root_path: str,
     ) -> None:
@@ -41,7 +41,11 @@ class Target:
 
     def hides(self, child: str) -> bool:
         """Whether an entry of this folder is protected, so a listing should leave it out."""
-        return self._protected(child)
+        return self._protected((child,))
+
+    def hides_below(self, parts: tuple[str, ...]) -> bool:
+        """Whether the path of these names below this folder is protected."""
+        return self._protected(parts)
 
     def open(self, flags: int, mode: int = 0o600) -> int:
         """Opens the last name without following a symlink; raises `ToolError` if refused."""
@@ -128,7 +132,7 @@ class AllowedFolders:
             fd,
             name,
             "/" + "/".join(root.real + rest),
-            lambda child: self._protected(root, (*rest, child)),
+            lambda below: self._protected(root, (*rest, *below)),
             root.fd,
             "/" + "/".join(root.real),
         )

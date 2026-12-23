@@ -38,6 +38,7 @@ from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerError
+from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.shell import ShellTool, start_shell
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
@@ -177,6 +178,8 @@ async def build_runtime(
             ReadFileTool(folders, config.files.max_read_bytes),
             WriteFileTool(folders),
             EditFileTool(folders, config.files.max_read_bytes),
+            GlobTool(folders),
+            SearchTool(folders, config.files.max_read_bytes),
             DeleteFileTool(folders, trash),
         ):
             registry.register(tool)
