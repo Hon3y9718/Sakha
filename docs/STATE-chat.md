@@ -6,7 +6,7 @@ the criteria are CHAT 1-34 in `docs/PLAN.md`.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 4 | none | 20d-b, 20h-b | 20f-c | nothing |
+| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 4 | none | 20h-b | 20f-c | nothing |
 
 Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a;
 4 = 20h-b, 20d-b, 20f-b; 5 = 20f-c, then the pull request `chat` into `cli`.
@@ -31,3 +31,4 @@ Merged in wave 3: 20f-b (PR #30).
 Merged in wave 3: 20e-b (PR #31), 20f-a (PR #32); item 20e done. `cli` merged in again (suite 2751). Wave 4 runs one item at a time because all four share cli/app.py: 20g-b, then 20h-b, then 20d-b, then 20f-c.
 Merged in wave 4: 20g-b (PR #33); item 20g done. 20h-b started.
 Usage limit hit during wave 4 (20h-b had nothing saved; 20d-b had uncommitted work). Resumed after the reset: `cli` merged in again (suite 2762); both workers restarted in their worktrees (`agent-a3785d2cba9d0b585` for 20h-b, `agent-ad00381469f9a24ab` for 20d-b).
+Merged in wave 4: 20d-b (PR #35); item 20d done (suite 2777).

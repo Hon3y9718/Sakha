@@ -7,6 +7,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
+
 from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
@@ -192,6 +194,7 @@ class Runtime:
     home: Path
     skills: SkillsConfig
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
+    skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
