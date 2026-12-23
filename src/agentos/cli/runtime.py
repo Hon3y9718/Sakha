@@ -120,6 +120,7 @@ class Runtime:
     logs: LogTable | None
     max_output_tokens: int
     notes: tuple[ProjectNote, ...]
+    trash: Trash
 
     async def run_task(
         self,
@@ -252,4 +253,5 @@ async def build_runtime(
         logs,
         config.max_output_tokens,
         notes,
+        trash,
     )

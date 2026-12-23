@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib.metadata
+import os
 import time
 import uuid
 from collections.abc import Callable
@@ -18,7 +19,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
 from textual.widget import Widget
-from textual.widgets import Markdown, OptionList, Static, TextArea
+from textual.widgets import Collapsible, Markdown, OptionList, Static, TextArea
 from textual.widgets.markdown import MarkdownStream
 from textual.widgets.option_list import Option
 
@@ -41,7 +42,8 @@ from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
 from agentos.cli.runtime import Runtime, switch_model
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.cli.status import shown_notes, status_lines
+from agentos.cli.skillscreen import SkillReviewScreen
+from agentos.cli.status import shown_notes, skills_hint, status_lines
 from agentos.cli.theme import ACCENT
 from agentos.cli.trust import approved_shell_lines
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
@@ -55,10 +57,33 @@ from agentos.core.secrets import Secret, SecretError
 from agentos.core.shellrisk import rules_to_offer
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
 from agentos.models.hosts import provider_host
+from agentos.skills.checks import CheckedSkill, CheckError, check
+from agentos.skills.library import (
+    FoundSkill,
+    LibraryError,
+    State,
+    approve,
+    find,
+    install,
+    offered,
+    remove,
+    set_enabled,
+    skill_message,
+    skills_dir,
+    update,
+)
+from agentos.skills.lock import LockEntry, LockError, read_lock
+from agentos.skills.review import list_lines, review_text
+from agentos.skills.skill import is_plain
 from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
 LIST_LOGS = 50
+MENU_DESCRIPTION = 80
+SKILLS_USAGE = (
+    "/skills install <folder or .zip> to add one.\n"
+    "/skills [enable|disable|update|review|remove] <name>; /skills alone lists them."
+)
 CTRL_C_WINDOW_SECS = 2.0
 CTRL_D_WINDOW_SECS = 0.8
 SHUTDOWN_WAIT_SECS = 5.0
@@ -183,6 +208,9 @@ class ChatApp(App[None]):
     .error {{ height: auto; margin: 1 0 0 0; color: ansi_red; }}
     .interrupted {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
     .notice {{ height: auto; margin: 1 0 0 0; color: ansi_bright_black; }}
+    .skill {{ height: auto; margin: 1 0 0 0; background: ansi_default; border-top: none;
+              padding: 0; color: ansi_bright_black; }}
+    .skill > Contents {{ padding: 0 0 0 2; }}
     Markdown {{ background: ansi_default; margin: 0; padding: 0; width: 1fr; height: auto; }}
     MarkdownH1, MarkdownH2, MarkdownH3 {{ background: ansi_default; color: ansi_default;
         text-style: bold; text-align: left; content-align: left top; margin: 0; padding: 0;
@@ -248,6 +276,7 @@ class ChatApp(App[None]):
         self._last_ctrl_c: float | None = None
         self._last_ctrl_d: float | None = None
         self._menu_names: list[str] = []
+        self._menu_skills: set[str] = set()  # the names in the menu that are skills
         self._streaming: tuple[Markdown, MarkdownStream] | None = None
         # Held directly: `query_one` looks at the screen on top, which may be a dialog.
         self._transcript = VerticalScroll(id="transcript")
@@ -261,6 +290,7 @@ class ChatApp(App[None]):
             theme="css",
         )
         self._menu = OptionList(id="menu")
+        self._hint_left = Static("? for shortcuts", id="hint-left")
         self._hint_right = Static(f"{config.mode} · {config.model}", id="hint-right")
         self._prompt.chat = self
 
@@ -294,11 +324,12 @@ class ChatApp(App[None]):
             yield self._prompt
         yield self._menu
         with Horizontal(id="hints"):
-            yield Static("? for shortcuts", id="hint-left")
+            yield self._hint_left
             yield self._hint_right
 
     async def on_mount(self) -> None:
         await self._add(self._welcome())
+        self._refresh_hint()
         self._prompt.focus()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
@@ -411,7 +442,12 @@ class ChatApp(App[None]):
         box = self._prompt
         text = box.text
         if self._menu_names:
-            text = f"/{self._menu_names[self._menu.highlighted or 0]}"
+            name = self._menu_names[self._menu.highlighted or 0]
+            if name in self._menu_skills:  # a skill needs its prompt: fill the box, send nothing
+                box.text = f"/{name} "
+                box.move_cursor(box.document.end)
+                return
+            text = f"/{name}"
         clean, hidden = strip_hiding(text)
         if not clean.strip():
             return
@@ -428,7 +464,13 @@ class ChatApp(App[None]):
                 f"{hidden} hiding character(s) were removed or replaced in what you sent."
             )
         parsed = slash.parse(clean)
-        if parsed is None:
+        called = slash.parse_skill_call(clean)
+        skill = None
+        if called is not None and not slash.is_known(called[0]):
+            skill = await self._invocable(called[0])
+        if skill is not None and called is not None:
+            await self._use_skill(skill, called[1])
+        elif parsed is None:
             await self._start(clean)
         elif not slash.is_known(parsed[0]):
             await self.notice(slash.unknown_notice(parsed[0]))
@@ -691,6 +733,259 @@ class ChatApp(App[None]):
         question = f'Use it as the default from now on? This writes model = "{spec}" to {path}.'
         self.push_screen(ConfirmScreen("Make this the default?", question), answered)
 
+    # Skills
+
+    def _found_skills(self) -> tuple[FoundSkill, ...]:
+        """Every skill, checked now; raises `LockError` if the lock file is damaged."""
+        return find(self._home, [Path(folder) for folder in self._config.skills.folders])
+
+    def _usable_skills(self) -> list[FoundSkill]:
+        """The enabled, reviewed skills the user may run by name (none if the lock is damaged)."""
+        try:
+            found = offered(self._found_skills(), self._config.skills.only)
+        except LockError:
+            return []
+        return [skill for skill in found if skill.checked and skill.checked.skill.user_invocable]
+
+    def _menu_entries(self) -> list[tuple[str, str, str]]:
+        entries: list[tuple[str, str, str]] = []
+        for found in self._usable_skills():
+            assert found.checked is not None  # only checked skills are offered
+            skill = found.checked.skill
+            description = skill.description
+            if len(description) > MENU_DESCRIPTION:
+                description = description[: MENU_DESCRIPTION - 1] + "\u2026"
+            entries.append((skill.name, description, skill.argument_hint or ""))
+        return entries
+
+    def _refresh_hint(self) -> None:
+        """Puts the skills warning, if there is one, after "? for shortcuts"."""
+        config = self._config.skills
+        hint = skills_hint(self._usable_skills(), config.description_chars, config.warn_above)
+        self._hint_left.update("? for shortcuts" + (f" \u00b7 {hint}" if hint else ""))
+
+    async def _invocable(self, name: str) -> FoundSkill | None:
+        """The enabled skill the user may run by this name, if there is one."""
+        return next(
+            (skill for skill in self._usable_skills() if skill.name == name),
+            None,
+        )
+
+    async def _use_skill(self, found: FoundSkill, prompt: str) -> None:
+        """Sends the skill's text as one message; the transcript folds it under one line."""
+        assert found.checked is not None  # only checked skills are offered
+        skill = found.checked.skill
+        message = skill_message(skill.name, found.checked.hash, skill.body, prompt)
+        shown = Static(Text(escape_for_display(message, keep_layout=True)), classes="skill-text")
+        opener = Collapsible(shown, title=f"skill: {skill.name}", collapsed=True)
+        await self._add(_block(opener, "skill"))
+        await self._start(message)
+
+    async def _skills_command(self, arguments: str) -> None:
+        words = arguments.split(None, 1)
+        action = words[0].lower() if words else ""
+        rest = words[1].strip() if len(words) > 1 else ""
+        try:
+            match action:
+                case "":
+                    await self._list_skills()
+                case "install" if rest:
+                    await self._install_skill(rest)
+                case "enable" | "disable" if rest:
+                    await self._switch_skill(rest, action == "enable")
+                case "update" if rest:
+                    await self._update_skill(rest)
+                case "review" if rest:
+                    await self._review_skill(rest)
+                case "remove" if rest:
+                    await self._remove_skill(rest)
+                case _:
+                    await self.notice(SKILLS_USAGE)
+        except (LockError, LibraryError, CheckError) as error:
+            await self.notice(escape_for_display(str(error)))
+
+    async def _list_skills(self) -> None:
+        found = self._found_skills()
+        if not found:
+            await self.notice("No skills yet. " + SKILLS_USAGE.splitlines()[0])
+            return
+        lines = list_lines(found, self._config.skills.description_chars, slash.builtin_names())
+        await self.notice("\n".join(lines))
+
+    def _lock_entry(self, name: str) -> LockEntry | None:
+        return next((entry for entry in read_lock(self._home) if entry.name == name), None)
+
+    def _skill_detail(self, name: str, entry: LockEntry | None) -> JsonObject:
+        """What is recorded about a change: the skill's name, source, commit and hash."""
+        if entry is None:
+            return {"name": name}
+        return {"name": name, "source": entry.source, "commit": entry.commit, "hash": entry.hash}
+
+    async def _keep_skill_change(
+        self, kind: str, detail: JsonObject, change: Callable[[], object], done: str
+    ) -> None:
+        """Records the change, then makes it; if it cannot be recorded nothing is changed."""
+        try:
+            self._record(kind, "ok", detail)
+        except AuditError:
+            await self._add(_error_line("the change could not be recorded, so it was not made"))
+            return
+        try:
+            change()
+        except (LockError, LibraryError) as error:
+            with contextlib.suppress(AuditError):
+                self._record("skill_change_failed", "error", {**detail, "attempted": kind})
+            await self._add(_error_line(escape_for_display(str(error))))
+            return
+        self._refresh_hint()
+        await self.notice(done)
+
+    def _now(self) -> int:
+        return self._runtime.clock.now().millis
+
+    async def _install_skill(self, where: str) -> None:
+        source = os.path.abspath(self._cwd / Path(where).expanduser())
+        if not is_plain(source):
+            await self.notice(
+                "The path has control or hiding characters, so it cannot be a source."
+            )
+            return
+        checked = check(Path(source))
+        name = checked.skill.name
+        if self._lock_entry(name) is not None or skills_dir(self._home).joinpath(name).exists():
+            await self.notice(f"{name} is already installed: use /skills update {name}")
+            return
+        review = review_text(
+            checked,
+            source=source,
+            commit=None,
+            old=None,
+            description_chars=self._config.skills.description_chars,
+        )
+        detail: JsonObject = {"name": name, "source": source, "commit": None, "hash": checked.hash}
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._keep_skill_change(
+                    "skill_installed",
+                    detail,
+                    lambda: install(self._home, checked, source, None, self._now()),
+                    f"Installed {name}. Run it with /{name} and your prompt.",
+                )
+
+        self.push_screen(SkillReviewScreen(f"Install the skill {name}?", review), answered)
+
+    async def _switch_skill(self, name: str, enable: bool) -> None:
+        entry = self._lock_entry(name)
+        if entry is None:
+            await self.notice(f"{escape_for_display(name)} is not installed")
+            return
+        word = "enabled" if enable else "disabled"
+        await self._keep_skill_change(
+            f"skill_{word}",
+            self._skill_detail(name, entry),
+            lambda: set_enabled(self._home, name, enable),
+            f"{name} is {word}.",
+        )
+
+    async def _update_skill(self, name: str) -> None:
+        entry = self._lock_entry(name)
+        if entry is None:
+            await self.notice(f"{escape_for_display(name)} is not installed")
+            return
+        checked = check(Path(entry.source))
+        if checked.skill.name != name:
+            await self.notice(f"The source now holds a skill with another name, so {name} is kept.")
+            return
+        if checked.hash == entry.hash:
+            await self.notice(f"{name} is up to date.")
+            return
+        try:
+            old = check(skills_dir(self._home) / name)
+        except CheckError:
+            old = None
+        review = review_text(
+            checked,
+            source=entry.source,
+            commit=entry.commit,
+            old=old,
+            description_chars=self._config.skills.description_chars,
+        )
+        detail = {**self._skill_detail(name, entry), "hash": checked.hash}
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._keep_skill_change(
+                    "skill_updated",
+                    detail,
+                    lambda: update(
+                        self._home,
+                        checked,
+                        entry.source,
+                        entry.commit,
+                        self._now(),
+                        self._runtime.trash,
+                    ),
+                    f"Updated {name}.",
+                )
+
+        self.push_screen(SkillReviewScreen(f"Update the skill {name}?", review), answered)
+
+    async def _review_skill(self, name: str) -> None:
+        found = next((skill for skill in self._found_skills() if skill.name == name), None)
+        if found is None:
+            await self.notice(f"There is no skill named {escape_for_display(name)}.")
+            return
+        checked: CheckedSkill | None = found.checked
+        if found.state is not State.NEEDS_REVIEW or checked is None:
+            why = found.problem or f"it is {found.state.value}"
+            await self.notice(f"{name}: nothing to review ({escape_for_display(why)}).")
+            return
+        entry = self._lock_entry(name)
+        source = entry.source if entry else str(found.folder)
+        review = review_text(
+            checked,
+            source=source,
+            commit=entry.commit if entry else None,
+            old=None,
+            description_chars=self._config.skills.description_chars,
+        )
+        detail: JsonObject = {
+            "name": name,
+            "source": source,
+            "commit": entry.commit if entry else None,
+            "hash": checked.hash,
+        }
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._keep_skill_change(
+                    "skill_reviewed",
+                    detail,
+                    lambda: approve(self._home, found, self._now()),
+                    f"{name} is reviewed and enabled.",
+                )
+
+        self.push_screen(SkillReviewScreen(f"Approve the skill {name}?", review), answered)
+
+    async def _remove_skill(self, name: str) -> None:
+        entry = self._lock_entry(name)
+        if entry is None and not skills_dir(self._home).joinpath(name).exists():
+            await self.notice(f"{escape_for_display(name)} is not installed")
+            return
+        question = f"Move {name} to the Trash and forget it? You can install it again later."
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._keep_skill_change(
+                    "skill_removed",
+                    self._skill_detail(name, entry),
+                    lambda: remove(self._home, name, self._runtime.trash),
+                    f"Removed {name}; its folder is in the Trash.",
+                )
+
+        self.push_screen(ConfirmScreen("Remove this skill?", question), answered)
+
     # Commands
 
     async def _command(self, name: str, arguments: str) -> None:
@@ -711,6 +1006,8 @@ class ChatApp(App[None]):
                 await self._tasks()
             case "logs":
                 await self._logs()
+            case "skills":
+                await self._skills_command(arguments)
             case _:
                 await self._model_command(arguments)
 
@@ -787,8 +1084,11 @@ class ChatApp(App[None]):
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         menu = self._menu
-        matches = slash.complete(event.text_area.text)
+        text = event.text_area.text
+        skills = self._menu_entries() if text.startswith("/") else []
+        matches = slash.complete_with_skills(text, skills)
         self._menu_names = [name for name, _ in matches]
+        self._menu_skills = {n for n, _, _ in skills if not slash.is_known(n)}
         menu.clear_options()
         menu.add_options(
             [
@@ -873,7 +1173,7 @@ def _tail(path: str, width: int = 44) -> str:
     return path if len(path) <= width else "\u2026" + path[-(width - 1) :]
 
 
-def _block(widget: Static | Horizontal, kind: str) -> Widget:
+def _block(widget: Static | Horizontal | Collapsible, kind: str) -> Widget:
     widget.add_class(kind)
     return widget
 
