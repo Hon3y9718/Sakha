@@ -8,6 +8,7 @@ import pytest
 from agentos.cli.home import (
     HomeError,
     add_allowed_domain,
+    add_trusted_command,
     prepare_home,
     read_config,
     resolve_home,
@@ -259,3 +260,29 @@ def test_model_10_a_config_that_is_already_invalid_is_left_alone_and_refused(
         set_default_model(tmp_path, ModelSpec(Provider.GEMINI, "gemini-2.5-flash"))
     assert path.read_text() == 'model = "openai:m"\nmax_steps = "lots"\n'
     assert not list(tmp_path.glob("*.new"))
+
+
+# ASK 5 and 12: adding a trusted shell command
+
+
+def test_ask_5_a_command_is_added_to_the_trusted_list_and_the_rest_of_the_file_stays(
+    tmp_path: Path,
+) -> None:
+    original = BASE + '# my notes\n[shell]\ntrusted = ["make"]  # mine\n[files]\nallowed = []\n'
+    path = config_with(tmp_path, original)
+    assert add_trusted_command(tmp_path, "git add") is True
+    result = path.read_text()
+    assert parse_config(result).shell.trusted == ("make", "git add")
+    assert "# my notes" in result
+    assert "# mine" in result
+    assert add_trusted_command(tmp_path, "git add") is False
+    assert path.read_text() == result
+
+
+def test_ask_12_a_command_that_is_not_a_short_plain_name_is_refused_and_the_file_left_alone(
+    tmp_path: Path,
+) -> None:
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_trusted_command(tmp_path, "rm -rf /; x")
+    assert path.read_text() == BASE

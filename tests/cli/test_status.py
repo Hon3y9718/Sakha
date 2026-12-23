@@ -1,6 +1,7 @@
 """Acceptance tests for the /status text (docs/PLAN.md, CHT 12)."""
 
 import unicodedata
+from functools import partial
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -96,3 +97,19 @@ def test_code_9_a_notes_path_cannot_hide_anything_in_the_status(name: str) -> No
         notes=[name],
     )
     assert all(not hides(line) and "\n" not in line for line in lines)
+
+
+def test_ask_12_the_status_says_how_many_shell_commands_are_trusted() -> None:
+    status = partial(
+        status_lines,
+        model="m",
+        mode="production",
+        folders=[],
+        tools=[],
+        tasks_run=0,
+        key_source=None,
+    )
+    assert "Trusted: 3 shell commands" in "\n".join(status(trusted=3))
+    assert "Trusted: 1 shell command" in "\n".join(status(trusted=1))
+    assert "Trusted: 1 shell commands" not in "\n".join(status(trusted=1))
+    assert "Trusted: none" in "\n".join(status())

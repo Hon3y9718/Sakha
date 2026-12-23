@@ -226,6 +226,11 @@ class ShellTool:
         if pattern not in self._allowed_domains:
             self._allowed_domains.append(pattern)
 
+    def trust(self, rule: tuple[str, ...]) -> None:
+        """Lets later commands that match this rule run without asking, as if it had been saved."""
+        if rule not in self._trusted:
+            self._trusted = (*self._trusted, rule)
+
     def _validated(self, args: JsonObject) -> tuple[str, str]:
         """The command and the absolute folder it would run in, or a `ToolError` saying why not."""
         command = args.get("command")
