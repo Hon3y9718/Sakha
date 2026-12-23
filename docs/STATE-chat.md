@@ -30,3 +30,4 @@ Merged in wave 3: 20d-a (PR #28). 20f-a started. PM review worktree: `.claude/wo
 Merged in wave 3: 20f-b (PR #30).
 Merged in wave 3: 20e-b (PR #31), 20f-a (PR #32); item 20e done. `cli` merged in again (suite 2751). Wave 4 runs one item at a time because all four share cli/app.py: 20g-b, then 20h-b, then 20d-b, then 20f-c.
 Merged in wave 4: 20g-b (PR #33); item 20g done. 20h-b started.
+Usage limit hit during wave 4 (20h-b had nothing saved; 20d-b had uncommitted work). Resumed after the reset: `cli` merged in again (suite 2762); both workers restarted in their worktrees (`agent-a3785d2cba9d0b585` for 20h-b, `agent-ad00381469f9a24ab` for 20d-b).
