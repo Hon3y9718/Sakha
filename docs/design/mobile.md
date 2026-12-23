@@ -52,7 +52,7 @@ app escapes them before display (MOB 13).
   (approve, or deny with an optional comment). The answer reply says accepted, already answered
   (with the channel) or expired.
 - Pending approvals live on the server with a timeout and can be answered from more than one
-  channel. Step 1 left this out (PLAN section 11), so step 4 or item 45 adds it.
+  channel. Step 1 left this out (PLAN section 11), so step 4 or item 79 adds it.
 - Register a push handle for the device (only if D2 says yes).
 - Errors are short codes, never server-side text that might carry a path or a key.
 

@@ -30,4 +30,4 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 - No keychain on the VPS: recommended keys in a root-only file handed over by systemd's credentials
   feature, not the environment (Q5).
 - On Ubuntu the sandbox may need bubblewrap allowed to create user namespaces; the narrowest change
-  (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 47, after CI item 43).
+  (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 58, after CI item 43).

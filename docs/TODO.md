@@ -69,74 +69,113 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 39. [x] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3). PR #29.
 40. [x] Step 1b, review fix: git commands that name a protected file ask (FIX 4). PR #16, with item 38.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
-44. [ ] Step 5, evals: case files and their checks (EVAL 1). Wave 1.
-45. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11). Wave 1.
-46. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13). Wave 1.
-47. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). Wave 2, after 44 and 46.
-48. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). Wave 2, after 44.
-49. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). Wave 3, after 45-47.
-50. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. Wave 4, PM only, after the user's yes.
-
-44. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9). Waiting for plan approval.
-45. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13).
-46. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures.
-47. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10).
-48. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). Runs one after the other with other steps that change the config or the wiring.
-49. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand after the user's yes (HANDS 15).
-50. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
-44. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7).
-45. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Waits for the user's choice of engines.
-46. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12).
-47. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11).
-48. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16).
-49. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15).
-50. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15).
-51. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
-Items 44-51 (voice) are proposed 2026-12-23 and wait for the user's approval and answers; their numbers are provisional until the other steps' plans are merged.
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
+42-43. Reserved for the CI work on branch `ci` (pull request #11).
 
-# TODO: build step 3 (standing orders)
+# TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
-Planned 2026-12-23, waiting for the user's approval and the seven questions in PLAN's SCHED section. Step branch `orders`. Waves: 44 and 45, then 46 and 47, then 48 and 49.
+Planned 2026-12-23 in seven parallel plans and approved by the user the same day with every recommendation (PLAN: SCHED, SRV, EVAL, DELEG, HANDS, VOICE, MOB). Their numbers clashed (each started at 44), so they were renumbered into this one sequence when the plans were merged; the old numbers are in DECISIONS. Connectors (step 2) and the MCP server (step 6) are being reworked together and come after item 99.
 
+## Build order
+
+Items in the same wave can run at the same time, from different step branches, within the limit of about six workers in all. A wave starts when the items it needs are merged; a later wave's item may start early when everything it needs is in. Five files are shared by many steps, and the items that change them run one after the other in this order:
+- `core/config.py`: 57, 67, 74, 77, 82 (then connectors).
+- `core/task.py`: 55, 65, 74.
+- `core/approval.py`: 56, 64, 79.
+- `cli/runtime.py`: 65, 77, 82, 88. `cli/status.py`: 82, 88, 90.
+- `cli/app.py`: 77, 88, 90, 91. `cli/slash.py`: 81, 90, 91.
+- `cli/commands.py`: 66, 70, 75, 81, 89.
+
+| Wave | Items | Why here |
+|---|---|---|
+| 0 | PM spikes: the hands driver spike (before 61) and 49 | No model calls; they decide fixtures and flags |
+| 1 | 44 orders, 45 headless, 46, 47, 48 evals, 50 delegation, 51, 52 hands, 53 voice, 54 mobile | New files only, any order |
+| 2 | 55 orders, 56, 57, 58 headless, 59, 60 evals, 61, 62 hands | First change to each shared core file (task, approval, config), each a different file |
+| 3 | 63, 64 orders, 65 headless, 66 evals, 67 delegation | The HTTP API; the next turn of each shared file |
+| 4 | 68, 69, 70 headless, 71, 72, 73 delegation, 74 voice | The headless API is complete after 68-70 |
+| 5 | 75, 76 headless, 77 orders, 78 voice, 79, 80 mobile | Mobile only after the headless API and its pending approvals (56, 68) |
+| 6 | 81 orders, 82 hands, 83 voice, 84, 85, 86, 87 mobile | |
+| 7 | 88 delegation, 89 voice | |
+| 8 | 90 voice | |
+| 9 | 91 voice | |
+| Last | 92-99: live checks one at a time by the PM, each after the user's yes; 98 waits for the push-notification decision | Real accounts, devices and model credit |
+
+Live checks may run as soon as their own step is merged (95, the evals recording, right after 66); they are listed last because each needs the user present.
+
+## Items
+
+Wave 1 (new files only):
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
-45. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8).
-46. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15).
-47. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19).
-48. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23).
-49. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25).
-Build step 4, headless server (SRV in PLAN; proposed 2026-12-23, waiting for the user's approval and answers to questions Q1-Q11; branch `headless`). Numbering starts at 44 because 42 and 43 are the CI items on the `ci` branch.
-44. [ ] Step 4, wave 1: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
-45. [ ] Step 4, wave 1: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15).
-46. [ ] Step 4, wave 1: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21).
-47. [ ] Step 4, wave 1: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
-48. [ ] Step 4, wave 2: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10).
-49. [ ] Step 4, wave 3: approvals and the event stream over the API, with resume and revoke (SRV 11-19).
-50. [ ] Step 4, wave 3: metrics, health and `agentos monitor` (SRV 22-23).
-51. [ ] Step 4, wave 3: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27).
-52. [ ] Step 4, wave 4: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38).
-53. [ ] Step 4, wave 4: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35).
-54. [ ] Step 4, wave 5: live end to end on the VPS, by the PM, after the user approves the model and its cost (SRV 39).
-Items 44-50 (step 5, evals) are proposed 2026-12-23 and wait for the user's approval and the five questions in PLAN's EVAL section.
-Build step 7, coding-agent delegation (DELEG in PLAN; proposed 2026-12-23, waiting for the user's approval and answers). Numbers start at 44 because the `ci` branch holds 42 and 43.
-Wave 1:
-44. [ ] Step 7, spike (no model calls): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
-45. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4).
-46. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
-Wave 2 (after 44 and 45; 49 also after 37 and 39):
-47. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9).
-48. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9).
-49. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14).
+45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
+46. [ ] Step 5, evals: case files and their checks (EVAL 1).
+47. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
+48. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
+49. [ ] Step 7, spike (no model calls, PM or one worker): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
+50. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
+51. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9).
+52. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13). The connectors' MCP client builds on this module.
+53. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Engines as recommended: whisper.cpp and Vosk.
+54. [ ] Step 10, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
+
+Wave 2:
+55. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line.
+56. [ ] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse.
+57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line.
+58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
+59. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
+60. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
+61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
+62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
+
 Wave 3:
-50. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16).
-51. [ ] Step 7, live, by hand: one small delegation per enabled agent, only after the user's yes and a named budget (DELEG 17).
-Build step 10, mobile app (plan MOB in PLAN, docs/design/mobile.md). Proposed 2026-12-23, waiting for the user's approval and decisions D1-D7. Items 42 and 43 are on the `ci` branch.
-44. [ ] Step 10, wave 1, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
-45. [ ] Step 10, wave 1, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Needs step 4.
-46. [ ] Step 10, wave 2, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14).
-47. [ ] Step 10, wave 3, mobile: send a task, follow it live, cancel it (MOB 4-6).
-48. [ ] Step 10, wave 3, mobile: the approvals screen, unlock to approve, answers already given elsewhere (MOB 7, 8).
-49. [ ] Step 10, wave 3, mobile: push-to-talk with on-device speech to text only (MOB 11).
-50. [ ] Step 10, wave 3, mobile: what the app does when the server cannot be reached (MOB 12).
-51. [ ] Step 10, wave 4, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for decision D2.
-52. [ ] Step 10, wave 4, live: pair a real phone with a real server and run the whole flow by hand (MOB 16).
+63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
+64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
+65. [ ] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55.
+66. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
+67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
+
+Wave 4:
+68. [ ] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65.
+69. [ ] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68.
+70. [ ] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
+71. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9). After 49 and 67.
+72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
+73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
+74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
+
+Wave 5:
+75. [ ] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
+76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
+77. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74.
+78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
+79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
+80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
+
+Wave 6:
+81. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75.
+82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
+83. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15). After 78.
+84. [ ] Step 10, mobile: send a task, follow it live, cancel it (MOB 4-6). After 80.
+85. [ ] Step 10, mobile: the approvals screen, unlock to approve, answers already given elsewhere (MOB 7, 8). After 80.
+86. [ ] Step 10, mobile: push-to-talk with on-device speech to text only (MOB 11). After 80.
+87. [ ] Step 10, mobile: what the app does when the server cannot be reached (MOB 12). After 84.
+
+Wave 7:
+88. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16). After 73 and 82.
+89. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12). After 81 (`cli/commands.py`).
+
+Wave 8:
+90. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16). After 78 and 88.
+
+Wave 9:
+91. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15). After 83 and 90.
+
+Last (PM only, one at a time, each after the user's yes):
+92. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand (HANDS 15).
+93. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
+94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39).
+95. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result.
+96. [ ] Step 7, live, by hand: one small delegation per enabled agent, only with a named budget (DELEG 17).
+97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
+98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).
+99. [ ] Step 10, live: pair a real phone with a real server and run the whole flow by hand (MOB 16).
