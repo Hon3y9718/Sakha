@@ -140,11 +140,15 @@ _TIERS: dict[str, Tier] = {
     **dict.fromkeys(("git checkout", "git switch", "git restore", "git stash", "git merge"), _P),
     **dict.fromkeys(("git tag", "git reset", "uv run", "npm test", "npm run"), _P),
     **dict.fromkeys(("curl", "wget", "ssh", "scp", "rsync", "nc", "ncat", "telnet", "brew"), _N),
+    **dict.fromkeys(("gh", "ftp", "sftp", "ping", "dig", "nslookup"), _N),
     **dict.fromkeys(("pip", "git fetch", "git pull", "git clone", "git ls-remote"), _N),
     **dict.fromkeys(("cargo install", "cargo add", "cargo publish", "cargo update"), _N),
     **dict.fromkeys(("go get", "go install"), _N),
     **dict.fromkeys(("rm", "rmdir", "chmod", "chown", "kill", "pkill", "killall", "sudo"), _D),
     **dict.fromkeys(("launchctl", "osascript", "shutdown", "reboot", "git push", "git clean"), _D),
+    **dict.fromkeys(("unlink", "shred", "truncate", "chgrp", "chflags", "crontab", "defaults"), _D),
+    **dict.fromkeys(("open", "su", "doas", "passwd", "mount", "umount", "networksetup"), _D),
+    **dict.fromkeys(("systemsetup", "nvram", "csrutil", "tccutil", "pmset"), _D),
     **dict.fromkeys(("dd", "fdisk", "mkfs"), _F),
     **dict.fromkeys(("diskutil eraseDisk", "diskutil eraseVolume", "diskutil partitionDisk"), _F),
     **dict.fromkeys(("diskutil secureErase", "diskutil zeroDisk", "diskutil randomDisk"), _F),
@@ -177,6 +181,8 @@ _UNCLEAR_COMMANDS = frozenset(
     (
         *("eval", "source", ".", "exec", "alias", "function", "command", "builtin"),
         *("env", "xargs", "nohup", "time", "nice", "timeout", "watch", "setsid", "sed", "awk"),
+        *("export", "unset", "set", "declare", "typeset", "local", "readonly", "trap", "shopt"),
+        *("enable", "hash"),
     )
 )
 # Interpreters run code given on the command line with one of these short options.
@@ -189,8 +195,11 @@ _INLINE = {
     "node": "ep",
     "perl": "eE",
     "ruby": "e",
+    **dict.fromkeys(("ksh", "fish", "csh", "tcsh"), "c"),
+    "php": "r",
+    "lua": "e",
 }
-_INTERPRETERS = frozenset(("sh", "bash", "zsh", "dash", "python", "node", "perl", "ruby", "xargs"))
+_INTERPRETERS = frozenset((*_INLINE, "xargs"))
 
 _REASON = {
     Tier.READ_ONLY: "read-only",
@@ -336,10 +345,23 @@ def _part(words: Sequence[_Word]) -> _Verdict:
         return _UNKNOWN
     verdicts = [(tier, _REASON[tier])]
     verdicts += [(f, _REASON[f]) for t in texts[1:] if (f := _FLAGS.get((key, t)))]
-    skip = _WRAPPERS.get(key, 0)
-    if skip and len(words) > skip:
-        verdicts.append(_part(words[skip:]))
+    if inner := _inner(words):
+        verdicts.append(_part(inner))
     return _riskiest(verdicts)
+
+
+def _inner(words: Sequence[_Word]) -> Sequence[_Word]:
+    """The command a wrapper such as `sudo` runs, or nothing when there is none."""
+    name = _name(words[0][0])
+    sub = words[1][0] if len(words) > 1 else ""
+    skip = _WRAPPERS.get(name) or _WRAPPERS.get(f"{name} {sub}", 0)
+    return words[skip:] if skip else ()
+
+
+def _runs(words: Sequence[_Word]) -> str:
+    """Name of the command that finally runs, looking through wrappers."""
+    inner = _inner(words)
+    return _runs(inner) if inner else _name(words[0][0])
 
 
 def _analyse(line: str) -> tuple[Risk, list[_Verdict]]:
@@ -349,9 +371,7 @@ def _analyse(line: str) -> tuple[Risk, list[_Verdict]]:
         return Risk(Tier.UNCLEAR, f"unclear: {e}", ()), []
     verdicts = [_part(p) for p in parts]
     commands = tuple(tuple(t for t, _ in p) for p in parts)
-    piped_in = any(
-        j == "|" and _name(parts[i + 1][0][0]) in _INTERPRETERS for i, j in enumerate(joiners)
-    )
+    piped_in = any(j == "|" and _runs(parts[i + 1]) in _INTERPRETERS for i, j in enumerate(joiners))
     if piped_in:
         network = any(t is Tier.NETWORK for t, _ in verdicts)
         extra = [_PIPE_NETWORK if network else _PIPE_SHELL]
