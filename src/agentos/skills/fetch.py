@@ -85,18 +85,16 @@ async def fetch_skill(
     """
     download = _Download({host.lower() for host in approved_hosts}, transport, timeout)
     commit: str | None = None
-    outcome: Outcome = "ok"
+    outcome: Outcome = "error"
     try:
         async with download:
             if isinstance(source, GitSource):
                 commit = await _commit_of(source, download)
             archive = await download.get(_download_url(source, commit))
         checked = _unpack(source, archive)
+        outcome = "ok"
     except HostNotApproved:
         outcome = "denied"
-        raise
-    except FetchError:
-        outcome = "error"
         raise
     finally:
         detail: JsonObject = {"host": source.host, "commit": commit, "size": download.size}

@@ -559,3 +559,14 @@ def test_chat_17_a_failed_download_is_logged_as_a_warning(
     (record,) = [r for r in caplog.records if getattr(r, "event", "") == "skill_fetched"]
     assert record.levelno == logging.WARNING
     assert vars(record)["data"]["outcome"] == "error"
+
+
+def test_chat_17_a_cancelled_download_is_not_recorded_as_a_success() -> None:
+    def cancelled(_request: httpx.Request) -> httpx.Response:
+        raise asyncio.CancelledError
+
+    run = Run(Server({"example.org/report.zip": cancelled}))
+    with pytest.raises(asyncio.CancelledError):
+        run.go("https://example.org/report.zip")
+    (event,) = run.events
+    assert event.outcome == "error"
