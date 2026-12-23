@@ -834,7 +834,7 @@ Not in this step: a second model call to judge each command (it costs money, and
 **Continuous integration (CI)** (item 37, written 2026-12-23 AFTER the workflow was built, which broke rule 4; the workflow is on pull request 11 and is not merged until the user approves this plan. Design: docs/design/ci.md. Files: `.github/workflows/ci.yml`. No new package; adds four GitHub-hosted actions pinned to commits.)
 Goal: the checks that rule 11 asks for before an item is done also run on GitHub for every pull request, so a change that breaks them cannot be merged unnoticed, and the package build is proved on every change.
 1. On every pull request, on every push to `main` and on demand, GitHub runs `uv sync --frozen`, `ruff check`, `ruff format --check`, `pyright` (strict), the whole test suite and the license check, on Ubuntu and on macOS. A failure on either system fails the run.
-2. The same events run the shell runner's tests (`npm ci --ignore-scripts`, `node --test` in `srt-runner/`) on Ubuntu.
+2. The same events run the shell runner's tests (`npm ci --ignore-scripts`, `node --test` in `srt-runner/`) on Ubuntu, after installing the sandbox's Linux tools (bubblewrap, socat, ripgrep) and allowing the user namespaces it needs.
 3. When both pass, the package is built (`uv build`) and the wheel and source archive are kept as an artifact for 14 days.
 4. The workflow has read-only access to the repository, keeps no token after checkout and uses no secret. It never runs the live checks (they need provider keys and spend credit), mutation testing or the blind review.
 5. Every action it uses is pinned to a full commit hash with its version in a comment, so a moved tag cannot change what runs.

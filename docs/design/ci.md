@@ -8,7 +8,8 @@ and on every push to `main`. The workflow is `.github/workflows/ci.yml`.
 - **Jobs:**
   - `python` (Ubuntu and macOS): `uv sync --frozen`, ruff check, ruff format check, pyright strict, the whole
     test suite (live tests stay off, see `pyproject.toml`), the license check.
-  - `runner` (Ubuntu): `npm ci --ignore-scripts` and `node --test` in `srt-runner/`.
+  - `runner` (Ubuntu): installs the sandbox's Linux tools (bubblewrap, socat, ripgrep), allows the user
+    namespaces they need, then `npm ci --ignore-scripts` and `node --test` in `srt-runner/`.
   - `build` (after both): `uv build`, then the wheel and source archive are kept as an artifact for 14 days.
 - **Secrets:** none. The workflow has `contents: read` and checks the repository out without keeping the
   token. No live model call ever runs in CI, so no provider key is needed or stored.
