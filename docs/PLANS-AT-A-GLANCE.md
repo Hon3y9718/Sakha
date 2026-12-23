@@ -5,32 +5,30 @@ the draft pull requests below, in `docs/PLAN.md` under each step's section. Noth
 
 | Step | Plan | Pull request | Items |
 |---|---|---|---|
-| 2 | Connectors (Gmail, Drive, Calendar) | #25 `plan-connectors` | 9 |
+| 2 and 6 | Connectors and MCP (any MCP server, Google, AgentOS as an MCP server), reworked | `plan-connectors-mcp` (draft) | 21 |
 | 3 | Standing orders (scheduler) | #21 `plan-standing-orders` | 6 |
 | 4 | Headless server, API, monitoring | #23 `plan-headless` | 11 |
 | 5 | Eval harness | #20 `plan-evals` | 7 |
-| 6 | MCP server | #19 `plan-mcp` | 9 |
 | 7 | Coding-agent delegation | #24 `plan-delegation` | 8 |
 | 8 | Hands (macOS control) | #17 `plan-hands` | 7 |
 | 9 | Voice | #22 `plan-voice` | 8 |
 | 10 | Mobile app | #18 `plan-mobile` | 9 |
 
 Item numbers in the pull requests clashed (each planner started at 44). Steps 3, 4, 5, 7, 8, 9 and 10 are now
-items 44-99 in one sequence (`docs/TODO.md`, with the build order); connectors and MCP are being replanned together. Every plan follows the same rules: agents act only on a user command or standing order,
+items 44-99 in one sequence (`docs/TODO.md`, with the build order); connectors and MCP are replanned together as items 100-120 (draft, waiting for you). Every plan follows the same rules: agents act only on a user command or standing order,
 risky actions always need the user's approval, every action is audited, secrets never reach logs or prompts, and
 no caller or sub-agent can approve anything.
 
 ---
 
-## Step 2: Connectors (Gmail, Drive, Calendar)
-**What you get:** the agent can search and read mail, files and events, and act on them with your approval.
-- **Sign-in:** browser sign-in with your own Google app. Refresh token in the keychain only, never printed, never in a URL, log, prompt or screen. Disconnect revokes at Google.
-- **Gmail:** search and read are free, drafts don't ask. **Send and trash always ask** and show every To/Cc/Bcc, the subject and the full body; what is sent is exactly what you approved.
-- **Calendar:** listing is free. Events with guests, and any change or delete, ask.
-- **Drive:** search, read, new files are free. Overwrite, trash and share ask; "anyone with the link" is shown as PUBLIC.
-- **Injection-proof:** text inside mail, files or events can never approve anything (tested through the real gate).
+## Steps 2 and 6: Connectors and MCP (reworked, draft)
+**What you get:** add any MCP server as a connector; its tools appear as `<server>__<tool>`. Gmail, Drive and Calendar are built-in connectors on top. Last, other agents can hand AgentOS tasks over MCP.
+- **Any MCP server:** added with `agentos connectors add`, which says in plain words what will run, which folders and hosts it gets and which secrets. Runs only in the sandbox; its secrets from the keychain reach only its own process.
+- **Safety:** every tool asks until you trust the server; "read-only" claims are hints only; send/delete/pay/share-like tools always ask; a changed tool is off until you look again; output is untrusted, capped and escaped; servers can't ask for model calls or questions; kill switch; time limits; everything audited.
+- **Google:** exactly the rules you approved for Gmail, Drive and Calendar.
+- **MCP server:** the four task tools, built on the headless server (its client tokens, tasks and approvals); each caller task waits for your yes.
 
-**Decide:** you create your own Google app (free, ~10 min, "In production"); permissions `gmail.modify` (never the permanent-delete one), `drive.readonly` + `drive.file`, `calendar.events`; keychain only; mail text goes to your model provider (stated at connect time); hosts: accounts.google.com, oauth2.googleapis.com, gmail.googleapis.com, www.googleapis.com; no new package. Live check uses your real account (a few cents).
+**Decide (Q1-Q10 in the plan):** how a server is added and what it may touch; remote HTTPS servers in v1 (recommended, narrow, no OAuth yet); read-only claims (ask once per server until trusted); pinned versions for `npx`/`uvx`; first servers (`time` or `memory` for the live check); $1 for three live checks; no new package; hosts asked per server; `agentos mcp` goes through the headless server.
 
 ## Step 3: Standing orders
 **What you get:** tasks you create that run on a schedule, only while the chat is open.
@@ -61,15 +59,6 @@ no caller or sub-agent can approve anything.
 - `agentos eval --live` for real runs (1-5 per case, token limit enforced). Reports pass rates by category and flags drops.
 
 **Decide:** $5 budget for the step and a yes before each live run; models `gpt-4.1-mini` (optionally Gemini flash); recordings in the public repo with made-up data only; safety/injection cases must pass every live run; no new package.
-
-## Step 6: MCP server
-**What you get:** other agents can use AgentOS through MCP, safely.
-- Four tools only for callers: `run_task`, `task_status`, `list_tasks`, `cancel_task`. Never direct shell or file access.
-- Every caller task needs your yes before it starts; each caller sees and cancels only its own tasks; at most 2 running per caller; one revocable token per caller (stored as a hash).
-- **A caller can never approve anything.** Risky steps wait in a pending-approvals table for your chat; a timeout counts as "no".
-- AgentOS can also use outside MCP servers: sandboxed, off until you enable them, ask every time until you trust a server, results treated as untrusted, changed tools stay off until you look again.
-
-**Decide:** four tools only; yes-before-start; the residual risk that a program under your own login could open the chat and approve (phone and notifications fix it later); outside servers need a Node runner change; no new package (not the official MCP package); no new hosts.
 
 ## Step 7: Coding-agent delegation (Claude Code, Codex)
 **What you get:** the agent can hand heavy coding to Claude Code or Codex.
