@@ -142,9 +142,12 @@ Update this when the layout changes.
    library names or semicolon lists. Example: "Read and check the config file", not
    "Add parse_config (CFG 1, 2, 5, 6) with pydantic; item 5 done". See Workflow.
 3. No AI attribution anywhere: code, comments, docs, commit text, PR text.
-4. Plan first. Write the plan to `docs/PLAN.md`. I approve each step's plan once; inside an
-   approved step the PM approves the item details (see Workflow). Don't change code before
-   the plan is approved.
+4. Plan first, for everything: features, fixes, tooling, CI, scripts, config and refactors,
+   including work I ask for in one line. Write the plan to `docs/PLAN.md` (what, why, numbered
+   acceptance criteria, the files) and do not create or change code, workflows or config
+   until I approve it. I approve each step's plan once; inside an approved step the PM
+   approves item details (see Workflow). A plan written after the work is not a plan: if you
+   started without one, stop, say so, write it and wait.
 5. One-line comments, only where the code isn't obvious. Docstrings on public classes
    and functions are fine.
 6. Keep code simple. After each change, explain it in 2 to 3 sentences in chat.
