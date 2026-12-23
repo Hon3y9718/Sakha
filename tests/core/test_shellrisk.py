@@ -407,3 +407,132 @@ def test_ask_5_a_read_only_part_of_a_line_is_never_offered(read_only: str, proje
 def test_ask_5_a_part_already_covered_by_a_saved_rule_is_not_offered_again() -> None:
     assert rules_to_offer("git add . && pytest", [("git", "add")]) == (("pytest",),)
     assert rules_to_offer("uv run pytest", [("uv",)]) == ()
+
+
+# FIX 2: shell keywords and command wrappers
+
+RESERVED_WORDS = (
+    "if then elif else fi for while until do done case esac select coproc function time"
+)
+UNCLEAR_WRAPPERS = [
+    *("caffeinate -i", "arch -arm64", "script -q out", "stdbuf -o0", "chroot /x", "flock f"),
+    *("unbuffer", "nohup", "xcrun", "ionice -c3", "taskset 1", "chrt 1", "runuser -u x"),
+    *("setpriv", "firejail", "sandbox-exec -p x", "systemd-run", "env", "exec"),
+]
+TIERED_WRAPPERS = ["sudo", "doas"]
+ANY_COMMAND = st.sampled_from(
+    [*READ_ONLY_LINES, *(line for line, _ in TIER_LINES), "pytest -q", "mkdir b", "make test"]
+)
+CONSTRUCTS = [
+    "if true; then {}; fi",
+    "if {}; then true; fi",
+    "for v in a; do {}; done",
+    "while true; do {}; done",
+    "until {}; do true; done",
+    "time {}",
+    "! {}",
+    "[[ -f x ]] && {}",
+]
+
+
+def _all_rules(line: str) -> list[tuple[str, ...]]:
+    words = line.replace(";", " ").split()
+    return [(w,) for w in words] + [tuple(words[i : i + 2]) for i in range(len(words) - 1)]
+
+
+def test_fix_2_a_command_hidden_in_an_if_or_a_loop_is_not_read_as_safe() -> None:
+    forbidden = "if true; then dd if=/dev/zero of=/dev/disk2; fi"
+    assert classify(forbidden).tier is Tier.FORBIDDEN
+    assert classify("for f in a; do rm -rf /x; done").tier >= Tier.DESTRUCTIVE
+    assert classify("if true; then dd; fi").tier is Tier.FORBIDDEN
+
+
+@given(ANY_COMMAND, st.sampled_from(CONSTRUCTS))
+def test_fix_2_a_keyword_construct_is_never_tier_0_or_trusted(inner: str, construct: str) -> None:
+    line = construct.format(inner)
+    risk = classify(line)
+    assert risk.tier > Tier.PROJECT
+    if classify(inner).tier is Tier.FORBIDDEN:
+        assert risk.tier is Tier.FORBIDDEN
+    assert not is_trusted(line, _all_rules(line))
+    assert rules_to_offer(line, []) == ()
+
+
+@given(ANY_COMMAND, st.sampled_from(UNCLEAR_WRAPPERS))
+def test_fix_2_a_wrapper_that_runs_its_arguments_is_unclear_and_never_trusted(
+    inner: str, wrapper: str
+) -> None:
+    line = f"{wrapper} {inner}"
+    assert classify(line).tier is Tier.UNCLEAR
+    assert not is_trusted(line, _all_rules(line))
+    assert rules_to_offer(line, []) == ()
+
+
+@given(ANY_COMMAND, st.sampled_from(TIERED_WRAPPERS))
+def test_fix_2_sudo_and_doas_take_the_tier_of_what_they_run(inner: str, wrapper: str) -> None:
+    line = f"{wrapper} {inner}"
+    risk = classify(line)
+    assert risk.tier >= Tier.DESTRUCTIVE
+    if classify(inner).tier is Tier.FORBIDDEN:
+        assert risk.tier is Tier.FORBIDDEN
+    assert not is_trusted(line, _all_rules(line))
+    assert rules_to_offer(line, []) == ()
+
+
+@pytest.mark.parametrize(
+    "word", [*RESERVED_WORDS.split(), "[[", "]]", "sudo", "doas", "caffeinate", "nohup", "env"]
+)
+def test_fix_2_no_rule_is_offered_for_a_keyword_a_wrapper_or_an_unclear_command(word: str) -> None:
+    assert rule_for([word, "x"]) is None
+    assert rule_for([word]) is None
+
+
+def test_fix_2_a_bang_before_a_command_does_not_hide_it() -> None:
+    assert classify("! dd if=/dev/zero of=/dev/disk2").tier is Tier.FORBIDDEN
+    assert classify("! ls").tier is Tier.UNCLEAR
+    assert classify("ls | ! dd of=/dev/disk2").tier is Tier.FORBIDDEN
+    for history in ("echo hi!", "!ls", "ls !", "!!", "echo ! ls"):
+        assert classify(history).tier is Tier.UNCLEAR  # history expansion is still unclear
+
+
+@pytest.mark.parametrize("line", ["time", "time -p ls", "time -p git status", "time pytest -q"])
+def test_fix_2_time_is_never_tier_0_or_trusted(line: str) -> None:
+    assert classify(line).tier > Tier.PROJECT
+    assert not is_trusted(line, _all_rules(line))
+
+
+# FIX 4: git commands that name a protected path
+
+GIT_READS = ["status", "diff", "log", "show", "branch", "rev-parse", "ls-files"]
+PROTECTED_NAMES = [
+    ".env",
+    ".env.local",
+    ".envrc",
+    ".ssh",
+    ".ssh/id_rsa",
+    "a.keychain",
+    "b.keychain-db",
+]
+
+
+@st.composite
+def protected_words(draw: st.DrawFn) -> str:
+    prefix = draw(st.sampled_from(["", "HEAD:", ":", "sub/", "./", "--path=", "origin/main:sub/"]))
+    name = draw(st.sampled_from(PROTECTED_NAMES))
+    return prefix + (name.upper() if draw(st.booleans()) else name)
+
+
+@given(st.sampled_from(GIT_READS), protected_words(), st.booleans())
+def test_fix_4_a_git_read_that_names_a_protected_path_is_never_tier_0_or_trusted(
+    sub: str, word: str, after_dashes: bool
+) -> None:
+    assert classify(f"git {sub}").tier is Tier.READ_ONLY
+    line = f"git {sub} -- {word}" if after_dashes else f"git {sub} {word}"
+    assert classify(line).tier >= Tier.PROJECT
+    assert not is_trusted(line, _all_rules(line))
+    assert rules_to_offer(line, []) == ()
+
+
+def test_fix_4_a_git_read_of_an_ordinary_path_is_still_tier_0() -> None:
+    assert classify("git diff HEAD:src/environment.py").tier is Tier.READ_ONLY
+    assert classify("git log -- docs/envelope.md").tier is Tier.READ_ONLY
