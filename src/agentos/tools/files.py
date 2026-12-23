@@ -5,6 +5,10 @@ from __future__ import annotations
 import os
 import stat
 import unicodedata
+from collections.abc import Generator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from io import BufferedReader
 from os import DirEntry
 
 from agentos.core.jsonvalue import JsonObject
@@ -12,6 +16,8 @@ from agentos.core.tools import BuiltIn, Risk, Safe, ToolError, ToolOutput, ToolS
 from agentos.tools.folders import AllowedFolders, Target
 
 MAX_ENTRIES = 1000  # most entries `list_dir` shows
+MAX_SCAN_BYTES = 64 * 1024 * 1024  # most of a file one ranged read scans to count its lines
+_CHUNK = 64 * 1024  # most bytes taken from a line at once, so one huge line is not held whole
 
 
 def path_of(args: JsonObject) -> str:
@@ -79,12 +85,23 @@ class ReadFileTool:
     )
     source: ToolSource = BuiltIn()
 
-    def __init__(self, folders: AllowedFolders, max_read_bytes: int) -> None:
+    def __init__(
+        self, folders: AllowedFolders, max_read_bytes: int, max_scan_bytes: int = MAX_SCAN_BYTES
+    ) -> None:
         self._folders = folders
         self._max = max_read_bytes
+        self._scan = max_scan_bytes
         self.input_schema = _schema(
             "The file to read. A relative path starts in the first allowed folder.",
             allow_binary={"type": "boolean", "description": "Read a binary file as lossy text."},
+            start_line={
+                "type": "integer",
+                "description": "Read from this line (the first is 1), to read a big file in parts.",
+            },
+            lines={
+                "type": "integer",
+                "description": "Read at most this many lines (from line 1 without start_line).",
+            },
         )
 
     def assess(self, args: JsonObject) -> Risk:
@@ -99,29 +116,97 @@ class ReadFileTool:
         allow_binary = args.get("allow_binary", False)
         if not isinstance(allow_binary, bool):
             raise ToolError("allow_binary must be true or false")
+        start = _positive(args, "start_line")
+        count = _positive(args, "lines")
         with self._folders.resolve(path) as target:
-            data = read_bytes(target, self._max)
+            if start is None and count is None:
+                data = read_bytes(target, self._max)
+                header = ""
+                audit = f"read {len(data)} bytes from {target.path}"
+            else:
+                part = self._read_lines(target, start or 1, count)
+                data, header = part.data, part.header
+                audit = f"read {header.splitlines()[0]} from {target.path}"
         if not allow_binary and not _is_text(data):
             raise ToolError("the file is binary; pass allow_binary to read it as lossy text")
-        return ToolOutput(
-            data.decode("utf-8", errors="replace"), f"read {len(data)} bytes from {target.path}"
-        )
+        return ToolOutput(header + data.decode("utf-8", errors="replace"), audit)
+
+    def _read_lines(self, target: Target, start: int, count: int | None) -> _Part:
+        """The lines from `start` that fit the read limit, streamed so a big file is not loaded."""
+        end = start + count if count else None  # the first line not wanted
+        out = bytearray()
+        line = 0  # the line the stream is in
+        mark = 0  # where that line starts in `out`
+        at_start = True
+        scanned = 0
+        cut_at = 0  # the line the read limit stopped at, or 0
+        complete = False  # whether the whole file was scanned
+        with _regular(target) as (stream, _):
+            while chunk := stream.readline(_CHUNK):
+                scanned += len(chunk)
+                if scanned > self._scan:
+                    break
+                if at_start:
+                    line += 1
+                    mark = len(out)
+                at_start = chunk.endswith(b"\n")
+                if line >= start and (end is None or line < end) and not cut_at:
+                    out += chunk
+                    if len(out) > self._max:
+                        cut_at = line
+                        del out[mark:]
+            else:
+                complete = True
+        if complete and line < start:
+            raise ToolError(f"start_line {start} is past the end: the file has {line} lines")
+        if not complete and not at_start:
+            del out[mark:]  # the scan stopped inside a line
+        if not out:
+            if cut_at:
+                raise ToolError(f"line {start} is longer than the read limit of {self._max} bytes")
+            raise ToolError(f"the file is too long to scan to line {start}")
+        last = start + out.count(b"\n") + (not out.endswith(b"\n")) - 1
+        total = f"{line}" if complete else f"at least {line}"
+        note = f" (stopped at the read limit; continue at start_line {last + 1})" if cut_at else ""
+        return _Part(bytes(out), f"lines {start}-{last} of {total}{note}\n")
 
 
-def read_bytes(target: Target, limit: int) -> bytes:
-    """The bytes of the regular file `target`, or a `ToolError` if it is not one or is too big."""
+@dataclass(frozen=True)
+class _Part:
+    data: bytes
+    header: str
+
+
+def _positive(args: JsonObject, name: str) -> int | None:
+    value = args.get(name)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ToolError(f"{name} must be a whole number of at least 1")
+    return value
+
+
+@contextmanager
+def _regular(target: Target) -> Generator[tuple[BufferedReader, int]]:
+    """The open stream and size of the regular file `target`; a `ToolError` if it is not one."""
     # O_NONBLOCK so that opening a named pipe returns at once; it is refused below.
     fd = target.open(os.O_RDONLY | os.O_NONBLOCK)
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):
             raise ToolError("only regular files can be read")
-        if info.st_size > limit:
-            raise ToolError(f"the file is {info.st_size} bytes, over the limit of {limit}")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            data = stream.read(limit + 1)  # the file may have grown since fstat
+            yield stream, info.st_size
     finally:
         os.close(fd)
+
+
+def read_bytes(target: Target, limit: int) -> bytes:
+    """The bytes of the regular file `target`, or a `ToolError` if it is not one or is too big."""
+    with _regular(target) as (stream, size):
+        if size > limit:
+            raise ToolError(f"the file is {size} bytes, over the limit of {limit}")
+        data = stream.read(limit + 1)  # the file may have grown since fstat
     if len(data) > limit:
         raise ToolError(f"the file is over the limit of {limit} bytes")
     return data

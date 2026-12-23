@@ -2,12 +2,15 @@
 
 import asyncio
 import os
+import re
 import signal
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import Safe, ToolError, ToolRegistry
@@ -281,4 +284,184 @@ def test_file_18_the_schemas_tell_the_model_the_types_of_the_arguments(
         "": "object",
         "path": "string",
         "allow_binary": "boolean",
+        "start_line": "integer",
+        "lines": "integer",
     }
+
+
+# CODE 7
+
+NUMBERED = "".join(f"line {n}\n" for n in range(1, 11))  # 10 short lines
+ROWS = "".join(f"row {n:03}\n" for n in range(50))  # 400 bytes, well over the read limit
+
+
+def read_part(folders: AllowedFolders, **args: str | int | bool | None) -> str:
+    payload: JsonObject = {key: value for key, value in args.items()}
+    return asyncio.run(ReadFileTool(folders, CAP).run(payload)).for_model
+
+
+def put(world: World, name: str, content: str) -> None:
+    (world.work / name).write_text(content)
+
+
+def test_code_7_a_range_gives_those_lines_and_says_which_and_how_many_there_are(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    assert read_part(folders, path="n.txt", start_line=3, lines=2) == (
+        "lines 3-4 of 10\nline 3\nline 4\n"
+    )
+
+
+def test_code_7_lines_alone_start_at_the_first_line_and_start_alone_runs_to_the_end(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    assert read_part(folders, path="n.txt", lines=1) == "lines 1-1 of 10\nline 1\n"
+    assert read_part(folders, path="n.txt", start_line=9) == "lines 9-10 of 10\nline 9\nline 10\n"
+
+
+def test_code_7_asking_for_more_lines_than_there_are_gives_up_to_the_end(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", "a\nb")
+    assert read_part(folders, path="n.txt", start_line=2, lines=50) == "lines 2-2 of 2\nb"
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1.5, "2", True])
+@pytest.mark.parametrize("name", ["start_line", "lines"])
+def test_code_7_a_bad_start_or_count_is_an_error_the_model_can_correct(
+    name: str, bad: float | str | bool, world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    args: JsonObject = {"path": "n.txt", name: bad}
+    with pytest.raises(ToolError, match=name):
+        asyncio.run(ReadFileTool(folders, CAP).run(args))
+
+
+def test_code_7_a_start_past_the_end_says_how_many_lines_there_are(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    put(world, "empty.txt", "")
+    with pytest.raises(ToolError, match="10 lines"):
+        read_part(folders, path="n.txt", start_line=11)
+    with pytest.raises(ToolError, match="0 lines"):
+        read_part(folders, path="empty.txt", start_line=1)
+
+
+def test_code_7_a_file_over_the_limit_can_be_read_in_parts(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "big.txt", ROWS)
+    out = read_part(folders, path="big.txt", start_line=10, lines=5)
+    assert out == "lines 10-14 of 50\n" + "".join(f"row {n:03}\n" for n in range(9, 14))
+
+
+def test_code_7_lines_that_do_not_fit_are_cut_whole_and_the_result_says_where_to_go_on(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "big.txt", ROWS)
+    header, _, body = read_part(folders, path="big.txt", start_line=1).partition("\n")
+    assert body == "".join(f"row {n:03}\n" for n in range(12))
+    assert len(body.encode()) <= CAP
+    assert header.startswith("lines 1-12 of 50")
+    assert "start_line 13" in header
+
+
+def test_code_7_one_line_longer_than_the_limit_is_an_error_not_an_empty_answer(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "long.txt", "ok\n" + "x" * (CAP + 1) + "\nend\n")
+    with pytest.raises(ToolError, match="line 2"):
+        read_part(folders, path="long.txt", start_line=2, lines=1)
+    assert read_part(folders, path="long.txt", start_line=3) == "lines 3-3 of 3\nend\n"
+
+
+def test_code_7_a_file_too_long_to_scan_gives_a_lower_bound_for_the_total(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    tool = ReadFileTool(folders, CAP, max_scan_bytes=40)
+    out = asyncio.run(tool.run({"path": "n.txt", "start_line": 2, "lines": 2})).for_model
+    assert out == "lines 2-3 of at least 5\nline 2\nline 3\n"
+    with pytest.raises(ToolError, match="scan"):
+        asyncio.run(tool.run({"path": "n.txt", "start_line": 9}))
+
+
+def test_code_7_a_file_exactly_as_long_as_the_scan_limit_still_gets_its_exact_total(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    tool = ReadFileTool(folders, CAP, max_scan_bytes=len(NUMBERED))
+    out = asyncio.run(tool.run({"path": "n.txt", "start_line": 10})).for_model
+    assert out == "lines 10-10 of 10\nline 10\n"
+
+
+def test_code_7_a_scan_that_stops_inside_a_line_does_not_give_half_a_line(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "wide.txt", "b" * 70000)
+    tool = ReadFileTool(folders, 200_000, max_scan_bytes=66000)
+    with pytest.raises(ToolError, match="scan"):
+        asyncio.run(tool.run({"path": "wide.txt", "start_line": 1}))
+
+
+def test_code_7_lines_that_exactly_fill_the_limit_are_all_given(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "ten.txt", "123456789\n" * 20)
+    header, _, body = read_part(folders, path="ten.txt", start_line=1).partition("\n")
+    assert len(body) == CAP
+    assert header == "lines 1-10 of 20 (stopped at the read limit; continue at start_line 11)"
+
+
+def test_code_7_a_range_still_refuses_binary_unless_allowed(folders: AllowedFolders) -> None:
+    with pytest.raises(ToolError, match="allow_binary"):
+        read_part(folders, path="latin.txt", start_line=1)
+    assert read_part(folders, path="latin.txt", start_line=1, allow_binary=True) == (
+        "lines 1-1 of 1\ncaf�"
+    )
+
+
+@pytest.mark.parametrize("path", ["nothing_here", "out_file_link", "fifo", ".env", "pipe"])
+def test_code_7_a_range_keeps_every_limit_of_a_plain_read(
+    path: str, folders: AllowedFolders
+) -> None:
+    refuse_within_seconds(lambda: read_part(folders, path=path, start_line=1))
+
+
+def test_code_7_the_audit_text_names_the_range_and_not_the_contents(
+    world: World, folders: AllowedFolders
+) -> None:
+    put(world, "n.txt", NUMBERED)
+    tool = ReadFileTool(folders, CAP)
+    out = asyncio.run(tool.run({"path": "n.txt", "start_line": 2, "lines": 1}))
+    assert out.for_audit == f"read lines 2-2 of 10 from {world.work / 'n.txt'}"
+
+
+_TEXT = st.text(alphabet=st.characters(codec="utf-8", exclude_categories=("Cc", "Cs")), max_size=20)
+
+
+@settings(
+    max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(rows=st.lists(_TEXT, max_size=40), count=st.integers(1, 12), ending=st.booleans())
+def test_code_7_reading_in_consecutive_parts_gives_back_exactly_the_file(
+    rows: list[str], count: int, ending: bool, world: World, folders: AllowedFolders
+) -> None:
+    content = "\n".join(rows) + ("\n" if ending and rows else "")
+    (world.work / "p.txt").write_bytes(content.encode())
+    total = len(content.encode().splitlines(keepends=True))
+    got = ""
+    start = 1
+    while start <= total:
+        out = read_part(folders, path="p.txt", start_line=start, lines=count)
+        header, _, body = out.partition("\n")
+        match = re.match(r"lines (\d+)-(\d+) of (\d+)", header)
+        assert match is not None
+        assert int(match[1]) == start
+        assert int(match[3]) == total
+        got += body
+        start = int(match[2]) + 1
+    assert got == content
