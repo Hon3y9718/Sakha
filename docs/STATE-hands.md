@@ -1,5 +1,8 @@
 # State: step 8, hands
 
+PAUSED 2026-12-23 by the user's order (usage budget and machine load). Do not start, review or merge until told to resume.
+On resume: start a worker in the existing mcpclient worktree to finish the mutation run, commit, push and open the PR into `hands`; then review and merge. After that the step waits for the user's yes on the driver spike (new download host).
+
 Branch `hands`, from `origin/cli`. Plan: the "Hands (HANDS)" section on `plan-hands` (PR #17), plan item numbers 44-50
 until the plan integration lands in `cli`; then merge `cli` into `hands`, adopt the new numbers and update PLAN, TODO and
 DECISIONS (until then this file holds the notes).
@@ -7,7 +10,7 @@ DECISIONS (until then this file holds the notes).
 | Item (plan no.) | What | Branch | PR | Status |
 |---|---|---|---|---|
 | 44 | core contract, app and risk rules, outline (HANDS 3-9) | `hands-core` | #45 | merged (46 tests, suite 2185) |
-| 45 | MCP stdio client for the driver (HANDS 13) | `hands-mcpclient` | | running |
+| 45 | MCP stdio client for the driver (HANDS 13) | `hands-mcpclient` | none | PAUSED: worker stopped mid mutation run; code and tests uncommitted in worktree `.claude/worktrees/agent-ad13568a49e721381` (mcpclient.py, test_mcpclient.py, tests/fixtures/mcp/), branch at a74a47c, nothing pushed |
 | 0 (spike) | install pinned driver, record fixtures | | | waiting for the user's yes (new download host) |
 | 46, 47 | adapter; seven tools and architecture test | | | after 44, 45 and the spike fixtures |
 | 48 | config and chat wiring | | | after 46, 47, one after another with other steps touching config and runtime |
