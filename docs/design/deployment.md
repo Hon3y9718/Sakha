@@ -15,3 +15,16 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   own env as a fallback when no keychain exists (the VPS); the shell env is always scrubbed.
 - The API is never exposed without auth and TLS. Prefer a private tunnel (for example
   Tailscale).
+
+## Step 4 plan (proposed 2026-12-23, see SRV and questions Q1-Q11 in docs/PLAN.md)
+- `agentos serve` runs with no screen; devices pair with a one-time code printed on the server's
+  console and get a token the server keeps only as a hash. Only `device` tokens (the user's desktop
+  or phone) can answer approvals; `client` tokens (other programs) never can (invariant 8).
+- Listens on 127.0.0.1 or a private address only (recommended: Tailscale); a public address is refused.
+- `sudo` cannot work inside the srt sandbox (no setuid in its namespace), so the sudo allowlist above
+  would mean running outside the sandbox. Recommended for step 4: no root for the agent; fixed admin
+  actions, each approved, come later if wanted (Q6). The allowlist line above waits for that answer.
+- No keychain on the VPS: recommended keys in a root-only file handed over by systemd's credentials
+  feature, not the environment (Q5).
+- On Ubuntu the sandbox may need bubblewrap allowed to create user namespaces; the narrowest change
+  (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 47, after CI item 43).

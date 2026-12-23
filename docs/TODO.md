@@ -70,3 +70,16 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
+
+Build step 4, headless server (SRV in PLAN; proposed 2026-12-23, waiting for the user's approval and answers to questions Q1-Q11; branch `headless`). Numbering starts at 44 because 42 and 43 are the CI items on the `ci` branch.
+44. [ ] Step 4, wave 1: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
+45. [ ] Step 4, wave 1: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15).
+46. [ ] Step 4, wave 1: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21).
+47. [ ] Step 4, wave 1: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
+48. [ ] Step 4, wave 2: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10).
+49. [ ] Step 4, wave 3: approvals and the event stream over the API, with resume and revoke (SRV 11-19).
+50. [ ] Step 4, wave 3: metrics, health and `agentos monitor` (SRV 22-23).
+51. [ ] Step 4, wave 3: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27).
+52. [ ] Step 4, wave 4: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38).
+53. [ ] Step 4, wave 4: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35).
+54. [ ] Step 4, wave 5: live end to end on the VPS, by the PM, after the user approves the model and its cost (SRV 39).
