@@ -99,8 +99,13 @@ def test_chat_26_other_events_do_not_change_the_state() -> None:
 
 
 def test_chat_26_a_name_with_a_hidden_character_is_written_out() -> None:
-    agents = feed(started(TaskId.new(), "ma‮il"))
+    agents = feed(started(TaskId.new(), "ma\u202eil"))
     assert agents.rows()[1].name == "ma\\u{202E}il"
+
+
+def test_chat_26_an_agent_first_seen_by_a_plain_event_is_listed_as_idle() -> None:
+    agents = feed(ModelSaid(TaskId.new(), "mail", 1, "hi"))
+    assert agents.rows()[1] == AgentRow("mail", AgentState.IDLE)
 
 
 # CHAT 28: the hint line
@@ -153,8 +158,3 @@ def test_chat_29_property_interleaved_events_keep_per_agent_order_and_never_cros
     agents = feed(*events)
     for name in NAMES:
         assert agents.events(name) == tuple(e for e in events if e.agent == name)
-
-
-def test_chat_26_an_agent_first_seen_by_a_plain_event_is_listed_as_idle() -> None:
-    agents = feed(ModelSaid(TaskId.new(), "mail", 1, "hi"))
-    assert agents.rows()[1] == AgentRow("mail", AgentState.IDLE)
