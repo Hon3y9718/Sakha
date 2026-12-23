@@ -70,3 +70,14 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
+
+# TODO: build step 3 (standing orders)
+
+Planned 2026-12-23, waiting for the user's approval and the seven questions in PLAN's SCHED section. Step branch `orders`. Waves: 44 and 45, then 46 and 47, then 48 and 49.
+
+44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
+45. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8).
+46. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15).
+47. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19).
+48. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23).
+49. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25).

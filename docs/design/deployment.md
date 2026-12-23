@@ -15,3 +15,6 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   own env as a fallback when no keychain exists (the VPS); the shell env is always scrubbed.
 - The API is never exposed without auth and TLS. Prefer a private tunnel (for example
   Tailscale).
+- Standing orders (step 3, PLAN SCHED) will run in the server process from step 4, with the
+  same scheduler as the chat. Until a phone approver exists, every risky call in an order run
+  on the server is denied as "no approver"; nothing is approved by waiting.
