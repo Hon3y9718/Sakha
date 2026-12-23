@@ -84,6 +84,15 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 48. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). Runs one after the other with other steps that change the config or the wiring.
 49. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand after the user's yes (HANDS 15).
 50. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
+44. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7).
+45. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Waits for the user's choice of engines.
+46. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12).
+47. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11).
+48. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16).
+49. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15).
+50. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15).
+51. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
+Items 44-51 (voice) are proposed 2026-12-23 and wait for the user's approval and answers; their numbers are provisional until the other steps' plans are merged.
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 
 # TODO: build step 3 (standing orders)
