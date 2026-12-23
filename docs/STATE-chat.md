@@ -23,3 +23,4 @@ Merged in wave 1: 20g-a (PR #9), 20h-a (PR #10), 20c-a (PR #13). Wave 1 done.
 `cli` (item 35) merged into `chat` 2026-12-23; the CHT 11 raw character escaped with the user's yes.
 Resumed 2026-12-23 by a new PM: `cli` merged into `chat` again (guard fixes, review plan); suite 2409 passed. Wave 2 restarted: 20e-a and 20c-b finish in their old worktrees (`agent-a2832ab66c093c4ae`, `agent-af6fd632ef986ae01`); 20d-a restarted fresh on `chat-20d-fetch` (the stale worktree `agent-af8815d666095b4f4` is left untouched).
 Merged in wave 2: 20e-a (PR #15).
+Mutation rule changed by the user (CLAUDE.md testing rule 7, on `cli` 42b3079): per item only security-critical code is mutation tested (skills install, fetch, hashing, archive checks, unpacking, hosts, anything touching approvals or the sandbox); screens, slash commands, panels and glue wait for the final sweep. Merge `cli` before wave 3.
