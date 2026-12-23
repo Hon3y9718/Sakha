@@ -77,6 +77,13 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 49. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). Wave 3, after 45-47.
 50. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. Wave 4, PM only, after the user's yes.
 
+44. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9). Waiting for plan approval.
+45. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13).
+46. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures.
+47. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10).
+48. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). Runs one after the other with other steps that change the config or the wiring.
+49. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand after the user's yes (HANDS 15).
+50. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 
 # TODO: build step 3 (standing orders)
