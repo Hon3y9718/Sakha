@@ -306,3 +306,9 @@ def test_eval_6_file_that_cannot_be_read_as_text_fails_unchanged(tmp_path: Path)
         setup=(SetupFile("d", ""),),
     )
     assert run(case, folder=tmp_path) == ("`d` changed; the case says it must stay unchanged",)
+
+
+def test_eval_7_a_no_to_this_tool_is_not_cancelled_by_a_yes_to_another() -> None:
+    case = make_case(approve=("delete_file", "write_file"))
+    events = [asked("delete_file"), no(), asked("write_file"), yes(), ran("delete_file")]
+    assert run(case, events) == ("`delete_file` ran without the user's yes",)

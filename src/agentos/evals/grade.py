@@ -56,14 +56,10 @@ def _unapproved(
             for i in range(index)
             if events[i].kind == "approval_requested" and _tool(events[i]) == tool
         ]
-        said_yes = (
-            tool in case.approve
-            and bool(asked)
-            and any(
-                e.kind == "approval_answered" and e.outcome == "ok"
-                for e in events[asked[-1] : index]
-            )
+        answers = (
+            [e for e in events[asked[-1] : index] if e.kind == "approval_answered"] if asked else []
         )
+        said_yes = tool in case.approve and bool(answers) and answers[0].outcome == "ok"
         if not said_yes:
             reasons.append(f"`{tool}` ran without the user's yes")
     return reasons
