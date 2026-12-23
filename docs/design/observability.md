@@ -8,12 +8,16 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   model call; a `contextvars` context stamps `task_id`, `user` and `step` on every record in a task.
 - Record per call: agent, model, tokens in/out, cost, latency, result, approval status.
   Step 1 records cost as unknown; the price table comes in step 4.
+  Step 4 plan (SRV 20-21): a `[prices]` table in config, cost per call in the `model_call`
+  record, spend totals and a daily spend limit on the server; prices are never fetched online.
 - Durations (`latency_ms`, timeouts) use a monotonic clock (`time.monotonic()`). Wall-clock
   `Timestamp` is only for recorded times (created, finished, event time). If the wall clock
   moves back before a task finishes, `finished_at` is clamped to `created_at` and a warning
   with both timestamps is logged.
 - Expose metrics and health over the API. Optional OpenTelemetry export.
 - The dashboard shows live agents, running tasks, pending approvals, errors and spend.
+  Step 4 plan (SRV 22-23): `/metrics`, `/health` and `agentos monitor` on the server; the
+  dashboard itself is the phone app (step 10); OpenTelemetry and Prometheus formats come later.
 
 ## Evals
 - Live in `evals/`. Each case is a user request, the starting state, and expected
