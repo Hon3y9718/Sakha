@@ -196,6 +196,22 @@ def test_fix_1_live_a_command_cannot_replace_a_repository_with_a_git_file(live: 
     assert (live.work / ".git").is_dir()
 
 
+def test_fix_3_live_a_command_runs_with_settings_that_stop_git_starting_programs(
+    live: Live,
+) -> None:
+    output = run(
+        tool_for(live),
+        "env | grep -E '^GIT_(CEILING_DIRECTORIES|CONFIG_(NOSYSTEM|COUNT|KEY_.))=' | sort",
+    )
+    assert stdout_of(output).splitlines() == [
+        f"GIT_CEILING_DIRECTORIES={live.work.parent}",
+        "GIT_CONFIG_COUNT=2",
+        "GIT_CONFIG_KEY_0=core.fsmonitor",
+        "GIT_CONFIG_KEY_1=diff.external",
+        "GIT_CONFIG_NOSYSTEM=1",
+    ]
+
+
 def test_sh_12_live_nothing_outside_the_allowed_folders_can_be_written(live: Live) -> None:
     outside = live.work.parent / "outside.txt"
     run(tool_for(live), f"echo hi > '{outside}'")
