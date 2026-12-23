@@ -7,11 +7,11 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 
 | Item | Branch | Status |
 |---|---|---|
-| 44 core logic and config | voice-core | running |
-| 45a protocols, error lines, test fakes and fixtures | voice-audio | running |
+| 44 core logic and config | voice-core | merged, PR #41 |
+| 45a protocols, error lines, test fakes and fixtures | voice-audio | merged, PR #36 |
 | 45b real engine adapters | - | waits for the user (license check, see below) |
-| 46 model setup logic | voice-setup | running |
-| 47 push-to-talk session | - | after 44 and 45a |
+| 46 model setup logic | voice-setup | merged, PR #40 (command not registered yet; real model list later) |
+| 47 push-to-talk session | voice-session | running |
 | 49 wake-word session | - | after 47 |
 | 48, 50 chat wiring | - | wait for the chat extras in `cli` |
 | 51 live checks | - | needs the user's yes |
@@ -23,6 +23,9 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
   injected; the real downloader lives in `agentos.cli.voicesetup`. The setup logic takes the model
   list as an argument; the real pinned list (with SHA-256) is added once the hashes are known.
 - Vosk is pinned to 0.3.44: 0.3.45 has no macOS wheel.
+- Core events gained `Arm` and `CooldownOver`; the microphone stays open (detector) in wake-armed and
+  cooldown, and the indicator says "wake word on" there.
+- `tests/models/test_hosts.py` has an import-order ruff error inherited from `cli`; not voice's file.
 - `/status` "voice: off" (VOICE 1) is wired with item 48 (it touches `cli/status.py`).
 
 ## Waiting on the user
