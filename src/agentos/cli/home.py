@@ -79,19 +79,31 @@ def add_allowed_domain(home: Path, pattern: str) -> bool:
     The rest of the file stays as it was, comments included. The result is checked before it is
     written; if anything is wrong the file is left alone and `HomeError` says why.
     """
-    path = home / CONFIG_NAME
     if "*" in pattern:
         raise HomeError("only an exact address can be added, never a pattern")
+    return _add_to_shell_list(home, "allowed_domains", pattern)
+
+
+def add_trusted_command(home: Path, rule: str) -> bool:
+    """Adds a command rule to `[shell] trusted`; False if it was already there.
+
+    Written like `add_allowed_domain`: a rule the config would refuse leaves the file alone.
+    """
+    return _add_to_shell_list(home, "trusted", rule)
+
+
+def _add_to_shell_list(home: Path, key: str, value: str) -> bool:
+    path = home / CONFIG_NAME
     text = read_config(home)
     if text is None:
         raise HomeError(f"there is no {path} to add it to")
     try:
         document = tomlkit.parse(text)
         shell = document.setdefault("shell", tomlkit.table())
-        domains = shell.setdefault("allowed_domains", tomlkit.array())
-        if pattern in domains:
+        values = shell.setdefault(key, tomlkit.array())
+        if value in values:
             return False
-        domains.append(pattern)
+        values.append(value)
         changed = tomlkit.dumps(document)
         parse_config(changed)
     except TOMLKitError, ConfigError, AttributeError, TypeError:

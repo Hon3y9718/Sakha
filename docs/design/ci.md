@@ -8,7 +8,7 @@ and on every push to `main`. The workflow is `.github/workflows/ci.yml`.
 - **Jobs:**
   - `python` (Ubuntu and macOS): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told the platform is macOS), the whole
     test suite (live tests stay off, see `pyproject.toml`), the license check.
-  - `runner` (macOS): `npm ci --ignore-scripts` and `node --test` in `srt-runner/`. The sandbox does not start on
+  - `runner` (macOS, advisory for now, see CI 10 in PLAN): `npm ci --ignore-scripts` and `node --test` in `srt-runner/`. The sandbox does not start on
     GitHub's Ubuntu machines, so Linux sandbox tests return with the headless server step.
   - `build` (after both): `uv build`, then the wheel and source archive are kept as an artifact for 14 days.
 - **Secrets:** none. The workflow has `contents: read` and checks the repository out without keeping the

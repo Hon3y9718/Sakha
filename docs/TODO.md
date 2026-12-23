@@ -62,8 +62,13 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
 33. [x] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
 34. [x] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
-35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
+35. [x] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
 36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
-37. [ ] CI: GitHub Actions runs the checks on every pull request and push to main, and builds the package (docs/design/ci.md).
-38. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9).
+37. [ ] Step 1b, review fix: nothing written in an allowed folder can run outside the sandbox later (FIX 1).
+38. [ ] Step 1b, review fix: shell reserved words and command wrappers never hide a command (FIX 2).
+39. [ ] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3).
+40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
+41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
+42. [ ] CI: GitHub Actions runs the checks on every pull request and push to main, and builds the package (docs/design/ci.md).
+43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
