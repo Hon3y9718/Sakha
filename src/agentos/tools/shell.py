@@ -108,14 +108,14 @@ def _expand_path(path: str, home: str) -> str:
     return ":".join(_expand(part, home) for part in path.split(":"))
 
 
-def _in_real_repository(cwd: str, roots: Sequence[str]) -> bool:
-    """True if the nearest `.git` from cwd up to its allowed folder is a real folder."""
+def _odd_dot_git(cwd: str, roots: Sequence[str]) -> bool:
+    """True if the nearest `.git` from cwd up to its allowed folder is a file or a link."""
     here = Path(cwd)
     for root in map(Path, roots):
         if root == here or root in here.parents:
             for folder in (here, *here.parents):
                 try:
-                    return stat.S_ISDIR(os.lstat(folder / ".git").st_mode)
+                    return not stat.S_ISDIR(os.lstat(folder / ".git").st_mode)
                 except OSError:
                     if folder == root:
                         return False
@@ -289,10 +289,10 @@ class ShellTool:
         if risk.tier is Tier.FORBIDDEN:
             return Refused(f"{_tier_text(risk)}: {risk.reason}")
         if risk.tier is Tier.READ_ONLY:
-            if any(words[0] == "git" for words in risk.commands) and not _in_real_repository(
+            if any(words[0] == "git" for words in risk.commands) and _odd_dot_git(
                 cwd, self._folders.paths
             ):
-                return Risky("tier 1: git needs a real git repository folder in the allowed folder")
+                return Risky("tier 1: .git here is a file or a link, not a real repository folder")
             return Safe()
         if is_trusted(command, self._trusted):
             return Safe()
@@ -316,11 +316,17 @@ class ShellTool:
                 id=uuid.uuid7().hex,
                 command=command,
                 cwd=cwd,
-                env=run_env(
-                    path=_expand_path(self._config.path, self._home),
-                    scratch=scratch,
-                    home=self._home,
-                ),
+                env={
+                    **run_env(
+                        path=_expand_path(self._config.path, self._home),
+                        scratch=scratch,
+                        home=self._home,
+                    ),
+                    # git never looks for a repository above an allowed folder
+                    "GIT_CEILING_DIRECTORIES": ":".join(
+                        dict.fromkeys(str(Path(root).parent) for root in self._folders.paths)
+                    ),
+                },
                 config=sandbox_config(
                     roots=self._folders.paths,
                     scratch=scratch,

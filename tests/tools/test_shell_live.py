@@ -199,8 +199,12 @@ def test_fix_1_live_a_command_cannot_replace_a_repository_with_a_git_file(live: 
 def test_fix_3_live_a_command_runs_with_settings_that_stop_git_starting_programs(
     live: Live,
 ) -> None:
-    output = run(tool_for(live), "env | grep -E '^GIT_CONFIG_(NOSYSTEM|COUNT|KEY_.)=' | sort")
+    output = run(
+        tool_for(live),
+        "env | grep -E '^GIT_(CEILING_DIRECTORIES|CONFIG_(NOSYSTEM|COUNT|KEY_.))=' | sort",
+    )
     assert stdout_of(output).splitlines() == [
+        f"GIT_CEILING_DIRECTORIES={live.work.parent}",
         "GIT_CONFIG_COUNT=2",
         "GIT_CONFIG_KEY_0=core.fsmonitor",
         "GIT_CONFIG_KEY_1=diff.external",

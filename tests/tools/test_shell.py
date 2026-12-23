@@ -254,6 +254,12 @@ def test_sh_3_a_command_gets_only_the_listed_variables_pointing_into_its_own_scr
         "TMPDIR": "/s/tmp",
         "CARGO_HOME": "/s/cargo",
         "RUSTUP_HOME": "/h/.rustup",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "core.fsmonitor",
+        "GIT_CONFIG_VALUE_0": "",
+        "GIT_CONFIG_KEY_1": "diff.external",
+        "GIT_CONFIG_VALUE_1": "",
     }
 
 
@@ -265,7 +271,21 @@ def test_sh_3_the_tool_sends_the_expanded_path_the_real_rules_and_nothing_from_i
         world, folders, "echo_run", path="~/.cargo/bin:/usr/bin", read_only=["~/tools"]
     )
     sent = stdout_json(run(tool))
-    assert set(sent["env"]) == {"PATH", "HOME", "LANG", "TMPDIR", "CARGO_HOME", "RUSTUP_HOME"}
+    assert set(sent["env"]) == {
+        "PATH",
+        "HOME",
+        "LANG",
+        "TMPDIR",
+        "CARGO_HOME",
+        "RUSTUP_HOME",
+        "GIT_CONFIG_NOSYSTEM",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "GIT_CONFIG_KEY_1",
+        "GIT_CONFIG_VALUE_1",
+        "GIT_CEILING_DIRECTORIES",
+    }
     assert sent["env"]["PATH"] == f"{world.home}/.cargo/bin:/usr/bin"
     assert sent["env"]["RUSTUP_HOME"] == f"{world.home}/.rustup"
     assert "GEMINI_API_KEY" not in json.dumps(sent)
@@ -746,33 +766,42 @@ def test_fix_3_git_status_asks_when_dot_git_is_a_link(
     assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
 
 
-def test_fix_3_git_status_asks_when_there_is_no_repository(
+def test_fix_3_git_status_with_no_repository_runs_without_asking(
     world: World, folders: AllowedFolders
 ) -> None:
     tool = make_tool(world, folders, "ok")
-    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Safe)
 
 
-def test_fix_3_git_status_asks_when_the_only_repository_is_above_the_allowed_folder(
+def test_fix_3_a_repository_only_above_the_allowed_folder_does_not_make_git_ask(
     world: World, folders: AllowedFolders
 ) -> None:
-    (world.base / ".git").mkdir()
+    (world.base / ".git").write_text("gitdir: elsewhere\n")
     tool = make_tool(world, folders, "ok")
-    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Safe)
 
 
-def test_fix_3_a_read_only_command_that_is_not_git_needs_no_repository(
+def test_fix_3_a_dot_git_file_does_not_matter_to_a_command_that_is_not_git(
     world: World, folders: AllowedFolders
 ) -> None:
+    (world.work / ".git").write_text("gitdir: elsewhere\n")
     tool = make_tool(world, folders, "ok")
     assert isinstance(tool.assess({"command": "ls | grep x"}), Safe)
 
 
-def test_fix_3_git_later_in_a_line_still_needs_a_repository(
+def test_fix_3_git_later_in_a_line_asks_when_dot_git_is_a_file(
     world: World, folders: AllowedFolders
 ) -> None:
+    (world.work / ".git").write_text("gitdir: elsewhere\n")
     tool = make_tool(world, folders, "ok")
     assert isinstance(tool.assess({"command": "ls && git log"}), Risky)
+
+
+def test_fix_3_git_cannot_look_for_a_repository_above_the_allowed_folder(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "echo_run")
+    assert stdout_json(run(tool))["env"]["GIT_CEILING_DIRECTORIES"] == str(world.base)
 
 
 def test_fix_3_a_command_gets_git_settings_that_cannot_start_a_program() -> None:
