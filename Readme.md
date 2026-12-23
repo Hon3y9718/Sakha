@@ -43,7 +43,7 @@ uv run agentos logs [--task ID] [--level LEVEL] [--limit N]   # what was logged 
 uv run agentos keys                                      # add an API key
 ```
 
-In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/keys`, `/clear`, `/model`, `/exit`. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
+In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/keys`, `/clear`, `/model`, `/exit`. `/model` opens a picker for the provider and model, or take `/model provider:name`; a new provider asks first (its host is named), asks for its key if it has none, and then asks whether to keep it as the default. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
 
 `run` cannot ask you anything, so a step that needs your approval is refused and the reply says
 so; the chat (coming next) is where you approve things. The exit code is 0 for success, 1 for a

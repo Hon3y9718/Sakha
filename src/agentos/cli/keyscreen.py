@@ -40,11 +40,17 @@ class KeyScreen(ModalScreen[str | None]):
     """
     BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "cancel", priority=True)]
 
-    def __init__(self, store: LayeredSecretStore, names: Mapping[Provider, str]) -> None:
+    def __init__(
+        self,
+        store: LayeredSecretStore,
+        names: Mapping[Provider, str],
+        provider: Provider | None = None,
+    ) -> None:
         super().__init__()
         self._store = store
         self._names = names
-        self._provider: Provider | None = None
+        self._provider = provider
+        self._chosen = provider is not None  # the key is for a model being switched to
         self._failures = 0
 
     def compose(self) -> ComposeResult:
@@ -57,14 +63,20 @@ class KeyScreen(ModalScreen[str | None]):
 
     def on_mount(self) -> None:
         self.query_one("#secret").display = False
+        if self._provider is not None:
+            self._ask_for_key(self._provider)
+            return
         providers = self.query_one("#providers", OptionList)
         providers.highlighted = 0
         providers.focus()
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         self._provider = Provider(event.option.id)
+        self._ask_for_key(self._provider)
+
+    def _ask_for_key(self, provider: Provider) -> None:
         self.query_one("#providers").display = False
-        self.query_one("#question", Static).update(f"Key for {self._provider.value}:")
+        self.query_one("#question", Static).update(f"Key for {provider.value}:")
         box = self.query_one("#secret", Input)
         box.display = True
         box.focus()
@@ -96,7 +108,9 @@ class KeyScreen(ModalScreen[str | None]):
                 "This machine has no keychain, so the key cannot be kept here. "
                 f"Set {name} in the environment instead."
             )
-        line = f"Saved {name} in the keychain. It is used from the next start."
+        line = f"Saved {name} in the keychain."
+        if not self._chosen:
+            line += " It is used from the next start."
         try:
             _, source = self._store.lookup(name)
         except SecretError:

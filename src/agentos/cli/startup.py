@@ -7,18 +7,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from agentos.cli.home import (
-    CONFIG_NAME,
     prepare_home,
     read_config,
     resolve_home,
-    write_config,
 )
-from agentos.cli.keys import add_key
+from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.logs import log_level
 from agentos.cli.runtime import StartupError, find_key, key_name
 from agentos.cli.secrets import Keychain, LayeredSecretStore, dotenv_path_for
-from agentos.cli.setup import example_config, run_setup
 from agentos.core.config import Config, parse_config
+from agentos.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport
 from agentos.tools.writes import Trash
@@ -61,17 +59,11 @@ def open_home(env: Env) -> Path:
     return home
 
 
-def load_config(env: Env, home: Path) -> Config:
+def load_config(home: Path) -> Config:
+    """The config in the home folder, or the built-in default when there is none."""
     text = read_config(home)
     if text is None:
-        if not env.interactive:
-            raise StartupError(
-                f"there is no {home / CONFIG_NAME}. Create it, for example:\n{example_config()}"
-            )
-        env.err("No config yet, so a few questions first.")
-        text = run_setup(ask=env.ask, say=env.err, user_home=env.user_home)
-        write_config(home, text)
-        env.err(f"Saved {home / CONFIG_NAME}.")
+        return Config.model_validate({"model": str(DEFAULT_MODEL)})
     return parse_config(text)
 
 
@@ -82,20 +74,38 @@ def secret_store(env: Env, config: Config | None) -> LayeredSecretStore:
     )
 
 
-def start_up(env: Env) -> Startup:
-    """Prepares the home folder, reads or creates the config and finds the key.
+def other_provider(env: Env, config: Config) -> Config:
+    """Asks which provider to use instead; its suggested model replaces the config's model."""
+    provider = choose_provider(
+        env.ask,
+        env.err,
+        [p for p in Provider if p is not config.model.provider],
+        "Which provider will you use instead?",
+        "Which provider? (number or name, q to quit): ",
+    )
+    if provider is None:
+        raise StartupError("no key was added")
+    return config.model_copy(update={"model": ModelSpec(provider, SUGGESTED_MODELS[provider][0])})
 
-    Raises `StartupError`, `HomeError`, `ConfigError` or `SetupAborted` saying what is wrong.
+
+def start_up(env: Env) -> Startup:
+    """Prepares the home folder, reads the config and finds the key.
+
+    With no config it starts on the built-in default model. If the key is missing and there is a
+    terminal, the user adds it or picks another provider. Raises `StartupError`, `HomeError` or
+    `ConfigError` saying what is wrong.
     """
     level = log_level(env.environ)
     home = open_home(env)
-    config = load_config(env, home)
+    config = load_config(home)
     store = secret_store(env, config)
-    try:
-        found = find_key(config, store)
-    except StartupError:
-        if not env.interactive:
-            raise
+    for _ in range(TRIES):
+        try:
+            found = find_key(config, store)
+            break
+        except StartupError:
+            if not env.interactive:
+                raise
         add_key(
             store,
             config.secrets,
@@ -104,8 +114,15 @@ def start_up(env: Env) -> Startup:
             say=env.err,
             interactive=True,
             provider=config.model.provider,
+            may_skip=True,
         )
-        found = find_key(config, store)
+        try:
+            found = find_key(config, store)
+            break
+        except StartupError:
+            config = other_provider(env, config)
+    else:
+        raise StartupError("no key was added")
     if found is None:
         return Startup(config, home, None, None, level)
     env.err(f"using {key_name(config)} from {found[1]}")

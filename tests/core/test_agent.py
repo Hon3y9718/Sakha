@@ -688,3 +688,42 @@ def test_ag_1_a_reply_in_several_text_parts_is_joined_with_nothing_between_them(
     response = ModelResponse((TextPart("Hel"), TextPart("lo "), TextPart("there")), Usage(1, 1))
     status, _, _ = run_task(ScriptedModel(response))
     assert status == Succeeded("Hello there")
+
+
+# MODEL 10
+
+
+def test_model_10_an_agent_with_another_model_keeps_the_tools_and_leaves_the_old_one_alone() -> (
+    None
+):
+    registry = ToolRegistry()
+    registry.register(FakeTool("echo"))
+    clock = FixedClock(Timestamp(T0))
+    old, new = ScriptedModel(says("old")), ScriptedModel(says("new"))
+    agent = ToolLoopAgent(old, registry, PermissionGate(PolicyConfig()), 10)
+    other = agent.with_model(new)
+    ctx = AgentContext(ScriptedApprover(), ListAuditLog(), clock, Redactor([]))
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(other.run(task, (), ctx)) == Succeeded("new")
+    assert [t.name for t in new.requests[0].tools] == ["echo"]
+    assert old.requests == []
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(agent.run(task, (), ctx)) == Succeeded("old")
+
+
+def test_model_10_a_new_model_still_asks_before_a_risky_tool_and_the_agent_keeps_its_name() -> None:
+    risky = FakeTool("danger", assessment=Risky("do harm"))
+    registry = ToolRegistry()
+    registry.register(risky)
+    clock = FixedClock(Timestamp(T0))
+    agent = ToolLoopAgent(
+        ScriptedModel(says("unused")), registry, PermissionGate(PolicyConfig()), 5, "coder"
+    )
+    new = ScriptedModel(calls(call("c1", "danger")), says("done"))
+    approver, log = ScriptedApprover(ApprovalAnswer.DENIED), ListAuditLog()
+    ctx = AgentContext(approver, log, clock, Redactor([]))
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), USER_TEXT, clock)
+    assert asyncio.run(agent.with_model(new).run(task, (), ctx)) == Succeeded("done")
+    assert len(approver.requests) == 1  # the gate asked
+    assert risky.ran_with == []  # and the denial held
+    assert {e.actor.name for e in log.events if e.actor.kind == "agent"} == {"coder"}

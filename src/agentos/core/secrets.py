@@ -56,11 +56,21 @@ class Redactor:
     """Replaces known secret values, and their JSON and URL spellings, with `[REDACTED]`."""
 
     def __init__(self, secrets: Iterable[Secret]) -> None:
-        spellings = {form for secret in secrets for form in _spellings(secret.reveal())}
+        self._spellings = {form for secret in secrets for form in _spellings(secret.reveal())}
+        self._compile()
+
+    def _compile(self) -> None:
         # Longest first, so the longest secret wins where one contains another.
-        longest_first = sorted(spellings, key=len, reverse=True)
-        self._pattern = re.compile("|".join(map(re.escape, longest_first))) if spellings else None
-        self._hold = len(longest_first[0]) - 1 if spellings else 0
+        longest_first = sorted(self._spellings, key=len, reverse=True)
+        self._pattern = (
+            re.compile("|".join(map(re.escape, longest_first))) if self._spellings else None
+        )
+        self._hold = len(longest_first[0]) - 1 if self._spellings else 0
+
+    def add(self, secret: Secret) -> None:
+        """Hides this secret from now on, wherever this redactor is shared."""
+        self._spellings |= set(_spellings(secret.reveal()))
+        self._compile()
 
     @property
     def hold(self) -> int:

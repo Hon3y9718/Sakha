@@ -491,9 +491,8 @@ def test_app_9_status_tasks_audit_and_model_show_their_facts(tmp_path: Path) -> 
         assert "task_finished" in chat.texts("notice")[-1]
         await chat.send("/audit nonsense")
         assert chat.texts("notice")[-1] == "no task with that id"
-        await chat.send("/model")
-        assert "openai:gpt-test" in chat.texts("notice")[-1]
-        assert "config.toml" in chat.texts("notice")[-1]
+        await chat.send("/model openai:gpt-test")
+        assert "Already using openai:gpt-test" in chat.texts("notice")[-1]
 
     drive(tmp_path, scenario)
 

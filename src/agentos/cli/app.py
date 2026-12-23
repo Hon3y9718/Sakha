@@ -29,21 +29,24 @@ from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.history import History
-from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain
+from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain, set_default_model
 from agentos.cli.keyscreen import KeyScreen
+from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
-from agentos.cli.runtime import Runtime
+from agentos.cli.runtime import Runtime, switch_model
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.status import status_lines
 from agentos.cli.theme import ACCENT
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
-from agentos.core.config import Config
+from agentos.core.config import Config, default_secret_name
 from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import Message
+from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
+from agentos.core.secrets import Secret, SecretError
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
+from agentos.models.hosts import provider_host
 from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
@@ -223,6 +226,7 @@ class ChatApp(App[None]):
         self._home = home
         self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
+        self._used = {config.model.provider}  # providers this session has already talked to
         self._approver = TerminalApprover(self)
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
@@ -247,7 +251,13 @@ class ChatApp(App[None]):
             theme="css",
         )
         self._menu = OptionList(id="menu")
+        self._hint_right = Static(f"{config.mode} · {config.model}", id="hint-right")
         self._prompt.chat = self
+
+    @property
+    def config(self) -> Config:
+        """The settings in use; the model changes when the user switches it."""
+        return self._config
 
     @property
     def busy(self) -> bool:
@@ -275,7 +285,7 @@ class ChatApp(App[None]):
         yield self._menu
         with Horizontal(id="hints"):
             yield Static("? for shortcuts", id="hint-left")
-            yield Static(f"{self._config.mode} · {self._config.model}", id="hint-right")
+            yield self._hint_right
 
     async def on_mount(self) -> None:
         await self._add(self._welcome())
@@ -477,46 +487,162 @@ class ChatApp(App[None]):
             if await self.push_screen_wait(ConfirmScreen("Keep this address allowed?", question)):
                 await self._keep_domain(pattern, task)
 
+    def _record(
+        self, kind: str, outcome: Outcome, detail: JsonObject, task: TaskId | None = None
+    ) -> None:
+        """Appends what the user asked for to the audit log; raises `AuditError` if it cannot."""
+        runtime = self._runtime
+        runtime.audit.append(
+            AuditEvent(
+                id=uuid.uuid7(),
+                at=runtime.clock.now(),
+                user=runtime.user,
+                task=task,
+                actor=Actor("user", "cli"),
+                kind=kind,
+                outcome=outcome,
+                detail=detail,
+            )
+        )
+
+    async def _change_config(
+        self,
+        detail: JsonObject,
+        write: Callable[[], None],
+        task: TaskId | None = None,
+    ) -> bool:
+        """Records the request, makes the change, records the result; says so if either fails."""
+        try:
+            self._record("config_change_requested", "ok", detail, task)
+        except AuditError:
+            await self._add(_error_line("the change could not be recorded, so it was not made"))
+            return False
+        try:
+            write()
+        except HomeError as error:
+            with contextlib.suppress(AuditError):
+                self._record(
+                    "config_changed",
+                    "error",
+                    {**detail, "reason": "the file was left as it was"},
+                    task,
+                )
+            await self._add(_error_line(escape_for_display(str(error))))
+            return False
+        try:
+            self._record("config_changed", "ok", detail, task)
+        except AuditError:
+            await self._add(_error_line("the change was made but could not be recorded"))
+        return True
+
     async def _keep_domain(self, pattern: str, task: TaskId) -> None:
         """Writes the address into the config, after recording that the user asked for it."""
-        runtime = self._runtime
         detail: JsonObject = {"setting": "shell.allowed_domains", "added": pattern}
+        shell = self._runtime.shell
 
-        def record(kind: str, outcome: Outcome, extra: JsonObject) -> None:
-            runtime.audit.append(
-                AuditEvent(
-                    id=uuid.uuid7(),
-                    at=runtime.clock.now(),
-                    user=runtime.user,
-                    task=task,
-                    actor=Actor("user", "cli"),
-                    kind=kind,
-                    outcome=outcome,
-                    detail={**detail, **extra},
-                )
-            )
+        def write() -> None:
+            add_allowed_domain(self._home, pattern)
+            if shell is not None:
+                shell.allow_domain(pattern)
 
+        if await self._change_config(detail, write, task):
+            await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
+
+    # Choosing the model
+
+    def _find_key(self, provider: Provider) -> tuple[Secret, str] | None:
+        name = self._config.secrets.get(provider) or default_secret_name(provider)
         try:
-            record(
-                "config_change_requested", "ok", {}
+            return self._store.lookup(name)
+        except SecretError:
+            return None
+
+    def _has_key(self, provider: Provider) -> bool:
+        return self._find_key(provider) is not None
+
+    async def _model_command(self, arguments: str) -> None:
+        if not arguments:
+            self.push_screen(ModelScreen(self._config.model, self._has_key), self._switch_to)
+            return
+        try:
+            spec = ModelSpec.parse(arguments)
+        except ModelSpecError:
+            await self.notice(
+                "That is not a model. Write it as provider:model, for example openai:gpt-4.1."
+            )
+            return
+        await self._switch_to(spec)
+
+    async def _kept(self, why: str) -> None:
+        await self.notice(f"Kept {self._config.model}: {why}.")
+
+    async def _switch_to(self, spec: ModelSpec | None) -> None:
+        if spec is None:
+            return
+        if spec == self._config.model:
+            await self.notice(f"Already using {spec}.")
+            return
+        found = self._find_key(spec.provider)
+        if found is None and spec.provider is not Provider.OLLAMA:
+            self.push_screen(
+                KeyScreen(self._store, self._config.secrets, spec.provider),
+                lambda line: self._key_added(spec, line),
+            )
+            return
+        await self._confirm_host(spec, found)
+
+    async def _key_added(self, spec: ModelSpec, line: str | None) -> None:
+        if line:
+            await self.notice(line)
+        found = self._find_key(spec.provider)
+        if found is None:
+            await self._kept(f"no key for {spec.provider.value} was added")
+            return
+        await self._confirm_host(spec, found)
+
+    async def _confirm_host(self, spec: ModelSpec, found: tuple[Secret, str] | None) -> None:
+        if spec.provider in self._used:
+            await self._apply(spec, found)
+            return
+        host = provider_host(spec.provider)
+        question = (
+            f"This session has not used {spec.provider.value} yet. Your messages and this "
+            f"conversation would be sent to {host}. Switch to {spec}?"
+        )
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._apply(spec, found)
+            else:
+                await self._kept("you chose not to send it to a new provider")
+
+        self.push_screen(ConfirmScreen("Switch provider?", question), answered)
+
+    async def _apply(self, spec: ModelSpec, found: tuple[Secret, str] | None) -> None:
+        try:
+            self._record(
+                "model_changed", "ok", {"from": str(self._config.model), "to": str(spec)}
             )  # nothing is changed that cannot be recorded
         except AuditError:
             await self._add(_error_line("the change could not be recorded, so it was not made"))
             return
-        try:
-            add_allowed_domain(self._home, pattern)
-        except HomeError as error:
-            with contextlib.suppress(AuditError):
-                record("config_changed", "error", {"reason": "the file was left as it was"})
-            await self._add(_error_line(escape_for_display(str(error))))
-            return
-        if runtime.shell is not None:
-            runtime.shell.allow_domain(pattern)
-        try:
-            record("config_changed", "ok", {})
-        except AuditError:
-            await self._add(_error_line("the change was made but could not be recorded"))
-        await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
+        switch_model(self._runtime, spec, found[0] if found else None)
+        self._config = self._config.model_copy(update={"model": spec})
+        self._used.add(spec.provider)
+        if found:
+            self._key_source = found[1]
+        self._hint_right.update(f"{self._config.mode} · {spec}")
+        await self.notice(f"Now using {spec}. The conversation so far goes with it.")
+        path = self._home / CONFIG_NAME
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                detail: JsonObject = {"setting": "model", "to": str(spec)}
+                if await self._change_config(detail, lambda: set_default_model(self._home, spec)):
+                    await self.notice(f"Saved {spec} as the default in {path}.")
+
+        question = f'Use it as the default from now on? This writes model = "{spec}" to {path}.'
+        self.push_screen(ConfirmScreen("Make this the default?", question), answered)
 
     # Commands
 
@@ -539,10 +665,7 @@ class ChatApp(App[None]):
             case "logs":
                 await self._logs()
             case _:
-                await self.notice(
-                    f"Model: {self._config.model}. To change it, edit `model` in "
-                    "~/.agentos/config.toml and start AgentOS again."
-                )
+                await self._model_command(arguments)
 
     def _status(self) -> list[str]:
         return status_lines(

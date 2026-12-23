@@ -14,7 +14,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("audit", "show what happened in a task (the last one if no id is given)"),
     ("tasks", "list the most recent tasks"),
     ("logs", "show what the last task logged"),
-    ("model", "show which model is in use"),
+    ("model", "choose the provider and model (or /model provider:name)"),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
 _PARTIAL = re.compile(r"/[A-Za-z]*")

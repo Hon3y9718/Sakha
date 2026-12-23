@@ -4,7 +4,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.models import ModelSpec, ModelSpecError, Provider
+from agentos.core.models import (
+    DEFAULT_MODEL,
+    SUGGESTED_MODELS,
+    ModelSpec,
+    ModelSpecError,
+    Provider,
+)
 
 # SPEC 1
 
@@ -109,3 +115,25 @@ def test_spec_4_whitespace_and_non_printable_characters_in_the_model_are_rejecte
     with pytest.raises(ModelSpecError) as caught:
         ModelSpec.parse(f"anthropic:{model}")
     assert caught.value.input == f"anthropic:{model}"
+
+
+# MODEL 1
+
+
+def test_model_1_the_built_in_default_is_a_well_known_openai_model() -> None:
+    assert ModelSpec(Provider.OPENAI, "gpt-4.1-mini") == DEFAULT_MODEL
+
+
+@pytest.mark.parametrize("provider", list(Provider))
+def test_model_1_every_provider_suggests_models_of_its_own_with_none_repeated(
+    provider: Provider,
+) -> None:
+    names = SUGGESTED_MODELS[provider]
+    assert names
+    assert len(set(names)) == len(names)
+    for name in names:
+        assert ModelSpec.parse(f"{provider.value}:{name}").provider is provider
+
+
+def test_model_1_the_default_is_the_first_suggestion_of_its_provider() -> None:
+    assert SUGGESTED_MODELS[DEFAULT_MODEL.provider][0] == DEFAULT_MODEL.model

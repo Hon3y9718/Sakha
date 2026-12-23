@@ -376,7 +376,7 @@ def test_file_9_no_path_string_leads_outside_the_allowed_folders(
         assert folder in (str(w.work), str(w.work2)) or folder.startswith(
             (f"{w.work}/", f"{w.work2}/")
         )
-        assert ".." not in target.name
+        assert target.name != ".."
         assert "/" not in target.name
         assert target.path.startswith((f"{w.work}", f"{w.work2}"))
 

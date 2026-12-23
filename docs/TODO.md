@@ -47,9 +47,17 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important).
 20g. [ ] cli: agents panel and approval queue across agents (phase 7).
 20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8).
+20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
 21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
 22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
 23. [ ] blind-test-review for gate, agent loop, file tools, shell tool, with the agents run through AgentOS on Gemini, Together or OpenAI. Plan updated 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
 24. [ ] `mutmut` on core, store, tools; add tests for survivors. Plan written 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
 25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
 26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
+27. [ ] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
+28. [ ] Step 1b, tools: `glob` and `search` (CODE 4-6).
+29. [ ] Step 1b, tools: `read_file` in line ranges (CODE 7).
+30. [ ] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
+31. [ ] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
+32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
+Items 27-32 are planned for before 23 and 24 (waiting for the user's approval, 2026-12-22).

@@ -189,30 +189,21 @@ def test_sta_11_tasks_and_audit_need_no_config_and_no_key(tmp_path: Path) -> Non
 # STA 3, 4: the config
 
 
-def test_sta_3_with_no_config_on_a_terminal_the_setup_writes_one_and_the_run_goes_on(
+def test_model_2_with_no_config_the_run_goes_on_with_the_default_and_writes_nothing(
     tmp_path: Path,
 ) -> None:
-    term = Terminal(tmp_path, "openai", "gpt-test", "")
+    term = Terminal(tmp_path)
     term.environ = {"OPENAI_API_KEY": KEY}
     assert term.run("run", "hi") == 0
-    assert (term.agentos / "config.toml").read_text().count("openai:gpt-test") == 1
-    assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
-    assert (tmp_path / "agentos-work").is_dir()
+    assert not (term.agentos / "config.toml").exists()
 
 
-def test_sta_3_with_no_config_and_no_terminal_it_exits_2_and_prints_an_example(
+def test_model_3_with_no_config_no_key_and_no_terminal_it_exits_2_saying_to_run_agentos_keys(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path, interactive=False)
     assert term.run("run", "hi") == 2
-    assert "model = " in term.printed
-    assert not (term.agentos / "config.toml").exists()
-
-
-def test_sta_3_an_aborted_setup_exits_2_and_writes_nothing(tmp_path: Path) -> None:
-    term = Terminal(tmp_path, "x", "y", "z")
-    assert term.run("run", "hi") == 2
-    assert not (term.agentos / "config.toml").exists()
+    assert "agentos keys" in term.printed
 
 
 def test_sta_4_an_invalid_config_exits_2_naming_the_problem_and_not_the_value(

@@ -79,6 +79,13 @@ def make_model(spec: ModelSpec, transport: HttpTransport, key: Secret | None) ->
             return OpenAiCompatibleModel(spec, transport, key)
 
 
+def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
+    """Makes the next task use `spec`; the key is hidden from now on in everything recorded."""
+    if key is not None:
+        runtime.redactor.add(key)
+    runtime.agent = runtime.agent.with_model(make_model(spec, runtime.transport, key))
+
+
 @dataclass(slots=True)
 class Runtime:
     """A started AgentOS: the agent, its stores and what was set up on the way."""
@@ -93,6 +100,7 @@ class Runtime:
     notices: tuple[str, ...]
     user: UserId
     shell: ShellTool | None
+    transport: HttpTransport
     logs: LogTable | None
 
     async def run_task(
@@ -217,5 +225,6 @@ async def build_runtime(
         tuple(notices),
         UserId.local(),
         shell,
+        transport,
         logs,
     )

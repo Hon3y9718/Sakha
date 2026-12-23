@@ -11,9 +11,11 @@ from agentos.cli.home import (
     prepare_home,
     read_config,
     resolve_home,
+    set_default_model,
     write_config,
 )
 from agentos.core.config import parse_config
+from agentos.core.models import ModelSpec, Provider
 
 
 def mode(path: Path) -> int:
@@ -222,3 +224,38 @@ def test_net_9_a_folder_that_cannot_be_written_to_gives_an_error_and_leaves_the_
         tmp_path.chmod(0o700)
     assert path.read_text() == BASE
     assert sorted(entry.name for entry in tmp_path.iterdir()) == ["config.toml"]
+
+
+# MODEL 10: saving the default model
+
+
+def test_model_10_the_model_line_is_replaced_and_comments_and_other_settings_survive(
+    tmp_path: Path,
+) -> None:
+    config_with(tmp_path, '# my notes\nmodel = "openai:gpt-test"  # the default\nmax_steps = 7\n')
+    set_default_model(tmp_path, ModelSpec(Provider.GEMINI, "gemini-2.5-flash"))
+    text = (tmp_path / "config.toml").read_text()
+    assert "# my notes" in text
+    assert "# the default" in text
+    config = parse_config(text)
+    assert config.model == ModelSpec(Provider.GEMINI, "gemini-2.5-flash")
+    assert config.max_steps == 7
+
+
+def test_model_10_with_no_config_one_is_created_private_with_just_the_model(
+    tmp_path: Path,
+) -> None:
+    set_default_model(tmp_path, ModelSpec(Provider.TOGETHER, "deepseek-ai/DeepSeek-V4.1-Flash"))
+    path = tmp_path / "config.toml"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert parse_config(path.read_text()).model.provider is Provider.TOGETHER
+
+
+def test_model_10_a_config_that_is_already_invalid_is_left_alone_and_refused(
+    tmp_path: Path,
+) -> None:
+    path = config_with(tmp_path, 'model = "openai:m"\nmax_steps = "lots"\n')
+    with pytest.raises(HomeError):
+        set_default_model(tmp_path, ModelSpec(Provider.GEMINI, "gemini-2.5-flash"))
+    assert path.read_text() == 'model = "openai:m"\nmax_steps = "lots"\n'
+    assert not list(tmp_path.glob("*.new"))

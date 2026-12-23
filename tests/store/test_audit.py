@@ -158,3 +158,18 @@ def test_aud_8_a_registered_secret_never_reaches_the_database_file(tail: str, wh
         log.close()
         assert secret.encode() not in path.read_bytes()
     assert "[REDACTED]" in repr(stored)
+
+
+# MODEL 7
+
+
+def test_model_7_events_that_belong_to_no_task_come_back_in_order_and_apart_from_tasks(
+    tmp_path: Path,
+) -> None:
+    log = SqliteAuditLog(tmp_path / "audit.db", NO_SECRETS)
+    task = TaskId.new()
+    first, second = event(None, "model_changed"), event(None, "config_changed")
+    for stored in (first, event(task, "task_started"), second):
+        log.append(stored)
+    assert log.without_task() == [first, second]
+    assert [e.kind for e in log.for_task(task)] == ["task_started"]

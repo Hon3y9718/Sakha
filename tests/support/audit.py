@@ -18,3 +18,6 @@ class ListAuditLog:
 
     def for_task(self, task: TaskId) -> list[AuditEvent]:
         return [e for e in self.events if e.task == task]
+
+    def without_task(self) -> list[AuditEvent]:
+        return [e for e in self.events if e.task is None]

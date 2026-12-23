@@ -25,12 +25,14 @@ def choose_provider(
     heading: str = "Which provider is the key for?",
     prompt: str = "Which provider is this key for? (number or name): ",
 ) -> Provider | None:
-    """Lists the providers and asks for one by number or name; None after three wrong answers."""
+    """Asks for one of the providers by number or name; None on `q` or three wrong answers."""
     say(heading)
     for number, provider in enumerate(providers, start=1):
         say(f"  {number}. {provider.value}")
     for _ in range(TRIES):
         answer = ask(prompt).strip().lower()
+        if answer in ("q", "quit"):
+            return None
         for number, provider in enumerate(providers, start=1):
             if answer in (str(number), provider.value):
                 return provider
@@ -38,10 +40,18 @@ def choose_provider(
     return None
 
 
-def _ask_for_key(ask_secret: Callable[[str], str], say: Callable[[str], None]) -> Secret | None:
+def _ask_for_key(
+    ask_secret: Callable[[str], str], say: Callable[[str], None], may_skip: bool
+) -> Secret | None:
+    prompt = "Paste the key (what you type is hidden)"
+    if may_skip:
+        prompt += ", or press Enter to use another provider"
     for _ in range(TRIES):
+        text = ask_secret(f"{prompt}: ").strip()
+        if may_skip and not text:
+            return None
         try:
-            return Secret(ask_secret("Paste the key (what you type is hidden): ").strip())
+            return Secret(text)
         except SecretError as error:
             say(f"That key can't be used: {error}.")
     return None
@@ -56,8 +66,12 @@ def add_key(
     say: Callable[[str], None],
     interactive: bool,
     provider: Provider | None = None,
+    may_skip: bool = False,
 ) -> str | None:
-    """Asks for a provider (unless given) and its key and saves it; returns its name, or None."""
+    """Asks for a provider (unless given) and its key and saves it; returns its name, or None.
+
+    With `may_skip`, pressing Enter instead of a key gives up on this provider.
+    """
     if not interactive:
         say(
             "There is no terminal to ask on. Run `uv run python -m agentos.cli.keys` in a "
@@ -85,7 +99,7 @@ def add_key(
             return None
         if source != "keychain":
             say(f"The {source} is used first, so the new key is used only if that is removed.")
-    secret = _ask_for_key(ask_secret, say)
+    secret = _ask_for_key(ask_secret, say, may_skip)
     if secret is None:
         say("Nothing was saved.")
         return None

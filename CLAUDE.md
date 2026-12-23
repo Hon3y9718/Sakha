@@ -91,6 +91,7 @@ decision changes it.
 
 ## Build order
 1. Core, agents, text chat (CLI), permission gate, audit log, logging
+1b. Coding tools for the built-in agent: `edit_file`, `glob`, `search`, ranged reads, project notes
 2. Connectors: Gmail, Drive, Calendar
 3. Standing orders (scheduler)
 4. Headless server mode + API + monitoring

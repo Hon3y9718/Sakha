@@ -11,6 +11,7 @@ import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
 from agentos.core.config import ConfigError, parse_config
+from agentos.core.models import ModelSpec
 
 CONFIG_NAME = "config.toml"
 DATABASE_NAME = "agentos.db"
@@ -97,6 +98,24 @@ def add_allowed_domain(home: Path, pattern: str) -> bool:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
     _replace(path, changed)
     return True
+
+
+def set_default_model(home: Path, spec: ModelSpec) -> None:
+    """Writes `model` into the config, creating the file if there is none.
+
+    The rest of the file stays as it was, comments included. The result is checked before it is
+    written; if anything is wrong the file is left alone and `HomeError` says why.
+    """
+    path = home / CONFIG_NAME
+    text = read_config(home)
+    try:
+        document = tomlkit.parse(text or "")
+        document["model"] = str(spec)
+        changed = tomlkit.dumps(document)
+        parse_config(changed)
+    except TOMLKitError, ConfigError, AttributeError, TypeError:
+        raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
+    _replace(path, changed)
 
 
 def _replace(path: Path, text: str) -> None:

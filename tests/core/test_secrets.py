@@ -267,3 +267,21 @@ def test_str_2_what_is_kept_back_never_exceeds_the_hold(pieces: list[str]) -> No
         seen += piece
         emitted += streamer.feed(piece)
         assert len(redactor.redact(seen)) - len(emitted) <= redactor.hold
+
+
+# MODEL 10
+
+
+def test_model_10_a_secret_added_later_is_hidden_and_the_earlier_ones_still_are() -> None:
+    redactor = Redactor([Secret("sk-first-0123456789abcdef")])
+    redactor.add(Secret("sk-second-0123456789abcdef"))
+    text = "a sk-first-0123456789abcdef b sk-second-0123456789abcdef c"
+    assert redactor.redact(text) == f"a {REDACTED} b {REDACTED} c"
+
+
+def test_model_10_a_secret_added_later_is_held_back_in_a_stream_too() -> None:
+    redactor = Redactor([])
+    redactor.add(Secret("sk-late-0123456789abcdef"))
+    stream = StreamRedactor(redactor)
+    shown = stream.feed("see sk-late-0123") + stream.feed("456789abcdef now") + stream.finish()
+    assert shown == f"see {REDACTED} now"

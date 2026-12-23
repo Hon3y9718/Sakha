@@ -22,7 +22,6 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
-from agentos.cli.setup import SetupAborted
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
@@ -200,7 +199,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case _:
                 env.err(USAGE)
                 return 2
-    except (StartupError, HomeError, ConfigError, SetupAborted) as error:
+    except (StartupError, HomeError, ConfigError) as error:
         env.err(str(error))
         return 2
     except TaskError as error:

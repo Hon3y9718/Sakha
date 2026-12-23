@@ -299,3 +299,42 @@ def test_sta_5_a_given_provider_skips_the_provider_question_and_saves_under_its_
     assert saved == "MY_GEMINI"
     assert console.asked == []
     assert keychain.items == {(SERVICE, "MY_GEMINI"): KEY}
+
+
+# MODEL 3: pressing Enter instead of a key gives up on this provider
+
+
+def give(console: Console, *, may_skip: bool) -> str | None:
+    store = LayeredSecretStore(environ={}, dotenv=None, keychain=FakeKeychain(), warn=console.say)
+    return add_key(
+        store,
+        {},
+        ask=console.ask,
+        ask_secret=console.ask_secret,
+        say=console.say,
+        interactive=True,
+        provider=Provider.OPENAI,
+        may_skip=may_skip,
+    )
+
+
+def test_model_3_with_skipping_allowed_enter_gives_up_at_once_and_the_prompt_says_so() -> None:
+    console = Console(secrets=["", KEY])
+    assert give(console, may_skip=True) is None
+    assert len(console.asked_secret) == 1
+    assert "another provider" in console.asked_secret[0]
+
+
+def test_model_3_without_skipping_an_empty_answer_is_an_unusable_key_asked_for_again() -> None:
+    console = Console(secrets=["", KEY])
+    assert give(console, may_skip=False) == "OPENAI_API_KEY"
+    assert len(console.asked_secret) == 2
+    assert "another provider" not in console.asked_secret[0]
+
+
+@pytest.mark.parametrize("word", ["q", "quit", "QUIT"])
+def test_model_3_q_or_quit_leaves_the_provider_list_at_once(word: str) -> None:
+    console = Console([word, "gemini"], [KEY])
+    saved, _, _ = run(console)
+    assert saved is None
+    assert len(console.asked) == 1

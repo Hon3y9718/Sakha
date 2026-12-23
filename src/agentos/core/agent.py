@@ -149,6 +149,10 @@ class ToolLoopAgent:
         self._max_steps = max_steps
         self._name = name
 
+    def with_model(self, model: ModelProvider) -> ToolLoopAgent:
+        """An agent with the same tools, gate and step limit that asks `model`."""
+        return ToolLoopAgent(model, self._tools, self._gate, self._max_steps, self._name)
+
     async def run(self, task: Task, history: Sequence[Message], ctx: AgentContext) -> TaskStatus:
         """Works on the task and returns how it ended."""
         progress = _Progress()
