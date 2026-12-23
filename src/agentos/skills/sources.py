@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 from agentos.skills.skill import is_plain
 
@@ -15,6 +15,8 @@ _HOST = re.compile(r"[a-z0-9][a-z0-9.-]*")
 _NAME = re.compile(r"[A-Za-z0-9._-]+")
 _SEGMENT = re.compile(r"[A-Za-z0-9._+~-]+")
 _DOTS = {".", ".."}
+_REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/+~-]*")
+MAX_REF = 200
 
 
 class SourceError(Exception):
@@ -41,12 +43,56 @@ class WebSource:
     kind: Literal["zip", "tar.gz", "skill_md"]
 
 
+@dataclass(frozen=True)
+class CloneSource:
+    """A repository on any https host, fetched with a sandboxed clone.
+
+    `ref` is a branch or tag name, or None for the default branch.
+    """
+
+    host: str
+    url: str
+    ref: str | None
+
+    def __post_init__(self) -> None:
+        # A ref must never be readable as a command option.
+        if self.ref is not None and not (
+            _REF.fullmatch(self.ref) and ".." not in self.ref and len(self.ref) <= MAX_REF
+        ):
+            raise SourceError("the branch or tag name has characters that are not allowed")
+
+
 type Source = GitSource | WebSource
 
 
 def parse_source(text: str) -> Source:
     """The source `text` names, or `SourceError` saying why not. Nothing is connected to."""
-    address = text.strip()
+    parts, host = _split(text.strip())
+    segments = parts.path.split("/")[1:]
+    repository = None
+    if host == "github.com":
+        repository = _repository("github.com", segments)
+    elif host == "gitlab.com":
+        repository = _repository("gitlab.com", segments)
+    return repository or _web_source(host, parts.path, segments[-1])
+
+
+def parse_clone_source(text: str) -> CloneSource:
+    """The repository an `https://<host>/<path>.git[#<ref>]` address names, or `SourceError`."""
+    address, _, ref = text.strip().partition("#")
+    parts, host = _split(address)
+    segments = parts.path.split("/")[1:]
+    if (
+        not segments[-1].endswith(".git")
+        or segments[-1] == ".git"
+        or not all(_SEGMENT.fullmatch(part) for part in segments)
+    ):
+        raise SourceError("not a git address: it must end in .git, with plain path names")
+    return CloneSource(host, f"https://{host}{parts.path}", ref or None)
+
+
+def _split(address: str) -> tuple[SplitResult, str]:
+    """The checks every address passes: plain https on port 443, no login, a good host name."""
     if len(address) > MAX_ADDRESS:
         raise SourceError(f"the address is too long (over {MAX_ADDRESS} characters)")
     if not is_plain(address) or any(char.isspace() for char in address):
@@ -67,15 +113,9 @@ def parse_source(text: str) -> Source:
     host = parts.hostname or ""
     if not _HOST.fullmatch(host):
         raise SourceError("the address has no valid host name")
-    segments = parts.path.split("/")[1:]
-    if _DOTS & set(segments):
+    if _DOTS & set(parts.path.split("/")[1:]):
         raise SourceError("unsafe path: '.' and '..' are not allowed")
-    repository = None
-    if host == "github.com":
-        repository = _repository("github.com", segments)
-    elif host == "gitlab.com":
-        repository = _repository("gitlab.com", segments)
-    return repository or _web_source(host, parts.path, segments[-1])
+    return parts, host
 
 
 def hosts_to_contact(source: Source) -> tuple[str, ...]:

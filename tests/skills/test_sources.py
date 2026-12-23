@@ -8,10 +8,12 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from agentos.skills.sources import (
+    CloneSource,
     GitSource,
     SourceError,
     WebSource,
     hosts_to_contact,
+    parse_clone_source,
     parse_source,
 )
 
@@ -146,3 +148,59 @@ def test_chat_12_git_addresses_round_trip(
     assert parse_source(f"https://{host}/{owner}/{repo}{tail}") == GitSource(
         host, owner, repo, ref, joined
     )
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        (
+            "https://git.example.org/acme/skills.git",
+            CloneSource("git.example.org", "https://git.example.org/acme/skills.git", None),
+        ),
+        (
+            "https://Git.example.org:443/a/b/skills.git#v1.2",
+            CloneSource("git.example.org", "https://git.example.org/a/b/skills.git", "v1.2"),
+        ),
+        (
+            "https://git.example.org/skills.git#release/2",
+            CloneSource("git.example.org", "https://git.example.org/skills.git", "release/2"),
+        ),
+        (
+            "https://git.example.org/skills.git#" + "x" * 200,
+            CloneSource("git.example.org", "https://git.example.org/skills.git", "x" * 200),
+        ),
+    ],
+)
+def test_chat_23_clone_addresses_are_accepted(address: str, expected: CloneSource) -> None:
+    assert parse_clone_source(address) == expected
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "http://git.example.org/a.git",
+        "git@git.example.org:a/b.git",
+        "ssh://git.example.org/a.git",
+        "https://user@git.example.org/a.git",
+        "https://git.example.org:8443/a.git",
+        "https://git.example.org/a",
+        "https://git.example.org/.git",
+        "https://git.example.org/a/../b.git",
+        "https://git.example.org/./b.git",
+        "https://git.example.org/a.git?x=1",
+        "https://git.example.org/a b.git",
+        "https://git.example.org/a.git#-oProxyCommand",
+        "https://git.example.org/a.git#--upload-pack=x",
+        "https://git.example.org/a.git#a..b",
+        "https://git.example.org/a.git#a b",
+        "https://git.example.org/a.git#" + "x" * 201,
+    ],
+)
+def test_chat_23_other_addresses_and_options_as_refs_are_refused(address: str) -> None:
+    with pytest.raises(SourceError):
+        parse_clone_source(address)
+
+
+def test_chat_23_a_ref_that_looks_like_an_option_is_refused_even_when_built_directly() -> None:
+    with pytest.raises(SourceError):
+        CloneSource("git.example.org", "https://git.example.org/a.git", "--upload-pack=x")
