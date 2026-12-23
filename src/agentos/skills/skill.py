@@ -73,7 +73,7 @@ def parse_skill(text: str, folder_name: str) -> Skill:
         arguments=_words(fields, "arguments"),
         disable_model_invocation=_flag(fields, "disable-model-invocation", default=False),
         user_invocable=_flag(fields, "user-invocable", default=True),
-        license=_plain(fields, "license"),
+        license=_text(fields, "license"),
         metadata=_metadata(fields.get("metadata")),
         allowed_tools=_words(fields, "allowed-tools"),
         body=body,
@@ -144,5 +144,7 @@ def _metadata(value: object) -> tuple[tuple[str, str], ...]:
     if isinstance(value, dict):
         pairs = cast("dict[object, object]", value)
         if all(isinstance(v, str | int | float | bool) for v in pairs.values()):
-            return tuple((str(k), str(v)) for k, v in pairs.items())
-    raise SkillError("metadata: must map names to plain values")
+            texts = tuple((str(k), str(v)) for k, v in pairs.items())
+            if all(is_plain(text) for pair in texts for text in pair):
+                return texts
+    raise SkillError("metadata: must map names to plain values without control characters")

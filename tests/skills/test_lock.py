@@ -104,7 +104,7 @@ def good_row(**changes: object) -> dict[str, object]:
         json.dumps({"skills": [good_row(enabled="yes")]}).encode(),
         json.dumps({"skills": [good_row(installed_at="now")]}).encode(),
         json.dumps({"skills": [good_row(source="a\x1b[2Jb")]}).encode(),
-        json.dumps({"skills": [good_row(source="a‮b")]}).encode(),
+        json.dumps({"skills": [good_row(source="a\u202eb")]}).encode(),
         json.dumps({"skills": [{k: v for k, v in good_row().items() if k != "hash"}]}).encode(),
         json.dumps({"skills": [good_row(), good_row()]}).encode(),
     ],

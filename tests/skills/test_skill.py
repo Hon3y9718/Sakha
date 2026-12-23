@@ -128,6 +128,21 @@ def test_chat_1_a_line_break_inside_a_description_is_refused_but_a_final_one_is_
     assert final.description == "one"
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        'license: "MIT\\u202e"',
+        'license: "M\\u0007IT"',
+        'metadata: {"a\\u202e": b}',
+        'metadata: {a: "b\\u0007"}',
+        'metadata: {a: "b\\nc"}',
+    ],
+)
+def test_chat_1_license_and_metadata_refuse_control_and_hiding_characters(line: str) -> None:
+    with pytest.raises(SkillError, match=line.split(":")[0]):
+        parse_skill(doc(f"name: report\ndescription: Hi\n{line}"), "report")
+
+
 @pytest.mark.parametrize("value", ["MAX", "two spaces  "])
 def test_chat_1_a_description_keeps_its_text_but_for_a_final_line_end(value: str) -> None:
     text = doc(f'name: report\ndescription: "{value}"')
@@ -170,7 +185,7 @@ def test_chat_1_a_name_or_description_that_is_not_text_is_a_skill_error(header: 
 _PIECES = st.sampled_from(
     [
         *("---", "\n", ": ", "name", "report", "description", "- ", "[", "]", "{", "}", "&a"),
-        *("*a", "!!str", "!!python/object:os.system", "'", '"', "#", "|", ">", "\r", "‮"),
+        *("*a", "!!str", "!!python/object:os.system", "'", '"', "#", "|", ">", "\r", "\u202e"),
         *("\x00", " ", "metadata", "arguments", "allowed-tools", "user-invocable", "true"),
         *("2020-13-45", "? "),
     ]

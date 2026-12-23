@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -124,6 +125,16 @@ def install(
 
 def _keep(root: Path, folder: Path, checked: CheckedSkill) -> None:
     """Writes the checked files into `folder` (private to the user), all or nothing."""
+    staging = _stage(root, checked)
+    try:
+        staging.rename(folder)
+    except OSError as error:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise LibraryError(f"cannot install {checked.skill.name}: {error.strerror}") from None
+
+
+def _stage(root: Path, checked: CheckedSkill) -> Path:
+    """A new private folder in `root` holding the checked files; none is left if it fails."""
     staging: Path | None = None
     try:
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -137,11 +148,11 @@ def _keep(root: Path, folder: Path, checked: CheckedSkill) -> None:
         for directory in staging.rglob("*"):
             if directory.is_dir():
                 directory.chmod(0o700)
-        staging.rename(folder)
     except OSError as error:
         if staging is not None:
             shutil.rmtree(staging, ignore_errors=True)
-        raise LibraryError(f"cannot install {folder.name}: {error.strerror}") from None
+        raise LibraryError(f"cannot write {checked.skill.name}: {error.strerror}") from None
+    return staging
 
 
 def set_enabled(home: Path, name: str, enabled: bool) -> None:
@@ -164,10 +175,7 @@ def remove(home: Path, name: str, trash: Trash) -> None:
     if len(kept) == len(entries) and not has_folder:
         raise LibraryError(f"{name} is not installed")
     if has_folder:
-        try:
-            trash(str(folder))
-        except Exception:  # noqa: BLE001 - whatever the Trash raises, nothing was changed
-            raise LibraryError(f"could not move {name} to the Trash; nothing was changed") from None
+        _to_trash(trash, folder, name)
     write_lock(home, kept)
 
 
@@ -182,3 +190,74 @@ def skill_message(name: str, digest: str, body: str, prompt: str) -> str:
         f'use it now. Follow its instructions.\n<skill name="{name}" sha256="{digest}">\n'
         f"{instructions}\n</skill>"
     )
+
+
+def update(
+    home: Path,
+    checked: CheckedSkill,
+    source: str,
+    commit: str | None,
+    installed_at: int,
+    trash: Trash,
+) -> LockEntry:
+    """Replaces an installed skill with a checked one, all or nothing; the old one is trashed."""
+    name = checked.skill.name
+    entries = read_lock(home)
+    old = next((entry for entry in entries if entry.name == name), None)
+    folder = skills_dir(home) / name
+    if old is None or not folder.is_dir():
+        raise LibraryError(f"{name} is not installed")
+    entry = LockEntry(
+        name=name,
+        source=source,
+        commit=commit,
+        hash=checked.hash,
+        enabled=old.enabled,
+        installed_at=installed_at,
+    )
+    staging = _stage(skills_dir(home), checked)
+    aside = staging.with_name(f"{staging.name}-old")
+    try:
+        folder.rename(aside)
+        staging.rename(folder)
+        write_lock(home, [entry if e.name == name else e for e in entries])
+        _to_trash(trash, aside, name)
+    except (OSError, LockError, LibraryError) as error:
+        shutil.rmtree(staging, ignore_errors=True)
+        if aside.exists():
+            shutil.rmtree(folder, ignore_errors=True)
+            aside.rename(folder)
+        with contextlib.suppress(LockError):
+            write_lock(home, entries)
+        if isinstance(error, OSError):
+            raise LibraryError(f"cannot update {name}: {error.strerror}") from None
+        raise
+    return entry
+
+
+def _to_trash(trash: Trash, path: Path, name: str) -> None:
+    try:
+        trash(str(path))
+    except Exception:  # noqa: BLE001 - whatever the Trash raises, nothing was changed
+        raise LibraryError(f"could not move {name} to the Trash; nothing was changed") from None
+
+
+def approve(home: Path, found: FoundSkill, installed_at: int) -> LockEntry:
+    """Records the hash of a skill that needs review and passed the check, as reviewed."""
+    if found.state is not State.NEEDS_REVIEW or found.checked is None:
+        raise LibraryError(f"{found.name} cannot be approved: it is not a checked skill to review")
+    entries = read_lock(home)
+    old = next((entry for entry in entries if entry.name == found.name), None)
+    if old is None:
+        entry = LockEntry(
+            name=found.name,
+            source=str(found.folder),
+            commit=None,
+            hash=found.checked.hash,
+            enabled=True,
+            installed_at=installed_at,
+        )
+    else:
+        entry = old.model_copy(update={"hash": found.checked.hash})
+    write_lock(home, [*(e for e in entries if e.name != found.name), entry])
+    return entry

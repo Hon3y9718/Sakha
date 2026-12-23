@@ -167,7 +167,7 @@ def test_chat_3_exactly_100_files_and_exactly_1_mib_are_accepted(tmp_path: Path)
         ([GOOD, ("./x", b"x", None)], "unsafe"),
         ([GOOD, ("a//x", b"x", None)], "unsafe"),
         ([GOOD, ("bad\x07name", b"x", None)], "control"),
-        ([GOOD, ("bad‮name", b"x", None)], "control"),
+        ([GOOD, ("bad\u202ename", b"x", None)], "control"),
         ([GOOD, ("a\nb", b"x", None)], "control"),
         ([GOOD, ("link", b"SKILL.md", 0o120777)], "regular"),
         ([GOOD, ("dev", b"", 0o020666)], "regular"),
@@ -193,7 +193,7 @@ def test_chat_3_a_bad_zip_is_refused_naming_the_first_problem(
     with pytest.raises(CheckError, match=problem) as error:
         check(make_zip(tmp_path, entries))
     assert not any(ord(c) < 32 and c != " " for c in str(error.value))
-    assert "‮" not in str(error.value)
+    assert "\u202e" not in str(error.value)
 
 
 def test_chat_3_the_problem_names_the_offending_path_written_out_safely() -> None:
@@ -326,7 +326,7 @@ def test_chat_3_a_folder_whose_name_differs_from_the_skill_name_is_refused(tmp_p
 # CHAT 3: property over generated archives
 
 _PARTS = st.sampled_from(
-    ["a", "A", "b", "x.txt", "X.TXT", "..", ".", "", "SKILL.md", "\x07", "‮", "\\", "C:", "é"]
+    ["a", "A", "b", "x.txt", "X.TXT", "..", ".", "", "SKILL.md", "\x07", "\u202e", "\\", "C:", "é"]
 )  # fmt: skip
 _NAMES = st.lists(_PARTS, min_size=1, max_size=3).map("/".join)
 _ENTRIES = st.builds(
@@ -355,7 +355,7 @@ def test_chat_3_any_archive_is_accepted_only_if_every_rule_holds(
         assert not path.startswith("/")
         assert all(part not in ("", ".", "..") for part in parts)
         assert "\\" not in path
-        assert all(ord(c) >= 32 and c not in "\x7f‮" for c in path)
+        assert all(ord(c) >= 32 and c not in "\x7f\u202e" for c in path)
     assert all(e.kind is Kind.FILE for e in given_entries if e.name in paths)
 
 

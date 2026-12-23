@@ -8,10 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from agentos.skills.checks import SkillFile, check
+from agentos.skills.checks import CheckedSkill, SkillFile, check
 from agentos.skills.library import (
+    FoundSkill,
     LibraryError,
     State,
+    approve,
     find,
     install,
     offered,
@@ -19,6 +21,7 @@ from agentos.skills.library import (
     set_enabled,
     skill_message,
     skills_dir,
+    update,
 )
 from agentos.skills.lock import LockEntry, LockError, read_lock, write_lock
 
@@ -440,7 +443,7 @@ def test_chat_8_remove_moves_the_folder_to_the_trash_and_drops_the_lock_entry(
 def test_chat_8_if_the_trash_fails_nothing_changes(home: Path, tmp_path: Path) -> None:
     folder = installed(home, "a")
     before = read_lock(home)
-    with pytest.raises(LibraryError, match="Trash"):
+    with pytest.raises(LibraryError, match="move a to the Trash"):
         remove(home, "a", FakeTrash(tmp_path, fail=True))
     assert folder.exists()
     assert read_lock(home) == before
@@ -508,3 +511,192 @@ def test_chat_9_the_prompt_is_never_placed_outside_the_block_or_before_the_body(
     text = skill_message("r", "h", "Do it.", "PROMPT")
     assert text.index("PROMPT") < text.rindex("</skill>")
     assert text.index("<skill") < text.index("Do it.") < text.index("PROMPT")
+
+
+# CHAT 6 and 8: update and review approval
+
+
+def newer(tmp_path: Path, name: str = "report", **files: str) -> CheckedSkill:
+    source = make_skill(tmp_path / "newer", name, files)
+    (source / "SKILL.md").write_text(skill_md(name, "The new version."))
+    return check(source)
+
+
+def test_chat_8_update_replaces_the_files_and_the_entry_and_trashes_the_old_copy(
+    home: Path, tmp_path: Path
+) -> None:
+    folder = installed(home, "report", **{"old.md": "old"})
+    installed(home, "other")
+    set_enabled(home, "report", False)
+    old_entry = next(e for e in read_lock(home) if e.name == "report")
+    before_other = next(e for e in read_lock(home) if e.name == "other")
+    (tmp_path / "bin").mkdir()
+    trash = FakeTrash(tmp_path / "bin")
+    checked = newer(tmp_path, new_file="new")
+    entry = update(home, checked, "elsewhere", "b" * 40, NOW + 5, trash)
+    assert not (folder / "old.md").exists()
+    assert (folder / "new_file").read_text() == "new"
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    assert stat.S_IMODE((folder / "SKILL.md").stat().st_mode) == 0o600
+    assert entry == LockEntry(
+        name="report", source="elsewhere", commit="b" * 40, hash=checked.hash,
+        enabled=False, installed_at=NOW + 5,
+    )  # fmt: skip
+    assert entry != old_entry
+    assert read_lock(home) == (before_other, entry)  # sorted by name: other, report
+    assert len(trash.calls) == 1
+    (trashed,) = (tmp_path / "bin").iterdir()
+    assert (trashed / "old.md").read_text() == "old"
+    assert sorted(p.name for p in skills_dir(home).iterdir()) == ["other", "report"]
+    assert [f.state for f in find(home, []) if f.name == "report"] == [State.DISABLED]
+
+
+def test_chat_8_update_of_a_skill_that_is_not_installed_is_refused(
+    home: Path, tmp_path: Path
+) -> None:
+    installed(home, "other")
+    trash = FakeTrash(tmp_path)
+    with pytest.raises(LibraryError, match="report is not installed"):
+        update(home, newer(tmp_path), "s", None, NOW, trash)
+    assert trash.calls == []
+    assert [p.name for p in skills_dir(home).iterdir()] == ["other"]
+
+
+def test_chat_8_update_needs_both_the_lock_entry_and_the_folder(home: Path, tmp_path: Path) -> None:
+    folder = installed(home, "report")
+    stray = installed(home, "stray")
+    write_lock(home, [e for e in read_lock(home) if e.name != "stray"])  # a folder, no entry
+    shutil.rmtree(folder)  # an entry, no folder
+    for name in ("report", "stray"):
+        with pytest.raises(LibraryError, match=f"{name} is not installed"):
+            update(home, newer(tmp_path, name), "s", None, NOW, FakeTrash(tmp_path))
+    assert stray.exists()
+
+
+def snapshot(home: Path, name: str) -> tuple[object, ...]:
+    folder = skills_dir(home) / name
+    files = {str(p.relative_to(folder)): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    return (files, read_lock(home), sorted(p.name for p in skills_dir(home).iterdir()))
+
+
+def test_chat_8_if_the_trash_fails_the_old_skill_stays_exactly_as_it_was(
+    home: Path, tmp_path: Path
+) -> None:
+    installed(home, "report", **{"old.md": "old"})
+    before = snapshot(home, "report")
+    with pytest.raises(LibraryError, match="move report to the Trash"):
+        update(home, newer(tmp_path), "s", None, NOW, FakeTrash(tmp_path, fail=True))
+    assert snapshot(home, "report") == before
+
+
+def test_chat_8_if_the_lock_cannot_be_written_the_old_skill_stays_exactly_as_it_was(
+    home: Path, tmp_path: Path
+) -> None:
+    installed(home, "report", **{"old.md": "old"})
+    before = snapshot(home, "report")
+    trash = FakeTrash(tmp_path)
+    home.chmod(0o500)
+    try:
+        with pytest.raises(LockError):
+            update(home, newer(tmp_path), "s", None, NOW, trash)
+    finally:
+        home.chmod(0o700)
+    assert snapshot(home, "report") == before
+    assert trash.calls == []
+
+
+def test_chat_8_if_the_new_files_cannot_be_written_the_old_skill_stays_exactly_as_it_was(
+    home: Path, tmp_path: Path
+) -> None:
+    installed(home, "report", **{"old.md": "old"})
+    before = snapshot(home, "report")
+    checked = newer(tmp_path)
+    clash = (SkillFile("x", b"1", False), SkillFile("x/y", b"2", False))
+    broken = dataclasses.replace(checked, files=(*checked.files, *clash))
+    trash = FakeTrash(tmp_path)
+    with pytest.raises(LibraryError, match="report"):
+        update(home, broken, "s", None, NOW, trash)
+    assert snapshot(home, "report") == before
+    assert trash.calls == []
+
+
+def test_chat_8_a_damaged_lock_stops_an_update_before_anything_changes(
+    home: Path, tmp_path: Path
+) -> None:
+    installed(home, "report")
+    (home / "skills.lock").write_text("{")
+    with pytest.raises(LockError):
+        update(home, newer(tmp_path), "s", None, NOW, FakeTrash(tmp_path))
+    assert [p.name for p in skills_dir(home).iterdir()] == ["report"]
+
+
+def found_one(home: Path, folders: list[Path], name: str = "report") -> FoundSkill:
+    return next(f for f in find(home, folders) if f.name == name)
+
+
+def test_chat_6_approving_a_listed_skill_records_its_hash_and_enables_it(
+    home: Path, tmp_path: Path
+) -> None:
+    listed = tmp_path / "mine"
+    make_skill(listed, "draft")
+    found = found_one(home, [listed], "draft")
+    assert found.checked is not None
+    entry = approve(home, found, NOW)
+    assert entry == LockEntry(
+        name="draft", source=str(listed / "draft"), commit=None, hash=found.checked.hash,
+        enabled=True, installed_at=NOW,
+    )  # fmt: skip
+    assert read_lock(home) == (entry,)
+    assert found_one(home, [listed], "draft").state is State.ENABLED
+
+
+def test_chat_6_approving_a_changed_skill_keeps_its_source_state_and_install_time(
+    home: Path,
+) -> None:
+    folder = installed(home, "report")
+    set_enabled(home, "report", False)
+    before = read_lock(home)[0]
+    (folder / "SKILL.md").write_text(skill_md("report", "Edited by me."))
+    found = found_one(home, [])
+    assert found.state is State.NEEDS_REVIEW
+    assert found.checked is not None
+    entry = approve(home, found, NOW + 9)
+    assert entry == before.model_copy(update={"hash": found.checked.hash})
+    assert read_lock(home) == (entry,)
+    assert found_one(home, []).state is State.DISABLED
+
+
+def test_chat_6_what_was_reviewed_is_what_is_approved_even_if_the_folder_changes_after(
+    home: Path, tmp_path: Path
+) -> None:
+    listed = tmp_path / "mine"
+    folder = make_skill(listed, "draft")
+    found = found_one(home, [listed], "draft")
+    (folder / "SKILL.md").write_text(skill_md("draft", "Changed after the review."))
+    approve(home, found, NOW)
+    assert found_one(home, [listed], "draft").state is State.NEEDS_REVIEW
+
+
+def test_chat_6_only_a_checked_skill_that_needs_review_can_be_approved(
+    home: Path, tmp_path: Path
+) -> None:
+    folder = installed(home, "report")
+    listed = tmp_path / "mine"
+    make_skill(listed, "report")
+    enabled, hidden = find(home, [listed])
+    set_enabled(home, "report", False)
+    disabled = found_one(home, [])
+    (folder / "link").symlink_to(folder / "SKILL.md")
+    broken = found_one(home, [])
+    assert (enabled.state, hidden.state, disabled.state) == (
+        State.ENABLED,
+        State.HIDDEN,
+        State.DISABLED,
+    )
+    assert broken.state is State.NEEDS_REVIEW
+    assert broken.checked is None
+    before = read_lock(home)
+    for refused in (enabled, hidden, disabled, broken):
+        with pytest.raises(LibraryError, match="report"):
+            approve(home, refused, NOW)
+    assert read_lock(home) == before
