@@ -74,37 +74,41 @@ Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). Al
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
-Planned 2026-12-23 in seven parallel plans and approved by the user the same day with every recommendation (PLAN: SCHED, SRV, EVAL, DELEG, HANDS, VOICE, MOB). Their numbers clashed (each started at 44), so they were renumbered into this one sequence when the plans were merged; the old numbers are in DECISIONS. Connectors (step 2) and the MCP server (step 6) are being reworked together and come after item 99.
+Planned 2026-12-23 in seven parallel plans and approved by the user the same day with every recommendation (PLAN: SCHED, SRV, EVAL, DELEG, HANDS, VOICE, MOB). Their numbers clashed (each started at 44), so they were renumbered into this one sequence when the plans were merged; the old numbers are in DECISIONS. Connectors (step 2) and the MCP server (step 6) are reworked together as items 100-120 (a draft, at the end).
 
 ## Build order
 
-Items in the same wave can run at the same time, from different step branches, within the limit of about six workers in all. A wave starts when the items it needs are merged; a later wave's item may start early when everything it needs is in. Five files are shared by many steps, and the items that change them run one after the other in this order:
-- `core/config.py`: 57, 67, 74, 77, 82 (then connectors).
-- `core/task.py`: 55, 65, 74.
-- `core/approval.py`: 56, 64, 79.
-- `cli/runtime.py`: 65, 77, 82, 88. `cli/status.py`: 82, 88, 90.
-- `cli/app.py`: 77, 88, 90, 91. `cli/slash.py`: 81, 90, 91.
-- `cli/commands.py`: 66, 70, 75, 81, 89.
+Items in the same wave can run at the same time, from different step branches, within the limit of about six workers in all. A wave is the earliest an item can start: when everything it needs, and the item before it on any shared file, is merged. Item numbers follow what each item needs; the waves below also count the shared files. Connectors and MCP (items 100-120, PLAN CONN) are planned in a draft and wait for the user; until they are approved, leave them out and the other items keep the order of the waves (they only move earlier).
 
-| Wave | Items | Why here |
+Files shared by several steps change one item at a time, in this order:
+- `core/config.py`: 106, 57, 67, 74, 77, 82.
+- `core/task.py`: 55, 65, 74.
+- `core/approval.py`: 56, 64, 79, 116.
+- `cli/runtime.py`: 65, 112, 114, 77, 82, 88. `cli/status.py`: 112, 114, 82, 88, 90.
+- `cli/app.py`: 77, 88, 90, 91. `cli/slash.py`: 112, 81, 90, 91.
+- `cli/commands.py`: 66, 112, 114, 70, 75, 81, 89, 117.
+- `cli/secrets.py`: 114, 76. `tools/runner.py`: 100, 73. `server/app.py`: 68, 69, 116.
+Connectors go first on these files because they are build step 2.
+
+| Wave | Items | Notes |
 |---|---|---|
 | 0 | PM spikes: the hands driver spike (before 61) and 49 | No model calls; they decide fixtures and flags |
-| 1 | 44 orders, 45 headless, 46, 47, 48 evals, 50 delegation, 51, 52 hands, 53 voice, 54 mobile | New files only, any order |
-| 2 | 55 orders, 56, 57, 58 headless, 59, 60 evals, 61, 62 hands | First change to each shared core file (task, approval, config), each a different file |
-| 3 | 63, 64 orders, 65 headless, 66 evals, 67 delegation | The HTTP API; the next turn of each shared file |
-| 4 | 68, 69, 70 headless, 71, 72, 73 delegation, 74 voice | The headless API is complete after 68-70 |
-| 5 | 75, 76 headless, 77 orders, 78 voice, 79, 80 mobile | Mobile only after the headless API and its pending approvals (56, 68) |
-| 6 | 81 orders, 82 hands, 83 voice, 84, 85, 86, 87 mobile | |
-| 7 | 88 delegation, 89 voice | |
-| 8 | 90 voice | |
-| 9 | 91 voice | |
-| Last | 92-99: live checks one at a time by the PM, each after the user's yes; 98 waits for the push-notification decision | Real accounts, devices and model credit |
+| 1 | 44, 55, 56 orders/headless core; 45 headless; 46, 47, 48 evals; 50 delegation; 51, 52 hands; 53 voice; 54 mobile; 58 Linux sandbox (VPS); 100, 101, 103, 104, 105, 106 connectors | New files, plus the first change to each shared core file |
+| 2 | 57, 63, 64, 65; 59, 60; 61, 62; 102, 108, 109, 110 | The headless API (65); the MCP client core; Gmail, Calendar, Drive |
+| 3 | 66, 67, 68; 107; 115 | Outside MCP servers as tools (107) |
+| 4 | 69, 71, 72, 73, 74, 80, 111, 112, 113 | `agentos connectors` (112); mobile only after the headless API and its pending approvals (56, 68) |
+| 5 | 78, 84, 85, 86, 114 | Google sign-in commands (114) finish connectors |
+| 6 | 70, 77, 83, 87 | |
+| 7 | 75, 76, 79, 82 | |
+| 8 | 81, 88, 116 | MCP server side (116) after the headless server is complete |
+| 9 | 89, 90 | |
+| 10 | 91, 117 | `agentos mcp` (117) last |
+| Last | 92-99 and 118-120: live checks one at a time by the PM, each after the user's yes; 98 waits for the push-notification decision | Real accounts, devices and model credit |
 
 Live checks may run as soon as their own step is merged (95, the evals recording, right after 66); they are listed last because each needs the user present.
 
 ## Items
 
-Wave 1 (new files only):
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
 45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
 46. [ ] Step 5, evals: case files and their checks (EVAL 1).
@@ -116,25 +120,19 @@ Wave 1 (new files only):
 52. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13). The connectors' MCP client builds on this module.
 53. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Engines as recommended: whisper.cpp and Vosk.
 54. [ ] Step 10, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
-
-Wave 2:
 55. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line.
 56. [ ] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse.
-57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line.
+57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106.
 58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
 59. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
 60. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
-
-Wave 3:
 63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
 64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
 65. [ ] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55.
 66. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
-
-Wave 4:
 68. [ ] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65.
 69. [ ] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68.
 70. [ ] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
@@ -142,16 +140,12 @@ Wave 4:
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
-
-Wave 5:
 75. [ ] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
 76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
 77. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
 80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
-
-Wave 6:
 81. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75.
 82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
 83. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15). After 78.
@@ -159,15 +153,9 @@ Wave 6:
 85. [ ] Step 10, mobile: the approvals screen, unlock to approve, answers already given elsewhere (MOB 7, 8). After 80.
 86. [ ] Step 10, mobile: push-to-talk with on-device speech to text only (MOB 11). After 80.
 87. [ ] Step 10, mobile: what the app does when the server cannot be reached (MOB 12). After 84.
-
-Wave 7:
 88. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16). After 73 and 82.
 89. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12). After 81 (`cli/commands.py`).
-
-Wave 8:
 90. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16). After 78 and 88.
-
-Wave 9:
 91. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15). After 83 and 90.
 
 Last (PM only, one at a time, each after the user's yes):
@@ -179,3 +167,40 @@ Last (PM only, one at a time, each after the user's yes):
 97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
 98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).
 99. [ ] Step 10, live: pair a real phone with a real server and run the whole flow by hand (MOB 16).
+
+# TODO: build steps 2 and 6, connectors and MCP (draft, waiting for the user)
+
+Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be a connector: the MCP client first, Google on top, the MCP server last. Waiting for the user to read the plan and answer Q1-Q10. Waves are in the build order above.
+
+Part A, the MCP client:
+100. [ ] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
+101. [ ] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check (CONN 2, 4, 13, 14, 17, 18).
+102. [ ] Step 2, core and tools: one MCP message reader in core, and the hands MCP client given a transport interface so every MCP connection uses one client (CONN 6, 10, 12). After 52.
+103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
+104. [ ] Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
+105. [ ] Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
+106. [ ] Step 2, config: `[connectors.mcp.<name>]` and `[connectors.google]` (CONN 1, 2, 24).
+107. [ ] Step 2, tools: outside MCP servers over stdio as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21). After 100-103 and 106.
+
+Part B, Google on top:
+108. [ ] Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 35-38, 45-47).
+109. [ ] Step 2, connectors: Calendar list, create (asks when there are guests), update and delete with approval (CONN 39-41, 45-47).
+110. [ ] Step 2, connectors: Drive search, read, create, and update, trash and share with approval (CONN 42-47).
+
+Part A, finishing:
+111. [ ] Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
+112. [ ] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status` (CONN 1, 3-5, 11, 14, 15, 21).
+113. [ ] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text never approves, secrets never leak (CONN 9, 16-18, 20).
+
+Part B, finishing:
+114. [ ] Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
+115. [ ] Step 2, tests: the Google connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 49, 50).
+
+Part C, the MCP server:
+116. [ ] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
+117. [ ] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
+
+Live (PM only, one at a time, after the user's yes):
+118. [ ] Step 2, live: one real MCP server through the chat (CONN 23).
+119. [ ] Step 2, live: the real Google account end to end (CONN 51).
+120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.

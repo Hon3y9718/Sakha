@@ -15,7 +15,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   because typing into a terminal would run commands outside the shell sandbox.
 - **Adapter:** one adapter maps the contract to cua-driver over MCP stdio
   (`cua-driver mcp`), through a small MCP stdio client of our own in `agentos.tools.mcpclient`
-  (no new package). Other drivers (Freefall, open-computer-use) can be added as
+  (no new package; the connectors plan shares this client with outside MCP servers). Other drivers (Freefall, open-computer-use) can be added as
   adapters later without touching agent code.
 - **Mode:** run cua-driver in `bounded` mode with a manifest that lists only the
   contract's tools. Never use `unrestricted` or `--dangerously-bypass-approvals`.
