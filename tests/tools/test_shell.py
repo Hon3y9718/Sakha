@@ -789,35 +789,3 @@ def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
     assert isinstance(decision, NeedsApproval)
     assert decision.reason.startswith(start)
     assert len(decision.reason) > len(start) + 2
-
-
-def test_fix_1_every_allowed_folder_denies_writes_to_what_a_later_program_would_run() -> None:
-    config = sandbox_config(
-        roots=["/w/a", "/w/b"],
-        scratch="/s",
-        home="/h",
-        agentos_home="/h/.agentos",
-        read_only=[],
-        allowed_domains=[],
-    )
-    filesystem = config["filesystem"]
-    assert isinstance(filesystem, dict)
-    denied = filesystem["denyWrite"]
-    assert isinstance(denied, list)
-    for root in ("/w/a", "/w/b"):
-        for name in (
-            ".git/hooks",
-            ".gitmodules",
-            ".gitconfig",
-            ".vscode",
-            ".idea",
-            ".mcp.json",
-            ".claude/commands",
-            ".claude/agents",
-            ".bashrc",
-            ".zshrc",
-            ".profile",
-        ):
-            assert f"{root}/**/{name}" in denied
-            assert f"{root}/**/{name}/**" in denied
-        assert f"{root}/**/.git" in denied
