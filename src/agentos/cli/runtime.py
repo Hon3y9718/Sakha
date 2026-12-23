@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,7 +16,6 @@ from agentos.core.audit import AuditError
 from agentos.core.config import Config, SkillsConfig, default_secret_name
 from agentos.core.gate import PermissionGate
 from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     Message,
@@ -36,12 +35,12 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock
-from agentos.core.tools import ToolError, ToolOutput, ToolRegistry
+from agentos.core.tools import ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
 from agentos.models.openai_compatible import OpenAiCompatibleModel
-from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads, loadable
+from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
 from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
@@ -59,31 +58,11 @@ DATABASE_NAME = "agentos.db"
 LOAD_COUNT_TASKS = 200  # how many recent tasks the skill load counts look back over
 
 
-class _TrackedUseSkill(UseSkillTool):
-    """`use_skill` that notes which skill folders this task opened, for the shell sandbox."""
-
-    def __init__(
-        self,
-        home: Path,
-        folders: Sequence[Path],
-        only: Sequence[str],
-        session: Callable[[], Sequence[str] | None],
-        max_read_bytes: int,
-    ) -> None:
-        super().__init__(home, folders, only, session, max_read_bytes)
-        self._where = (home, folders, only, session)
-
-    async def run(self, args: JsonObject) -> ToolOutput:
-        output = await super().run(args)
-        opened = loaded_skill_folders.get()
-        if opened is not None:
-            home, folders, only, session = self._where
-            opened.update(
-                skill.folder
-                for skill, _ in loadable(find(home, folders), only, session())
-                if skill.name == args.get("name")
-            )
-        return output
+def _note_skill_folder(folder: Path) -> None:
+    """Remembers a loaded skill's folder for the shell sandbox, for the rest of this task."""
+    opened = loaded_skill_folders.get()
+    if opened is not None:
+        opened.add(folder)
 
 
 def key_name(config: Config) -> str | None:
@@ -304,12 +283,13 @@ async def build_runtime(
     notes = load_notes(folders)
     runtime: Runtime | None = None
     registry.register(
-        _TrackedUseSkill(
+        UseSkillTool(
             home,
             [Path(folder) for folder in config.skills.folders],
             config.skills.only,
             lambda: runtime.skills_session if runtime else None,
             config.files.max_read_bytes,
+            _note_skill_folder,
         )
     )
     agent = ToolLoopAgent(
