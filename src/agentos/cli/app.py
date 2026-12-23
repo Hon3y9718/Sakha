@@ -35,7 +35,7 @@ from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
 from agentos.cli.runtime import Runtime, switch_model
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.cli.status import status_lines
+from agentos.cli.status import shown_notes, status_lines
 from agentos.cli.theme import ACCENT
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import Config, default_secret_name
@@ -309,6 +309,7 @@ class ChatApp(App[None]):
             Text("  /help for help", style="dim"),
             Text(f"  model: {self._config.model} · mode: {self._config.mode}", style="dim"),
             Text(f"  folder: {_tail(escape_for_display(str(self._cwd)))}", style="dim"),
+            Text(f"  notes: {shown_notes(self._note_paths())}", style="dim"),
         ]
         lines += [
             Text(f"  {escape_for_display(note)}", style="dim") for note in self._runtime.notices
@@ -675,7 +676,11 @@ class ChatApp(App[None]):
             tools=self._runtime.tool_names,
             tasks_run=self._tasks_run,
             key_source=self._key_source,
+            notes=self._note_paths(),
         )
+
+    def _note_paths(self) -> list[str]:
+        return [note.path for note in self._runtime.notes]
 
     async def _clear(self) -> None:
         self._memory = ()

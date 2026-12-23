@@ -78,7 +78,7 @@ def _first_line(text: str) -> str:
     return line[:BRIEF_CHARS]
 
 
-def _untrusted(text: str) -> str:
+def untrusted(text: str) -> str:
     """Wraps tool-supplied text so the model reads it as data; it cannot close the wrapper."""
     safe = _CLOSING_MARKER.sub(lambda _: "<\\/untrusted_tool_output", text)
     return f"<untrusted_tool_output>\n{safe}\n</untrusted_tool_output>"
@@ -143,16 +143,20 @@ class ToolLoopAgent:
         gate: PermissionGate,
         max_steps: int,
         name: str = "tool-loop",
+        system_prompt: str = SYSTEM_PROMPT,
     ) -> None:
         self._model = model
         self._tools = tools
         self._gate = gate
         self._max_steps = max_steps
         self._name = name
+        self._system_prompt = system_prompt
 
     def with_model(self, model: ModelProvider) -> ToolLoopAgent:
         """An agent with the same tools, gate and step limit that asks `model`."""
-        return ToolLoopAgent(model, self._tools, self._gate, self._max_steps, self._name)
+        return ToolLoopAgent(
+            model, self._tools, self._gate, self._max_steps, self._name, self._system_prompt
+        )
 
     async def run(self, task: Task, history: Sequence[Message], ctx: AgentContext) -> TaskStatus:
         """Works on the task and returns how it ended."""
@@ -183,7 +187,9 @@ class ToolLoopAgent:
             progress.step = step
             bind_step(step)
             log_event(_events, "agent_step", step=step)
-            request = ModelRequest(SYSTEM_PROMPT, tuple(messages), self._tools.specs())
+            request = ModelRequest(
+                ctx.redactor.redact(self._system_prompt), tuple(messages), self._tools.specs()
+            )
             started = time.monotonic()
             streamer = StreamRedactor(ctx.redactor) if ctx.stream_text else None
             try:
@@ -307,7 +313,7 @@ class ToolLoopAgent:
             self._record(ctx, task, "tool_returned", "error", {"tool": call.name, "output": shown})
             self._finished(ctx, task, progress, call, ok=False, text=shown)
             self._log_tool_call(call.name, approval, "error", began)
-            return ToolResult(call.id, _untrusted(shown), is_error=True)
+            return ToolResult(call.id, untrusted(shown), is_error=True)
         except Exception as error:  # noqa: BLE001 - any tool failure becomes an error result
             self._record(
                 ctx,
@@ -326,9 +332,7 @@ class ToolLoopAgent:
         self._record(ctx, task, "tool_returned", "ok", detail)
         self._finished(ctx, task, progress, call, ok=True, text=output.brief or output.for_model)
         self._log_tool_call(call.name, approval, "ok", began)
-        return ToolResult(
-            call.id, _untrusted(ctx.redactor.redact(output.for_model)), is_error=False
-        )
+        return ToolResult(call.id, untrusted(ctx.redactor.redact(output.for_model)), is_error=False)
 
     async def _ask(
         self,

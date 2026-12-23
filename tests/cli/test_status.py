@@ -63,3 +63,36 @@ def test_cht_12_a_folder_name_cannot_hide_anything_in_the_status(name: str) -> N
         model="m", mode="production", folders=[name], tools=[name], tasks_run=0, key_source=None
     )
     assert all(not hides(line) and "\n" not in line for line in lines)
+
+
+def test_code_9_the_status_lists_the_notes_that_were_loaded_or_says_there_are_none() -> None:
+    def status(notes: list[str]) -> str:
+        return "\n".join(
+            status_lines(
+                model="m",
+                mode="production",
+                folders=[],
+                tools=[],
+                tasks_run=0,
+                key_source=None,
+                notes=notes,
+            )
+        )
+
+    assert "Notes:" in status(["/a/AGENTOS.md", "/b/AGENTOS.md"])
+    assert "/a/AGENTOS.md, /b/AGENTOS.md" in status(["/a/AGENTOS.md", "/b/AGENTOS.md"])
+    assert "none" in status([]).split("Notes:")[1]
+
+
+@given(ANY)
+def test_code_9_a_notes_path_cannot_hide_anything_in_the_status(name: str) -> None:
+    lines = status_lines(
+        model="m",
+        mode="production",
+        folders=[],
+        tools=[],
+        tasks_run=0,
+        key_source=None,
+        notes=[name],
+    )
+    assert all(not hides(line) and "\n" not in line for line in lines)
