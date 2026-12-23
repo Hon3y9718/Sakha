@@ -1,9 +1,9 @@
 """Acceptance tests for naming where a provider's requests go (docs/PLAN.md, MODEL 10)."""
 
 import pytest
-from agentos.models.hosts import provider_host
 
 from agentos.core.models import Provider
+from agentos.models.hosts import provider_host
 
 KNOWN = {
     Provider.OPENAI: "api.openai.com",
