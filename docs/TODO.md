@@ -65,4 +65,5 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
 36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
 37. [ ] CI: GitHub Actions runs the checks on every pull request and push to main, and builds the package (docs/design/ci.md).
+38. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
