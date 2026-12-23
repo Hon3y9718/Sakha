@@ -70,3 +70,14 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
+
+Build step 2, connectors (PLAN "Connectors (CONN)", proposed 2026-12-23, waiting for the user's approval and answers). Wave 1: 51, 52, 53 in parallel. Wave 2: 54, 55, 56 in parallel after 52. Wave 3: 57 and 58 in parallel. Wave 4: 59 by hand.
+51. [ ] Step 2, connectors: Google sign-in logic: the sign-in address with PKCE and state, the one-shot local listener and the pasted address, the code exchange, refresh, revoke and the granted-scope check (CONN 2-5, 7).
+52. [ ] Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token kept in memory and refreshed, short error reasons, no token anywhere (CONN 6-8, 23).
+53. [ ] Step 2, config: `[connectors] google` and the three Google secret names (CONN 1).
+54. [ ] Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 12-15, 22, 24).
+55. [ ] Step 2, connectors: Calendar list, create (asks when there are guests), update and delete with approval (CONN 16-18, 22, 24).
+56. [ ] Step 2, connectors: Drive search, read, create, and update, trash and share with approval (CONN 19-22, 24).
+57. [ ] Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit of both, tool registration, `/status` (CONN 4, 7, 9-11, 25).
+58. [ ] Step 2, tests: the connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 26-27).
+59. [ ] Step 2, live: the real Google account end to end, by hand after the user's yes (CONN 28).
