@@ -321,6 +321,44 @@ def test_net_4_a_wait_outside_one_to_six_hundred_or_not_a_whole_number_is_named_
     assert parse_config(MODEL + "[shell]\ndomain_approval_timeout_secs = 1\n")
 
 
+# ASK 6 and 12: saved shell rules
+
+
+def test_ask_6_saved_shell_rules_default_to_none_and_are_read_from_the_config() -> None:
+    assert parse_config(MODEL).shell.trusted == ()
+    text = MODEL + '[shell]\ntrusted = ["pytest", "git add", "uv run pytest", "g++ x.y"]\n'
+    assert parse_config(text).shell.trusted == ("pytest", "git add", "uv run pytest", "g++ x.y")
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        '""',
+        '" "',
+        '"a b c d"',  # too many words
+        '"git  add"',  # two spaces
+        '" git"',
+        '"git add "',
+        '"git add\\n"',
+        '"-rf"',  # an option, not a command
+        '"git -x"',
+        '"rm; ls"',
+        '"a$b"',
+        '"git/add"',
+        '"caf\\u00e9"',
+        '"a\\u202eb"',
+        '"x' + "a" * 64 + '"',  # over 64 characters
+        "5",
+    ],
+)
+def test_ask_12_a_malformed_saved_shell_rule_is_refused_when_the_config_is_read(
+    entry: str,
+) -> None:
+    with pytest.raises(ConfigError, match=r"shell\.trusted\.0\b") as caught:
+        parse_config(MODEL + f"[shell]\ntrusted = [{entry}]\n")
+    assert "\u202e" not in str(caught.value)
+
+
 # CODE 10
 
 

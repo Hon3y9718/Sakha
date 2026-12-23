@@ -14,12 +14,15 @@ from pathlib import Path
 
 from agentos.core.config import ShellConfig
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.shellrisk import Risk as CommandRisk
+from agentos.core.shellrisk import Tier, classify, is_trusted
 from agentos.core.tools import (
     BuiltIn,
     NetworkAsker,
     Refused,
     Risk,
     Risky,
+    Safe,
     ToolError,
     ToolOutput,
     ToolSource,
@@ -37,9 +40,10 @@ _PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".a
 _RUNNER_SCRIPT = Path(__file__).resolve().parents[3] / "srt-runner" / "runner.mjs"
 
 _DESCRIPTION = (
-    "Run a shell command in an allowed folder, inside a sandbox. The user is asked before every "
-    "command. It can read and write only the allowed folders and a private scratch folder, and "
-    "cannot read the home folder. There is no network unless a domain is allowed. HOME and "
+    "Run a shell command in an allowed folder, inside a sandbox. The user is asked before any "
+    "command that is not read-only or trusted. It can read and write only the allowed folders "
+    "and a private scratch folder, and cannot read the home folder. There is no network unless "
+    "a domain is allowed. HOME and "
     "$TMPDIR point into the scratch folder; make temporary files with "
     'mktemp "$TMPDIR/name.XXXX". Give cwd as a folder inside the allowed folders.'
 )
@@ -95,8 +99,22 @@ def _make_scratch() -> str:
     return scratch
 
 
+def _tier_number(risk: CommandRisk) -> str:
+    return "unclear" if risk.tier is Tier.UNCLEAR else str(int(risk.tier))
+
+
+def _tier_text(risk: CommandRisk) -> str:
+    number = _tier_number(risk)
+    return number if risk.tier is Tier.UNCLEAR else f"tier {number}"
+
+
 def _result(
-    report: RunReport, timeout_secs: int, cap: int, *, not_all_asked: bool = False
+    report: RunReport,
+    timeout_secs: int,
+    cap: int,
+    *,
+    fields: tuple[tuple[str, str], ...],
+    not_all_asked: bool = False,
 ) -> ToolOutput:
     if report.timed_out:
         head = f"timed out after {timeout_secs} seconds and was killed"
@@ -124,7 +142,7 @@ def _result(
         omitted = len(data) - cap
         body = data[:cap].decode(errors="ignore")
         body += f"\n[output truncated: {omitted} bytes omitted; the audit log has more]"
-    return ToolOutput(head + ("\n" + body if body else ""), audit)
+    return ToolOutput(head + ("\n" + body if body else ""), audit, audit_fields=fields)
 
 
 def address_note(host: str) -> str:
@@ -180,9 +198,11 @@ class ShellTool:
         config: ShellConfig,
         runner: RunnerClient,
         *,
+        trusted: tuple[tuple[str, ...], ...] = (),
         home: Path,
         agentos_home: Path,
     ) -> None:
+        self._trusted = trusted
         self._folders = folders
         self._config = config
         self._runner = runner
@@ -225,12 +245,17 @@ class ShellTool:
             return command, target.path
 
     def assess(self, args: JsonObject) -> Risk:
-        """Always risky; refused outright if it could not run."""
+        """Safe if read-only or trusted, refused if forbidden or it could not run, else risky."""
         try:
-            self._validated(args)
+            command, _ = self._validated(args)
         except ToolError as error:
             return Refused(str(error))
-        return Risky("run a shell command")
+        risk = classify(command)
+        if risk.tier is Tier.FORBIDDEN:
+            return Refused(f"{_tier_text(risk)}: {risk.reason}")
+        if risk.tier is Tier.READ_ONLY or is_trusted(command, self._trusted):
+            return Safe()
+        return Risky(f"{_tier_text(risk)}: {risk.reason}")
 
     def describe(self, args: JsonObject) -> str:
         try:
@@ -241,6 +266,9 @@ class ShellTool:
 
     async def run(self, args: JsonObject) -> ToolOutput:
         command, cwd = self._validated(args)
+        fields = (("tier", _tier_number(classify(command))),)
+        if is_trusted(command, self._trusted):
+            fields += (("rule", "trusted"),)
         scratch = _make_scratch()
         try:
             request = RunRequest(
@@ -274,6 +302,7 @@ class ShellTool:
             report,
             self._config.timeout_secs,
             self._config.output_cap_bytes,
+            fields=fields,
             not_all_asked=questions.not_all_asked,
         )
 
@@ -296,4 +325,5 @@ async def start_shell(
         runner_command = [node, str(_RUNNER_SCRIPT)]
     runner = RunnerClient(runner_command, {"PATH": path, "HOME": real_home, "LANG": LANG})
     await runner.check()
-    return ShellTool(folders, config, runner, home=home, agentos_home=agentos_home)
+    trusted = tuple(tuple(rule.split()) for rule in config.trusted)
+    return ShellTool(folders, config, runner, trusted=trusted, home=home, agentos_home=agentos_home)

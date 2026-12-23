@@ -15,12 +15,13 @@ import pytest
 
 from agentos.core.approval import UserCancelled
 from agentos.core.config import PolicyConfig, ShellConfig
-from agentos.core.gate import GateDecision, NeedsApproval, PermissionGate, Reject
+from agentos.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolCall
 from agentos.core.tools import (
     Refused,
     Risky,
+    Safe,
     ToolError,
     ToolOutput,
     ToolRegistry,
@@ -71,7 +72,12 @@ def folders(world: World) -> Iterator[AllowedFolders]:
 
 
 def make_tool(
-    world: World, folders: AllowedFolders, scenario: str, **settings: object
+    world: World,
+    folders: AllowedFolders,
+    scenario: str,
+    *,
+    trusted: tuple[tuple[str, ...], ...] = (),
+    **settings: object,
 ) -> ShellTool:
     env = {"PATH": "/usr/bin:/bin", "HOME": str(world.home), "LANG": "en_US.UTF-8"}
     runner = RunnerClient([sys.executable, FAKE, scenario, str(world.pidfile)], env)
@@ -79,6 +85,7 @@ def make_tool(
         folders,
         ShellConfig.model_validate(settings),
         runner,
+        trusted=trusted,
         home=world.home,
         agentos_home=world.agentos,
     )
@@ -117,11 +124,11 @@ def decide(tool: ShellTool, args: JsonObject) -> GateDecision:
 # SH 16: always asks, and refuses what cannot run before asking
 
 
-def test_sh_16_a_valid_call_always_asks_whatever_the_command(
+def test_sh_16_a_valid_call_that_is_not_read_only_or_trusted_asks(
     world: World, folders: AllowedFolders
 ) -> None:
     tool = make_tool(world, folders, "ok")
-    for command in ("ls", "echo hi", "rm -rf /", "true"):
+    for command in ("rm -rf /", "true", "curl example.com"):
         args: JsonObject = {"command": command}
         assert isinstance(tool.assess(args), Risky)
         assert isinstance(decide(tool, args), NeedsApproval)
@@ -658,3 +665,93 @@ def test_net_9_a_domain_allowed_while_running_goes_into_the_next_commands_sandbo
     tool.allow_domain("b.example:443")
     again = stdout_json(run(tool))["config"]["network"]["allowedDomains"]
     assert again == ["a.example", "b.example:443"]
+
+
+# ASK 4, 6, 7, 9 and 10: the tier decides whether the user is asked
+
+
+def test_ask_4_a_read_only_command_runs_without_a_question_inside_the_sandbox_and_is_audited(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    args: JsonObject = {"command": "git status | grep x"}
+    assert isinstance(tool.assess(args), Safe)
+    assert isinstance(decide(tool, args), Allow)
+    output = asyncio.run(tool.run(args))
+    assert runner_started(world)
+    assert dict(output.audit_fields) == {"tier": "0"}
+
+
+def test_ask_6_a_trusted_project_command_runs_without_a_question_and_the_audit_says_so(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok", trusted=(("uv", "run", "pytest"), ("git", "add")))
+    args: JsonObject = {"command": "uv run pytest -q && git add a.py"}
+    assert isinstance(tool.assess(args), Safe)
+    assert isinstance(decide(tool, args), Allow)
+    assert dict(asyncio.run(tool.run(args)).audit_fields) == {"tier": "1", "rule": "trusted"}
+
+
+def test_ask_6_a_project_command_that_is_not_trusted_asks_and_its_audit_has_no_rule(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok", trusted=(("git", "add"),))
+    args: JsonObject = {"command": "pytest"}
+    assert isinstance(decide(tool, args), NeedsApproval)
+    assert dict(asyncio.run(tool.run(args)).audit_fields) == {"tier": "1"}
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git add a.py && git push",  # tier 3, chained after a trusted command
+        "git add a.py && curl example.com",  # tier 2
+        "git add $(whoami)",  # unclear
+        "git add a.py > out",  # unclear
+        "git push",  # a longer or different command than the rule
+    ],
+)
+def test_ask_6_and_7_a_trusted_rule_never_covers_a_riskier_or_different_command(
+    world: World, folders: AllowedFolders, command: str
+) -> None:
+    tool = make_tool(world, folders, "ok", trusted=(("git", "add"),))
+    assert isinstance(tool.assess({"command": command}), Risky)
+
+
+def test_ask_7_a_trusted_rule_does_not_stop_a_destructive_or_network_command_from_asking(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok", trusted=(("rm",), ("curl",)))
+    for command in ("rm -rf build", "curl example.com"):
+        assert isinstance(decide(tool, {"command": command}), NeedsApproval)
+
+
+def test_ask_7_a_forbidden_command_is_refused_without_a_question_and_nothing_starts(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok", trusted=(("dd",),))
+    args: JsonObject = {"command": "dd if=x of=y"}
+    assert isinstance(tool.assess(args), Refused)
+    rejected = decide(tool, args)
+    assert isinstance(rejected, Reject)
+    assert rejected.reason.startswith("tier 4")
+    assert not runner_started(world)
+
+
+@pytest.mark.parametrize(
+    ("command", "start"),
+    [
+        ("pytest", "tier 1"),
+        ("curl example.com", "tier 2"),
+        ("rm -rf build", "tier 3"),
+        ("ls $(whoami)", "unclear"),
+    ],
+)
+def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
+    world: World, folders: AllowedFolders, command: str, start: str
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    decision = decide(tool, {"command": command})
+    assert isinstance(decision, NeedsApproval)
+    assert decision.reason.startswith(start)
+    assert len(decision.reason) > len(start) + 2

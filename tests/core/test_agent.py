@@ -355,6 +355,16 @@ def test_aud_1_a_returned_result_and_a_finished_task_are_recorded_in_full() -> N
     assert log.events[-1].detail == {"status": "succeeded"}
 
 
+def test_ask_10_a_tool_can_add_fields_to_its_returned_record_but_not_replace_tool_or_output() -> (
+    None
+):
+    fields = (("tier", "1"), ("tool", "other"), ("output", "other"))
+    echo = FakeTool("echo", output=ToolOutput("m", "full", audit_fields=fields))
+    _, _, log = run_task(ScriptedModel(calls(call("c1")), says("done")), (echo,))
+    returned = next(e for e in log.events if e.kind == "tool_returned")
+    assert returned.detail == {"tier": "1", "tool": "echo", "output": "full"}
+
+
 # 9b: asking the user
 
 
