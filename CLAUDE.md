@@ -173,7 +173,7 @@ Update this when the layout changes.
 
 ## Workflow
 - **Branches:** one branch per build step (`cli`, `connectors`...), created from `main`
-  before the first change. Each TODO item gets its own branch `<step>/<number>-<name>` in
+  before the first change. Each TODO item gets its own branch `<step>-<number>-<name>` (for example `cli-29-read-ranges`; git cannot have both `cli` and `cli/29`) in
   its own git worktree and is one pull request into its step branch, squash-merged: one
   commit per item, plain-English message. When every item is merged and tests, ruff,
   pyright and the license check pass on the step branch, the PM opens one pull request

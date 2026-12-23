@@ -6,10 +6,13 @@ force a push, delete a remote branch, push a secret or call GitHub in an unliste
 (exit 2, reason on stderr). It is a guardrail for an honest agent; the real wall is GitHub's
 branch protection on `main`.
 """
+from __future__ import annotations
+
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -43,10 +46,16 @@ def words(command: str) -> list[list[str]]:
     except ValueError:
         tokens = command.split()
     simple: list[list[str]] = [[]]
+    skip = False  # the word after a bare redirect such as `>` is its target, not an argument
     for token in tokens:
         if set(token) <= set(";&|()\n"):
             simple.append([])
-        else:
+            skip = False
+        elif skip:
+            skip = False
+        elif re.fullmatch(r"\d*[<>]+", token):
+            skip = True
+        elif not re.match(r"\d*[<>]", token):
             simple[-1].append(token)
     return [part for part in simple if part]
 
@@ -166,10 +175,16 @@ def main() -> None:
     branch = named if named and named != "HEAD" else "main"  # unknown counts as main
 
     def pr_base(args: list[str]) -> str | None:
-        view = subprocess.run(
-            ["gh", "pr", "view", *args, "--json", "baseRefName", "--jq", ".baseRefName"],
-            cwd=cwd, capture_output=True, text=True, check=False,
-        )
+        program = shutil.which("gh") or "/opt/homebrew/bin/gh"
+        try:
+            view = subprocess.run(
+                [program, "pr", "view", *args, "--json", "baseRefName", "--jq", ".baseRefName"],
+                cwd=cwd, capture_output=True, text=True, check=False,
+            )
+        except OSError:
+            return None
+        if view.returncode != 0:
+            print(f"gh could not read the pull request: {view.stderr.strip()[:200]}", file=sys.stderr)
         return view.stdout.strip() if view.returncode == 0 and view.stdout.strip() else None
 
     reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd))
