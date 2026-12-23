@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from agentos.core.escape import escape_for_display
+from agentos.skills.cost import catalogue_tokens, too_many_enabled
+from agentos.skills.library import FoundSkill
 
 
 def shown_notes(paths: Sequence[str]) -> str:
@@ -38,3 +40,15 @@ def status_lines(
         f"Notes:   {shown_notes(notes)}",
         f"Trusted: {shown_trusted}",
     ]
+
+
+def skills_hint(
+    enabled: Sequence[FoundSkill], description_chars: int, warn_above: int
+) -> str | None:
+    """The hint-line warning when more than `warn_above` skills are enabled, else None."""
+    costs = [
+        catalogue_tokens(skill.checked.skill, description_chars)
+        for skill in enabled
+        if skill.checked is not None
+    ]
+    return too_many_enabled(costs, warn_above)
