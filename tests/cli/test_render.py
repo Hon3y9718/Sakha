@@ -94,7 +94,7 @@ def test_cht_10_these_events_draw_nothing() -> None:
 
 
 def test_cht_11_a_reply_keeps_its_layout_and_writes_out_what_could_hide_something() -> None:
-    block = block_for(ModelSaid(TASK, "main", 1, "a\nb\\c\x1b[31m‮"))
+    block = block_for(ModelSaid(TASK, "main", 1, "a\nb\\c\x1b[31m\u202e"))
     assert block == Say("a\nb\\c\\u{001B}[31m\\u{202E}")
 
 

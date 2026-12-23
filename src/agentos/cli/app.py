@@ -29,7 +29,13 @@ from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.history import History
-from agentos.cli.home import CONFIG_NAME, HomeError, add_allowed_domain, set_default_model
+from agentos.cli.home import (
+    CONFIG_NAME,
+    HomeError,
+    add_allowed_domain,
+    add_trusted_command,
+    set_default_model,
+)
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
@@ -37,6 +43,7 @@ from agentos.cli.runtime import Runtime, switch_model
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.status import shown_notes, status_lines
 from agentos.cli.theme import ACCENT
+from agentos.cli.trust import approved_shell_lines
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import Config, default_secret_name
 from agentos.core.escape import escape_for_display, strip_hiding
@@ -45,6 +52,7 @@ from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.secrets import Secret, SecretError
+from agentos.core.shellrisk import rules_to_offer
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
 from agentos.models.hosts import provider_host
 from agentos.store.logs import LogStoreError
@@ -226,6 +234,8 @@ class ChatApp(App[None]):
         self._home = home
         self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
+        self._offered_rules: set[tuple[str, ...]] = set()  # commands already offered, likewise
+        self._trusted = {tuple(rule.split()) for rule in config.shell.trusted}
         self._used = {config.model.provider}  # providers this session has already talked to
         self._approver = TerminalApprover(self)
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
@@ -368,6 +378,7 @@ class ChatApp(App[None]):
             await self._say_log_failed()
             if item.task is not None:
                 await self._offer_domains(item.task)
+                await self._offer_commands(item.task)
             return
         block = item.block if isinstance(item, _Show) else block_for(item)
         if block is not None:
@@ -488,6 +499,26 @@ class ChatApp(App[None]):
             if await self.push_screen_wait(ConfirmScreen("Keep this address allowed?", question)):
                 await self._keep_domain(pattern, task)
 
+    async def _offer_commands(self, task: TaskId) -> None:
+        """Asks, for each tier 1 command the user approved in the task, whether to trust it."""
+        try:
+            events = self._runtime.audit.for_task(task)
+        except AuditError:
+            return
+        path = self._home / CONFIG_NAME
+        for line in approved_shell_lines(events):
+            for rule in rules_to_offer(line, self._trusted):
+                if rule in self._offered_rules:
+                    continue
+                self._offered_rules.add(rule)
+                shown = escape_for_display(" ".join(rule))
+                question = (
+                    f"Always allow `{shown}` in shell commands without asking? "
+                    f"This adds it to [shell] trusted in {path}."
+                )
+                if await self.push_screen_wait(ConfirmScreen("Trust this command?", question)):
+                    await self._trust_command(rule, task)
+
     def _record(
         self, kind: str, outcome: Outcome, detail: JsonObject, task: TaskId | None = None
     ) -> None:
@@ -548,6 +579,21 @@ class ChatApp(App[None]):
 
         if await self._change_config(detail, write, task):
             await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
+
+    async def _trust_command(self, rule: tuple[str, ...], task: TaskId) -> None:
+        """Writes the rule into the config, after recording that the user asked for it."""
+        text = " ".join(rule)
+        detail: JsonObject = {"setting": "shell.trusted", "added": text}
+        shell = self._runtime.shell
+
+        def write() -> None:
+            add_trusted_command(self._home, text)
+            self._trusted.add(rule)
+            if shell is not None:
+                shell.trust(rule)
+
+        if await self._change_config(detail, write, task):
+            await self.notice(f"Added {text} to trusted in {self._home / CONFIG_NAME}.")
 
     # Choosing the model
 
@@ -677,6 +723,7 @@ class ChatApp(App[None]):
             tasks_run=self._tasks_run,
             key_source=self._key_source,
             notes=self._note_paths(),
+            trusted=len(self._trusted),
         )
 
     def _note_paths(self) -> list[str]:
