@@ -126,7 +126,8 @@ class Chat:
                 done_at = done_at or time.monotonic()
                 if time.monotonic() - done_at > 6:  # room for an offer to appear
                     return
-        pytest.fail("the task did not end in time")
+        trail = [(e.kind, e.outcome, e.detail.get("tool")) for e in self.events()[-15:]]
+        pytest.fail(f"the task did not end in time; last audit events: {trail}")
 
     def leave(self) -> None:
         os.write(self.master, b"\x03")
