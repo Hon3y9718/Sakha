@@ -74,6 +74,14 @@ class History:
             return f"the history could not be saved in {self._path.parent}: {error.strerror}"
         return None
 
+    def search(self, text: str, before: int | None = None) -> int | None:
+        """The index of the newest message holding `text` (any case) older than `before`."""
+        wanted = text.casefold()
+        for index in range(len(self._entries) if before is None else before, 0, -1):
+            if wanted in self._entries[index - 1].casefold():
+                return index - 1
+        return None
+
     def previous(self, draft: str) -> str:
         """Steps back to an older message, remembering `draft`; stays on the oldest."""
         if not self._entries:
