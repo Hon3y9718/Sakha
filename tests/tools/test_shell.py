@@ -716,6 +716,73 @@ def test_ask_4_a_read_only_command_runs_without_a_question_inside_the_sandbox_an
     assert dict(output.audit_fields) == {"tier": "0"}
 
 
+# FIX 3: a read-only git command runs without asking only in a real repository
+
+GIT_STATUS_IN_SUB: JsonObject = {"command": "git status", "cwd": "sub"}
+
+
+def test_fix_3_git_status_in_a_real_repository_folder_runs_without_asking(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / ".git").mkdir()
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Safe)
+    assert isinstance(tool.assess({"command": "git status"}), Safe)
+
+
+def test_fix_3_git_status_asks_when_dot_git_is_a_file(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / ".git").write_text("gitdir: elsewhere\n")
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+
+
+def test_fix_3_git_status_asks_when_dot_git_is_a_link(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.work / ".git").symlink_to(world.outside)
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+
+
+def test_fix_3_git_status_asks_when_there_is_no_repository(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+
+
+def test_fix_3_git_status_asks_when_the_only_repository_is_above_the_allowed_folder(
+    world: World, folders: AllowedFolders
+) -> None:
+    (world.base / ".git").mkdir()
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess(GIT_STATUS_IN_SUB), Risky)
+
+
+def test_fix_3_a_read_only_command_that_is_not_git_needs_no_repository(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess({"command": "ls | grep x"}), Safe)
+
+
+def test_fix_3_git_later_in_a_line_still_needs_a_repository(
+    world: World, folders: AllowedFolders
+) -> None:
+    tool = make_tool(world, folders, "ok")
+    assert isinstance(tool.assess({"command": "ls && git log"}), Risky)
+
+
+def test_fix_3_a_command_gets_git_settings_that_cannot_start_a_program() -> None:
+    env = run_env(path="/x", scratch="/s", home="/h")
+    assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+    count = int(env["GIT_CONFIG_COUNT"])
+    settings = {env[f"GIT_CONFIG_KEY_{n}"]: env[f"GIT_CONFIG_VALUE_{n}"] for n in range(count)}
+    assert settings == {"core.fsmonitor": "", "diff.external": ""}
+
+
 def test_ask_6_a_trusted_project_command_runs_without_a_question_and_the_audit_says_so(
     world: World, folders: AllowedFolders
 ) -> None:

@@ -6,6 +6,7 @@ import ipaddress
 import os
 import shutil
 import socket
+import stat
 import tempfile
 import uuid
 from collections.abc import Sequence
@@ -89,6 +90,13 @@ def run_env(*, path: str, scratch: str, home: str) -> dict[str, str]:
         "TMPDIR": f"{scratch}/tmp",
         "CARGO_HOME": f"{scratch}/cargo",
         "RUSTUP_HOME": f"{home}/.rustup",
+        # system config off, and the repository settings that start programs emptied
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_COUNT": "2",
+        "GIT_CONFIG_KEY_0": "core.fsmonitor",
+        "GIT_CONFIG_VALUE_0": "",
+        "GIT_CONFIG_KEY_1": "diff.external",
+        "GIT_CONFIG_VALUE_1": "",
     }
 
 
@@ -98,6 +106,20 @@ def _expand(text: str, home: str) -> str:
 
 def _expand_path(path: str, home: str) -> str:
     return ":".join(_expand(part, home) for part in path.split(":"))
+
+
+def _in_real_repository(cwd: str, roots: Sequence[str]) -> bool:
+    """True if the nearest `.git` from cwd up to its allowed folder is a real folder."""
+    here = Path(cwd)
+    for root in map(Path, roots):
+        if root == here or root in here.parents:
+            for folder in (here, *here.parents):
+                try:
+                    return stat.S_ISDIR(os.lstat(folder / ".git").st_mode)
+                except OSError:
+                    if folder == root:
+                        return False
+    return False
 
 
 def _make_scratch() -> str:
@@ -260,13 +282,19 @@ class ShellTool:
     def assess(self, args: JsonObject) -> Risk:
         """Safe if read-only or trusted, refused if forbidden or it could not run, else risky."""
         try:
-            command, _ = self._validated(args)
+            command, cwd = self._validated(args)
         except ToolError as error:
             return Refused(str(error))
         risk = classify(command)
         if risk.tier is Tier.FORBIDDEN:
             return Refused(f"{_tier_text(risk)}: {risk.reason}")
-        if risk.tier is Tier.READ_ONLY or is_trusted(command, self._trusted):
+        if risk.tier is Tier.READ_ONLY:
+            if any(words[0] == "git" for words in risk.commands) and not _in_real_repository(
+                cwd, self._folders.paths
+            ):
+                return Risky("tier 1: git needs a real git repository folder in the allowed folder")
+            return Safe()
+        if is_trusted(command, self._trusted):
             return Safe()
         return Risky(f"{_tier_text(risk)}: {risk.reason}")
 
