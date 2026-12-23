@@ -6,7 +6,7 @@ DECISIONS (until then this file holds the notes).
 
 | Item (plan no.) | What | Branch | PR | Status |
 |---|---|---|---|---|
-| 44 | core contract, app and risk rules, outline (HANDS 3-9) | `hands-core` | | running |
+| 44 | core contract, app and risk rules, outline (HANDS 3-9) | `hands-core` | #45 | merged (46 tests, suite 2185) |
 | 45 | MCP stdio client for the driver (HANDS 13) | `hands-mcpclient` | | running |
 | 0 (spike) | install pinned driver, record fixtures | | | waiting for the user's yes (new download host) |
 | 46, 47 | adapter; seven tools and architecture test | | | after 44, 45 and the spike fixtures |
@@ -16,6 +16,15 @@ DECISIONS (until then this file holds the notes).
 ## Decisions (to move into DECISIONS.md after the integration)
 - Core rules take plain values (bundle ids, element references, the latest window state) and return the existing
   `Safe | Risky | Refused`, so the gate and tools reuse what step 1 built.
+- Hands protocol methods take the action dataclass; acts return None. `check_still_front` refuses only on a different
+  front app or one no longer allowed, not on a changed window title. Only clicks check the flag words (label, role and
+  window title). In a task not started by a user command every hands action, reads included, is Risky and flagged.
+  The never-allowed list is compared case-insensitively and includes the common third-party terminals and password
+  managers beyond the plan's named examples (stricter).
+- Outline: header `Window "title" of bundle` (title cut to 200 chars), lines `<indent>role "label" [value="..."] [ref]`,
+  `[N more elements cut]`; the 16 KB cap includes header and cut line.
+- Pre-existing on `cli`: ruff import-order error in tests/models/test_hosts.py (not ours; must be fixed on cli before the
+  step PR, since it is an existing test file).
 - The outline is not wrapped in untrusted tags by core: the agent loop already wraps every tool output.
 
 ## Resume
