@@ -51,6 +51,7 @@ include = ["src", "tests", "scripts"]
 exclude = ["mutants", ".venv", "srt-runner"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
+pythonPlatform = "Darwin"  # macOS is the v1 target; some tests use macOS-only calls
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

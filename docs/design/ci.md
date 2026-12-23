@@ -6,10 +6,10 @@ GitHub Actions runs the same checks that rule 11 asks for before an item is done
 and on every push to `main`. The workflow is `.github/workflows/ci.yml`.
 
 - **Jobs:**
-  - `python` (Ubuntu and macOS): `uv sync --frozen`, ruff check, ruff format check, pyright strict, the whole
+  - `python` (Ubuntu and macOS): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told the platform is macOS), the whole
     test suite (live tests stay off, see `pyproject.toml`), the license check.
-  - `runner` (Ubuntu): installs the sandbox's Linux tools (bubblewrap, socat, ripgrep), allows the user
-    namespaces they need, then `npm ci --ignore-scripts` and `node --test` in `srt-runner/`.
+  - `runner` (macOS): `npm ci --ignore-scripts` and `node --test` in `srt-runner/`. The sandbox does not start on
+    GitHub's Ubuntu machines, so Linux sandbox tests return with the headless server step.
   - `build` (after both): `uv build`, then the wheel and source archive are kept as an artifact for 14 days.
 - **Secrets:** none. The workflow has `contents: read` and checks the repository out without keeping the
   token. No live model call ever runs in CI, so no provider key is needed or stored.

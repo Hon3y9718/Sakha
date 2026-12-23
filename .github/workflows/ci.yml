@@ -39,8 +39,8 @@ jobs:
       - run: uv run python scripts/check_licenses.py
 
   runner:
-    name: Shell runner tests
-    runs-on: ubuntu-latest
+    name: Shell runner tests (macOS)
+    runs-on: macos-latest
     timeout-minutes: 15
     defaults:
       run:
@@ -52,13 +52,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # The Linux sandbox needs these tools; Ubuntu 24.04 also blocks the user namespaces it uses.
-      - name: Install the sandbox tools
-        working-directory: .
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bubblewrap socat ripgrep
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm ci --ignore-scripts
       - run: node --test
 
