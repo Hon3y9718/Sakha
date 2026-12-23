@@ -234,3 +234,9 @@ def _is_text(data: bytes) -> bool:
     except UnicodeDecodeError:
         return False
     return b"\0" not in data
+
+
+def read_head(target: Target, limit: int) -> bytes:
+    """Up to the first `limit` bytes of the regular file `target`; `ToolError` if it is not one."""
+    with _regular(target) as (stream, _):
+        return stream.read(limit)

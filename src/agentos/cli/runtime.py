@@ -10,13 +10,14 @@ from pathlib import Path
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.agent import AgentContext, ToolLoopAgent
+from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent
 from agentos.core.approval import Approver
 from agentos.core.audit import AuditError
 from agentos.core.config import Config, default_secret_name
 from agentos.core.gate import PermissionGate
 from agentos.core.ids import UserId
 from agentos.core.models import Message, ModelProvider, ModelSpec, Provider
+from agentos.core.prompt import ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
@@ -37,6 +38,7 @@ from agentos.store.audit import SqliteAuditLog
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
+from agentos.tools.notes import load_notes
 from agentos.tools.runner import RunnerError
 from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.shell import ShellTool, start_shell
@@ -103,6 +105,7 @@ class Runtime:
     shell: ShellTool | None
     transport: HttpTransport
     logs: LogTable | None
+    notes: tuple[ProjectNote, ...]
 
     async def run_task(
         self,
@@ -212,11 +215,13 @@ async def build_runtime(
     logs, log_notice = open_logs(home / DATABASE_NAME, redactor, log_level, clock.now())
     if log_notice is not None:
         notices.append(log_notice)
+    notes = load_notes(folders)
     agent = ToolLoopAgent(
         make_model(config.model, transport, key),
         registry,
         PermissionGate(config.policy),
         config.max_steps,
+        system_prompt=system_prompt(SYSTEM_PROMPT, notes),
     )
     return Runtime(
         agent,
@@ -231,4 +236,5 @@ async def build_runtime(
         shell,
         transport,
         logs,
+        notes,
     )

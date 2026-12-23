@@ -7,6 +7,11 @@ from collections.abc import Sequence
 from agentos.core.escape import escape_for_display
 
 
+def shown_notes(paths: Sequence[str]) -> str:
+    """The paths of the loaded project notes, escaped for display, or `none`."""
+    return ", ".join(map(escape_for_display, paths)) or "none"
+
+
 def status_lines(
     *,
     model: str,
@@ -15,6 +20,7 @@ def status_lines(
     tools: Sequence[str],
     tasks_run: int,
     key_source: str | None,
+    notes: Sequence[str] = (),
 ) -> list[str]:
     """Where things stand: model, mode, folders, tools, tasks so far and where the key came from."""
     shown_folders = ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
@@ -27,4 +33,5 @@ def status_lines(
         f"Tools:   {shown_tools}",
         f"Tasks:   {tasks_run} this session",
         f"Key:     {key}",
+        f"Notes:   {shown_notes(notes)}",
     ]

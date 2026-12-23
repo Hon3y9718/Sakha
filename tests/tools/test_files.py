@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import Safe, ToolError, ToolRegistry
-from agentos.tools.files import MAX_ENTRIES, ListDirTool, ReadFileTool
+from agentos.tools.files import MAX_ENTRIES, ListDirTool, ReadFileTool, read_head
 from agentos.tools.folders import AllowedFolders
 from tests.support.schema import argument_types
 
@@ -465,3 +465,14 @@ def test_code_7_reading_in_consecutive_parts_gives_back_exactly_the_file(
         got += body
         start = int(match[2]) + 1
     assert got == content
+
+
+def test_code_8_read_head_returns_only_the_first_bytes_of_a_big_file(tmp_path: Path) -> None:
+    (tmp_path / "work").mkdir()
+    (tmp_path / "work" / "big.txt").write_bytes(b"0123456789")
+    folders = AllowedFolders([tmp_path / "work"], tmp_path, tmp_path / "home")
+    try:
+        with folders.resolve("big.txt") as target:
+            assert read_head(target, 4) == b"0123"
+    finally:
+        folders.close()
