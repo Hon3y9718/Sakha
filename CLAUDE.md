@@ -126,6 +126,7 @@ src/agentos/store/      SQLite audit log and task records
 src/agentos/models/     model provider adapters
 src/agentos/tools/      file tools, shell tool (via srt-runner)
 src/agentos/cli/        the `agentos` command
+src/agentos/skills/     skill files: parser, lock file, install, catalogue
 srt-runner/             Node runner for srt (shell sandbox)
 tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
 ```
