@@ -8,7 +8,7 @@ import importlib.metadata
 import os
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
@@ -42,7 +42,7 @@ from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.render import Block, Failure, Interrupted, Say, ToolLine, ToolResult, block_for
 from agentos.cli.runtime import Runtime, switch_model
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.cli.skillscreen import SkillReviewScreen
+from agentos.cli.skillscreen import SkillReviewScreen, run_cancellable
 from agentos.cli.status import shown_notes, skills_hint, status_lines
 from agentos.cli.theme import ACCENT
 from agentos.cli.trust import approved_shell_lines
@@ -58,6 +58,8 @@ from agentos.core.shellrisk import rules_to_offer
 from agentos.core.task import Cancelled, Failed, TaskError, TaskStatus, TaskStoreError
 from agentos.models.hosts import provider_host
 from agentos.skills.checks import CheckedSkill, CheckError, check
+from agentos.skills.fetch import FetchedSkill, FetchError, fetch_skill
+from agentos.skills.hostask import fetch_approved, update_header
 from agentos.skills.library import (
     FoundSkill,
     LibraryError,
@@ -75,6 +77,7 @@ from agentos.skills.library import (
 from agentos.skills.lock import LockEntry, LockError, read_lock
 from agentos.skills.review import list_lines, review_text
 from agentos.skills.skill import is_plain
+from agentos.skills.sources import Source, SourceError, parse_source
 from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
@@ -879,6 +882,9 @@ class ChatApp(App[None]):
         return self._runtime.clock.now().millis
 
     async def _install_skill(self, where: str) -> None:
+        if "://" in where:
+            await self._install_remote(where)
+            return
         source = os.path.abspath(self._cwd / Path(where).expanduser())
         if not is_plain(source):
             await self.notice(
@@ -928,6 +934,9 @@ class ChatApp(App[None]):
         if entry is None:
             await self.notice(f"{escape_for_display(name)} is not installed")
             return
+        if "://" in entry.source:
+            self._run_skill_flow(self._update_remote(name, entry))
+            return
         checked = check(Path(entry.source))
         if checked.skill.name != name:
             await self.notice(f"The source now holds a skill with another name, so {name} is kept.")
@@ -965,6 +974,135 @@ class ChatApp(App[None]):
                 )
 
         self.push_screen(SkillReviewScreen(f"Update the skill {name}?", review), answered)
+
+    def _run_skill_flow(self, flow: Coroutine[None, None, None]) -> None:
+        """Runs a screen-driven skill flow as a worker, so the chat stays responsive."""
+
+        async def guarded() -> None:
+            try:
+                await flow
+            except (LockError, LibraryError, CheckError, FetchError, AuditError) as error:
+                await self.notice(escape_for_display(str(error)))
+
+        self.run_worker(guarded(), exit_on_error=False)
+
+    async def _fetch_remote(self, source: Source) -> FetchedSkill | None:
+        """Asks about the hosts, then downloads behind a cancel screen; None means nothing was."""
+
+        async def ask(title: str, question: str) -> bool:
+            return bool(
+                await self.push_screen(ConfirmScreen(title, question), wait_for_dismiss=True)
+            )
+
+        async def fetch(hosts: frozenset[str]) -> FetchedSkill | None:
+            return await run_cancellable(
+                self,
+                fetch_skill(
+                    source,
+                    approved_hosts=hosts,
+                    transport=self._runtime.skill_transport,
+                    audit=self._runtime.audit,
+                    clock=self._runtime.clock,
+                    user=self._runtime.user,
+                ),
+            )
+
+        fetched = await fetch_approved(source, ask, fetch)
+        if fetched is None:
+            await self.notice("Nothing was downloaded or kept.")
+        return fetched
+
+    async def _install_remote(self, where: str) -> None:
+        address = where.strip()
+        try:
+            source = parse_source(address)
+        except SourceError as error:
+            await self.notice(
+                f"Not an address a skill can come from: {escape_for_display(str(error))}"
+            )
+            return
+        self._run_skill_flow(self._install_fetched(source, address))
+
+    async def _install_fetched(self, source: Source, address: str) -> None:
+        fetched = await self._fetch_remote(source)
+        if fetched is None:
+            return
+        checked = fetched.checked
+        name = checked.skill.name
+        if self._lock_entry(name) is not None or skills_dir(self._home).joinpath(name).exists():
+            await self.notice(f"{name} is already installed: use /skills update {name}")
+            return
+        review = review_text(
+            checked,
+            source=address,
+            commit=fetched.commit,
+            old=None,
+            description_chars=self._config.skills.description_chars,
+        )
+        detail: JsonObject = {
+            "name": name,
+            "source": address,
+            "commit": fetched.commit,
+            "hash": checked.hash,
+        }
+        if await self.push_screen(
+            SkillReviewScreen(f"Install the skill {name}?", review), wait_for_dismiss=True
+        ):
+            await self._keep_skill_change(
+                "skill_installed",
+                detail,
+                lambda: install(self._home, checked, address, fetched.commit, self._now()),
+                f"Installed {name}. Run it with /{name} and your prompt.",
+            )
+
+    async def _update_remote(self, name: str, entry: LockEntry) -> None:
+        try:
+            source = parse_source(entry.source)
+        except SourceError as error:
+            await self.notice(
+                f"The recorded source is no longer valid: {escape_for_display(str(error))}"
+            )
+            return
+        fetched = await self._fetch_remote(source)
+        if fetched is None:
+            return
+        checked = fetched.checked
+        if checked.skill.name != name:
+            await self.notice(f"The source now holds a skill with another name, so {name} is kept.")
+            return
+        if fetched.commit == entry.commit and checked.hash == entry.hash:
+            await self.notice(f"{name} is up to date.")
+            return
+        try:
+            old = check(skills_dir(self._home) / name)
+        except CheckError:
+            old = None
+        review = update_header(
+            entry.commit, fetched.commit, entry.hash, checked.hash
+        ) + review_text(
+            checked,
+            source=entry.source,
+            commit=fetched.commit,
+            old=old,
+            description_chars=self._config.skills.description_chars,
+        )
+        detail = {**self._skill_detail(name, entry), "commit": fetched.commit, "hash": checked.hash}
+        if await self.push_screen(
+            SkillReviewScreen(f"Update the skill {name}?", review), wait_for_dismiss=True
+        ):
+            await self._keep_skill_change(
+                "skill_updated",
+                detail,
+                lambda: update(
+                    self._home,
+                    checked,
+                    entry.source,
+                    fetched.commit,
+                    self._now(),
+                    self._runtime.trash,
+                ),
+                f"Updated {name}.",
+            )
 
     async def _review_skill(self, name: str) -> None:
         found = next((skill for skill in self._found_skills() if skill.name == name), None)
