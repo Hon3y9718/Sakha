@@ -3,11 +3,11 @@
 import asyncio
 import json
 import logging
-import uuid
 import sqlite3
 import stat
 import sys
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
