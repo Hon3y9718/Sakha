@@ -162,7 +162,7 @@ def test_sta_6_with_allowed_folders_the_file_tools_are_there_and_the_shell_if_it
 ) -> None:
     runtime = asyncio.run(start(files_config(tmp_path), tmp_path))
     runtime.close()
-    assert runtime.tool_names == tuple(sorted((*FILE_TOOLS, "shell")))
+    assert runtime.tool_names == tuple(sorted((*FILE_TOOLS, "shell", "use_skill")))
     assert runtime.notices == ()
 
 
@@ -205,7 +205,7 @@ def test_sta_6_a_shell_that_cannot_start_leaves_one_notice_and_everything_else_w
 ) -> None:
     runtime = asyncio.run(start(files_config(tmp_path), tmp_path, runner="check_old"))
     runtime.close()
-    assert runtime.tool_names == FILE_TOOLS
+    assert runtime.tool_names == tuple(sorted((*FILE_TOOLS, "use_skill")))
     (notice,) = runtime.notices
     assert notice.startswith("The shell tool is off")
 
@@ -213,7 +213,7 @@ def test_sta_6_a_shell_that_cannot_start_leaves_one_notice_and_everything_else_w
 def test_sta_6_a_shell_turned_off_in_config_is_off_with_no_notice(tmp_path: Path) -> None:
     runtime = asyncio.run(start(files_config(tmp_path, "[shell]\nenabled = false\n"), tmp_path))
     runtime.close()
-    assert runtime.tool_names == FILE_TOOLS
+    assert runtime.tool_names == tuple(sorted((*FILE_TOOLS, "use_skill")))
     assert runtime.notices == ()
 
 

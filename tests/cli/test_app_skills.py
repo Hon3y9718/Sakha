@@ -1,5 +1,6 @@
 """Acceptance tests for the skills screen and commands in the chat (docs/PLAN.md, CHAT 7 to 10)."""
 
+import json
 import shutil
 import stat
 from pathlib import Path
@@ -13,10 +14,11 @@ from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.skillscreen import SkillReviewScreen
 from agentos.core.audit import AuditError
 from agentos.skills.checks import check
+from agentos.skills.library import install
 from agentos.skills.lock import read_lock
 from agentos.store.audit import SqliteAuditLog
 from tests.support.chat import Chat, drive, until
-from tests.support.replies import text_reply
+from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.transport import FixtureTransport
 
 RLO = chr(0x202E)
@@ -486,3 +488,90 @@ def test_chat_10_the_hint_line_warns_above_warn_above_and_is_labelled(tmp_path: 
         await until(lambda: chat.text_of("#hint-left") == "? for shortcuts", chat)
 
     drive(tmp_path, scenario, config=CONFIG)
+
+
+# CHAT 18 and 21: the catalogue, the session list and the order
+
+
+def keep_all(chat: Chat, tmp_path: Path, *names: str) -> None:
+    for name in names:
+        folder = source(tmp_path, name)
+        install(chat.home, check(folder), str(folder), None, 1)
+
+
+def load_reply(name: str) -> str:
+    reply = json.loads(tool_call_reply("use_skill"))
+    reply["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = json.dumps(
+        {"name": name}
+    )
+    return json.dumps(reply)
+
+
+def system_sent(transport: FixtureTransport) -> str:
+    return str(transport.sent[-1].body["messages"][0]["content"])  # type: ignore[index]
+
+
+def test_chat_21_use_limits_the_catalogue_for_the_session_and_reset_ends_it(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        keep_all(chat, tmp_path, "report", "digest")
+        await command(chat, "/skills use report")
+        await until(lambda: any("report" in t for t in chat.texts("notice")), chat)
+        await chat.send("hi")
+        assert "- report: " in system_sent(transport)
+        assert "- digest: " not in system_sent(transport)
+        assert [e.enabled for e in read_lock(chat.home)] == [True, True]
+        await command(chat, "/skills reset")
+        await chat.send("hi again")
+        assert "- digest: " in system_sent(transport)
+
+    transport = FixtureTransport(reply=text_reply("Hello!"))
+    drive(tmp_path, scenario, transport, config=CONFIG)
+
+
+def test_chat_21_use_with_a_name_that_is_not_offered_says_so_and_limits_nothing(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        keep_all(chat, tmp_path, "report")
+        await command(chat, "/skills use report ghost")
+        await until(lambda: any("ghost" in t for t in chat.texts("notice")), chat)
+        await chat.send("hi")
+        assert "- report: " in system_sent(transport)
+
+    transport = FixtureTransport(reply=text_reply("Hello!"))
+    drive(tmp_path, scenario, transport, config=CONFIG)
+
+
+def test_chat_21_the_list_puts_the_most_loaded_skill_first(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        keep_all(chat, tmp_path, "alpha", "beta")
+        await chat.send("load it")
+        await command(chat, "/skills")
+        await until(lambda: any("beta" in t for t in chat.texts("notice")), chat)
+        lines = next(t for t in chat.texts("notice") if "beta" in t).splitlines()
+        assert [line.split()[0] for line in lines[:2]] == ["beta", "alpha"]
+
+    drive(
+        tmp_path,
+        scenario,
+        InOrder(load_reply("beta"), text_reply("done")),
+        config=CONFIG,
+    )
+
+
+def test_chat_18_the_list_and_the_hint_say_how_many_skills_the_catalogue_left_out(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        keep_all(chat, tmp_path, *[f"skill-{n:02}" for n in range(30)])
+        await command(chat, "/skills")
+        await until(lambda: any("skill-00" in t for t in chat.texts("notice")), chat)
+        left_out = chat.runtime.catalogue().left_out
+        assert left_out > 0
+        text = next(t for t in chat.texts("notice") if "skill-00" in t)
+        assert f"{left_out} skills left out of the agent's catalogue" in text
+        assert f"{left_out} left out of the agent's catalogue" in chat.text_of("#hint-left")
+
+    drive(tmp_path, scenario, config=CONFIG + "catalogue_chars = 500\n")

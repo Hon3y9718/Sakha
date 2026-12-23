@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from agentos.core.escape import escape_for_display
 from agentos.skills.checks import CheckedSkill
@@ -73,11 +73,15 @@ def review_text(
 
 
 def list_lines(
-    found: Sequence[FoundSkill], description_chars: int, builtins: Collection[str]
+    found: Sequence[FoundSkill],
+    description_chars: int,
+    builtins: Collection[str],
+    loads: Mapping[str, int] | None = None,
 ) -> list[str]:
-    """One line per skill: its state and estimates, why it cannot be used, or what hides it."""
+    """One line per skill, the most loaded first: its state and estimates, or why it is unusable."""
+    counts = loads or {}
     lines: list[str] = []
-    for skill in found:
+    for skill in sorted(found, key=lambda skill: -counts.get(skill.name, 0)):
         line = f"{escape_for_display(skill.name)}  {skill.state.value}"
         if skill.problem is not None:
             line += f"  {escape_for_display(skill.problem)}"

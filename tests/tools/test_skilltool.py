@@ -270,3 +270,14 @@ def test_chat_24_the_user_is_told_which_skill_was_drafted(home: Path) -> None:
     out = propose(home, name="weekly", description="d", body="b")
     assert out.for_audit == "drafted skill weekly"
     assert ProposeSkillTool(home).describe({"name": "weekly"}) == "propose the skill weekly"
+
+
+def test_chat_22_the_loaded_skills_folder_is_reported_only_for_a_loaded_body(home: Path) -> None:
+    folder = install_skill(home, "report", files={"notes.md": "reference\n"})
+    opened: list[Path] = []
+    subject = UseSkillTool(home, (), (), lambda: None, LIMIT, opened.append)
+    error_of(subject, name="ghost")
+    call(subject, name="report", file="notes.md")
+    assert opened == []
+    call(subject, name="report")
+    assert opened == [folder]

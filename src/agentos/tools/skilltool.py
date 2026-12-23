@@ -34,12 +34,14 @@ class UseSkillTool:
         only: Sequence[str],
         session: Callable[[], Sequence[str] | None],
         max_read_bytes: int,
+        on_load: Callable[[Path], None] | None = None,
     ) -> None:
         self._home = home
         self._folders = folders
         self._only = only
         self._session = session
         self._max = max_read_bytes
+        self._on_load = on_load
         self.input_schema: JsonObject = {
             "type": "object",
             "properties": {
@@ -82,6 +84,8 @@ class UseSkillTool:
         skill, checked = match
         if file is None:
             text = skill_message(name, checked.hash, checked.skill.body, None)
+            if self._on_load is not None:
+                self._on_load(skill.folder)
             return ToolOutput(text, f"loaded skill {name} (sha256 {checked.hash})")
         roots = AllowedFolders([skill.folder], skill.folder, skill.folder / ".agentos")
         try:
