@@ -50,8 +50,8 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
 21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
 22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
-23. [ ] blind-test-review for gate, agent loop, file tools, shell tool, with the agents run through AgentOS on Gemini, Together or OpenAI. Plan updated 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
-24. [ ] `mutmut` on core, store, tools; add tests for survivors. Plan written 2026-12-22 (see Wrap-up in PLAN), waiting for approval.
+23. [ ] blind-test-review for gate, agent loop, file tools (with `edit_file`, `glob`, `search`, ranged reads), shell tool and the shell risk reader, the testers run through AgentOS on Gemini `gemini-2.5-flash` (approved by the user 2026-12-23).
+24. [ ] Moved out of step 1 (user, 2026-12-23): the full `mutmut` sweep runs once at the very end of the whole project (CLAUDE.md testing rule 7); security-critical items are mutation tested as they are built.
 25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
 26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
 27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
@@ -59,11 +59,11 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 29. [x] Step 1b, tools: `read_file` in line ranges (CODE 7).
 30. [x] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
 31. [x] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
-32. [ ] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13).
+32. [x] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13). Passed 2026-12-23 on `gpt-4.1-mini`.
 33. [x] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
 34. [x] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
 35. [x] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
-36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
+36. [x] Step 1b, live: a real model works in the shell with fewer questions (ASK 13). Passed 2026-12-23 on `gpt-4.1-mini`.
 37. [x] Step 1b, review fix: nothing written in an allowed folder can run outside the sandbox later (FIX 1). PR #26.
 38. [x] Step 1b, review fix: shell reserved words and command wrappers never hide a command (FIX 2). PR #16, with item 40.
 39. [x] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3). PR #29.
