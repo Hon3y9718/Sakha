@@ -19,6 +19,7 @@ class Channel(Enum):
     """Where a user command came from."""
 
     CLI = "cli"
+    VOICE = "voice"
 
 
 @dataclass(frozen=True, slots=True)

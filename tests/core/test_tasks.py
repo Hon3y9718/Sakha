@@ -239,3 +239,14 @@ def test_task_9_the_limit_counts_bytes_so_a_multibyte_character_can_cross_it() -
     with pytest.raises(InputTooLargeError) as caught:
         new_task(text, FixedClock(Timestamp(T0)))
     assert caught.value.size == LIMIT + 1
+
+
+# VOICE 7
+
+
+def test_voice_7_a_spoken_command_is_a_task_whose_origin_says_voice() -> None:
+    task = Task.new(
+        UserId.local(), UserCommand(Channel.VOICE), "open my notes", FixedClock(Timestamp(T0))
+    )
+    assert task.origin.channel is Channel.VOICE
+    assert Channel("voice") is Channel.VOICE
