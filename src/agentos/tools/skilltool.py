@@ -8,6 +8,7 @@ from pathlib import Path
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import BuiltIn, Risk, Safe, ToolError, ToolOutput, ToolSource
 from agentos.skills.catalogue import loadable
+from agentos.skills.drafts import DraftError, save_draft
 from agentos.skills.library import find, skill_message
 from agentos.skills.lock import LockError
 from agentos.tools.files import ReadFileTool
@@ -87,3 +88,49 @@ class UseSkillTool:
             return await ReadFileTool(roots, self._max).run({"path": file})
         finally:
             roots.close()
+
+
+class ProposeSkillTool:
+    """Saves a skill the agent drafts. The draft is inert: only the user can install it."""
+
+    name = "propose_skill"
+    description = (
+        "Propose a new skill when the user asks for one or a routine keeps repeating. It is "
+        "saved as a draft for the user to review; you cannot install or change skills."
+    )
+    source: ToolSource = BuiltIn()
+
+    def __init__(self, home: Path) -> None:
+        self._home = home
+        self.input_schema: JsonObject = {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Lowercase letters, digits and single hyphens.",
+                },
+                "description": {"type": "string", "description": "One line: what it does."},
+                "body": {"type": "string", "description": "The instructions, as Markdown."},
+            },
+            "required": ["name", "description", "body"],
+        }
+
+    def assess(self, args: JsonObject) -> Risk:
+        """Safe: it writes one private file outside the user's folders that nothing loads."""
+        return Safe()
+
+    def describe(self, args: JsonObject) -> str:
+        return f"propose the skill {args.get('name')}"
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        name, description, body = args.get("name"), args.get("description"), args.get("body")
+        if not (isinstance(name, str) and isinstance(description, str) and isinstance(body, str)):
+            raise ToolError("name, description and body must be text")
+        try:
+            save_draft(self._home, name, description, body)
+        except DraftError as error:
+            raise ToolError(str(error)) from None
+        return ToolOutput(
+            f"Saved the draft {name}. The user can review it with /skills drafts.",
+            f"drafted skill {name}",
+        )

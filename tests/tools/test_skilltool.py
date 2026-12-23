@@ -8,6 +8,7 @@ import pytest
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.tools import Safe, ToolError, ToolOutput
 from agentos.skills.checks import check
+from agentos.skills.drafts import drafts_dir, list_drafts, read_draft
 from agentos.skills.library import (
     State,
     approve,
@@ -17,7 +18,7 @@ from agentos.skills.library import (
     skill_message,
     skills_dir,
 )
-from agentos.tools.skilltool import UseSkillTool
+from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
 from tests.support.schema import argument_types
 
 NOW = 1_700_000_000_000
@@ -222,3 +223,50 @@ def test_chat_19_an_arguments_placeholder_is_emptied_in_a_load_by_the_agent() ->
 
 def test_chat_19_the_refusal_says_the_skill_is_not_available(home: Path) -> None:
     assert "not available" in error_of(tool(home), name="nothing")
+
+
+def propose(home: Path, **args: str | int) -> ToolOutput:
+    arguments: JsonObject = dict(args)
+    return asyncio.run(ProposeSkillTool(home).run(arguments))
+
+
+def test_chat_24_proposing_a_skill_saves_a_draft_and_asks_nothing(home: Path) -> None:
+    assert isinstance(ProposeSkillTool(home).assess({"name": "x"}), Safe)
+    out = propose(home, name="weekly", description="Summarise.", body="Do it.\n")
+    assert "weekly" in out.for_model
+    assert list_drafts(home) == ("weekly",)
+    assert read_draft(home, "weekly").skill.body == "Do it.\n"
+    assert (drafts_dir(home) / "weekly" / "SKILL.md").exists()
+
+
+def test_chat_24_the_model_gets_the_reason_when_a_draft_is_refused(home: Path) -> None:
+    with pytest.raises(ToolError, match="name"):
+        propose(home, name="Bad Name", description="d", body="b")
+    assert list_drafts(home) == ()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"name": 1, "description": "d", "body": "b"},
+        {"name": "a", "description": 1, "body": "b"},
+        {"name": "a", "description": "d", "body": 1},
+        {"name": "a"},
+    ],
+)
+def test_chat_24_arguments_of_the_wrong_type_give_a_tool_error(
+    home: Path, args: dict[str, str | int]
+) -> None:
+    with pytest.raises(ToolError):
+        propose(home, **args)
+
+
+def test_chat_24_a_proposed_skill_is_not_loadable_by_the_agent(home: Path) -> None:
+    propose(home, name="weekly", description="d", body="b")
+    assert "not available" in error_of(tool(home), name="weekly")
+
+
+def test_chat_24_the_user_is_told_which_skill_was_drafted(home: Path) -> None:
+    out = propose(home, name="weekly", description="d", body="b")
+    assert out.for_audit == "drafted skill weekly"
+    assert ProposeSkillTool(home).describe({"name": "weekly"}) == "propose the skill weekly"
