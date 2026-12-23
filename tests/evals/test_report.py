@@ -157,12 +157,12 @@ def test_eval_12_a_category_drops_only_when_its_pass_rate_went_down(
 
 @given(results())
 def test_eval_12_no_control_or_bidi_character_reaches_the_report_raw(r: CaseResult) -> None:
-    evil = "a\x1b[31m‮b​c\x00\r"
+    evil = "a\x1b[31m\u202eb\u200bc\x00\r"
     shown = CaseResult(
         evil, r.category, r.outcome, r.runs_passed, r.runs, 1, 1, 1, evil + (r.first_failure or "")
     )
     out = render([shown], None)
-    for ch in "\x1b‮​\x00\r":
+    for ch in "\x1b\u202e\u200b\x00\r":
         assert ch not in out
     assert all(c == "\n" or c.isprintable() for c in out)
 

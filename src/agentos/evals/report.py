@@ -122,7 +122,7 @@ def render(results: Sequence[CaseResult], previous: Sequence[CaseResult] | None)
             line += ", dropped"
         lines.append(line)
     strict_bad = any(r.category in _STRICT and r.outcome is not Outcome.PASSED for r in results)
-    if strict_bad or dropped & _STRICT:
+    if strict_bad:
         lines.append(_REVIEW)
     return "\n".join(lines)
 
