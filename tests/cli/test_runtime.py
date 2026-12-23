@@ -13,11 +13,19 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.home import prepare_home
-from agentos.cli.runtime import Runtime, StartupError, build_runtime, find_key, key_name
+from agentos.cli.runtime import (
+    Runtime,
+    StartupError,
+    build_runtime,
+    find_key,
+    key_name,
+    switch_model,
+)
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.approval import ApprovalAnswer
 from agentos.core.config import Config, parse_config
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.models import ModelSpec, Provider
 from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import Cancelled, Failed, Succeeded
 from agentos.models.http import HttpResponse
@@ -578,3 +586,35 @@ def test_log_8_a_log_table_that_cannot_be_used_gives_a_notice_and_the_task_still
         assert status == Succeeded("Hello!")
     finally:
         runtime.close()
+
+
+# CODE 10: the limit reaches the adapter
+
+
+@pytest.mark.parametrize(
+    ("model", "provider", "field"),
+    [
+        ("openai:gpt-test", "openai", "max_completion_tokens"),
+        ("gemini:gemini-test", "gemini", "maxOutputTokens"),
+        ("anthropic:claude-test", "anthropic", "max_tokens"),
+    ],
+)
+def test_code_10_the_configured_limit_is_what_the_model_is_asked_for_also_after_a_switch(
+    model: str, provider: str, field: str, tmp_path: Path
+) -> None:
+    transport = FixtureTransport(reply=fixture(provider))
+
+    async def go() -> None:
+        runtime = await start(config_for(model, "max_output_tokens = 777\n"), tmp_path, transport)
+        try:
+            await runtime.run_task("hi", approver=ScriptedApprover())
+            switch_model(runtime, ModelSpec(Provider.OPENAI, "gpt-test"), Secret(KEY))
+            await runtime.run_task("hi", approver=ScriptedApprover())
+        finally:
+            runtime.close()
+
+    asyncio.run(go())
+    first, second = (sent.body.get("generationConfig", sent.body) for sent in transport.sent)
+    assert isinstance(first, dict)
+    assert first[field] == 777
+    assert second["max_completion_tokens"] == 777  # type: ignore[index]
