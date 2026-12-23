@@ -45,7 +45,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b; CHAT 12-17). Branch `chat`.
 20e. [x] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c; CHAT 18-22). Branch `chat`.
 20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important; CHAT 23-25). Branch `chat`.
-20g. [ ] cli: agents panel and approval queue across agents (phase 7; CHAT 26-29). Branch `chat`.
+20g. [x] cli: agents panel and approval queue across agents (phase 7; CHAT 26-29). Branch `chat`.
 20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8; CHAT 30-34). Branch `chat`.
 20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
 21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
