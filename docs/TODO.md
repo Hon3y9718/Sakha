@@ -64,4 +64,5 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 34. [x] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
 35. [ ] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
 36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
+37. [ ] CI: GitHub Actions runs the checks on every pull request and push to main, and builds the package (docs/design/ci.md).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
