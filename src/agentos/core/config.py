@@ -91,6 +91,19 @@ class ShellConfig(BaseModel):
     trusted: tuple[ShellRule, ...] = ()
 
 
+class VoiceConfig(BaseModel):
+    """Speaking to AgentOS: off unless `enabled`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: Annotated[bool, Field(strict=True)] = False
+    mode: Literal["push_to_talk", "wake_word"] = "push_to_talk"
+    max_utterance_secs: Annotated[int, Field(ge=1, le=120, strict=True)] = 30
+    silence_stop_secs: Annotated[float, Field(ge=0.5, le=10, strict=True)] = 2
+    wake_sensitivity: Annotated[float, Field(ge=0.1, le=0.9, strict=True)] = 0.5
+    sound_cues: Annotated[bool, Field(strict=True)] = True
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -112,6 +125,7 @@ class Config(BaseModel):
     policy: PolicyConfig = PolicyConfig()
     files: FilesConfig = FilesConfig()
     shell: ShellConfig = ShellConfig()
+    voice: VoiceConfig = VoiceConfig()
 
     @field_validator("model", mode="before")
     @classmethod

@@ -373,3 +373,59 @@ def test_code_10_any_other_max_output_tokens_is_refused_and_named(value: str) ->
     parse_config(MODEL + "max_output_tokens = 4096")  # the key itself is known
     with pytest.raises(ConfigError, match="max_output_tokens"):
         parse_config(MODEL + f"max_output_tokens = {value}")
+
+
+# VOICE 1, 2
+
+
+def test_voice_1_no_voice_table_means_voice_off_with_push_to_talk_defaults() -> None:
+    voice = parse_config(MODEL).voice
+    assert voice.enabled is False
+    assert voice.mode == "push_to_talk"
+    assert (voice.max_utterance_secs, voice.silence_stop_secs) == (30, 2)
+    assert voice.wake_sensitivity == 0.5
+    assert voice.sound_cues is True
+
+
+def test_voice_2_voice_table_is_read_and_accepts_both_ends_of_each_range() -> None:
+    low = parse_config(
+        MODEL
+        + "[voice]\nenabled = true\nmode = 'wake_word'\nmax_utterance_secs = 1\n"
+        + "silence_stop_secs = 0.5\nwake_sensitivity = 0.1\nsound_cues = false\n"
+    ).voice
+    assert (low.enabled, low.mode, low.sound_cues) == (True, "wake_word", False)
+    assert (low.max_utterance_secs, low.silence_stop_secs, low.wake_sensitivity) == (1, 0.5, 0.1)
+    high = parse_config(
+        MODEL
+        + "[voice]\nmax_utterance_secs = 120\nsilence_stop_secs = 10\nwake_sensitivity = 0.9\n"
+    ).voice
+    assert (high.max_utterance_secs, high.silence_stop_secs, high.wake_sensitivity) == (
+        120,
+        10,
+        0.9,
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("enabled", '"yes"'),
+        ("enabled", "1"),
+        ("mode", '"always"'),
+        ("mode", "1"),
+        ("max_utterance_secs", "0"),
+        ("max_utterance_secs", "121"),
+        ("max_utterance_secs", '"30"'),
+        ("silence_stop_secs", "0.4"),
+        ("silence_stop_secs", "10.1"),
+        ("silence_stop_secs", "true"),
+        ("wake_sensitivity", "0.05"),
+        ("wake_sensitivity", "0.95"),
+        ("wake_sensitivity", '"0.5"'),
+        ("sound_cues", '"no"'),
+        ("volume", "3"),
+    ],
+)
+def test_voice_2_any_other_key_or_value_is_refused_and_the_key_named(key: str, value: str) -> None:
+    with pytest.raises(ConfigError, match=f"voice.{key}"):
+        parse_config(MODEL + f"[voice]\n{key} = {value}\n")
