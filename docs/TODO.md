@@ -64,7 +64,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 34. [x] Step 1b, shell: the shell tool asks by tier and keeps saved rules (ASK 5-6, 9-10).
 35. [x] Step 1b, chat: offer to trust a command, `[shell] trusted`, `/status` (ASK 5, 12).
 36. [ ] Step 1b, live: a real model works in the shell with fewer questions (ASK 13).
-37. [ ] Step 1b, review fix: nothing written in an allowed folder can run outside the sandbox later (FIX 1).
+37. [x] Step 1b, review fix: nothing written in an allowed folder can run outside the sandbox later (FIX 1). PR #26.
 38. [x] Step 1b, review fix: shell reserved words and command wrappers never hide a command (FIX 2). PR #16, with item 40.
 39. [ ] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3).
 40. [x] Step 1b, review fix: git commands that name a protected file ask (FIX 4). PR #16, with item 38.
