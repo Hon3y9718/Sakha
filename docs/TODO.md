@@ -70,3 +70,18 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40. [ ] Step 1b, review fix: git commands that name a protected file ask (FIX 4).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
+
+## Build step 6: MCP server (plan MCP in PLAN, proposed 2026-12-23, waiting for the user's approval and decisions D1-D9)
+Numbers start at 44 because the `ci` branch uses 42 and 43.
+Wave 1:
+44. [ ] core: read and write MCP messages over stdio, the `initialize` answer (MCP 1-2).
+45. [ ] core: a task can come from a named caller, recorded in every audit event (MCP 3).
+46. [ ] store + cli: register, list and revoke callers with one-time tokens; `agentos mcp` refuses an unknown token (MCP 4-5).
+47. [ ] store + cli: the waiting-approvals table and an approver that waits on it, with a timeout (MCP 10).
+Wave 2:
+48. [ ] cli: the `agentos mcp` server with `run_task`, `task_status`, `list_tasks`, `cancel_task`, the start approval, limits and audit (MCP 6-9, 11-15).
+49. [ ] cli: the chat shows and answers approvals waiting from callers' tasks (MCP 7, 10).
+50. [ ] runner: keep a sandboxed program running and talk to it over stdio (for MCP 16).
+Wave 3:
+51. [ ] tools: outside MCP servers in the sandbox, their tools as untrusted external tools, their requests back refused (MCP 16-20, 22).
+52. [ ] cli + tools: show an outside server's tools when it is enabled, and switch off any tool that changes until the user looks again (MCP 21).

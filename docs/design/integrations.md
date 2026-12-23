@@ -9,6 +9,26 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 - Local MCP over stdio. Remote MCP and the HTTP API need per-client tokens that can be
   revoked, plus TLS or a private tunnel.
 - Approvals for these tasks go to the user (invariant 8), never back to the caller.
+- Proposed for step 6 (PLAN section MCP, decisions D1-D9 waiting for the user):
+  - stdio first; the caller starts `agentos mcp` and proves who it is with a per-caller
+    token (`agentos mcp callers add|list|revoke`, only a hash stored).
+  - A caller sees and cancels only the tasks it started. Each `run_task` asks the user
+    before the agent starts (invariant 1), then runs exactly like a chat task.
+  - The server has no screen: a risky step waits in a waiting-approvals table in the
+    database, answered from the open chat now and from desktop or phone later; no answer
+    in time, or no chat open, is "no". Residual risk: a same-login program with a shell
+    could open the chat and answer; desktop notifications and the phone close this.
+  - No new package: a small JSON-RPC reader with pydantic at the boundary.
+
+### AgentOS using tools from other MCP servers
+- Proposed for step 6 wave 3. Each server is listed in `[mcp.servers.<name>]`, off until
+  enabled, and runs inside the `srt` sandbox through the runner (scrubbed env plus its own
+  listed secrets, network only to its listed domains).
+- Its tools are `External(<server>)`, named `<server>__<tool>`, and ask every time until the
+  user trusts the server (GATE 2). Results are untrusted data (AG 9).
+- Tool names, descriptions and schemas are escaped, capped and fingerprinted; a changed tool
+  stays off until the user looks again. Server requests back (`sampling`, `elicitation`,
+  `roots`) are refused.
 
 ### AgentOS delegating to coding agents
 Coding agents (Claude Code, Codex, others) run as sub-agents for coding tasks, for
