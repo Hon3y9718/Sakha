@@ -6,7 +6,7 @@ the criteria are CHAT 1-34 in `docs/PLAN.md`.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 4 | none | 20g-b | wave 3: 20g-b, 20e-b, 20f-a | nothing |
+| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 4 | none | 20g-b | 20h-b, 20d-b, 20f-c (one at a time) | nothing |
 
 Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a;
 4 = 20h-b, 20d-b, 20f-b; 5 = 20f-c, then the pull request `chat` into `cli`.
