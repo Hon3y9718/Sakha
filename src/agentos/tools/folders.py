@@ -13,6 +13,22 @@ from types import TracebackType
 from agentos.core.tools import ToolError
 
 MAX_PATH_CHARS = 4096
+# Names srt protects by default (read from srt 0.0.84); a file planted here runs later, unsandboxed.
+SRT_PROTECTED = (
+    ".gitconfig",
+    ".gitmodules",
+    ".bashrc",
+    ".bash_profile",
+    ".zshrc",
+    ".zprofile",
+    ".profile",
+    ".ripgreprc",
+    ".mcp.json",
+    ".vscode",
+    ".idea",
+    ".claude/commands",
+    ".claude/agents",
+)
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
@@ -111,8 +127,11 @@ class AllowedFolders:
         folded = _fold(parts)
         return folded[: len(self._agentos)] == self._agentos
 
-    def resolve(self, raw: str) -> Target:
-        """The `Target` for a path from the model; raises `ToolError` if it is not allowed."""
+    def resolve(self, raw: str, *, write: bool = False) -> Target:
+        """The `Target` for a path from the model; raises `ToolError` if it is not allowed.
+
+        With `write`, a path in or under `.git` or one of `SRT_PROTECTED` is also refused.
+        """
         _check_text(raw)
         names = _parts(raw)
         if ".." in names:
@@ -127,6 +146,8 @@ class AllowedFolders:
             raise ToolError("no folders are allowed")
         if self._protected(root, rest):
             raise ToolError("that path is protected")
+        if write and _write_denied(rest):
+            raise ToolError("that path is protected; files there run later outside the sandbox")
         fd, name = _walk(os.dup(root.fd), rest)
         return Target(
             fd,
@@ -190,6 +211,12 @@ def _denied(parts: tuple[str, ...]) -> bool:
         or (name == ".git" and names[i + 1 : i + 2] == ("config",))
         for i, name in enumerate(names)
     )
+
+
+def _write_denied(parts: tuple[str, ...]) -> bool:
+    """Whether the path is in or under `.git` or a name srt protects (a write could plant code)."""
+    path = "/" + "/".join(_fold(parts)) + "/"
+    return any(f"/{name}/" in path for name in (".git", *SRT_PROTECTED))
 
 
 def _walk(fd: int, names: tuple[str, ...]) -> tuple[int, str]:

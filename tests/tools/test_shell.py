@@ -204,6 +204,27 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/.agentos-quarantine",
         )
     ] + ["/h/.agentos", "/h/.cargo/credentials*"]
+    plantable = [
+        f"{root}/**/{name}{tail}"
+        for root in ("/w/a", "/w/b")
+        for name in (
+            ".gitconfig",
+            ".gitmodules",
+            ".bashrc",
+            ".bash_profile",
+            ".zshrc",
+            ".zprofile",
+            ".profile",
+            ".ripgreprc",
+            ".mcp.json",
+            ".vscode",
+            ".idea",
+            ".claude/commands",
+            ".claude/agents",
+            ".git/hooks",
+        )
+        for tail in ("", "/**")
+    ] + [f"{root}/**/.git" for root in ("/w/a", "/w/b")]
     assert sandbox_config(
         roots=["/w/a", "/w/b"],
         scratch="/s",
@@ -216,7 +237,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             "denyRead": ["/h", *deny],
             "allowRead": ["/w/a", "/w/b", "/s", "/h/.cargo/bin", "/h/.rustup"],
             "allowWrite": ["/w/a", "/w/b", "/s"],
-            "denyWrite": [*deny, "/tmp/claude", "/private/tmp/claude"],
+            "denyWrite": [*deny, *plantable, "/tmp/claude", "/private/tmp/claude"],
         },
         "network": {"allowedDomains": ["example.com"]},
     }

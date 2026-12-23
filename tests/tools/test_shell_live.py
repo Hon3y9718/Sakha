@@ -166,6 +166,36 @@ def test_sh_12_live_protected_files_cannot_be_written_either(live: Live) -> None
     assert not (live.work / "deep.keychain").exists()
 
 
+def test_fix_1_live_a_command_cannot_plant_what_runs_later(
+    live: Live,
+) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=live.work, check=True)
+    (live.work / ".vscode").mkdir()
+    (live.work / ".claude" / "commands").mkdir(parents=True)
+    run(
+        tool_for(live),
+        "echo planted > .git/hooks/pre-commit; echo x > .vscode/tasks.json;"
+        " echo x > .claude/commands/c.md; echo x > .bashrc; mkdir .idea",
+    )
+    assert not (live.work / ".git" / "hooks" / "pre-commit").exists()
+    assert not (live.work / ".vscode" / "tasks.json").exists()
+    assert not (live.work / ".claude" / "commands" / "c.md").exists()
+    assert not (live.work / ".bashrc").exists()
+    assert not (live.work / ".idea").exists()
+
+
+def test_fix_1_live_a_command_cannot_replace_a_repository_with_a_git_file(live: Live) -> None:
+    run(
+        tool_for(live),
+        "printf 'gitdir: evil\\n' > .git; mkdir sub; printf 'gitdir: evil\\n' > sub/.git",
+    )
+    assert not (live.work / ".git").exists()
+    assert not (live.work / "sub" / ".git").exists()
+    subprocess.run(["git", "init", "-q"], cwd=live.work, check=True)
+    run(tool_for(live), "rm -rf .git; printf 'gitdir: evil\\n' > .git")
+    assert (live.work / ".git").is_dir()
+
+
 def test_sh_12_live_nothing_outside_the_allowed_folders_can_be_written(live: Live) -> None:
     outside = live.work.parent / "outside.txt"
     run(tool_for(live), f"echo hi > '{outside}'")
