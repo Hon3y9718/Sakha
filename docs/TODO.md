@@ -74,36 +74,38 @@ Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). Al
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
-Planned 2026-12-23 in seven parallel plans and approved by the user the same day with every recommendation (PLAN: SCHED, SRV, EVAL, DELEG, HANDS, VOICE, MOB). Their numbers clashed (each started at 44), so they were renumbered into this one sequence when the plans were merged; the old numbers are in DECISIONS. Connectors (step 2) and the MCP server (step 6) are reworked together as items 100-120 (a draft, at the end).
+Planned 2026-12-23 in seven parallel plans and approved by the user the same day with every recommendation (PLAN: SCHED, SRV, EVAL, DELEG, HANDS, VOICE, MOB). Their numbers clashed (each started at 44), so they were renumbered into this one sequence when the plans were merged; the old numbers are in DECISIONS. Connectors (step 2) and the MCP server (step 6) are reworked together as items 100-120, and the web interface is items 121-128 (drafts, at the end).
 
 ## Build order
 
-Items in the same wave can run at the same time, from different step branches, within the limit of about six workers in all. A wave is the earliest an item can start: when everything it needs, and the item before it on any shared file, is merged. Item numbers follow what each item needs; the waves below also count the shared files. Connectors and MCP (items 100-120, PLAN CONN) are planned in a draft and wait for the user; until they are approved, leave them out and the other items keep the order of the waves (they only move earlier).
+Items in the same wave can run at the same time, from different step branches, within the limit of about six workers in all. A wave is the earliest an item can start: when everything it needs, and the item before it on any shared file, is merged. Item numbers follow what each item needs; the waves below also count the shared files. Connectors and MCP (items 100-120, PLAN CONN) and the web interface (items 121-128, PLAN WEB) are planned in drafts and wait for the user; until they are approved, leave them out and the other items keep the order of the waves (they only move earlier). At the user's request the web interface comes after the headless server's API and before the Google connectors (104, 105, 108-110, 114, 115) and the MCP server (116, 117); the MCP client part of connectors runs beside it.
 
 Files shared by several steps change one item at a time, in this order:
 - `core/config.py`: 106, 57, 67, 74, 77, 82.
 - `core/task.py`: 55, 65, 74.
-- `core/approval.py`: 56, 64, 79, 116.
-- `cli/runtime.py`: 65, 112, 114, 77, 82, 88. `cli/status.py`: 112, 114, 82, 88, 90.
+- `core/approval.py`: 56, 64, 124, 79, 116.
+- `cli/runtime.py`: 65, 112, 77, 82, 88, 114. `cli/status.py`: 112, 82, 88, 90, 114.
 - `cli/app.py`: 77, 88, 90, 91. `cli/slash.py`: 112, 81, 90, 91.
-- `cli/commands.py`: 66, 112, 114, 70, 75, 81, 89, 117.
-- `cli/secrets.py`: 114, 76. `tools/runner.py`: 100, 73. `server/app.py`: 68, 69, 116.
-Connectors go first on these files because they are build step 2.
+- `cli/commands.py`: 66, 112, 70, 75, 81, 89, 117, 114.
+- `cli/secrets.py`: 76, 114. `tools/runner.py`: 100, 73. `server/app.py`: 68, 121, 69, 116.
+The MCP client part of connectors goes first on these files because it is build step 2; the Google part (114) and the MCP server (116, 117) go after the web interface, at the user's request.
 
 | Wave | Items | Notes |
 |---|---|---|
 | 0 | PM spikes: the hands driver spike (before 61) and 49 | No model calls; they decide fixtures and flags |
-| 1 | 44, 55, 56 orders/headless core; 45 headless; 46, 47, 48 evals; 50 delegation; 51, 52 hands; 53 voice; 54 mobile; 58 Linux sandbox (VPS); 100, 101, 103, 104, 105, 106 connectors | New files, plus the first change to each shared core file |
-| 2 | 57, 63, 64, 65; 59, 60; 61, 62; 102, 108, 109, 110 | The headless API (65); the MCP client core; Gmail, Calendar, Drive |
-| 3 | 66, 67, 68; 107; 115 | Outside MCP servers as tools (107) |
-| 4 | 69, 71, 72, 73, 74, 80, 111, 112, 113 | `agentos connectors` (112); mobile only after the headless API and its pending approvals (56, 68) |
-| 5 | 78, 84, 85, 86, 114 | Google sign-in commands (114) finish connectors |
-| 6 | 70, 77, 83, 87 | |
-| 7 | 75, 76, 79, 82 | |
-| 8 | 81, 88, 116 | MCP server side (116) after the headless server is complete |
-| 9 | 89, 90 | |
-| 10 | 91, 117 | `agentos mcp` (117) last |
-| Last | 92-99 and 118-120: live checks one at a time by the PM, each after the user's yes; 98 waits for the push-notification decision | Real accounts, devices and model credit |
+| 1 | 44, 55, 56 orders/headless core; 45 headless; 46, 47, 48 evals; 50 delegation; 51, 52 hands; 53 voice; 54 mobile; 58 Linux sandbox (VPS); 100, 101, 103, 106 connectors (MCP client) | New files, plus the first change to each shared core file |
+| 2 | 57, 63, 64, 65; 59, 60; 61, 62; 102 | The headless API (65); the MCP client core |
+| 3 | 66, 67, 68; 107 | Outside MCP servers as tools (107) |
+| 4 | 71, 72, 73, 74, 80, 111, 112, 113; 121 | `agentos connectors` (112); web base (121) after the API and its event stream (65, 68) |
+| 5 | 69, 70, 77, 78, 84, 85, 86; 122 | `agentos serve` (70); web pairing and session (122) |
+| 6 | 75, 76, 82, 83, 87; 123, 124, 125 | Web chat, approvals, devices/status/history in parallel |
+| 7 | 79, 81, 88; 126, 127 | Web install and invariant tests; mobile's server side (79) after the web's channel in `core/approval.py` |
+| 8 | 89, 90, 116; 104, 105 | After the web interface: the MCP server side (116) and the Google sign-in and transport |
+| 9 | 91, 117; 108, 109, 110 | Gmail, Calendar, Drive |
+| 10 | 114, 115 | Google sign-in commands (114) finish connectors |
+| Last | 92-99, 118-120 and 128: live checks one at a time by the PM, each after the user's yes; 98 waits for the push-notification decision | Real accounts, devices and model credit |
+
+Moving the Google items after the web interface frees `cli/commands.py`, `cli/runtime.py`, `cli/status.py` and `cli/secrets.py` earlier, so items 70, 75, 76, 77, 81, 82, 88, 89, 90 and 91 each start one wave earlier than before; 69 starts one wave later (after the web's mount line), which delays nothing else.
 
 Live checks may run as soon as their own step is merged (95, the evals recording, right after 66); they are listed last because each needs the user present.
 
@@ -204,3 +206,16 @@ Live (PM only, one at a time, after the user's yes):
 118. [ ] Step 2, live: one real MCP server through the chat (CONN 23).
 119. [ ] Step 2, live: the real Google account end to end (CONN 51).
 120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.
+
+# TODO: web interface (draft, waiting for the user)
+
+Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Waiting for the user's answers to W1-W8. Waves are in the build order above.
+
+121. [ ] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
+122. [ ] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
+123. [ ] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
+124. [ ] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
+125. [ ] Web: devices, status and history (WEB 19-21). After 69 and 122.
+126. [ ] Web: install as a window: manifest and icon (WEB 22). After 123.
+127. [ ] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
+128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
