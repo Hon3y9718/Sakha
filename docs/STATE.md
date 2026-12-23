@@ -7,7 +7,9 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `cli` | main session | 1 | none | none | 29, 31, 33 | nothing |
+| `cli` | main session | 1 | 33 (PR #3, changes asked) | 30 (`cli-30-project-notes`), 31 (`cli-31-reply-limit`) | 34 after 33 is merged, then 35 | 31's invalid-JSON half (two existing tests) |
+
+Merged in wave 1: 29 (PR #4).
 
 ## Resume checklist
 
