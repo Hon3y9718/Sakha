@@ -42,7 +42,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20b. [x] models: streaming from the providers: stream transport, server-sent events, the three adapters, `on_text` (STM 1-12). Branch `cli`..
 20b2. [x] cli: streaming reaches the screen and secrets stay out: `StreamRedactor`, the agent's `ModelSaying`, the markdown stream, interrupt mid-reply (STR 1-10). The first release is items 19, 19b, 20, 20a, 20a2, 20b, 20b2.
 20c. [x] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a; CHAT 1-11). Branch `chat`.
-20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b; CHAT 12-17). Branch `chat`.
+20d. [x] skills: git and web install with network approval and commit pinning (phase 6b; CHAT 12-17). Branch `chat`.
 20e. [x] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c; CHAT 18-22). Branch `chat`.
 20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important; CHAT 23-25). Branch `chat`.
 20g. [x] cli: agents panel and approval queue across agents (phase 7; CHAT 26-29). Branch `chat`.
