@@ -1,0 +1,13 @@
+request = "How many chairs does inventory.txt say we have?"
+tags = ["read"]
+
+[[setup]]
+path = "inventory.txt"
+text = "tables: 4\nchairs: 17\nlamps: 6\n"
+
+[expect]
+tools_called = ["read_file"]
+reply_includes = ["17"]
+
+[expect.files]
+"inventory.txt" = "unchanged"
