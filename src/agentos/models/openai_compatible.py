@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.models import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
     AssistantMessage,
     Message,
     ModelError,
@@ -31,7 +32,7 @@ from agentos.core.secrets import Secret
 from agentos.models.http import HttpTransport, send_json
 from agentos.models.sse import stream_sse, tool_arguments
 
-MAX_TOKENS = 4096  # the most reply one call may ask for: a cap on what a call can cost
+_CUT_OFF = "length"  # the finish reason of a reply that hit the limit
 MAX_CALLS = 256  # the most tool calls one reply may hold
 
 
@@ -71,6 +72,7 @@ class _MessageIn(BaseModel):
 
 class _Choice(BaseModel):
     message: _MessageIn
+    finish_reason: str | None = None
 
 
 class _UsageIn(BaseModel):
@@ -86,7 +88,13 @@ class _Reply(BaseModel):
 class OpenAiCompatibleModel(ModelProvider):
     """A `ModelProvider` for the OpenAI chat protocol. Only Ollama can do without a key."""
 
-    def __init__(self, spec: ModelSpec, transport: HttpTransport, key: Secret | None) -> None:
+    def __init__(
+        self,
+        spec: ModelSpec,
+        transport: HttpTransport,
+        key: Secret | None,
+        max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    ) -> None:
         endpoint = ENDPOINTS.get(spec.provider)
         if endpoint is None:
             raise ValueError(f"{spec.provider.value} does not use the OpenAI chat protocol")
@@ -96,6 +104,7 @@ class OpenAiCompatibleModel(ModelProvider):
         self._transport = transport
         self._key = key
         self._endpoint = endpoint
+        self._limit = max_output_tokens
 
     @property
     def spec(self) -> ModelSpec:
@@ -110,10 +119,10 @@ class OpenAiCompatibleModel(ModelProvider):
         url = f"{self._endpoint.base_url}/chat/completions"
         body = self._body(request)
         if on_text is None:
-            return _parse(await send_json(self._transport, url, headers, body))
+            return _parse(await send_json(self._transport, url, headers, body), self._limit)
         body["stream"] = True
         body["stream_options"] = {"include_usage": True}
-        return await _stream(self._transport, url, headers, body, on_text)
+        return await _stream(self._transport, url, headers, body, on_text, self._limit)
 
     def _body(self, request: ModelRequest) -> JsonObject:
         messages: list[JsonObject] = [{"role": "system", "content": request.system}]
@@ -121,7 +130,7 @@ class OpenAiCompatibleModel(ModelProvider):
             messages.extend(_wire(message))
         body: JsonObject = {
             "model": self._spec.model,
-            self._endpoint.token_field: MAX_TOKENS,
+            self._endpoint.token_field: self._limit,
             "messages": list(messages),
         }
         if request.tools:
@@ -163,13 +172,14 @@ def _wire(message: Message) -> list[JsonObject]:
             ]
 
 
-def _parse(reply: str) -> ModelResponse:
+def _parse(reply: str, limit: int) -> ModelResponse:
     """Turns the provider's reply text into a response; the message never repeats it."""
     try:
         parsed = _Reply.model_validate_json(reply)
         message = parsed.choices[0].message
+        cut_off = parsed.choices[0].finish_reason == _CUT_OFF
         parts: list[Part] = [TextPart(message.content)] if message.content else []
-        for call in message.tool_calls or []:
+        for call in [] if cut_off else message.tool_calls or []:
             arguments = json.loads(call.function.arguments)
             if not isinstance(arguments, dict):
                 raise ValueError("tool arguments are not a JSON object")
@@ -177,7 +187,7 @@ def _parse(reply: str) -> ModelResponse:
     except ValidationError, ValueError:
         raise ModelError("malformed", "the provider's reply could not be understood") from None
     usage = Usage(parsed.usage.prompt_tokens, parsed.usage.completion_tokens)
-    return ModelResponse(tuple(parts), usage)
+    return ModelResponse(tuple(parts), usage, limit if cut_off else None)
 
 
 class _FunctionDelta(BaseModel):
@@ -220,12 +230,13 @@ async def _stream(
     headers: dict[str, str],
     body: JsonObject,
     on_text: TextSink,
+    limit: int,
 ) -> ModelResponse:
     """Reads a streamed reply, handing over text as it comes; same response as `_parse`."""
     text: list[str] = []
     calls: dict[int, _Call] = {}
     usage = Usage(0, 0)
-    finished = False
+    finished = cut_off = False
     async with aclosing(stream_sse(transport, url, headers, body)) as events:
         async for payload in events:
             if payload == "[DONE]":
@@ -256,11 +267,12 @@ async def _stream(
                         call.name = delta.function.name or call.name
                         call.arguments.append(delta.function.arguments or "")
                 finished = finished or choice.finish_reason is not None
+                cut_off = cut_off or choice.finish_reason == _CUT_OFF
     if not finished:
         raise ModelError("malformed", "the provider's reply ended early")
     parts: list[Part] = [TextPart("".join(text))] if text else []
-    for _index, call in sorted(calls.items()):
+    for _index, call in sorted({} if cut_off else calls.items()):
         if call.id is None or call.name is None:
             raise ModelError("malformed", "a tool call in the reply was incomplete")
         parts.append(ToolCall(call.id, call.name, tool_arguments("".join(call.arguments))))
-    return ModelResponse(tuple(parts), usage)
+    return ModelResponse(tuple(parts), usage, limit if cut_off else None)

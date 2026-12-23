@@ -14,7 +14,13 @@ from pydantic import (
     field_validator,
 )
 
-from agentos.core.models import ModelSpec, ModelSpecError, Provider
+from agentos.core.models import (
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    MAX_OUTPUT_TOKENS_LIMIT,
+    ModelSpec,
+    ModelSpecError,
+    Provider,
+)
 
 MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
@@ -99,6 +105,10 @@ class Config(BaseModel):
     mode: Literal["production", "development"] = "production"
     model: ModelSpec
     max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
+    # The longest reply one model call may give; a larger value can cost more per call.
+    max_output_tokens: Annotated[int, Field(ge=1, le=MAX_OUTPUT_TOKENS_LIMIT, strict=True)] = (
+        DEFAULT_MAX_OUTPUT_TOKENS
+    )
     secrets: dict[Provider, EnvVarName] = {}
     policy: PolicyConfig = PolicyConfig()
     files: FilesConfig = FilesConfig()

@@ -222,6 +222,12 @@ class ToolLoopAgent:
             said = "".join(part.text for part in parts if isinstance(part, TextPart))
             if said:
                 self._report(ctx, ModelSaid(task.id, ctx.agent, step, said))
+            if response.cut_off_at is not None:
+                reason = (
+                    f"the reply was cut off at {response.cut_off_at} tokens; "
+                    "ask for it in smaller pieces or raise max_output_tokens"
+                )
+                return self._finish(ctx, task, Failed(reason), progress)
             tool_calls = [part for part in parts if isinstance(part, ToolCall)]
             if not tool_calls:
                 return self._finish(ctx, task, Succeeded(said), progress)

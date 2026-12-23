@@ -69,5 +69,5 @@ source_paths = ["src/agentos/core/", "src/agentos/store/", "src/agentos/tools/",
 # (their mutants are colours and wording), but the tests import them, so they are copied.
 also_copy = ["src/agentos/cli/approval.py", "src/agentos/cli/theme.py", "src/agentos/cli/app.py", "src/agentos/cli/keyscreen.py", "src/agentos/cli/confirm.py", "src/agentos/cli/modelscreen.py", "src/agentos/cli/errors.py"]
 pytest_add_cli_args_test_selection = ["tests/"]
-# The key check and the fixture recorder are not mutation tested (CLAUDE.md testing rule 13), so their modules are not copied.
-pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py", "--ignore=tests/scripts/test_record_fixtures.py"]
+# The key check, the fixture recorder and the guard hook are not mutation tested (CLAUDE.md testing rule 13), so their modules are not copied.
+pytest_add_cli_args = ["--ignore=tests/scripts/test_check_keys.py", "--ignore=tests/scripts/test_record_fixtures.py", "--ignore=tests/scripts/test_guard.py"]

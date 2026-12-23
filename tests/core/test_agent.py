@@ -737,3 +737,20 @@ def test_model_10_a_new_model_still_asks_before_a_risky_tool_and_the_agent_keeps
     assert len(approver.requests) == 1  # the gate asked
     assert risky.ran_with == []  # and the denial held
     assert {e.actor.name for e in log.events if e.actor.kind == "agent"} == {"coder"}
+
+
+# CODE 11
+
+
+def test_code_11_a_reply_cut_off_at_the_limit_runs_no_tool_and_ends_with_a_clear_line() -> None:
+    echo = FakeTool("echo")
+    cut = ModelResponse((TextPart("writing"), call("c1", x=1)), Usage(20, 50), cut_off_at=50)
+    model = ScriptedModel(cut)
+    status, _, log = run_task(model, (echo,))
+    assert status == Failed(
+        "the reply was cut off at 50 tokens; "
+        "ask for it in smaller pieces or raise max_output_tokens"
+    )
+    assert echo.ran_with == []
+    assert len(model.requests) == 1
+    assert [e.kind for e in log.events if e.kind == "model_call"] == ["model_call"]

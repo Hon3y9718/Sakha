@@ -357,3 +357,19 @@ def test_ask_12_a_malformed_saved_shell_rule_is_refused_when_the_config_is_read(
     with pytest.raises(ConfigError, match=r"shell\.trusted\.0\b") as caught:
         parse_config(MODEL + f"[shell]\ntrusted = [{entry}]\n")
     assert "\u202e" not in str(caught.value)
+
+
+# CODE 10
+
+
+def test_code_10_max_output_tokens_is_4096_unless_written_and_accepts_both_ends() -> None:
+    assert parse_config(MODEL).max_output_tokens == 4096
+    assert parse_config(MODEL + "max_output_tokens = 1").max_output_tokens == 1
+    assert parse_config(MODEL + "max_output_tokens = 32768").max_output_tokens == 32768
+
+
+@pytest.mark.parametrize("value", ["0", "32769", "true", '"4096"', "4096.5"])
+def test_code_10_any_other_max_output_tokens_is_refused_and_named(value: str) -> None:
+    parse_config(MODEL + "max_output_tokens = 4096")  # the key itself is known
+    with pytest.raises(ConfigError, match="max_output_tokens"):
+        parse_config(MODEL + f"max_output_tokens = {value}")
