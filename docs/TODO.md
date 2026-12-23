@@ -69,6 +69,14 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 39. [x] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3). PR #29.
 40. [x] Step 1b, review fix: git commands that name a protected file ask (FIX 4). PR #16, with item 38.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
+44. [ ] Step 5, evals: case files and their checks (EVAL 1). Wave 1.
+45. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11). Wave 1.
+46. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13). Wave 1.
+47. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). Wave 2, after 44 and 46.
+48. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). Wave 2, after 44.
+49. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). Wave 3, after 45-47.
+50. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. Wave 4, PM only, after the user's yes.
+
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 
 # TODO: build step 3 (standing orders)
@@ -93,3 +101,4 @@ Build step 4, headless server (SRV in PLAN; proposed 2026-12-23, waiting for the
 52. [ ] Step 4, wave 4: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38).
 53. [ ] Step 4, wave 4: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35).
 54. [ ] Step 4, wave 5: live end to end on the VPS, by the PM, after the user approves the model and its cost (SRV 39).
+Items 44-50 (step 5, evals) are proposed 2026-12-23 and wait for the user's approval and the five questions in PLAN's EVAL section.
