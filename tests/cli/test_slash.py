@@ -30,6 +30,7 @@ NAMES = [
     "logs",
     "model",
     "skills",
+    "agents",
 ]
 
 
@@ -52,7 +53,7 @@ def test_cht_6_a_slash_alone_lists_every_command_in_order() -> None:
         ("/S", ["status", "skills"]),
         ("/e", ["exit"]),
         ("/qu", ["quit"]),
-        ("/a", ["audit"]),
+        ("/a", ["audit", "agents"]),
         ("/model", ["model"]),
         ("/modelx", []),
         ("/zzz", []),

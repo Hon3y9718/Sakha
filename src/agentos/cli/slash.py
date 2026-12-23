@@ -17,6 +17,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("logs", "show what the last task logged"),
     ("model", "choose the provider and model (or /model provider:name)"),
     ("skills", "list, install and manage skills (/skills install <folder or .zip>)"),
+    ("agents", "show or hide the agents panel (Ctrl+A)"),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
 _PARTIAL = re.compile(r"/[A-Za-z]*")
@@ -90,6 +91,7 @@ def help_text() -> list[str]:
         "Keys:",
         "  Enter sends; \\ then Enter, Ctrl+J, Shift+Enter or Alt+Enter add a line",
         "  Esc interrupts a running task",
+        "  Ctrl+A shows or hides the agents panel; Up, Down and Enter there pick an agent",
         "  Ctrl+C interrupts, then clears the box, then (pressed twice) exits",
         "  Ctrl+D on an empty box (pressed twice) exits",
         "  Up and Down bring back what you sent before",

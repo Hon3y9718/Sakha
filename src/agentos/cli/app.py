@@ -24,6 +24,8 @@ from textual.widgets.markdown import MarkdownStream
 from textual.widgets.option_list import Option
 
 from agentos.cli import slash
+from agentos.cli.agents import MAIN, Agents
+from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
@@ -193,9 +195,17 @@ class ChatApp(App[None]):
     """The interactive chat on a started runtime."""
 
     TITLE = "AgentOS"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("ctrl+a", "toggle_agents", priority=True, show=False)
+    ]
     CSS = f"""
     #_default {{ background: ansi_default; color: ansi_default; }}
-    #transcript {{ height: 1fr; background: ansi_default; scrollbar-size-vertical: 0;
+    #agents-panel {{ height: auto; max-height: 8; background: ansi_default; border: none;
+                     padding: 0 3; display: none; }}
+    #agents-panel > .option-list--option-highlighted {{ background: ansi_default;
+        text-style: bold; }}
+    #transcript, #agent-transcript {{ height: 1fr; background: ansi_default;
+                   scrollbar-size-vertical: 0;
                    scrollbar-background: ansi_default; scrollbar-color: ansi_bright_black;
                    padding: 0 1; }}
     #welcome {{ border: round {ACCENT}; padding: 0 2; margin: 1 0 0 0; height: auto;
@@ -281,6 +291,13 @@ class ChatApp(App[None]):
         self._streaming: tuple[Markdown, MarkdownStream] | None = None
         # Held directly: `query_one` looks at the screen on top, which may be a dialog.
         self._transcript = VerticalScroll(id="transcript")
+        self._agents = Agents()
+        self._agent_names = [MAIN]  # raw names, in the order of the panel's rows
+        self._viewing = MAIN
+        self._other = VerticalScroll(id="agent-transcript")  # shows any agent but main
+        self._other.display = False
+        self._panel = AgentsPanel(id="agents-panel")
+        self._skills_hint = ""
         self._activity = Static("", id="activity")
         self._prompt = PromptBox(
             id="prompt",
@@ -301,6 +318,16 @@ class ChatApp(App[None]):
         return self._config
 
     @property
+    def reporter(self) -> _Queued:
+        """Where any agent reports its events."""
+        return self._reporter
+
+    @property
+    def approver(self) -> TerminalApprover:
+        """Where any agent asks the user; the user's keyboard is the only answer."""
+        return self._approver
+
+    @property
     def busy(self) -> bool:
         """Whether a task is running."""
         return self._work is not None
@@ -319,6 +346,8 @@ class ChatApp(App[None]):
 
     def compose(self) -> ComposeResult:
         yield self._transcript
+        yield self._other
+        yield self._panel
         yield self._activity
         with Horizontal(id="inputbox"):
             yield Static(">", id="chevron")
@@ -331,6 +360,7 @@ class ChatApp(App[None]):
     async def on_mount(self) -> None:
         await self._add(self._welcome())
         self._refresh_hint()
+        self._panel.show_rows(self._agents.rows())
         self._prompt.focus()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
@@ -393,6 +423,11 @@ class ChatApp(App[None]):
                     await self._add(_error_line(f"drawing failed ({type(error).__name__})"))
 
     async def _handle(self, item: AgentEvent | _Show | _Done) -> None:
+        if not isinstance(item, _Show | _Done):
+            self._track(item)
+            if item.agent != MAIN:
+                await self._draw_other(item)
+                return
         if isinstance(item, ModelSaying):
             await self._piece(item.text)
             return
@@ -452,6 +487,7 @@ class ChatApp(App[None]):
         clean, hidden = strip_hiding(text)
         if not clean.strip():
             return
+        await self._view(MAIN)
         if self._work is not None:
             await self.notice("A task is running. Press Esc to interrupt it, or wait for it.")
             return
@@ -768,7 +804,52 @@ class ChatApp(App[None]):
             config.warn_above,
             self._runtime.catalogue().left_out,
         )
-        self._hint_left.update("? for shortcuts" + (f" \u00b7 {hint}" if hint else ""))
+        self._skills_hint = hint or ""
+        self._paint_hint()
+
+    def _paint_hint(self) -> None:
+        notes = [note for note in (self._skills_hint, self._agents.hint()) if note]
+        self._hint_left.update("? for shortcuts" + "".join(f" \u00b7 {note}" for note in notes))
+
+    # The agents panel
+
+    def _track(self, event: AgentEvent) -> None:
+        """Counts an event in its agent's state, then redraws the rows and the hint."""
+        self._agents.report(event)
+        if event.agent not in self._agent_names:
+            self._agent_names.append(event.agent)
+        self._panel.show_rows(self._agents.rows())
+        self._paint_hint()
+
+    async def _draw_other(self, event: AgentEvent) -> None:
+        """An event of another agent: drawn only if that agent's transcript is on show."""
+        block = block_for(event)
+        if block is not None and self._viewing == event.agent:
+            await self._other.mount(_widget_for(block))
+            self._other.scroll_end(animate=False)
+
+    async def _view(self, agent: str) -> None:
+        """Shows the transcript of `agent`: main's own, or the others rebuilt from their events."""
+        self._viewing = agent
+        self._transcript.display = agent == MAIN
+        self._other.display = agent != MAIN
+        if agent == MAIN:
+            return
+        await self._other.remove_children()
+        blocks = (block_for(event) for event in self._agents.events(agent))
+        await self._other.mount_all([_widget_for(block) for block in blocks if block is not None])
+        self._other.scroll_end(animate=False)
+
+    async def action_toggle_agents(self) -> None:
+        """Ctrl+A or /agents: shows or hides the panel (not while a dialog has the keys)."""
+        if len(self.screen_stack) > 1:
+            return
+        self._panel.display = not self._panel.display
+        (self._panel if self._panel.display else self._prompt).focus()
+
+    async def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        if event.option_list is self._panel:
+            await self._view(self._agent_names[event.option_index])
 
     async def _invocable(self, name: str) -> FoundSkill | None:
         """The enabled skill the user may run by this name, if there is one."""
@@ -1043,6 +1124,8 @@ class ChatApp(App[None]):
                 await self._logs()
             case "skills":
                 await self._skills_command(arguments)
+            case "agents":
+                await self.action_toggle_agents()
             case _:
                 await self._model_command(arguments)
 
