@@ -168,9 +168,9 @@ Last (PM only, one at a time, each after the user's yes):
 98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).
 99. [ ] Step 10, live: pair a real phone with a real server and run the whole flow by hand (MOB 16).
 
-# TODO: build steps 2 and 6, connectors and MCP (draft, waiting for the user)
+# TODO: build steps 2 and 6, connectors and MCP (approved 2026-12-23, branch `connectors`)
 
-Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be a connector: the MCP client first, Google on top, the MCP server last. Waiting for the user to read the plan and answer Q1-Q10. Waves are in the build order above.
+Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be a connector: the MCP client first, Google on top, the MCP server last. Approved by the user 2026-12-23 with every recommendation of Q1-Q10. Waves are in the build order above.
 
 Part A, the MCP client:
 100. [ ] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).

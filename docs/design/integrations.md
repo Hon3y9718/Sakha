@@ -2,7 +2,7 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)", draft waiting for the user)
+### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)", approved 2026-12-23)
 - **A connector is a tool source.** Two kinds: any MCP server the user adds (the main way)
   and the first-party Google connectors (Gmail, Drive, Calendar). All off until added and
   enabled. Order: MCP client first, Google on top, the MCP server last.
