@@ -453,14 +453,16 @@ def _scenario(browser: Browser, served: Served) -> None:
         assert loaded.status_code == 200
         assert loaded.content.startswith(b"\x89PNG"), icon
 
-    # One task: three shell commands, each needing approval.
+    # One task: three deletions, each needing approval (a deletion always asks).
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (work / name).write_text("keep unless approved\n")
     task = (
-        "Use the shell tool exactly three times, one command per call, in this order: "
-        f"`touch {work}/a.txt`, then `touch {work}/b.txt`, then `touch {work}/c.txt`. "
+        "Delete three files, one at a time, in this order, using the relative paths exactly "
+        "as written: `a.txt`, then `b.txt`, then `c.txt`. "
         "If one is refused, do not try another way: go on to the next. "
         "Do nothing else, and finish with one short line."
     )
-    browser.open(f"{base}/")
+    browser.open(f"{base}/chat")
     browser.fill('textarea[name="text"]', task)
     browser.click('form[action="/chat"] button[type="submit"]')
     task_id = _until(
@@ -513,9 +515,9 @@ def _scenario(browser: Browser, served: Served) -> None:
             f"SELECT 1 FROM audit_events WHERE task = '{task_id}' AND kind = 'task_finished'"
         ),
     )
-    assert not (work / "a.txt").exists()
-    assert (work / "b.txt").exists()
-    assert (work / "c.txt").exists()
+    assert (work / "a.txt").exists()
+    assert not (work / "b.txt").exists()
+    assert not (work / "c.txt").exists()
     browser.open(f"{base}/task/{task_id}")
     page = browser.text()
     assert "a.txt" in page

@@ -17,7 +17,7 @@ HOST = {"Host": "127.0.0.1:8765"}
 SCRIPT = Path(__file__).parents[2] / "src/agentos/web/static/agentos.js"
 
 CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
     "connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; "
     "base-uri 'none'"
 )

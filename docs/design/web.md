@@ -49,7 +49,7 @@ and audit. There is never a second path to a task or an approval.
   API other than reading the stream and the transcript (WEB 9).
 
 ## Security headers
-`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
+`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
 connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` (not `no-referrer`: under it browsers send `Origin: null` on form posts, which the origin check must refuse),
 `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
