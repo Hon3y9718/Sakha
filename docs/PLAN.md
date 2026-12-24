@@ -1645,6 +1645,90 @@ guard, with the criterion it covers and why the test, not the code, is wrong or 
 5. Say yes to the CLAUDE.md edit in E19, if wanted.
 6. Approve each test change or deletion as the guard asks.
 
+## 15. Folder trust, access grants and AgentOS knowing itself (ACC), approved 2026-12-24 (A-1 to A-4 as recommended)
+
+**Why.** (a) On a fresh install no folder is allowed, so AgentOS cannot read a file or run a shell command until the user hand-edits `config.toml`, and nothing asks. Claude Code asks "do you trust this folder?" at start. (b) The user wants Desktop, Downloads and more reachable. (c) AgentOS does not know its own commands, wizards and features, so it cannot tell the user how to do things.
+
+**A. Folder trust and grants.**
+- At chat start, if the current folder is not granted, ask once: *"Trust this folder? AgentOS will read and edit files here and run commands in the sandbox here."* Choices: **Yes, always** (saved), **Yes, this session**, **Read only**, **No** (the chat starts with no file or shell access and says how to grant it later). Never asked in `serve` or standing orders (no one to ask): they use only saved grants.
+- In chat, when a tool names a path outside every grant, the gate asks right there: *"Allow `~/Downloads`? read only / read and write / once / no"*, shown with the exact path. The path is resolved first (symlinks, `..`). The answer comes only from the user (invariant 8); a caller or sub-agent cannot grant.
+- Grants are saved in the `[grants]` section of the one `config.toml` (0600) (decision A-2 changed 2026-12-24 from a separate `grants.toml`; see section 16); `[files] allowed` stays and counts as read and write. Each grant: absolute path, `read` or `write`, when and where it was given.
+- **Suggested places** the wizard and `/folders` offer with one key: Desktop, Documents, Downloads, and the current project. Never offered or allowed as a grant: the home folder itself, `/`, `/System`, `/Library`, `/etc`, `~/Library`, anything holding `.ssh`, `.gnupg`, keychains, cloud-credential folders (`.aws`, `.config/gcloud`), or the AgentOS home. The file-tool deny list (`.env*`, `.ssh/`, `.git/config`, keychain files) still applies inside every grant.
+- **Read grants** allow reads, search, listing and read-only shell tier 0; **write grants** add edits, still asking as today for writes and risky commands (the gate is unchanged: a grant widens where, not what needs approval).
+- Commands: `agentos folders` (list, add, remove) and chat `/folders`, both through the same functions; remove takes effect at once.
+- Every grant, refusal and removal is audited (who, path, mode, when).
+
+**B. AgentOS knows itself.**
+- A **catalogue** built from the real registries (CLI commands, slash commands, wizards, tools, features with their docs page), never typed by hand.
+- A read-only tool `about_agentos` (topic: `commands`, `wizards`, `tools`, `features`, `setup`, or a name) returns the catalogue entry and, for `setup`, the `doctor` result. The system prompt carries only a few lines saying the tool exists and that the user must run wizards and commands themselves (the agent tells the user the command to type; it does not run a wizard, invariant 1).
+- `agentos help [topic]` and `/help [topic]` print the same catalogue.
+
+**Criteria.**
+1. With no grant for the current folder the chat asks to trust it before any file or shell tool runs; "No" leaves every file and shell call refused with a message naming `/folders`.
+2. "Yes, always" is saved in `config.toml` `[grants]` and not asked again; "this session" is not saved; "Read only" refuses writes and every shell tier above 0.
+3. A path outside all grants (after resolving `..` and symlinks) asks in chat with the resolved path; a refusal changes nothing; a once-answer is gone after that call (property test: random paths and symlink layouts never reach a file outside a grant without a recorded answer).
+4. The home folder, `/`, system folders, `~/Library`, credential folders and the AgentOS home cannot be granted, however the path is spelled; a hand-edited `[grants]` entry that includes one is ignored with a warning.
+5. Inside every grant the deny list (`.env*`, `.ssh/`, `.git/config`, keychain files) still refuses; a grant on Desktop does not expose a `.env` on it.
+6. Only the user's own answer grants: nothing from an MCP or API caller, a sub-agent, a tool result or model text can add, widen or answer a grant (invariants 2 and 8; test with a hostile tool result that asks to be trusted).
+7. In `serve` and standing orders no question is asked; only saved grants apply, and a missing grant is refused with its path.
+8. `agentos folders add/list/remove` and `/folders` agree; removing a grant stops access in the running chat on the next call.
+9. The shell sandbox's read and write lists are built from the grants (reads for read grants, writes only for write grants) and from nothing else.
+10. Every grant, refusal and removal is written to the audit log; no secret or file content appears in it.
+11. Every registered CLI command, slash command, wizard and tool appears in the catalogue (test fails when one is added without an entry); catalogue text is escaped for display.
+12. `about_agentos` is read-only, makes no network call, changes nothing, and `agentos help` prints the same entries.
+13. Asked "what can you do?" or "how do I connect Google?", the agent's answer comes from the catalogue and names the exact command (recorded-reply eval case).
+
+**Items (proposed, numbers 137 on).** 137 grants core: rules, store, deny list, refusal of unsafe roots (ACC 3-6, 9, 10; security-critical: mutation tests). 138 the trust question at start and the in-chat ask, `serve` behaviour (ACC 1, 2, 7). 139 `agentos folders`, `/folders`, suggested places (ACC 8). 140 catalogue, `about_agentos`, `agentos help`, `/help` (ACC 11-13). 141 eval cases for 13 and for the hostile grant request. 137 first; 138-140 after it (140 can start now). Touches `core/gate.py`, `tools/folders.py`, `tools/shell.py`, `core/config.py`, so it runs on its own step branch `access`, one item at a time on shared files.
+
+**Decisions for the user.** A-1: ask at start with the four choices, and ask again in chat for paths outside grants (recommended). A-2: grants live in `grants.toml`, separate from config (recommended). A-3: never allow the whole home folder or `/`, but suggest Desktop, Documents, Downloads and the project (recommended). A-4: agents tell the user which wizard to run, never run it (recommended: invariant 1). No new package.
+
+
+## 16. One config file and `agentos config` (CFGX), approved 2026-12-24 (as recommended)
+
+**Why.** Settings are scattered over `config.toml`, a planned `grants.toml`, the trusted shell commands, connector entries and the keychain. The owner wants everything in one place.
+
+**Shape.**
+- `config.toml` is the one file for every setting that is not a secret: model and provider, allowed folders and `[grants]`, `[shell] trusted`, `[connectors.*]` (MCP servers, Google, the questions allowlist), voice, server, prices, spend limit. Secrets stay in the keychain; the file holds only their names.
+- Runtime records are not settings and stay in the database: paired devices and tokens, tool fingerprints, the audit log, logs, tasks.
+- When the user answers a question (trust a folder, allow a server's questions, trust a shell command), AgentOS writes the answer into the right section itself; the user never has to hand-edit. It rewrites only its own marked blocks and leaves the rest of the file and its comments untouched. No new package: a limited TOML writer of our own (ask before adding `tomli-w`).
+- `agentos config show` lists every setting with where each value came from (file, environment, default) and never a secret value; `path` prints the file; `validate` reports each error with its line and changes nothing; `set <name> <value>` changes one non-security setting with the same checks as the file. This replaces the separate `grants.toml` of section 15 (decision A-2 superseded).
+
+**Criteria.**
+1. (CFGX-1) Every non-secret setting is read from `config.toml`; a secret value in the file is refused with the line number and no value shown.
+2. (CFGX-2) `config show` gives each setting's value and source, and never a secret value (property test with a keychain stand-in that echoes).
+3. (CFGX-3) `config validate` and `show` change nothing and make no network call; every error names the line.
+4. (CFGX-4) Only AgentOS code writes `[grants]`, `[shell] trusted` and `[connectors.*]` answers, and only on the user's own answer; no tool, model text, MCP or API caller or sub-agent can write the config file (test over every tool path: all refuse the AgentOS home).
+5. (CFGX-5) The file is mode 0600 and written atomically (a crash leaves the old file intact); a looser mode is warned about, as today.
+6. (CFGX-6) A rewrite changes only AgentOS's marked blocks; the rest of the file, comments and order included, is byte-for-byte the same (property test over random files).
+7. (CFGX-7) `config set` refuses a security setting (grants, trusted commands, connector allowlists); those change only through their own question or command.
+8. (CFGX-8) Runtime records (devices, tokens, fingerprints, audit, logs) are never in the file.
+
+Items (numbers 148-150): 148 `agentos config show/path/validate/set` and the source tracking (CFGX 1-3, 7, 8); 149 the safe writer: marked blocks, atomic 0600 write, no tool can write it (CFGX 4-6), used by grants (137), shell trust and connectors; 150 `agentos connectors` single view over the `[connectors.*]` block (with item 112). 149 comes before 137's write path is finished, so 137 is built on it or on its own writer and moved.
+
+## 17. Debug export: a file that says how and why each step happened (DBG), approved 2026-12-24 (as recommended)
+
+**Why.** To debug a user's issue from a file: what ran, in what order, and why (which rule decided, who approved).
+
+**Shape.** `agentos debug export [--task ID | --last N | --device NAME | --since TIME] [--full] [--out FILE]` writes one zip (mode 0600, never overwrites, never uploads, no network):
+- `timeline.md`: every step in order in plain words: the user's request, each model call (provider, model, tokens, cost, latency, stop reason), each tool call and result size, each gate decision with the **rule that decided and the reason**, each approval (who, which device or channel, when), errors, retries and cancellations.
+- `events.jsonl`: the raw audit events and log lines for the same tasks.
+- `config.redacted.toml` and `environment.json`: settings with secrets removed, versions, platform, which connectors and folders were on (names only, no environment values).
+- `README.txt`: what is in the zip and how to read it.
+By default (**summary**) the content of emails, files, tool outputs and model replies is replaced by its size and a short hash; `--full` includes the text after a warning that it may hold private content. Everything passes through the shared redactor and the display escape.
+
+**Criteria.**
+1. (DBG-1) `debug export --task` writes the zip with the five files above; with no matching task it says so and writes nothing.
+2. (DBG-2) The timeline orders every audit event of the task, and each gate decision line names its rule and reason; a step whose reason was not recorded says "reason not recorded" instead of guessing. The model's hidden reasoning is never stored or invented.
+3. (DBG-3) The default summary holds no email, file, tool-output or reply text, only sizes and hashes; `--full` includes them only after the user confirms the warning.
+4. (DBG-4) No secret appears in any file of the zip, in either level (property test with stand-ins that echo keys, tokens, client secrets and cookies); environment values are never included.
+5. (DBG-5) Export is read-only, makes no network call, writes with mode 0600, refuses to overwrite, and never uploads.
+6. (DBG-6) Only the user can export: the CLI, or a paired desktop, phone or browser device (kind `device`); a client token (MCP or API caller) and a sub-agent cannot (invariant 8).
+7. (DBG-7) Every export is audited (`debug_exported`: task ids, level, file name, no content).
+8. (DBG-8) Control and bidi characters in any recorded text are escaped in `timeline.md`.
+9. (DBG-9) The headless API serves the same zip to a `device` token at one read route, and the web interface offers a "Download debug file" button on a task page (form token, audited); a client token gets 403.
+10. (DBG-10) Every gate decision records its rule and reason in the audit log (added where missing, with a test that no decision lacks one).
+
+Items (numbers 151-154): 151 the timeline builder and the redaction and level rules in core (DBG 2-4, 8; security-critical, mutation tests); 152 `agentos debug export` and its audit (DBG 1, 5-7); 153 the API route and the web button (DBG 6, 9; after 152); 154 gate decisions always record rule and reason (DBG 10; first, because the others need it).
 ## 14. Setup wizards (WIZ), approved 2026-12-24 (W-1 to W-4 as recommended)
 
 **Why.** Setup is scattered: the key prompt, `devices add`, `voice setup`, macOS permissions, the VPS, Google OAuth. Each is a list of steps the user must get right alone. A wizard walks the steps, checks each one, and fixes what it safely can. The user asked: wherever a wizard can simplify a setup, build one (`agentos connect google` is the model).
