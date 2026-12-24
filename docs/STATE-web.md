@@ -6,7 +6,7 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | | starting |
+| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | | in flight, stopped by session close |
 | 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | | after 121 |
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | after 122 |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | after 122 |
@@ -18,3 +18,13 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 Notes:
 - The optional Safari test suite needs the user to run `safaridriver --enable` once; not set up without asking.
 - Mutation tests per item on render, guard, session, approvals (no survivors in the confirmation and origin checks); chat and pages on their logic.
+
+Resume (2026-12-24, session closed):
+- Nothing merged yet. No PR open into `web`; `web-base` not pushed.
+- Item 121 was in progress in worktree `.claude/worktrees/agent-a6e48c4b27648bb00` (branch `web-base`, at 1f56e1c), all uncommitted:
+  `src/agentos/web/{__init__,render,guard,app}.py`, `templates/frame.html`, `static/agentos.{js,css}`, `tests/web/test_{render,guard,app}.py`;
+  `server/app.py` and `pyproject.toml` edits may also be there. Tests not yet confirmed passing; mutation not run.
+- Next: start a new worker told to continue inside that worktree with the original 121 brief (PLAN WEB 1, 2, 6-10, the last four
+  DECISIONS lines), then review and merge; then 122 (pairing, cookie session), then 123-125 in parallel, then 126-127. 128 only with the user.
+- Note for 122: a client code must be refused without being spent (check the kind before redeeming; may need an additive store parameter);
+  the pairing route needs the Authenticator's limiter steps made public (additive).
