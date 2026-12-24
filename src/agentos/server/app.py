@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 
 from agentos.core.approval import Approver
 from agentos.core.audit import AuditLog
@@ -19,6 +20,8 @@ from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, event_routes
 from agentos.server.metrics import LogStats, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, task_routes
 from agentos.store.devices import SqliteDeviceStore
+from agentos.web.app import web_routes
+from agentos.web.guard import Guard, WebSettings
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
@@ -44,11 +47,13 @@ def create_app(
     logs: LogStats | None = None,
     sandbox_works: bool = False,
     sleep: Sleep = asyncio.sleep,
+    web: WebSettings | None = None,
 ) -> Starlette:
     """The API for paired devices and clients. It listens on nothing; the caller serves it.
 
     Tasks ask `approver`, which defaults to `pending` (a new list if none is given) with the
-    approval wait; devices answer what is on `pending` through the API.
+    approval wait; devices answer what is on `pending` through the API. With `web` (the listen
+    address and port) the web interface is served too and every request is host-checked.
     """
     pending = pending if pending is not None else PendingApprovals()
     approver = approver or ServerApprover(pending, approval_timeout_secs)
@@ -72,5 +77,7 @@ def create_app(
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *event_routes(auth, hub, devices, sleep),
             *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
-        ]
+            *(web_routes() if web else []),
+        ],
+        middleware=[Middleware(Guard, settings=web)] if web else [],
     )
