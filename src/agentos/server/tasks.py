@@ -17,6 +17,7 @@ from agentos.core.escape import strip_hiding
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import log_event
+from agentos.core.pricing import SpendMeter
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
 from agentos.core.task import (
     MAX_INPUT_BYTES,
@@ -131,6 +132,7 @@ class _Tasks:
         publish: Callable[[Sender, AgentEvent], None],
         max_running: int,
         max_body: int,
+        spend: SpendMeter | None,
     ) -> None:
         self._auth = auth
         self._runner = runner
@@ -141,6 +143,7 @@ class _Tasks:
         self._publish = publish
         self._max_running = max_running
         self._max_body = max_body
+        self._spend = spend
         self._running: set[asyncio.Task[object]] = set()
         self._by_id: dict[TaskId, asyncio.Task[object]] = {}
 
@@ -162,6 +165,8 @@ class _Tasks:
             return bad_request("send a JSON object with some text and no control characters")
         if len(text.encode()) > MAX_INPUT_BYTES:
             return too_large()
+        if self._spend is not None and self._spend.limit_reached:
+            return JSONResponse({"error": "today's spend limit is reached"}, status_code=429)
         if len(self._running) >= self._max_running:
             return JSONResponse({"error": "busy: too many tasks are running"}, status_code=503)
         submission = _Submission(sender, self._audit, self._publish)
@@ -232,8 +237,18 @@ def task_routes(
     publish: Callable[[Sender, AgentEvent], None],
     max_running_tasks: int,
     max_body_bytes: int,
+    spend: SpendMeter | None = None,
 ) -> list[Route]:
     """The task routes, for one runner and one store."""
     return _Tasks(
-        auth, runner, tasks, audit, user, approver, publish, max_running_tasks, max_body_bytes
+        auth,
+        runner,
+        tasks,
+        audit,
+        user,
+        approver,
+        publish,
+        max_running_tasks,
+        max_body_bytes,
+        spend,
     ).routes()

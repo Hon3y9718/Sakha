@@ -99,6 +99,23 @@ class SqliteTaskStore:
         if changed != 1:
             raise TaskStoreError("the task was never stored or already has an outcome")
 
+    def fail_running_api_tasks(self, now: Timestamp, reason: str) -> list[TaskId]:
+        """Ends every API task still running as failed (a server crash left it); gives their ids."""
+        try:
+            with self._db:
+                rows = self._db.execute(
+                    "SELECT id FROM tasks WHERE status = 'running' AND origin = ?",
+                    (Channel.API.value,),
+                ).fetchall()
+                self._db.execute(
+                    "UPDATE tasks SET status = 'failed', outcome = ?, finished_at = ? "
+                    "WHERE status = 'running' AND origin = ?",
+                    (self._redactor.redact(reason), now.millis, Channel.API.value),
+                )
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot close the unfinished tasks: {error}") from None
+        return [TaskId.parse(row[0]) for row in rows]
+
     def recent(self, user: UserId, limit: int) -> list[Task]:
         """That user's tasks, newest first, at most `limit`; none for a limit of 0 or less."""
         return self._read(

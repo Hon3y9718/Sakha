@@ -1,0 +1,220 @@
+"""`agentos serve`: the headless server. Tasks come only from paired devices and clients."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import signal
+import socket
+import uuid
+from collections.abc import Generator
+from contextlib import ExitStack
+from importlib.metadata import version
+from ipaddress import ip_address
+
+import uvicorn
+from pydantic import ValidationError
+
+from agentos.cli.devices import DEVICES_NAME
+from agentos.cli.runtime import Runtime, StartupError, build_runtime
+from agentos.cli.startup import Env, Startup, start_up
+from agentos.core.approval import Approver
+from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
+from agentos.core.config import ServerConfig
+from agentos.core.devices import FailureLimiter
+from agentos.core.ids import TaskId
+from agentos.core.jsonvalue import JsonObject
+from agentos.core.pending import PendingApprovals
+from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
+from agentos.core.task import Origin, Task, TaskStatus
+from agentos.server.app import create_app
+from agentos.store.devices import SqliteDeviceStore
+
+GRACEFUL_SECS = 3  # open connections get this long to finish when the server stops
+TASK_STOP_SECS = 3  # cancelled tasks get this long to wind up; together well under 10 seconds
+SERVER = Actor("system", "server")
+
+
+def check_listen(listen: str) -> None:
+    """Raises `StartupError` unless the address is loopback, Tailscale or a private network."""
+    try:
+        ServerConfig(listen=listen)
+    except ValidationError as error:
+        raise StartupError(
+            f"[server] listen {listen!r} is not allowed: {error.errors()[0]['msg']}"
+        ) from None
+
+
+def _event(runtime: Runtime, task: TaskId, kind: str, outcome: Outcome, detail: JsonObject) -> None:
+    runtime.audit.append(
+        AuditEvent(
+            uuid.uuid7(),
+            runtime.clock.now(),
+            runtime.user,
+            task,
+            SERVER,
+            kind,
+            outcome,
+            detail,
+        )
+    )
+
+
+def recover_crashed_tasks(runtime: Runtime) -> None:
+    """Records the API tasks a crash left running as failed. Nothing is resumed."""
+    reason = "server stopped"
+    for task in runtime.tasks.fail_running_api_tasks(runtime.clock.now(), reason):
+        _event(runtime, task, "task_finished", "error", {"status": "failed", "reason": reason})
+
+
+class _Noting:
+    """Passes events on and tells the tracker which task this run turned out to be."""
+
+    def __init__(self, tracker: TaskTracker, run: asyncio.Task[object], reporter: Reporter) -> None:
+        self._tracker = tracker
+        self._run = run
+        self._reporter = reporter
+
+    def report(self, event: AgentEvent) -> None:
+        if isinstance(event, TaskStarted):
+            self._tracker.running[self._run] = event.task
+        self._reporter.report(event)
+
+
+class TaskTracker:
+    """Runs tasks on the runtime and remembers them, so a stop can cancel and record each one."""
+
+    def __init__(self, runtime: Runtime, pending: PendingApprovals) -> None:
+        self._runtime = runtime
+        self._pending = pending
+        self.running: dict[asyncio.Task[object], TaskId | None] = {}
+        self._stopping = False
+
+    async def run_task(
+        self, text: str, *, approver: Approver, reporter: Reporter, origin: Origin
+    ) -> tuple[Task, TaskStatus]:
+        """Runs the task; once the server is stopping, none is started."""
+        current = asyncio.current_task()
+        assert current is not None  # always called from inside a task
+        if self._stopping:
+            raise asyncio.CancelledError
+        self.running[current] = None
+        try:
+            return await self._runtime.run_task(
+                text,
+                approver=approver,
+                reporter=_Noting(self, current, reporter),
+                origin=origin,
+            )
+        finally:
+            del self.running[current]
+
+    def stop(self) -> None:
+        """Cancels every running task, recording why, and ends their open approvals."""
+        self._stopping = True
+        for run, task in tuple(self.running.items()):
+            run.cancel()
+            if task is not None:
+                with contextlib.suppress(AuditError):  # stopping must go on whatever happens
+                    _event(
+                        self._runtime, task, "task_cancelled", "ok", {"reason": "server stopping"}
+                    )
+        self._pending.cancel_all()
+
+    async def wait(self, seconds: float) -> None:
+        """Waits for the cancelled tasks to end, for at most `seconds`."""
+        if self.running:
+            await asyncio.wait(tuple(self.running), timeout=seconds)
+
+
+class _Server(uvicorn.Server):
+    @contextlib.contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield  # the signals are handled by `_serve`, which must clean up after uvicorn returns
+
+
+def _listen_on(host: str, port: int) -> socket.socket:
+    family = socket.AF_INET6 if ip_address(host).version == 6 else socket.AF_INET
+    try:
+        return socket.create_server((host, port), family=family)
+    except OSError as error:
+        raise StartupError(f"cannot listen on {host}:{port}: {error.strerror}") from None
+
+
+async def _serve(env: Env, started: Startup) -> None:
+    config = started.config
+    limits = config.server
+    runtime = await build_runtime(
+        config,
+        home=started.home,
+        user_home=env.user_home,
+        key=started.key,
+        transport=env.transport,
+        trash=env.trash,
+        runner_command=env.runner_command,
+        log_level=started.log_level,
+        spend_limit=limits.daily_spend_limit_usd,
+    )
+    with ExitStack() as stack:
+        stack.callback(runtime.close)
+        for notice in runtime.notices:
+            env.err(notice)
+        devices = SqliteDeviceStore(started.home / DEVICES_NAME, runtime.clock)
+        stack.callback(devices.close)
+        recover_crashed_tasks(runtime)
+        sock = _listen_on(limits.listen, limits.port)
+        pending = PendingApprovals()
+        tracker = TaskTracker(runtime, pending)
+        app = create_app(
+            devices=devices,
+            runner=tracker,
+            tasks=runtime.tasks,
+            audit=runtime.audit,
+            user=runtime.user,
+            redactor=runtime.redactor,
+            clock=runtime.clock,
+            limiter=FailureLimiter(runtime.clock),
+            max_running_tasks=limits.max_running_tasks,
+            pending=pending,
+            approval_timeout_secs=limits.approval_timeout_secs,
+            logs=runtime.logs.handler if runtime.logs else None,
+            sandbox_works=runtime.shell is not None,
+            spend=runtime.meter,
+        )
+        server = _Server(
+            uvicorn.Config(
+                app,
+                log_config=None,
+                access_log=False,
+                lifespan="off",
+                proxy_headers=False,
+                server_header=False,
+                timeout_graceful_shutdown=GRACEFUL_SECS,
+            )
+        )
+
+        def stop() -> None:
+            server.should_exit = True
+            tracker.stop()
+
+        loop = asyncio.get_running_loop()
+        for number in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(number, stop)
+        sandbox = "ok" if runtime.shell else "unavailable"
+        where = f"{limits.listen}:{limits.port}"
+        env.err(f"agentos serve {version('agentos')} on {where}, shell sandbox {sandbox}")
+        await server.serve([sock])
+        tracker.stop()
+        await tracker.wait(TASK_STOP_SECS)
+    env.err("agentos serve stopped")
+
+
+def serve(env: Env, uid: int) -> int:
+    """Runs the server until SIGTERM or SIGINT; `uid` is the effective user id."""
+    if uid == 0:
+        env.err("agentos serve will not run as root: start it as an ordinary user")
+        return 1
+    started = start_up(env)
+    check_listen(started.config.server.listen)
+    asyncio.run(_serve(env, started))
+    return 0
