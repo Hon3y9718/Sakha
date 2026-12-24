@@ -54,7 +54,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 23b. [x] Gemini tool use: send Gemini's `thoughtSignature` back with each tool call (found by item 23; PR #52).
 24. [ ] Moved out of step 1 (user, 2026-12-23): the full `mutmut` sweep runs once at the very end of the whole project (CLAUDE.md testing rule 7); security-critical items are mutation tested as they are built.
 25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
-26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
+26. [x] Final docs (2026-12-24): Readme, PLAN, DECISIONS, TODO and the shell, models and observability design notes match what step 1 built; the license is Apache-2.0 everywhere. The CLAUDE.md lines (Current stage, Commands, Layout) are proposed to the user, who edits that file.
 27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
 28. [x] Step 1b, tools: `glob` and `search` (CODE 4-6).
 29. [x] Step 1b, tools: `read_file` in line ranges (CODE 7).
