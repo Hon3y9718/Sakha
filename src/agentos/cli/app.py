@@ -601,6 +601,7 @@ class ChatApp(App[None]):
     async def _start(self, text: str, *, shell: bool = False) -> None:
         self._tasks_run += 1
         self._working_since = self._clock()
+        self._tick()  # the working line shows at once, not at the next timer tick
         self._work = asyncio.create_task(self._run(text, shell))
 
     async def _send_next(self) -> None:

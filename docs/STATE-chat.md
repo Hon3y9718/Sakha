@@ -33,3 +33,4 @@ Merged in wave 4: 20g-b (PR #33); item 20g done. 20h-b started.
 Usage limit hit during wave 4 (20h-b had nothing saved; 20d-b had uncommitted work). Resumed after the reset: `cli` merged in again (suite 2762); both workers restarted in their worktrees (`agent-a3785d2cba9d0b585` for 20h-b, `agent-ad00381469f9a24ab` for 20d-b).
 Merged in wave 4: 20d-b (PR #35); item 20d done (suite 2777).
 Merged in wave 4: 20h-b (PR #46); items 20d, 20g, 20h done (suite 2812). Wave 5: 20f-c started.
+Usage limit hit again during 20f-c; resumed 2026-12-24. The APP 5 timing flake was fixed in the app (PR #53). 20f-c resumed in `agent-a4e09643496ce9066`.
