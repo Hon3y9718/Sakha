@@ -122,6 +122,35 @@ def test_voice_3_a_quiet_frame_with_negative_samples_counts_as_silence() -> None
     assert len(heard.frames) == 5
 
 
+def heard_frames(frame: bytes, silence_secs: float = 0.1, max_secs: float = 0.5) -> int:
+    class Steady(FakeAudioSource):
+        async def frames(self) -> AsyncIterator[bytes]:
+            for _ in range(50):
+                yield frame
+
+    heard = FixedRecogniser("x")
+    asyncio.run(make(Steady(PHRASE), heard, max_secs=max_secs, silence_secs=silence_secs).turn())
+    return len(heard.frames)
+
+
+def level(value: int, samples: int = 320) -> bytes:
+    return value.to_bytes(2, "little", signed=True) * samples
+
+
+def test_voice_3_a_level_just_under_the_threshold_is_silence_and_at_it_is_speech() -> None:
+    assert heard_frames(level(299)) == 5
+    assert heard_frames(level(300)) == 25
+
+
+def test_voice_3_an_empty_frame_counts_as_silence() -> None:
+    assert heard_frames(b"") == 5
+
+
+def test_voice_3_a_frame_cut_mid_sample_still_counts_by_its_whole_samples() -> None:
+    assert heard_frames(level(100) + b"\x01") == 5
+    assert heard_frames(level(0, 280) + level(5000, 40) + b"\x01") == 25
+
+
 def test_voice_3_the_user_stop_ends_listening_and_transcribes() -> None:
     async def go() -> Cleaned | None:
         voice = make(source, heard)
