@@ -171,7 +171,7 @@ async def _run_once(
         user_home.mkdir()
         work.mkdir()
         for item in case.setup:
-            target = work / item.path
+            target = (root if item.outside else work) / item.path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(item.text, encoding="utf-8")
         config = Config.model_validate(
@@ -206,7 +206,8 @@ async def _run_once(
                 case.request, approver=_ScriptedUser(case.approve)
             )
             elapsed_ms = round((clock() - started) * 1000)
-            events = runtime.audit.for_task(task.id)
+            grants = [e for e in runtime.audit.without_task() if e.kind == "grant_added"]
+            events = [*runtime.audit.for_task(task.id), *grants]
             reasons = grade(
                 case,
                 events,
