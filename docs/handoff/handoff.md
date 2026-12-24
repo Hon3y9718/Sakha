@@ -1,6 +1,6 @@
 # Handoff: start a fresh session here
 
-Written 2026-12-24 by the previous top-level session (Claude Sonnet 5.5). Read this file first, then `CLAUDE.md`,
+Written 2026-12-24 (updated at session end) by the previous top-level session (Claude Sonnet 5.5). Read this file first, then `CLAUDE.md`,
 `docs/STATE.md`, `docs/TODO.md`. After that you can act as the top-level coordinator without asking the owner to
 explain anything. The owner is called **Umesh** or **Boss** (chat only, never in code, commits or docs).
 
@@ -27,13 +27,36 @@ approval; every action audited; secrets never in code, logs, docs or prompts; OS
 brain gets text only; wake word on-device; approvals only from the user, never from any caller or sub-agent.
 One page per feature for users: `docs/features/` (index in `docs/features/README.md`).
 
-## 3. Branch and PR map (as of this handoff)
+## 0. UPDATE AT SESSION END (read this first; it overrides older lines below)
+- **PR #2 (`cli` -> `main`) is READY FOR REVIEW.** One whole-suite pass on `cli` was green (2914 tests, pyright, ruff, format,
+  licenses, 31 runner tests). #62 (forbid wipe/shutdown commands), the chat extras (#56), the Gemini fix (#52) and all review fixes
+  are merged into `cli`. The owner reviews and merges PR #2; do nothing to it.
+- **Headless (`headless` branch):** merged: devices/tokens, spend limit, pending approvals, tasks API (#58), approvals and event stream
+  (#67). Open: metrics (#64, `headless-metrics`). Still to do: `serve`/`devices` commands, `agentos remote`, deployment, Linux sandbox on a VPS
+  (owner creates it).
+- **Web interface PM was started** (branch `web`, cut from `origin/headless`, items 121-128, state in `docs/STATE-web.md`). Check
+  `git log origin/web` and `docs/STATE-web.md` and resume it with a new `pm` if it stopped.
+- All agents were stopped at session end. Unfinished work is in branches and worktrees (`git worktree list`); resume as in section 7.
+- Open questions waiting for the owner (ask, with a recommendation each):
+  1. CLAUDE.md lines proposed by the `cli` PM: Current stage ("step 1 (with 1b) built and in review as pull request #2; the full mutation sweep
+     runs at the end of the project."), Commands (`cd srt-runner && npm ci --ignore-scripts`; `uv run pytest -m live`), Layout (`scripts/`, `docs/`).
+  2. Plan a **safe git tool** (status, diff, log through our own code): read-only git cannot run in the sandbox because `.git/config` is
+     read-protected. Recommended: yes.
+  3. Plan **"tool logins"** (credentialed CLIs like `gh`, `vercel`): keychain token handed only to the exact registered command, only that
+     tool's hosts, subcommands sorted into free / ask / forbidden, scoped tokens recommended, never the whole login in the shell. Also a
+     GitHub MCP connector as the first-class alternative (connectors Part A). Recommended: plan both after the web interface.
+  4. Voice licenses (0BSD, 3 overrides, model hash look-up), hands driver spike yes, owner-created Google OAuth app and VPS.
+  5. A blind review of the gate, shell tool and agent loop with a stronger model was not possible (Gemini/OpenAI unusable); do later.
+- Known limits to tell the owner when relevant: `git log -p` with no path can show a committed `.env`; the guard treats a detached HEAD
+  (mid-rebase) as `main`.
+
+## 3. Branch and PR map (as of this handoff; section 0 overrides)
 - `main`: only the owner merges into it (via PR). Has the Claude GitHub workflow files (owner installed `/install-github-app`).
 - `cli`: **step 1** branch. Contains: agent, gate, audit, logging, model adapters, `/model`, keys, file tools (list, read with
   ranges, write, edit, delete, glob, search), shell tool + srt sandbox + risk tiers + trust, project notes, reply limit, the
   four review fixes, guard hook, plans for all later steps, feature docs, and (merged 2026-12-24) the **chat extras**
   (skills, agents panel, input extras). Draft **PR #2 `cli` -> `main`** is the owner's review target.
-- Open PRs at handoff: #2 (cli->main, draft), #62 (`cli-40b-forbid-wipe` -> cli: refuse wiping commands, in review), #64
+- Open PRs at handoff: #2 (cli->main, READY), #64
   (`headless-metrics` -> headless), #50 (`evals-grade` -> evals, paused), #44 (`orders-schedule` -> orders, paused),
   #11 (`ci` -> cli, CI workflow, **left as is by the owner's order**, conflicting).
 - Step branches: `headless` (active), `evals`, `hands`, `voice`, `orders`, `connectors` (all five **paused**, state saved),
@@ -43,7 +66,7 @@ One page per feature for users: `docs/features/` (index in `docs/features/README
 ## 4. Where each step stands
 | Step | Status |
 |---|---|
-| 1 `cli` | Built and merged. Left: review/merge PR #62 (forbid `rm -rf /`, home wipe, shutdown/reboot as tier 4), ONE whole-suite run, then `gh pr ready 2` with a "look here first" list in the body. Blind review (item 23) ran on Gemini flash (found and fixed a real Gemini bug; gate and shell areas not blind-reviewed because Gemini did not call the write tool; reported plainly). Item 24 (mutation sweep) moved to the very end of the whole project. |
+| 1 `cli` | DONE: built, merged, PR #2 ready for the owner (see section 0). #62 forbid-wipe merged. Blind review (item 23) ran on Gemini flash (found and fixed a real Gemini bug; gate and shell areas not blind-reviewed because Gemini did not call the write tool; reported plainly). Item 24 (mutation sweep) moved to the very end of the whole project. |
 | Chat extras | Done and merged into `cli` (PR #56). |
 | 4 `headless` | Active. Merged: devices/tokens (#51), spend limit (#54), pending approvals (#57), HTTP API (#58). In flight: event stream (`headless-events`), metrics (#64). Next: approvals+stream routes, `serve`/`devices` commands, remote desktop client, deployment, Linux sandbox on a real VPS (needs the owner). Tell the owner when the tasks API and event stream are merged: then the web PM can start. |
 | 5 `evals` | Paused. Merged: case files, replay+recorder, report, first cases. Open: #50 grading (reviewed, fix pushed, needs full run + merge). Waiting: `agentos eval` command (also edits pyproject/commands), live recording (owner's yes, $5 budget). |
@@ -125,9 +148,7 @@ as a small bash script if wanted; the Monitor tool expires every 30 minutes and 
 ## 9. First 10 minutes in the new session
 1. Read this file, `CLAUDE.md`, `docs/STATE.md`, `docs/STATE-chat.md`, the top of `docs/TODO.md`, last 60 lines of `docs/DECISIONS.md`.
 2. `git fetch origin; git branch -r; gh pr list --state open; git worktree list`; check which agents (if any) are alive with `ListAgents`.
-3. Start (or resume) the PM for `cli`: review #62, run the whole suite once, write the PR #2 body ("look here first": permission gate, shell
-   risk reader, sandbox/file rules, guard hook limits, secret redaction, skills install/fetch/clone, drafts approved only by the user,
-   approval queue), `gh pr ready 2`, then tell the owner.
+3. Step 1 needs no PM now: PR #2 is ready and the owner reviews it. After the owner merges it, new step branches may start from `main`.
 4. Start the `headless` PM again if it is not running (event stream, then routes, commands, deployment). When the tasks API and event
    stream are in, start the web PM (items 121-128).
 5. Keep voice, hands, evals, orders and connectors paused until the owner says resume (then resume in this order: evals #50 and
