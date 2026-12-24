@@ -22,6 +22,7 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
@@ -58,6 +59,9 @@ USAGE = """usage: agentos                    open the chat
        agentos devices revoke NAME
                                   stop a device from using the server
        agentos monitor            show the server's figures
+       agentos remote add URL     pair this computer with a server
+       agentos remote run TEXT    send a task to the paired server and follow it
+       agentos remote approvals   answer the requests waiting on the paired server
        agentos help               show this text"""
 
 
@@ -216,6 +220,12 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_revoke(env, name)
             case ["monitor"]:
                 return monitor(env)
+            case ["remote", "add", url]:
+                return asyncio.run(remote_add(env, url))
+            case ["remote", "run", text]:
+                return asyncio.run(remote_run(env, text))
+            case ["remote", "approvals"]:
+                return asyncio.run(remote_approvals(env))
             case _:
                 env.err(USAGE)
                 return 2

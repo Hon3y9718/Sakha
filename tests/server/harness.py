@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
+from starlette.applications import Starlette
 
 from agentos.cli.home import prepare_home
 from agentos.cli.runtime import Runtime, build_runtime
@@ -159,6 +160,11 @@ class Server:
             sleep=self._sleep,
             **(options or {}),  # type: ignore[arg-type]
         )
+
+    @property
+    def app(self) -> Starlette:
+        """The HTTP app itself, for a client that talks to it in-process."""
+        return self._app
 
     async def _sleep(self, seconds: float) -> None:
         if seconds == KEEPALIVE_SECONDS:
