@@ -100,8 +100,8 @@ def with_cookie(cookie: str) -> dict[str, str]:
 
 
 async def sign_out(server: Server, cookie: str, headers: dict[str, str] | None = None):
-    home = await server.request("GET", "/", headers=with_cookie(cookie))
-    token = form_token(home, "/signout")
+    confirm = await server.request("GET", "/signout", headers=with_cookie(cookie))
+    token = form_token(confirm, "/signout")
     return await server.request(
         "POST",
         "/signout",
@@ -134,7 +134,8 @@ async def test_web_3_a_code_pairs_once_and_gives_a_session(tmp_path: Path) -> No
         assert "laptop" in Forms(home.text).text or any(
             "laptop" in t for t in Forms(home.text).text
         )
-        assert Forms(home.text).actions == ["/signout"]
+        assert Forms(home.text).actions == []
+        assert 'href="/signout"' in home.text
 
 
 async def test_web_3_an_expired_code_is_refused(tmp_path: Path) -> None:
@@ -269,6 +270,33 @@ async def test_web_6_a_sign_out_from_another_origin_or_without_the_form_token_ch
         )
         assert bare.status_code == 403
         assert server.devices.lookup(cookie) is not None
+
+
+async def test_web_5_the_home_page_has_no_form_that_signs_out(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        home = await server.request("GET", "/", headers=with_cookie(cookie))
+        assert Forms(home.text).forms == []
+        assert 'href="/signout"' in home.text
+
+
+async def test_web_5_looking_at_the_sign_out_view_changes_nothing(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        first = await server.request("GET", "/signout", headers=with_cookie(cookie))
+        again = await server.request("GET", "/signout", headers=with_cookie(cookie))
+        assert (first.status_code, again.status_code) == (200, 200)
+        assert server.devices.lookup(cookie) is not None
+        [(action, method, _)] = Forms(first.text).forms
+        assert (action, str(method).lower()) == ("/signout", "post")
+        assert 'class="refuse"' in first.text
+        assert "autofocus" in first.text.split("Cancel")[0].split("<a")[-1]
+
+
+async def test_web_5_the_sign_out_view_without_a_session_goes_to_pairing(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        response = await server.request("GET", "/signout", headers=HEADERS)
+        assert (response.status_code, response.headers["location"]) == (303, "/")
 
 
 async def test_web_6_a_sign_out_without_a_session_is_refused(tmp_path: Path) -> None:
@@ -409,7 +437,7 @@ async def test_web_3_the_home_page_names_itself_and_links_to_the_two_things_to_d
         assert "<h1>" in home
         assert '<a href="/chat">Send a task</a>' in home
         assert '<a href="/approve">Approvals</a>' in home
-        assert 'class="refuse"' in home
+        assert '<a href="/signout">Sign out</a>' in home
 
 
 async def test_web_3_the_pairing_code_may_be_typed_in_lower_case(tmp_path: Path) -> None:

@@ -186,7 +186,7 @@ async def test_web_19_the_browser_has_no_way_to_make_a_pairing_code(tmp_path: Pa
         cookie = await paired_browser(server)
         page = Read((await get(server, "/devices", cookie)).text)
         assert {action for action, _, _ in page.forms} <= {"/devices/revoke"}
-        token = form_token(await get(server, "/", cookie), "/signout")
+        token = form_token(await get(server, "/signout", cookie), "/signout")
         for path in ("/devices", "/devices/add", "/pairing", "/devices/code"):
             made = await post(server, path, cookie, "name=new&kind=device", token=token)
             assert made.status_code in (404, 405)
