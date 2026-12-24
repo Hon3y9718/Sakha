@@ -7,7 +7,7 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 |---|---|---|---|---|
 | 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | #51 | merged |
 | 56 | pending approvals for devices, desktop and phone channels | headless-pending | | resumed after the usage limit |
-| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | | resumed after the usage limit |
+| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | #54 | merged |
 | 58 | Linux sandbox on the VPS | | | waits for the user's VPS |
 | 65 | HTTP API: auth, pairing, tasks | headless-api | | running |
 | 68 | approvals and event stream routes | | | after 56, 65 |
