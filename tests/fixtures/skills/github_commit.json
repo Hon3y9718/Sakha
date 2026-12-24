@@ -1,0 +1,11 @@
+{
+  "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+  "node_id": "C_kwDOAAAAAAAAAAAA",
+  "commit": {
+    "author": {"name": "Ada Lovelace", "email": "ada@example.org", "date": "2026-12-01T10:00:00Z"},
+    "message": "Add the report skill",
+    "tree": {"sha": "1f5ac3d2c2ef5c8a7d1d1f7c2a6e5a1a3c4d5e6f"}
+  },
+  "html_url": "https://github.com/acme/skills/commit/6dcb09b5b57875f334f61aebed695e2e4193db5e",
+  "parents": []
+}

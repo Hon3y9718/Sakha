@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
+from agentos.core.audit import AuditEvent
 from agentos.core.escape import escape_for_display
+from agentos.core.jsonvalue import JsonValue
 from agentos.core.reporter import AgentEvent, ModelSaid, TaskFinished, ToolFinished, ToolStarted
 from agentos.core.task import Cancelled, Failed
 
@@ -73,3 +77,25 @@ def block_for(event: AgentEvent) -> Block | None:
             return Interrupted()
         case _:
             return None
+
+
+def _indented(label: str, text: JsonValue) -> list[str]:
+    shown = escape_for_display(text if isinstance(text, str) else "", keep_layout=True)
+    return [f"  {label}:", *(f"    {line}" for line in shown.split("\n"))]
+
+
+def transcript_lines(events: Sequence[AuditEvent]) -> list[str]:
+    """Every tool call of a task with its full input and output, as audit events hold them."""
+    lines: list[str] = []
+    for event in events:
+        detail = event.detail
+        tool = escape_for_display(str(detail.get("tool", "")))
+        if event.kind == "tool_called":
+            arguments = json.dumps(detail.get("args"), sort_keys=True, ensure_ascii=False)
+            lines += [f"> {tool}", *_indented("input", arguments)]
+        elif event.kind == "tool_returned":
+            label = "failed" if event.outcome == "error" else "output"
+            lines += _indented(label, detail.get("output", detail.get("error")))
+        elif event.kind == "tool_rejected":
+            lines += [f"> {tool}", *_indented("refused", detail.get("reason"))]
+    return lines

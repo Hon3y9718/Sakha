@@ -86,3 +86,8 @@ def test_arch_3_every_kind_of_violation_is_flagged(tmp_path: Path) -> None:
 
 def test_arch_3_text_handling_and_core_imports_are_allowed(tmp_path: Path) -> None:
     assert flagged_rows(ALLOWED, tmp_path) == set()
+
+
+def test_chat_core_may_not_import_the_skills_package(tmp_path: Path) -> None:
+    source = "import agentos.skills  # flagged\nfrom agentos.skills import skill  # flagged\n"
+    assert flagged_rows(source, tmp_path) == {1, 2}
