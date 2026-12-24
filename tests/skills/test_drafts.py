@@ -186,3 +186,17 @@ def test_chat_24_remove_failure_or_unknown_name_is_an_error(tmp_path: Path) -> N
     with pytest.raises(DraftError):
         remove_draft(tmp_path, "../skills", lambda path: None)
     assert list_drafts(tmp_path) == ("a",)
+
+
+@pytest.mark.parametrize("name", ["../skills", "../../Documents", "a/b", "/etc", ".", "..", ""])
+def test_chat_8_a_draft_name_that_is_not_a_skill_name_reads_and_removes_nothing(
+    tmp_path: Path, name: str
+) -> None:
+    save_draft(tmp_path, "a", "d", "b")
+    (tmp_path / "skills").mkdir()
+    trashed: list[str] = []
+    with pytest.raises(DraftError):
+        read_draft(tmp_path, name)
+    with pytest.raises(DraftError):
+        remove_draft(tmp_path, name, trashed.append)
+    assert trashed == []

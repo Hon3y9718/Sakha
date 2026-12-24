@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from agentos.core.config import SKILL_NAME_PATTERN
+from agentos.core.config import MAX_SKILL_NAME, SKILL_NAME_PATTERN
 from agentos.skills.checks import CheckedSkill, CheckError, check
 from agentos.skills.lock import LockEntry, LockError, read_lock, write_lock
 from agentos.tools.writes import Trash
@@ -41,6 +41,12 @@ class FoundSkill:
     checked: CheckedSkill | None
     entry: LockEntry | None
     problem: str | None
+
+
+def require_name(name: str) -> None:
+    """Raises `LibraryError` unless `name` is a skill name, so it cannot leave a folder."""
+    if len(name) > MAX_SKILL_NAME or re.fullmatch(SKILL_NAME_PATTERN, name) is None:
+        raise LibraryError(f"{name!r} is not a skill name")
 
 
 def skills_dir(home: Path) -> Path:
@@ -168,6 +174,7 @@ def set_enabled(home: Path, name: str, enabled: bool) -> None:
 
 def remove(home: Path, name: str, trash: Trash) -> None:
     """Moves the skill's folder in `home/skills` to the Trash and drops its lock entry."""
+    require_name(name)
     entries = read_lock(home)
     folder = skills_dir(home) / name
     kept = [entry for entry in entries if entry.name != name]

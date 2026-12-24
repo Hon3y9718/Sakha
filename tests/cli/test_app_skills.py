@@ -575,3 +575,26 @@ def test_chat_18_the_list_and_the_hint_say_how_many_skills_the_catalogue_left_ou
         assert f"{left_out} left out of the agent's catalogue" in chat.text_of("#hint-left")
 
     drive(tmp_path, scenario, config=CONFIG + "catalogue_chars = 500\n")
+
+
+@pytest.mark.parametrize("action", ["enable", "disable", "update", "review", "remove"])
+@pytest.mark.parametrize("name", ["../config.toml", "../../Documents", "a/b", "/etc", ".", ".."])
+def test_chat_8_a_name_that_is_not_a_skill_name_is_refused_and_nothing_is_touched(
+    tmp_path: Path, action: str, name: str
+) -> None:
+    folder = source(tmp_path)
+
+    async def scenario(chat: Chat) -> None:
+        await install_it(chat, folder)
+        (chat.home / "config.toml").write_text("keep")
+        before = read_lock(chat.home)
+        await command(chat, f"/skills {action} {name}")
+        await until(lambda: any("not a skill name" in t for t in chat.texts("notice")), chat)
+        assert not on_screen(chat, ConfirmScreen)
+        assert not on_screen(chat, SkillReviewScreen)
+        assert chat.trashed == []
+        assert (chat.home / "config.toml").read_text() == "keep"
+        assert read_lock(chat.home) == before
+        assert [e.kind for e in events(chat)] == ["skill_installed"]
+
+    drive(tmp_path, scenario, config=CONFIG)
