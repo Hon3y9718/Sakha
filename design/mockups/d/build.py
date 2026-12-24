@@ -33,7 +33,7 @@ def sidebar(active, menu_open):
                 rows += f'<li><a href="{page}"{cur}>{dot(cls, label)}<span class="t">{title}</span></a></li>'
         groups += f'<section class="grp"><h2>{g}</h2><ul class="items">{rows}</ul></section>'
     return f"""<aside class="side" id="side" aria-label="Tasks">
-<div class="side-head"><a class="logo" href="chat-empty.html">Agent<b>OS</b></a></div>
+<div class="side-head"><a class="logo" href="chat-empty.html"><span class="char" aria-hidden="true"></span>Agent<b>OS</b></a></div>
 <div class="side-top"><a class="btn primary" href="chat-empty.html">New task</a>
 <form role="search" action="history.html"><label class="sr" for="q">Search tasks</label><input class="search" id="q" type="search" placeholder="Search tasks"></form></div>
 <nav class="side-scroll" aria-label="Recent tasks">{pin}{groups}<p class="grp"><a class="items" style="display:none" href="history.html"></a></p>
@@ -72,7 +72,7 @@ def topbar(title, details):
 
 COMPOSER = """<div class="composer"><form class="bar" action="chat-running.html"><label class="sr" for="msg">Message</label><textarea id="msg" rows="1" placeholder="PLACEHOLDER"></textarea>BUTTON</form>
 <p class="hint">Enter to send. Anything risky waits for you first.</p></div>"""
-SEND = '<button class="btn primary" type="submit">Send</button>'
+SEND = '<button class="btn round primary" type="submit"><span aria-hidden="true">&#8593;</span><span class="sr">Send</span></button>'
 STOP = '<button class="btn" type="button">Stop</button>'
 
 
@@ -109,7 +109,7 @@ TOOLS_WAIT = f"""<div class="tools">
 <details class="tool" open><summary><span class="dot" aria-hidden="true"></span><span class="t">gmail.read_thread</span><span class="time">0.8s</span><span class="sr">Done</span></summary><div class="body">{UNTRUSTED_MAIL}</div></details>
 <details class="tool"><summary><span class="dot" aria-hidden="true"></span><span class="t">drive.search "Harbour St quote v3"</span><span class="time">1.2s</span><span class="sr">Done</span></summary><div class="body"><div class="untrusted"><span class="label">Plain text from drive.search</span>Harbour-St-quote-v3.pdf  total 14,200</div></div></details></div>"""
 
-APPROVAL_CARD = """<section class="sys waiting" aria-labelledby="aw"><span class="label">AgentOS</span><h2 id="aw" style="font:600 1.05rem var(--font-ui)">Waiting for you</h2>
+APPROVAL_CARD = """<section class="sys waiting" aria-labelledby="aw"><span class="char waiting bob" aria-hidden="true"></span><span class="label">AgentOS</span><h2 id="aw" style="font:600 1.05rem var(--font-ui)">Waiting for you</h2>
 <p>I would like to send an email from your Gmail account. Nothing has been sent.</p>
 <div class="row"><span class="chip warn">Leaves your account</span><a class="btn" href="approval-step1.html">Review</a></div></section>""".replace(' style="font:600 1.05rem var(--font-ui)"', ' class="h2s"')
 
@@ -120,7 +120,7 @@ THREAD_WAIT = f"""<div class="scroll"><div class="thread">
 <div class="ai"><p>The quote total is 14,200, valid until 15 Jan. I have written a short reply. Sending email always needs your answer.</p></div>
 {APPROVAL_CARD}
 </div></div>
-<div class="composer"><form class="bar" action="#"><label class="sr" for="msg">Message</label><textarea id="msg" rows="1" placeholder="Add a note for the assistant"></textarea><button class="btn" type="submit">Send</button></form></div>"""
+<div class="composer"><form class="bar" action="#"><label class="sr" for="msg">Message</label><textarea id="msg" rows="1" placeholder="Add a note for the assistant"></textarea><button class="btn round" type="submit"><span aria-hidden="true">&#8593;</span><span class="sr">Send</span></button></form></div>"""
 
 THREAD_RUN = """<div class="scroll"><div class="thread">
 <div class="me"><span class="label">You</span><p>Tidy my Downloads folder. Group files by type and tell me what is older than a year.</p></div>
@@ -144,9 +144,11 @@ PANEL = """<aside class="panel" id="details" aria-label="Task details"><label fo
 <h3>Tokens and cost</h3><dl class="kv"><dt>In</dt><dd>12,410</dd><dt>Out</dt><dd>1,380</dd><dt>This task</dt><dd>$0.18</dd><dt>Today</dt><dd>$0.42 of $1.00</dd></dl>
 <p style="margin:1.4rem 0 0"><button class="btn danger" type="button">Cancel this task</button></p></aside>""".replace(' style="margin:0"', "").replace(' style="margin:1.4rem 0 0"', ' class="cancelrow"')
 
-SUGGEST = """<div class="scroll"><section class="hello"><h1>Hello there. What should I <em>take care of</em>?</h1>
-<p class="muted">I work on your behalf and I always ask before anything risky.</p>
-<ul class="suggest"><li><a href="chat-running.html">Tidy my Downloads folder and tell me what is old</a></li><li><a href="chat-running.html">Summarise what came into my inbox today</a></li><li><a href="chat-waiting.html">Draft a reply to my latest email, then ask me before sending</a></li></ul></section></div>"""
+SUGGEST = """<div class="home"><section class="hello"><span class="char bob" aria-hidden="true"></span><h1>Hello there. What should I <em>take care of</em>?</h1>
+<p class="lede">I work on your behalf, and I always ask before anything risky.</p>
+<form class="bar" action="chat-running.html"><button class="btn round" type="button" aria-label="Add a file (not built yet)" disabled>+</button><label class="sr" for="msg">Message</label><textarea id="msg" rows="1" placeholder="What should I do?"></textarea><button class="btn round primary" type="submit"><span aria-hidden="true">&#8593;</span><span class="sr">Send</span></button></form>
+<ul class="chips"><li><a href="chat-running.html">Tidy my Downloads folder</a></li><li><a href="chat-running.html">Summarise today's inbox</a></li><li><a href="chat-waiting.html">Draft a reply, ask before sending</a></li></ul></section>
+<p class="foot">Anything risky waits for your answer. Everything is recorded.</p></div>"""
 
 EXACT = """<div class="untrusted"><span class="label">The exact action, shown as plain text</span>gmail.send
 to:      maria@brightline.example
@@ -202,10 +204,10 @@ LOGS = """<h1>Logs</h1><p class="lede">What the server and your assistant did. T
 SIGNOUT = """<div class="empty"><strong>Sign out of this browser?</strong>Tasks keep running on the server. You will need a new pairing code to come back.
 <p><a class="btn danger" href="signin.html">Sign out</a> <a class="btn" href="chat-empty.html">Stay signed in</a></p></div>"""
 
-ERROR = """<div class="empty"><strong>I cannot find that task.</strong>It may have been removed, or the link is wrong. Your other tasks are safe.
+ERROR = """<div class="empty"><span class="char lost" aria-hidden="true"></span><strong>I cannot find that task.</strong>It may have been removed, or the link is wrong. Your other tasks are safe.
 <p><a class="btn primary" href="chat-empty.html">Back to the chat</a> <a class="btn" href="history.html">See history</a></p></div>"""
 
-SIGNIN = """<main class="auth"><section class="card"><a class="logo" href="signin.html">Agent<b>OS</b></a>
+SIGNIN = """<main class="auth"><section class="card"><span class="char bob" aria-hidden="true"></span><a class="logo" href="signin.html">Agent<b>OS</b></a>
 <h1 class="hero">Pair this browser</h1><p class="muted">Run <span class="detail">agentos pair</span> on your server, then type the code it shows.</p>
 <form action="chat-empty.html"><div class="field"><label for="pc">Pairing code</label><input class="code" id="pc" type="text" inputmode="text" autocomplete="off" placeholder="ABCD-1234" autofocus></div>
 <p class="gapt"><button class="btn primary wide100" type="submit">Pair this browser</button></p></form>
@@ -215,7 +217,7 @@ SIGNIN = """<main class="auth"><section class="card"><a class="logo" href="signi
 def pages(theme="concierge", mode="auto", css="style.css"):
     kw = dict(theme=theme, mode=mode, css=css)
     P = {}
-    P["chat-empty"] = page("chat-empty", "New task", shell("New task", SUGGEST + COMPOSER.replace("PLACEHOLDER", "What should I do?").replace("BUTTON", SEND)), **kw)
+    P["chat-empty"] = page("chat-empty", "New task", shell("New task", SUGGEST), **kw)
     P["chat-running"] = page("chat-running", "Tidy my Downloads folder", shell("Tidy my Downloads folder", THREAD_RUN + COMPOSER.replace("PLACEHOLDER", "Add a note, or wait for me").replace("BUTTON", STOP), PANEL, details=True), active="clean", details=True, **kw)
     P["chat-details"] = page("chat-details", "Tidy my Downloads folder", shell("Tidy my Downloads folder", THREAD_RUN + COMPOSER.replace("PLACEHOLDER", "Add a note, or wait for me").replace("BUTTON", STOP), PANEL, details=True), active="clean", details=True, info=True, **kw)
     P["chat-waiting"] = page("chat-waiting", "Reply to Maria", shell("Reply to Maria about the quote", THREAD_WAIT, "", details=True), active="maria", details=True, **kw)
@@ -223,7 +225,7 @@ def pages(theme="concierge", mode="auto", css="style.css"):
         P[f"approval-step{n}"] = page(f"approval-step{n}", "Approve", shell("Reply to Maria about the quote", THREAD_WAIT, "", details=True), active="maria", details=True, sheet=sheet(n), **kw)
     P["sidebar-open"] = page("sidebar-open", "Sidebar open", shell("Tidy my Downloads folder", THREAD_RUN + COMPOSER.replace("PLACEHOLDER", "Add a note, or wait for me").replace("BUTTON", STOP), "", details=True), active="clean", details=True, nav_show=True, **kw)
     P["sidebar-closed"] = page("sidebar-closed", "Sidebar closed", shell("Tidy my Downloads folder", THREAD_RUN + COMPOSER.replace("PLACEHOLDER", "Add a note, or wait for me").replace("BUTTON", STOP), "", details=True), active="clean", details=True, nav_hide=True, **kw)
-    P["menu-open"] = page("menu-open", "Account menu", shell("New task", SUGGEST + COMPOSER.replace("PLACEHOLDER", "What should I do?").replace("BUTTON", SEND)), menu=True, nav_show=True, **kw)
+    P["menu-open"] = page("menu-open", "Account menu", shell("New task", SUGGEST), menu=True, nav_show=True, **kw)
     for key, title, body in (("devices", "Devices", DEVICES), ("status", "Status", STATUS), ("history", "History", HISTORY), ("logs", "Logs", LOGS), ("signout", "Sign out", SIGNOUT), ("error", "Not found", ERROR)):
         P[key] = page(key, title, shell(title, content(title, body)), active="history" if key == "history" else "", **kw)
     P["signin"] = page("signin", "Pair this browser", SIGNIN, bare=True, **kw)
