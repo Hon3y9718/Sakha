@@ -12,9 +12,9 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | #77 | merged |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | #75 | merged |
 | 125 | devices, status, history | web-pages | #76 | merged |
-| 126 | manifest and icon | web-install | | after 123 |
-| 127 | tests only: nothing received answers; full audit list | web-invariants | | after 123, 124 |
-| F | fonts and motion: Inter and Motion copied into static, licence check | web-fonts-motion | | after 123 and 125 |
+| 126 | manifest and icon, plus Inter and Motion copied into static with the licence check | web-install | | in flight |
+| 127 | tests only: nothing received answers; full audit list | web-invariants | | in flight |
+| S | `agentos serve` passes the web settings, status info and clock (WEB 1) | web-serve | | in flight |
 | 128 | live in Safari and Chrome | | | approved by the owner 2026-12-24; PM runs it after the page items |
 
 Notes:
@@ -32,3 +32,5 @@ Resume (2026-12-24, session closed):
   the pairing route needs the Authenticator's limiter steps made public (additive).
 
 Resume 2 (2026-12-24): merged origin/headless (approvals, events, metrics) into `web`; brought web-base up to date and resolved its conflicts in `server/app.py` and `pyproject.toml`; a new worker continues 121 in that worktree.
+
+Resume 3 (2026-12-24): 121-125 and design tokens merged; `headless` (with `main`) merged into `web`. In flight: S, 126 (+ fonts and motion, files staged by the PM under the session scratchpad `vendor/`; if lost, re-fetch with `npm pack --ignore-scripts motion@15.0.3 @fontsource-variable/inter@5.3.2` outside the repo), 127. Then: impeccable-style critique and audit as a read of the finished pages, then 128 (owner approved; owner must run `safaridriver --enable` first), then the whole suite and the PR into `main`.
