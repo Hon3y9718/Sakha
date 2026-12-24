@@ -223,9 +223,9 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 128. [x] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
 # TODO: web redesign (WRD, approved 2026-12-24, branch `web-redesign`)
-Chat-first shell and five themes (PLAN section 18, mockups in `design/mockups/`).
+Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`).
 
-155. [ ] Web redesign: theme tokens and the chat-first shell; every page in the shell (WRD 1-4).
+155. [ ] Web redesign: theme tokens, fonts and the chat-first shell; every page in the shell (WRD 1-4).
 156. [ ] Web redesign: the per-device theme setting, form and route (WRD 5). After 155 for the frame wiring.
 157. [ ] Web redesign: chat home, task states, inline approval card (WRD 6-8). After 155.
 158. [ ] Web redesign: the approval sheet, steps one and two (WRD 9). After 155.
