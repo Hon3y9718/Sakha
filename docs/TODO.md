@@ -227,7 +227,7 @@ Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`
 
 155. [x] Web redesign: theme tokens, fonts and the chat-first shell; every page in the shell (WRD 1-4).
 156. [x] Web redesign: the per-device theme setting, form and route (WRD 5). After 155 for the frame wiring.
-157. [ ] Web redesign: chat home, task states, inline approval card (WRD 6-8). After 155.
+157. [x] Web redesign: chat home, task states, inline approval card (WRD 6-8). After 155.
 158. [x] Web redesign: the approval sheet, steps one and two (WRD 9). After 155.
 159. [ ] Web redesign: devices, status, history search, logs, sign-in, sign-out, error pages (WRD 10). After 157.
 160. [ ] Web redesign: docs (`docs/design/web.md`, `DESIGN.md`), PM.
