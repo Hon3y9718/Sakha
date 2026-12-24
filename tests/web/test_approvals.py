@@ -399,7 +399,7 @@ async def test_web_16_reviewing_another_request_keeps_the_first_confirmation(
         two, _ = await asked(server, "delete two")
         confirmation = confirmation_of(await review(server, cookie, one))
         await review(server, cookie, two)
-        assert (await answer(server, cookie, one, "approve", confirmation)).status_code == 200
+        assert (await answer(server, cookie, one, "approve", confirmation)).status_code == 303
         assert (await first).answer is ApprovalAnswer.APPROVED
 
 
@@ -452,7 +452,7 @@ async def test_web_16_a_confirmation_from_another_device_does_not_approve(
         response = await answer(server, tablet, request, "approve", confirmation)
         await refused_with(server, response, decision)
         # the laptop's own confirmation was not spent by the other device's try
-        assert (await answer(server, laptop, request, "approve", confirmation)).status_code == 200
+        assert (await answer(server, laptop, request, "approve", confirmation)).status_code == 303
 
 
 async def test_web_16_a_confirmation_does_not_survive_the_request_changing_state(
@@ -644,7 +644,7 @@ async def test_web_23_an_approval_from_a_browser_is_audited_with_user_channel_an
         task_id = await sent(server, phone)
         request = await pending_request(server)
         response = await approved_through_two_steps(server, cookie, request)
-        assert response.status_code == 200
+        assert response.status_code == 303
         await finished(server, phone, task_id)
         event = audit_of(server, task_id)
         assert event.outcome == "ok"

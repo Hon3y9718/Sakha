@@ -134,7 +134,8 @@ async def test_web_3_a_code_pairs_once_and_gives_a_session(tmp_path: Path) -> No
         assert "laptop" in Forms(home.text).text or any(
             "laptop" in t for t in Forms(home.text).text
         )
-        assert Forms(home.text).actions == ["/signout"]
+        assert Forms(home.text).actions == []
+        assert 'href="/signout"' in home.text
 
 
 async def test_web_3_an_expired_code_is_refused(tmp_path: Path) -> None:
@@ -436,7 +437,7 @@ async def test_web_3_the_home_page_names_itself_and_links_to_the_two_things_to_d
         assert "<h1>" in home
         assert '<a href="/chat">Send a task</a>' in home
         assert '<a href="/approve">Approvals</a>' in home
-        assert 'class="refuse"' in home
+        assert '<a href="/signout">Sign out</a>' in home
 
 
 async def test_web_3_the_pairing_code_may_be_typed_in_lower_case(tmp_path: Path) -> None:
