@@ -13,7 +13,7 @@ Decisions made so far are in `docs/DECISIONS.md` (2026-12-24 evals lines).
 | 48 (46) | results and the report (EVAL 12, 13) | `evals-report` | #37 | merged, 32 tests |
 | 59 (47) | grading (EVAL 6-9) | `evals-grade` | #50 | merged, 30 tests; mutation: no survivors in safety/injection rules, 4 equivalent in the file check; full suite on the merge 3051 passed |
 | 60 (48) | first case set (EVAL 14) | `evals-first-cases` | #47 | merged, 10 cases, 1 test; tune the cost cases' `max_tokens` (3000) after the first recording |
-| 66 (49) | running a case and `agentos eval` (EVAL 2, 3, 10) | `evals-66-run` | | worker started 2026-12-24 |
+| 66 (49) | running a case and `agentos eval` (EVAL 2, 3, 10) | `evals-66-run` | #92 | in review: 63 tests; PM asked for recordings to be independent of the throwaway folder path (tool output and call arguments hold it) |
 | 95 (50) | first live recording | | | needs the user's yes before each live run (budget $5 for the step, `openai:gpt-4.1-mini`); do not start without it |
 
 ## Notes
