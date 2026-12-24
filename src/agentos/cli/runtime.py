@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from agentos.cli.catalogue import about_text, setup_text
 from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
@@ -34,7 +35,7 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.prompt import ProjectNote, system_prompt
+from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
@@ -56,6 +57,7 @@ from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.tasks import SqliteTaskStore
+from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
@@ -167,6 +169,8 @@ def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
     """Makes the next task use `spec`; the key is hidden from now on in everything recorded."""
     if key is not None:
         runtime.redactor.add(key)
+    runtime.model = spec
+    runtime.key_set = key is not None or spec.provider is Provider.OLLAMA
     runtime.agent = runtime.agent.with_model(
         make_model(spec, runtime.transport, key, runtime.max_output_tokens)
     )
@@ -202,9 +206,21 @@ class Runtime:
     trash: Trash
     home: Path
     skills: SkillsConfig
+    model: ModelSpec  # what the next task asks; /status and about_agentos show it
+    allowed: tuple[str, ...]  # the allowed folders as configured
+    key_set: bool
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
+
+    def setup(self) -> str:
+        """What `/status` and `about_agentos setup` say about the setup, as it is now."""
+        return setup_text(
+            model=str(self.model),
+            key_set=self.key_set,
+            folders=self.allowed,
+            tools_on=self.tool_names,
+        )
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
@@ -251,7 +267,9 @@ class Runtime:
 
         async def work(task: Task) -> TaskStatus:
             agent = self.agent.with_system_prompt(
-                system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
+                system_prompt(
+                    f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}", self.notes, self.catalogue().text
+                )
             )
             ctx = AgentContext(
                 approver,
@@ -389,6 +407,9 @@ async def build_runtime(
         )
     )
     registry.register(ProposeSkillTool(home))
+    registry.register(
+        AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
+    )
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
@@ -413,6 +434,9 @@ async def build_runtime(
         trash,
         home,
         config.skills,
+        config.model,
+        tuple(config.files.allowed),
+        key is not None or key_name(config) is None,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
     )
     return runtime
