@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver, UserCancelled
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
-from agentos.core.gate import NeedsApproval, PermissionGate, Reject
+from agentos.core.gate import NeedsApproval, NeedsGrant, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import bind_step, bind_task, log_event, unbind
 from agentos.core.models import (
@@ -64,6 +64,15 @@ BRIEF_CHARS = 100
 
 
 MAX_COMMENT_CHARS = 500
+
+
+def _needs_grant_text(need: NeedsGrant) -> str:
+    access = "read and write access" if need.write else "access"
+    return (
+        f"{escape_for_display(need.path)} is outside the folders the user has allowed, "
+        f"and {access} to it was not given. Only the user can grant it, "
+        "with /folders or `agentos folders add`."
+    )
 
 
 def _clean_comment(comment: str | None, redactor: Redactor) -> str:
@@ -290,6 +299,8 @@ class ToolLoopAgent:
         decision = (
             Reject(_BAD_ARGUMENTS) if call.bad_arguments else self._gate.decide(self._tools, call)
         )
+        if isinstance(decision, NeedsGrant):  # until the user can be asked, this is a refusal
+            decision = Reject(_needs_grant_text(decision))
         if isinstance(decision, Reject):
             detail: JsonObject = {"tool": call.name, "reason": decision.reason}
             self._record(ctx, task, "tool_rejected", "denied", detail)
