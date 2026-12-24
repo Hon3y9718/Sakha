@@ -6,7 +6,7 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | | in flight, stopped by session close |
+| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | | in flight (worker resumed in the same worktree, 2026-12-24) |
 | 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | | after 121 |
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | after 122 |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | after 122 |
@@ -28,3 +28,5 @@ Resume (2026-12-24, session closed):
   DECISIONS lines), then review and merge; then 122 (pairing, cookie session), then 123-125 in parallel, then 126-127. 128 only with the user.
 - Note for 122: a client code must be refused without being spent (check the kind before redeeming; may need an additive store parameter);
   the pairing route needs the Authenticator's limiter steps made public (additive).
+
+Resume 2 (2026-12-24): merged origin/headless (approvals, events, metrics) into `web`; brought web-base up to date and resolved its conflicts in `server/app.py` and `pyproject.toml`; a new worker continues 121 in that worktree.
