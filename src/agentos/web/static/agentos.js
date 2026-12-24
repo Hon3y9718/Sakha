@@ -23,6 +23,10 @@ if (log && log.dataset.stream) {
     body.textContent = shown(text);
     entry.append(label, body);
     log.append(entry);
+    // Motion is loaded after this script, so it is looked for when an entry arrives.
+    if (window.Motion && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.Motion.animate(entry, { opacity: [0, 1], y: [8, 0] }, { duration: 0.18 });
+    }
   };
 
   const source = new EventSource(log.dataset.stream);

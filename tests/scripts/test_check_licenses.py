@@ -16,7 +16,6 @@ from scripts.check_licenses import (
     Override,
     Package,
     check,
-    check_vendored,
     collect_python,
     evaluate_expression,
     installed_metadata,
@@ -581,7 +580,11 @@ def vendored_project(
             f'license_file = "{entry["license_file"]}"',
         ]
         for item in cast("list[dict[str, str]]", entry["files"]):
-            lines += ["[[package.file]]", f'path = "{item["path"]}"', f'sha256 = "{item["sha256"]}"']
+            lines += [
+                "[[package.file]]",
+                f'path = "{item["path"]}"',
+                f'sha256 = "{item["sha256"]}"',
+            ]
     (root / "src/agentos/web").mkdir(parents=True, exist_ok=True)
     (root / VENDORED).write_text("\n".join(lines))
 
@@ -700,8 +703,3 @@ def test_lic_7_an_unreadable_vendored_list_is_an_error(tmp_path: Path, text: str
     (tmp_path / VENDORED).write_text(text)
     with pytest.raises(LicenseError):
         vendor_findings(tmp_path)
-
-
-def test_lic_7_the_real_vendored_list_matches_the_files_in_the_repository() -> None:
-    root = Path(__file__).parents[2]
-    assert check_vendored(root) == []

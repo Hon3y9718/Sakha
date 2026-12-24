@@ -1,0 +1,22 @@
+{
+  "name": "AgentOS",
+  "short_name": "AgentOS",
+  "description": "Your AgentOS assistant in its own window.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#1f5fa8",
+  "background_color": "#f7f8f9",
+  "icons": [
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -406,8 +406,7 @@ def check_vendored(root: Path) -> list[str]:
         allowed = ALLOWED | FONT_LICENSES if fonts_only else ALLOWED
         if not evaluate_expression(package.license, allowed):
             findings.append(
-                f"{label}: license {package.license} is not on the allowlist "
-                f"for {', '.join(paths)}"
+                f"{label}: license {package.license} is not on the allowlist for {', '.join(paths)}"
             )
         for item in package.files:
             file = vendor_dir / item.path
