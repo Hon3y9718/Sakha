@@ -398,3 +398,54 @@ async def test_web_23_the_audit_names_a_browser_as_a_device_and_a_failed_sign_ou
         await sign_out(server, cookie)
         kinds = {e.kind: e.actor.kind for e in server.runtime.audit.without_task()}
         assert kinds == {"device_paired": "device", "device_signed_out": "device"}
+
+
+async def test_web_3_the_home_page_names_itself_and_links_to_the_two_things_to_do(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        home = (await server.request("GET", "/", headers=with_cookie(cookie))).text
+        assert "<h1>" in home
+        assert '<a href="/chat">Send a task</a>' in home
+        assert '<a href="/approve">Approvals</a>' in home
+        assert 'class="refuse"' in home
+
+
+async def test_web_3_the_pairing_code_may_be_typed_in_lower_case(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
+        response = await pair(server, code.lower())
+        assert response.status_code == 303
+        assert server.devices.lookup(session_of(response)) is not None
+
+
+async def test_web_3_the_pairing_box_does_not_fix_the_code_up_on_its_own(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        page = (await pairing_page(server)).text
+        for attribute in ('autocapitalize="characters"', 'autocorrect="off"', 'spellcheck="false"'):
+            assert attribute in page
+
+
+async def test_web_3_a_refused_code_shows_its_notice_as_a_danger_notice(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        wrong = await pair(server, "NOTACODE")
+        assert wrong.status_code == 401
+        assert 'class="notice danger"' in wrong.text
+        assert 'class="notice danger"' not in (await pairing_page(server)).text
+
+
+async def test_web_3_the_start_pages_have_their_own_titles_and_mark_the_start_link(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        pairing = (await pairing_page(server)).text
+        assert "<title>Pair this browser - AgentOS</title>" in pairing
+        assert 'data-page="pairing"' in pairing
+        cookie = await paired_browser(server)
+        home = (await server.request("GET", "/", headers=with_cookie(cookie))).text
+        assert "<title>Home - AgentOS</title>" in home
+        assert 'data-page="home"' in home
+        assert '<a href="/" aria-current="page">AgentOS</a>' in home

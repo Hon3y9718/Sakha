@@ -18,7 +18,7 @@ from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
 from agentos.core.secrets import Redactor
 from agentos.server.auth import address_of
 from agentos.store.devices import Device
-from agentos.web.app import page
+from agentos.web.app import framed, notice_tone
 from agentos.web.guard import check_post, log_refusal, read_form
 from agentos.web.render import Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
@@ -77,6 +77,8 @@ class WebApprovals:
             render(
                 "approval_asked",
                 details=self._details(request),
+                tool=self._shown(request.tool),
+                agent=self._shown(request.agent),
                 id=str(request.id),
                 form_token=token,
             )
@@ -84,10 +86,11 @@ class WebApprovals:
         ]
         body = render(
             "approvals",
+            tone=notice_tone(status),
             notice=notice,
             entries=join(entries) if entries else render("approval_none"),
         )
-        return page(render("frame", title="Approvals", page="approvals", main=body), status)
+        return framed("Approvals", "approvals", body, status)
 
     def _gone(self, request_id: UUID | None) -> tuple[str, int]:
         """What to tell a browser whose request is not waiting any more."""
@@ -147,7 +150,7 @@ class WebApprovals:
             form_token=self._sessions.tokens.issue(cookie),
             confirmation=confirmation,
         )
-        return page(render("frame", title="Approve", page="approvals", main=body))
+        return framed("Approve", "approvals", body)
 
     async def _answer(self, request: Request) -> Response:
         checked = await self._checked(request)

@@ -13,7 +13,7 @@ from agentos.core.logctx import log_event
 from agentos.core.task import Sender
 from agentos.server.auth import ApiAudit, Authenticator, address_of
 from agentos.store.devices import Device, SqliteDeviceStore
-from agentos.web.app import page
+from agentos.web.app import framed, notice_tone
 from agentos.web.guard import FormTokens, check_post, log_refusal, read_form
 from agentos.web.render import render
 
@@ -50,8 +50,8 @@ class Sessions:
 
     def _pairing_page(self, notice: str = "", status: int = 200) -> Response:
         form_token = self.tokens.issue(_PAIRING_FORM)
-        body = render("pairing", notice=notice, form_token=form_token)
-        return page(render("frame", title="AgentOS", page="pairing", main=body), status)
+        body = render("pairing", tone=notice_tone(status), notice=notice, form_token=form_token)
+        return framed("Pair this browser", "pairing", body, status)
 
     async def _home(self, request: Request) -> Response:
         device = self.device(request)
@@ -62,7 +62,7 @@ class Sessions:
             return response
         cookie = request.cookies[COOKIE]
         main = render("signed_in", device=device.name, form_token=self.tokens.issue(cookie))
-        return page(render("frame", title="AgentOS", page="home", main=main))
+        return framed("Home", "home", main)
 
     async def _pair(self, request: Request) -> Response:
         form = await read_form(request, CODE_BODY_LIMIT)
@@ -75,7 +75,9 @@ class Sessions:
             response.headers["Retry-After"] = refused.headers["Retry-After"]
             return response
         try:
-            paired = self._devices.redeem_code(form.get("code", "").strip(), DeviceKind.DEVICE)
+            paired = self._devices.redeem_code(
+                form.get("code", "").strip().upper(), DeviceKind.DEVICE
+            )
         except DeviceStoreError:
             return self._pairing_page("A device with that name is already paired.", 409)
         if paired is None:

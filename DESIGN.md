@@ -47,12 +47,13 @@ Single column, max width `--measure` 48rem, centred. Spacing scale `--space-1` 0
 One radius, `--radius` 6px. No shadows; separation comes from borders and surface tint.
 
 ## Components
-- **Frame and nav:** one nav row that wraps; the AgentOS link is home.
+- **Frame and nav:** one nav row that wraps; the AgentOS link is home; the current page's link carries `aria-current="page"` (accent colour and underline).
 - **Forms:** labels above full-width fields with a strong border; visible 3px focus ring with 2px offset.
 - **Buttons:** accent fill by default. On the approval page the pair is `.refuse` (outlined in danger, listed first, focused on load) and `.approve` (neutral outline, never the accent fill). Both sit in `.actions`.
-- **Exact action:** `<pre>` on `--code-bg`; wraps, scrolls past 60vh, never truncated.
+- **Exact action:** `<pre>` on `--code-bg`; `pre.exact` wraps and is never clipped (`max-height: none`), so the buttons come only after all of it.
 - **Badges:** `.badge` with a word inside, plus `.ok`, `.warn` or `.danger`; never colour alone.
-- **Transcript:** `.entry` boxes with a `.who` label; `.entry.tool` is smaller on the code background.
+- **Transcript:** `.entry` boxes with a `.who` label; `.entry.tool` is smaller on the code background. Model replies are plain sans text with no inner box; only tools and the exact action are monospaced.
+- **Notice:** `.notice` has an accent left border on the surface colour and hides when empty; `.notice.danger` (server picks it for 4xx) uses the danger border.
 - **Redaction marker:** shown as plain text like any other characters; no special styling.
 
 ## Do's and Don'ts

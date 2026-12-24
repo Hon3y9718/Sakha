@@ -665,3 +665,40 @@ async def test_web_23_a_refusal_from_a_browser_is_audited_and_the_file_stays(
         assert event.detail["answer"] == "denied"
         assert (event.detail["channel"], event.detail["device"]) == ("web", "laptop")
         assert target.exists()
+
+
+async def test_web_15_each_waiting_request_has_a_heading_that_names_its_tool_and_agent(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        first, _ = await asked(server, agent="researcher")
+        await asked(server, agent="<b>x</b>")
+        text = (await listing(server, cookie)).text
+        assert "<h2" in text
+        assert "delete_file for researcher" in text
+        assert "delete_file for &lt;b&gt;x&lt;/b&gt;" in text
+        assert text.count("aria-labelledby=") == 2
+        assert f'id="ask-{first.id}"' in text
+        assert f'aria-labelledby="ask-{first.id}"' in text
+
+
+async def test_web_15_the_exact_action_is_marked_so_it_is_never_clipped(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        request, _ = await asked(server)
+        assert '<pre class="exact">' in (await listing(server, cookie)).text
+        step_two = await review(server, cookie, request)
+        assert '<pre class="exact">' in step_two.text
+
+
+async def test_web_17_a_refused_answer_shows_its_notice_as_a_danger_notice(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        request, _ = await asked(server)
+        bad = await answer(server, cookie, request, "approve", "wrong")
+        assert bad.status_code == 403
+        assert 'class="notice danger"' in bad.text
+        assert 'class="notice danger"' not in (await listing(server, cookie)).text

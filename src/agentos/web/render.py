@@ -52,6 +52,11 @@ def join(parts: Iterable[Fragment]) -> Fragment:
     return Fragment("".join(parts))
 
 
+def layout_text(text: str) -> Fragment:
+    """Text as the terminal prints a reply: line breaks and tabs kept, hiding characters shown."""
+    return Fragment(html.escape(escape_for_display(text, keep_layout=True), quote=True))
+
+
 def terminal_text(text: str) -> Fragment:
     """Text the terminal's own functions already wrote out: only HTML-escaped, not escaped twice."""
     return Fragment(html.escape(text, quote=True))

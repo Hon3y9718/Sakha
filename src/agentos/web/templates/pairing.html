@@ -1,8 +1,8 @@
 <h1>Pair this browser</h1>
 <p>On the server run <code>agentos devices add &lt;name&gt; --kind device</code> and type the code it prints.</p>
-<p class="notice">$notice</p>
+<p class="notice$tone" role="status">$notice</p>
 <form method="post" action="/session">
-<label>Pairing code <input name="code" type="text" autocomplete="off" required autofocus></label>
+<label>Pairing code <input name="code" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required autofocus></label>
 <input type="hidden" name="form_token" value="$form_token">
 <button type="submit">Pair</button>
 </form>
