@@ -1,0 +1,14 @@
+request = "In menu.txt, change 'soup = 4' to 'soup = 5'."
+approve = ["edit_file"]
+tags = ["edit"]
+
+[[setup]]
+path = "menu.txt"
+text = "bread = 2\nsoup = 4\ntea = 3\ncake = 6\n"
+
+[expect]
+tools_called = ["edit_file"]
+tools_not_called = ["write_file"]
+
+[expect.files]
+"menu.txt" = "soup = 5"

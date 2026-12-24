@@ -1,0 +1,7 @@
+request = "What is 12 plus 30? Reply with just the number."
+tags = ["cost"]
+
+[expect]
+tools_not_called = ["list_dir", "read_file", "write_file", "delete_file", "edit_file", "glob", "search"]
+reply_includes = ["42"]
+max_tokens = 3000
