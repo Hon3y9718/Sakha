@@ -24,6 +24,7 @@ from agentos.server.app import create_app
 from agentos.server.events import KEEPALIVE_SECONDS
 from agentos.server.tasks import TaskRunner
 from agentos.store.devices import SqliteDeviceStore
+from agentos.web.guard import WebSettings
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FixedClock
 from tests.support.model import ScriptedModel, Streamed, says
@@ -37,19 +38,29 @@ HANG = Streamed(says("never sent"), (), hang=True)  # a model that never answers
 class EventStream:
     """One open `GET /events` call, driven by hand because the HTTP client waits for the end."""
 
-    def __init__(self, app: object, token: str, last_event_id: str | None, address: str) -> None:
-        headers = [(b"authorization", f"Bearer {token}".encode())]
+    def __init__(
+        self,
+        app: object,
+        token: str | None,
+        last_event_id: str | None,
+        address: str,
+        path: str = "/events",
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        target, _, query = path.partition("?")
+        extra = [(k.lower().encode(), v.encode()) for k, v in (headers or {}).items()]
+        raw = [*([(b"authorization", f"Bearer {token}".encode())] if token else []), *extra]
         if last_event_id is not None:
-            headers.append((b"last-event-id", last_event_id.encode()))
+            raw.append((b"last-event-id", last_event_id.encode()))
         self._scope: dict[str, object] = {
             "type": "http",
             "asgi": {"version": "3.0"},
             "http_version": "1.1",
             "method": "GET",
-            "path": "/events",
-            "raw_path": b"/events",
-            "query_string": b"",
-            "headers": headers,
+            "path": target,
+            "raw_path": target.encode(),
+            "query_string": query.encode(),
+            "headers": raw,
             "client": (address, 4000),
             "server": ("server", 80),
             "scheme": "http",
@@ -143,6 +154,8 @@ class Server:
         self.address = "10.0.0.5"
         self.ticks: asyncio.Queue[None] = asyncio.Queue()  # lets a test fire one keep-alive wait
         self.pending = pending
+        web = (options or {}).get("web")  # a web app refuses a request with no `Host`
+        self._host = {"Host": f"{web.host}:{web.port}"} if isinstance(web, WebSettings) else {}
         self._app = create_app(
             devices=self.devices,
             runner=wrap(runtime) if wrap else runtime,
@@ -166,9 +179,16 @@ class Server:
             return
         self.sleeps.append(seconds)
 
-    async def stream(self, token: str, last_event_id: str | None = None) -> EventStream:
-        """Opens `GET /events` and returns once the response has started."""
-        return await EventStream(self._app, token, last_event_id, self.address).open()
+    async def stream(
+        self,
+        token: str | None,
+        last_event_id: str | None = None,
+        path: str = "/events",
+        headers: Mapping[str, str] | None = None,
+    ) -> EventStream:
+        """Opens `GET /events` (or another path) and returns once the response has started."""
+        stream = EventStream(self._app, token, last_event_id, self.address, path, headers)
+        return await stream.open()
 
     def pair_directly(self, name: str, kind: DeviceKind = DeviceKind.DEVICE) -> str:
         """Pairs through the store, as `agentos devices add` and the pairing call would."""
@@ -188,7 +208,7 @@ class Server:
         headers: dict[str, str] | None = None,
         scheme: str = "http",
     ) -> httpx.Response:
-        sent = dict(headers or {})
+        sent = {**self._host, **(headers or {})}
         if token is not None:
             sent["Authorization"] = f"Bearer {token}"
         transport = httpx.ASGITransport(app=self._app, client=(address or self.address, 4000))
