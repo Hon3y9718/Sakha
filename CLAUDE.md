@@ -38,6 +38,7 @@ decision changes it.
 - `os-control.md`: hands contract, cua-driver in `bounded` mode, macOS-first
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
   Google Workspace only through Google's MCP servers. Never call Workspace REST APIs.
+- `mcp.md`: MCP client, connectors, Google through Google's MCP servers, elicitation
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
 - `ci.md`: GitHub checks on every pull request
