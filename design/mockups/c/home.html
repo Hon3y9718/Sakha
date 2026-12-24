@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentOS - Command bar</title><link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="logo" href="home.html">agentos<span>_</span></a>
+<nav aria-label="Main"><a href="home.html" aria-current="page">home</a><a href="approval.html">approvals <kbd>1</kbd></a><a href="task.html">tasks</a><a href="#">devices</a><a href="#">status</a></nav></header>
+<main>
+<form class="bar" role="search"><b aria-hidden="true">&gt;</b><label for="q" class="vh" style="position:absolute;left:-999px">What should I do?</label><input id="q" type="text" placeholder="What should I do?" autofocus autocomplete="off"></form>
+<div class="hint"><span><kbd>Enter</kbd> send</span><span><kbd>/</kbd> focus</span><span><kbd>g</kbd> <kbd>a</kbd> approvals</span><span>risky actions always ask you first</span></div>
+<h1>running</h1>
+<div class="run-card"><span class="tag warn">waiting</span> t-0412 reply to maria<br><span class="l">18:04</span> gmail.send paused. <a href="approval.html">review action</a></div>
+<h1>recent</h1>
+<ul class="rows"><li><span class="id">t-0412</span><a href="task.html">Reply to Maria about the kitchen quote</a><span class="tag warn">waiting</span></li>
+<li><span class="id">t-0411</span><a href="#">Summarise Monday inbox</a><span class="tag ok">done</span></li>
+<li><span class="id">t-0409</span><a href="#">Book dentist for Friday</a><span class="tag danger">refused</span></li></ul>
+<h1>empty state</h1>
+<div class="empty"><b>No tasks yet.</b> Type what you want done and press Enter. Try: <i>"summarise today's email"</i>.</div>
+</main></body></html>

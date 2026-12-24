@@ -16,3 +16,6 @@ srt-runner/node_modules/
 
 # Blind review stage folders (briefs, generated tests); not part of the suite
 target/
+
+# Design mockup screenshots stay local (regenerate with design/mockups/shoot_d.sh)
+design/mockups/shots/

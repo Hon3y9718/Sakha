@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reply to Maria - AgentOS</title><link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="logo" href="home.html"><i></i>agent<b>os</b></a>
+<nav aria-label="Main"><a href="home.html">Home</a><a href="approval.html">Approvals<span class="count">1</span></a><a href="task.html" aria-current="page">Tasks</a><a href="#">Devices</a><a href="#">Status</a></nav></header>
+<main style="max-width:48rem">
+<span class="badge warn">Waiting for you</span>
+<h1>Reply to Maria about the kitchen quote</h1>
+<div class="status"><span class="pill wait">Paused at 18:04</span><span class="pill">3 tool calls</span></div>
+<div class="notice">I paused because sending email needs your approval. <a href="approval.html">Review the action</a></div>
+<div class="card">
+<div class="entry"><span class="who">You, 18:02</span><p>Reply to Maria about the revised kitchen quote. Use the figure from Drive.</p></div>
+<div class="entry"><span class="who">Assistant</span><p>I will read the thread first, then find the quote.</p></div>
+<div class="entry tool"><span class="who">Tool: gmail.read_thread</span><br>thread 18f3a, 4 messages, last from Maria Okoye</div>
+<div class="entry tool"><span class="who">Tool: drive.search</span><br>query "Harbour St quote v3"<br>1 result: Harbour-St-quote-v3.pdf, total 14,200</div>
+<div class="entry"><span class="who">Assistant</span><p>I found the quote. Draft ready: total 14,200, valid until 15 Jan. I need your approval to send.</p></div>
+<div class="entry tool"><span class="who">Tool: gmail.send</span> <span class="badge warn">Needs approval</span></div>
+</div>
+<div style="margin-top:1rem"><button type="button">Cancel this task</button></div>
+</main></body></html>
