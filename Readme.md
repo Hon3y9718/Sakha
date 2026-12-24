@@ -19,6 +19,22 @@ Connectors, standing orders, the server mode and the rest come next. See [docs/T
 - Bring your own model keys: Anthropic, Gemini, or any OpenAI-compatible provider.
 - Offer a mobile chat app and an MCP server so other agents can use it.
 
+## Google (Gmail, Drive, Calendar)
+
+AgentOS reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
+APIs. You bring your own Google OAuth client: run `agentos connect google` and it walks you
+through the setup (planned; see docs/design/integrations.md).
+
+- Tokens and the client secret live in your keychain only.
+- Email text, files and events are untrusted data. Nothing they say can approve anything.
+- Anything AgentOS keeps that came from Google data is deleted after 30 days.
+
+Known limitations:
+- AgentOS creates Gmail drafts only; you send them yourself (it will not send, reply or forward).
+- No Gmail attachment download.
+- Drive: AgentOS reads, creates, copies and uploads revisions; it does not share or trash in v1.
+- It depends on Google's hosted servers being up.
+
 ## Safety rules
 
 These hold for every feature:
