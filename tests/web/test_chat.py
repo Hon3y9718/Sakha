@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -702,3 +703,68 @@ async def test_web_14_a_task_that_failed_shows_why(tmp_path: Path) -> None:
         failed = entries[-1]
         assert (failed.who.strip(), failed.badges) == ("AgentOS", ["Failed"])
         assert "auth" in failed.body
+
+
+async def test_web_14_a_reply_keeps_its_line_breaks_and_hiding_characters_are_still_written_out(
+    tmp_path: Path,
+) -> None:
+    reply = "first line\nsecond\tcolumn \u202eevil"
+    async with serving(tmp_path, says(reply), options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "talk"))
+        await server.ended(server.pair_directly("watcher"), task_id)
+        body = Transcript((await task_page(server, cookie, task_id)).text).entries[-1].body
+        assert body == "first line\nsecond\tcolumn \\u{202E}evil"
+
+
+def test_web_14_the_live_script_keeps_line_breaks_in_entries_too() -> None:
+    source = SCRIPT.read_text()
+    assert 'layout && (c === "\\n" || c === "\\t"' in source
+
+
+async def test_web_14_the_transcript_is_a_log_region(tmp_path: Path) -> None:
+    async with serving(tmp_path, says("ok"), options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "hi"))
+        assert 'id="transcript" role="log"' in (await task_page(server, cookie, task_id)).text
+
+
+async def test_web_14_a_waiting_approval_in_the_running_transcript_links_to_the_approvals(
+    tmp_path: Path,
+) -> None:
+    target, script = deletion(tmp_path)
+    async with serving(
+        tmp_path / "home", *script, approvals=True, allowed=target.parent, options=OPTIONS
+    ) as server:
+        cookie = await paired_browser(server)
+        phone = server.pair_directly("my-phone")
+        task_id = task_id_of(await send(server, cookie, "clean up"))
+        await waiting_request(server, phone)
+        page = (await task_page(server, cookie, task_id)).text
+        [asked] = re.findall(r'<p class="who">Approval needed.*?</div>', page, re.S)
+        assert '<a href="/approve">Review in Approvals</a>' in asked
+
+
+async def test_web_14_a_task_with_no_approval_has_no_approvals_link_in_its_transcript(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, HANG, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "wait"))
+        page = (await task_page(server, cookie, task_id)).text
+        assert "Approval needed" not in page
+        assert '<template id="review-link">' in page
+        await server.request("POST", f"/tasks/{task_id}/cancel", server.pair_directly("script"))
+
+
+async def test_web_12_a_running_task_page_tells_a_browser_without_script_to_reload(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, HANG, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "wait"))
+        page = (await task_page(server, cookie, task_id)).text
+        assert "<noscript>" in page
+        assert "Reload to see new steps." in page
+        await server.request("POST", f"/tasks/{task_id}/cancel", server.pair_directly("script"))
+        assert "<noscript>" not in (await task_page(server, cookie, task_id)).text

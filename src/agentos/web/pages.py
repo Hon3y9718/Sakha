@@ -24,7 +24,7 @@ from agentos.server.metrics import LogStats, Observer
 from agentos.server.tasks import TaskReader
 from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.store.logs import LogRow
-from agentos.web.app import page
+from agentos.web.app import framed, notice_tone
 from agentos.web.guard import check_post, read_form
 from agentos.web.render import EMPTY, Fragment, join, render, terminal_text
 from agentos.web.session import COOKIE, Sessions
@@ -54,7 +54,7 @@ class FilterError(ValueError):
 
 
 def _shown(main: Fragment, title: str) -> Response:
-    return page(render("frame", title=f"{title} - AgentOS", page=title.lower(), main=main))
+    return framed(title, title.lower(), main)
 
 
 def _redirect(path: str) -> Response:
@@ -234,7 +234,8 @@ class Pages:
             for task in found[(number - 1) * PAGE_SIZE : number * PAGE_SIZE]
         ]
         pager = _pager("/history", {}, number, len(found) > number * PAGE_SIZE)
-        return _shown(render("history", rows=join(rows), pager=pager), "History")
+        listed = render("history_table", rows=join(rows)) if rows else render("history_none")
+        return _shown(render("history", list=listed, pager=pager), "History")
 
     async def _logs_page(self, request: Request) -> Response:
         if self._sessions.device(request) is None:
@@ -288,6 +289,7 @@ class Pages:
         lines = join([render("line", text=terminal_text(text)) for text in log_lines(rows)])
         body = render(
             "logs",
+            tone=notice_tone(status),
             task=filters.get("task", ""),
             since=filters.get("since", ""),
             until=filters.get("until", ""),

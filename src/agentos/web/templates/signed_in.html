@@ -1,5 +1,10 @@
+<h1>AgentOS</h1>
 <p>Signed in as $device.</p>
+<ul>
+<li><a href="/chat">Send a task</a></li>
+<li><a href="/approve">Approvals</a></li>
+</ul>
 <form method="post" action="/signout">
 <input type="hidden" name="form_token" value="$form_token">
-<button type="submit">Sign out</button>
+<div class="actions"><button type="submit" class="refuse">Sign out</button></div>
 </form>

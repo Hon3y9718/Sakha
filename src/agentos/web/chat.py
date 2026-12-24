@@ -15,9 +15,9 @@ from agentos.core.task import Cancelled, Failed, Running, Sender, Succeeded, Tas
 from agentos.server.events import Events
 from agentos.server.tasks import TaskRefused, Tasks
 from agentos.store.devices import Device
-from agentos.web.app import page
+from agentos.web.app import framed
 from agentos.web.guard import check_post, read_form
-from agentos.web.render import EMPTY, Fragment, join, render
+from agentos.web.render import EMPTY, Fragment, join, layout_text, render
 from agentos.web.session import COOKIE, Sessions
 
 _WEB: JsonObject = {"channel": "web"}
@@ -29,7 +29,7 @@ def _redirect(location: str) -> Response:
 
 def _message(status: int, title: str, text: str) -> Response:
     body = render("message", title=title, text=text)
-    return page(render("frame", title=title, page="message", main=body), status)
+    return framed(title, "message", body, status)
 
 
 def _not_found() -> Response:
@@ -44,8 +44,11 @@ def _badge(tone: str, word: str) -> Fragment:
     return render("badge", tone=tone, word=word)
 
 
-def _entry(who: str, text: str, badge: Fragment = EMPTY, *, tool: bool = False) -> Fragment:
-    return render("entry", kind=" tool" if tool else "", who=who, badge=badge, text=text)
+def _entry(
+    who: str, text: str, badge: Fragment = EMPTY, *, tool: bool = False, after: Fragment = EMPTY
+) -> Fragment:
+    kind = " tool" if tool else ""
+    return render("entry", kind=kind, who=who, badge=badge, text=layout_text(text), after=after)
 
 
 def _text(event: AuditEvent, key: str) -> str:
@@ -91,7 +94,11 @@ def _record(event: AuditEvent, task: Task) -> Fragment | None:
             return _entry(f"{tool} refused", _text(event, "reason"), _badge("danger", "Refused"))
         case "approval_requested":
             asked = f"{_text(event, 'summary')}\n{_text(event, 'reason')}"
-            return _entry(f"Approval needed for {tool}", asked, _badge("warn", "Waiting"))
+            review = render("link", href="/approve", label="Review in Approvals")
+            after = review if isinstance(task.status, Running) else EMPTY
+            return _entry(
+                f"Approval needed for {tool}", asked, _badge("warn", "Waiting"), after=after
+            )
         case "approval_answered":
             return _answer(event)
         case "task_cancelled":
@@ -131,7 +138,7 @@ class Chat:
         if (signed := self._signed_in(request)) is None:
             return _redirect("/")
         body = render("chat", form_token=self._sessions.tokens.issue(signed[1]))
-        return page(render("frame", title="Send a task", page="chat", main=body))
+        return framed("Send a task", "chat", body)
 
     async def _send(self, request: Request) -> Response:
         if (signed := self._signed_in(request)) is None:
@@ -164,8 +171,9 @@ class Chat:
             stream=f"/task/{task.id}/events?after={latest}" if running else "",
             entries=entries,
             cancel=self._cancel_form(task.id, cookie) if running else EMPTY,
+            noscript=render("noscript") if running else EMPTY,
         )
-        return page(render("frame", title="Task", page="task", main=body))
+        return framed("Task", "task", body)
 
     def _cancel_form(self, task: TaskId, cookie: str) -> Fragment:
         return render("cancel", task=str(task), form_token=self._sessions.tokens.issue(cookie))

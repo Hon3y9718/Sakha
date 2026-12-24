@@ -571,3 +571,36 @@ async def test_web_21_without_a_log_table_the_logs_view_says_there_are_no_record
         response = await get(server, "/logs", cookie)
         assert response.status_code == 200
         assert "no log records" in Read(response.text).shown
+
+
+async def test_web_21_an_empty_history_says_so_instead_of_showing_an_empty_table(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=SETTINGS) as server:
+        cookie = await paired_browser(server)
+        text = (await get(server, "/history", cookie)).text
+        assert "No tasks yet." in text
+        assert "<table" not in text
+
+
+async def test_web_21_a_history_with_tasks_has_no_empty_message(tmp_path: Path) -> None:
+    async with serving(tmp_path, says("ok"), options=SETTINGS) as server:
+        cookie = await paired_browser(server)
+        put_task(server, "something")
+        text = (await get(server, "/history", cookie)).text
+        assert "No tasks yet." not in text
+        assert "<table" in text
+
+
+@pytest.mark.parametrize(
+    ("path", "current"),
+    [("/devices", "/devices"), ("/status", "/status"), ("/history", "/history")],
+)
+async def test_web_19_the_nav_marks_only_the_page_you_are_on(
+    tmp_path: Path, path: str, current: str
+) -> None:
+    async with serving(tmp_path, options=SETTINGS) as server:
+        cookie = await paired_browser(server)
+        text = (await get(server, path, cookie)).text
+        assert text.count('aria-current="page"') == 1
+        assert f'<a href="{current}" aria-current="page">' in text
