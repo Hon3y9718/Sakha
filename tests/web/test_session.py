@@ -449,3 +449,20 @@ async def test_web_3_the_start_pages_have_their_own_titles_and_mark_the_start_li
         assert "<title>Home - AgentOS</title>" in home
         assert 'data-page="home"' in home
         assert '<a href="/" aria-current="page">AgentOS</a>' in home
+
+
+def browser_origin(page: httpx.Response) -> str:
+    """The Origin a browser sends on a form post from `page` (Fetch: `null` under no-referrer)."""
+    return "null" if page.headers["referrer-policy"] == "no-referrer" else ORIGIN
+
+
+async def test_web_6_a_real_browser_form_post_from_our_page_is_let_through(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
+        for refused in ("null", "http://evil.example"):
+            forged = await pair(server, code, headers={**HEADERS, "Origin": refused})
+            assert forged.status_code == 403
+        sent = browser_origin(await pairing_page(server))
+        assert (await pair(server, code, headers={**HEADERS, "Origin": sent})).status_code == 303

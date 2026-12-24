@@ -51,7 +51,7 @@ and audit. There is never a second path to a task or an approval.
 ## Security headers
 `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
 connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` (not `no-referrer`: under it browsers send `Origin: null` on form posts, which the origin check must refuse),
 `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
 `Permissions-Policy: microphone=(), camera=(), geolocation=()`, and `Cache-Control: no-store` on
 every page with the user's data.
