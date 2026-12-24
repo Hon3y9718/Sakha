@@ -230,3 +230,12 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 145. [ ] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
 146. [ ] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
 147. [ ] Live: the user's own Google account end to end, after the user's yes (needs the OAuth app).
+## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
+129. [ ] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
+130. [ ] `agentos setup`: first-run wizard (WIZ 5). After 129.
+131. [ ] `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
+132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
+133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
+134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
+136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
