@@ -170,7 +170,11 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
             f"/approve/{request.id}/review",
         }
         for path, page in crawled.items():
-            assert page.scripts in ([], ["/static/agentos.js"]), path
+            # the task page alone also loads the copied animation library (owner-approved)
+            scripts = ["/static/agentos.js"]
+            if path.startswith("/task/"):
+                scripts.append("/static/vendor/motion-15.0.3.js")
+            assert page.scripts in ([], scripts), path
             for _, action, fields, buttons in page.forms:
                 assert action in allowed_actions, (path, action)
                 assert "Yes, approve it" not in buttons
