@@ -222,6 +222,17 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 127. [x] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
 128. [x] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
+# TODO: web redesign (WRD, approved 2026-12-24, branch `web-redesign`)
+Chat-first shell and five themes (PLAN section 18, mockups in `design/mockups/`).
+
+155. [ ] Web redesign: theme tokens and the chat-first shell; every page in the shell (WRD 1-4).
+156. [ ] Web redesign: the per-device theme setting, form and route (WRD 5). After 155 for the frame wiring.
+157. [ ] Web redesign: chat home, task states, inline approval card (WRD 6-8). After 155.
+158. [ ] Web redesign: the approval sheet, steps one and two (WRD 9). After 155.
+159. [ ] Web redesign: devices, status, history search, logs, sign-in, sign-out, error pages (WRD 10). After 157.
+160. [ ] Web redesign: docs (`docs/design/web.md`, `DESIGN.md`), PM.
+161. [ ] Web redesign, live (PM): Chrome and Safari, five themes (WRD 11). Last.
+
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
 142. [ ] Generic MCP client: streamable HTTP with OAuth next to stdio; one client for every server (GMCP 2, 4, 14-18). After 102.
