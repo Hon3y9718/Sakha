@@ -61,6 +61,16 @@ class LogRow:
     fields: JsonObject
 
 
+@dataclass(frozen=True, slots=True)
+class ModelCalls:
+    """Totals over the logged model calls of a period."""
+
+    count: int
+    tokens_in: int
+    tokens_out: int
+    latency_ms: int  # the sum over all calls
+
+
 type _Stored = tuple[int, str, str, str, str | None, str | None, str | None, int | None, str, str]
 
 
@@ -172,6 +182,32 @@ class SqliteLogHandler(logging.Handler):
         except sqlite3.Error as error:
             raise LogStoreError(f"cannot read the log: {error}") from None
         return Decimal(0) if total is None else Decimal(str(total))
+
+    def model_calls_since(self, since: Timestamp) -> ModelCalls:
+        """The number, tokens and total latency of the model calls logged since `since`."""
+        try:
+            row = self._db.execute(
+                "SELECT COUNT(*), "
+                "COALESCE(SUM(json_extract(fields, '$.tokens_in')), 0), "
+                "COALESCE(SUM(json_extract(fields, '$.tokens_out')), 0), "
+                "COALESCE(SUM(json_extract(fields, '$.latency_ms')), 0) "
+                "FROM logs WHERE event = 'model_call' AND at >= ?",
+                (since.millis,),
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return ModelCalls(*(int(n) for n in row))
+
+    def errors_since(self, since: Timestamp) -> int:
+        """How many records of level ERROR or worse were logged since `since`."""
+        try:
+            (count,) = self._db.execute(
+                "SELECT COUNT(*) FROM logs WHERE levelno >= ? AND at >= ?",
+                (logging.ERROR, since.millis),
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return int(count)
 
     def trim(self, now: Timestamp, max_age_days: int, keep_newest: int) -> int:
         """Deletes rows older than the age and all but the newest `keep_newest`; gives the count."""
