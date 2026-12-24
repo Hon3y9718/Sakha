@@ -15,7 +15,6 @@ from agentos.core.task import Cancelled, Failed, Running, Sender, Succeeded, Tas
 from agentos.server.events import Events
 from agentos.server.tasks import TaskRefused, Tasks
 from agentos.store.devices import Device
-from agentos.web.app import framed
 from agentos.web.guard import check_post, read_form
 from agentos.web.render import EMPTY, Fragment, join, layout_text, render
 from agentos.web.session import COOKIE, Sessions
@@ -25,15 +24,6 @@ _WEB: JsonObject = {"channel": "web"}
 
 def _redirect(location: str) -> Response:
     return Response(status_code=303, headers={"Location": location, "Cache-Control": "no-store"})
-
-
-def _message(status: int, title: str, text: str) -> Response:
-    body = render("message", title=title, text=text)
-    return framed(title, "message", body, status)
-
-
-def _not_found() -> Response:
-    return _message(404, "No such task", "There is no task with that address.")
 
 
 def _sender(device: Device) -> Sender:
@@ -127,6 +117,13 @@ class Chat:
             Route("/task/{id}/cancel", self._cancel, methods=["POST"]),
         ]
 
+    def _message(self, device: Device, status: int, title: str, text: str) -> Response:
+        body = render("message", title=title, text=text)
+        return self._sessions.shell.page(device, title, "message", body, status)
+
+    def _not_found(self, device: Device) -> Response:
+        return self._message(device, 404, "No such task", "There is no task with that address.")
+
     def _signed_in(self, request: Request) -> tuple[Device, str] | None:
         device = self._sessions.device(request)
         return None if device is None else (device, request.cookies[COOKIE])
@@ -138,7 +135,7 @@ class Chat:
         if (signed := self._signed_in(request)) is None:
             return _redirect("/")
         body = render("chat", form_token=self._sessions.tokens.issue(signed[1]))
-        return framed("Send a task", "chat", body)
+        return self._sessions.shell.page(signed[0], "Send a task", "chat", body)
 
     async def _send(self, request: Request) -> Response:
         if (signed := self._signed_in(request)) is None:
@@ -150,7 +147,7 @@ class Chat:
         try:
             task = await self._tasks.start(form.get("text", ""), _sender(device), _WEB)
         except TaskRefused as refused:
-            return _message(refused.status, "The task was not sent", refused.reason)
+            return self._message(device, refused.status, "The task was not sent", refused.reason)
         return _redirect(f"/task/{task}")
 
     async def _task(self, request: Request) -> Response:
@@ -160,7 +157,7 @@ class Chat:
         latest = self._events.latest()  # read first: the transcript then holds all up to here
         task = self._find(request, device)
         if task is None:
-            return _not_found()
+            return self._not_found(device)
         running = isinstance(task.status, Running)
         records = (_record(e, task) for e in self._audit.for_task(task.id))
         entries = join(entry for entry in records if entry is not None)
@@ -173,7 +170,7 @@ class Chat:
             cancel=self._cancel_form(task.id, cookie) if running else EMPTY,
             noscript=render("noscript") if running else EMPTY,
         )
-        return framed("Task", "task", body)
+        return self._sessions.shell.page(device, "Task", "task", body, task=task.id)
 
     def _cancel_form(self, task: TaskId, cookie: str) -> Fragment:
         return render("cancel", task=str(task), form_token=self._sessions.tokens.issue(cookie))
@@ -199,6 +196,6 @@ class Chat:
             return refusal
         task = self._find(request, device)
         if task is None:
-            return _not_found()
+            return self._not_found(device)
         await self._tasks.stop(task.id, _sender(device), _WEB)
         return _redirect(f"/task/{task.id}")

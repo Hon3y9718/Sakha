@@ -27,6 +27,7 @@ from agentos.web.chat import Chat
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
+from agentos.web.shell import Shell
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
@@ -82,7 +83,8 @@ def create_app(
     )
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
-    sessions = Sessions(devices, auth, api_audit)
+    shell = Shell(tasks, user, pending, observer, status, clock)
+    sessions = Sessions(devices, auth, api_audit, shell)
     return Starlette(
         routes=[
             *auth.pairing_routes(api_audit),

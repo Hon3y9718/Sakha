@@ -1,0 +1,223 @@
+/* Fonts and the eight themes. Values are the design mockup's (design/mockups/d/style.css). */
+
+@font-face{font-family:"Newsreader";src:url("/static/vendor/newsreader-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Newsreader";src:url("/static/vendor/newsreader-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Newsreader";src:url("/static/vendor/newsreader-latin-ext-wght-italic.woff2") format("woff2");font-style:italic;font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Newsreader";src:url("/static/vendor/newsreader-latin-wght-italic.woff2") format("woff2");font-style:italic;font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hanken Grotesk";src:url("/static/vendor/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Hanken Grotesk";src:url("/static/vendor/hanken-grotesk-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/vendor/ibm-plex-sans-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/vendor/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Mono";src:url("/static/vendor/ibm-plex-mono-latin-ext-400-normal.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";src:url("/static/vendor/ibm-plex-mono-latin-400-normal.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"IBM Plex Mono";src:url("/static/vendor/ibm-plex-mono-latin-ext-600-normal.woff2") format("woff2");font-style:normal;font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"IBM Plex Mono";src:url("/static/vendor/ibm-plex-mono-latin-600-normal.woff2") format("woff2");font-style:normal;font-weight:600;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Bricolage Grotesque";src:url("/static/vendor/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Bricolage Grotesque";src:url("/static/vendor/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Instrument Serif";src:url("/static/vendor/instrument-serif-latin-ext-400-normal.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Serif";src:url("/static/vendor/instrument-serif-latin-400-normal.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Instrument Serif";src:url("/static/vendor/instrument-serif-latin-ext-400-italic.woff2") format("woff2");font-style:italic;font-weight:400;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Serif";src:url("/static/vendor/instrument-serif-latin-400-italic.woff2") format("woff2");font-style:italic;font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Instrument Sans";src:url("/static/vendor/instrument-sans-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Instrument Sans";src:url("/static/vendor/instrument-sans-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("/static/vendor/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Atkinson Hyperlegible Next";src:url("/static/vendor/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 800;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fraunces";src:url("/static/vendor/fraunces-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Fraunces";src:url("/static/vendor/fraunces-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fraunces";src:url("/static/vendor/fraunces-latin-ext-wght-italic.woff2") format("woff2");font-style:italic;font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Fraunces";src:url("/static/vendor/fraunces-latin-wght-italic.woff2") format("woff2");font-style:italic;font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Source Serif 4";src:url("/static/vendor/source-serif-4-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Source Serif 4";src:url("/static/vendor/source-serif-4-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:200 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Source Serif 4";src:url("/static/vendor/source-serif-4-latin-ext-wght-italic.woff2") format("woff2");font-style:italic;font-weight:200 900;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Source Serif 4";src:url("/static/vendor/source-serif-4-latin-wght-italic.woff2") format("woff2");font-style:italic;font-weight:200 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Familjen Grotesk";src:url("/static/vendor/familjen-grotesk-latin-ext-wght-normal.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Familjen Grotesk";src:url("/static/vendor/familjen-grotesk-latin-wght-normal.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+/* THEME concierge: letterpress paper and bottle green */
+:root,html[data-theme="concierge"]{
+  color-scheme:light dark;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:light-dark(#faf5ec,#1b1914);
+  --surface:light-dark(#fffdf8,#24211a);
+  --side:light-dark(#f2ebdc,#15130e);
+  --text:light-dark(#26221c,#f0e9db);
+  --muted:light-dark(#5e564a,#bbb09d);
+  --rule:light-dark(#e2d8c6,#3b362b);
+  --strong:light-dark(#857a67,#8d826e);
+  --accent:light-dark(#2b5b49,#8fd0b2);
+  --on-accent:light-dark(#ffffff,#0d1f17);
+  --ok:light-dark(#2b6b43,#8fd69f);
+  --warn:light-dark(#85500a,#e8b15a);
+  --danger:light-dark(#a3261f,#ff9a92);
+  --code:light-dark(#f1eadc,#2d2920);
+  --font-ui:"Hanken Grotesk",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:"Newsreader",Georgia,"Times New Roman",serif;--font-detail:var(--font-ui);
+  --root:100%;--fs:1.0625rem;--lh:1.65;--measure:44rem;--tap:2.75rem;
+  --h-weight:350;--h-size:clamp(2.2rem,5.5vw,3.3rem);--h-track:-.015em;
+  --radius:16px;--radius-sm:10px;--btn-radius:999px;--border-w:1.5px;--gap:1.5rem;--pad:1.1rem;
+  --label-case:uppercase;--label-track:.1em;--shadow:0 8px 28px rgb(0 0 0/.22);--motion:1;
+  --wm-case:none;--wm-weight:500;--wm-track:-.01em;--wm-suffix:"";--wm-b-style:italic;--wm-b-color:var(--accent);
+}
+
+/* THEME command: graphite and bone with a safety-orange mark, like a machinist's log book */
+html[data-theme="command"]{
+  --bg:light-dark(#eeebe3,#161513);
+  --surface:light-dark(#f9f7f2,#1f1e1b);
+  --side:light-dark(#e4e0d6,#121110);
+  --text:light-dark(#1a1917,#ece8df);
+  --muted:light-dark(#55524b,#aba596);
+  --rule:light-dark(#d5d0c4,#34322d);
+  --strong:light-dark(#77736a,#7f7a6f);
+  --accent:light-dark(#a64700,#ffa25c);
+  --on-accent:light-dark(#ffffff,#1f0d00);
+  --ok:light-dark(#2f6232,#8fd19a);
+  --warn:light-dark(#7a4b00,#e8c06a);
+  --danger:light-dark(#a3261f,#ff9a92);
+  --code:light-dark(#e6e2d8,#292825);
+  --font-ui:"IBM Plex Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-ui);--font-detail:var(--font-mono);
+  --root:100%;--fs:.9375rem;--lh:1.5;--measure:52rem;--tap:2.75rem;
+  --h-weight:300;--h-size:clamp(2rem,5vw,3rem);--h-track:-.01em;
+  --radius:8px;--radius-sm:4px;--btn-radius:4px;--border-w:1.5px;--gap:.9rem;--pad:.8rem;
+  --label-case:uppercase;--label-track:.1em;--shadow:0 8px 28px rgb(0 0 0/.22);--motion:1;
+  --wm-case:lowercase;--wm-weight:600;--wm-track:0;--wm-suffix:"_";--wm-b-style:normal;--wm-b-color:inherit;
+}
+
+/* THEME studio: sand, clay and moss: a potter's workshop */
+html[data-theme="studio"]{
+  --bg:light-dark(#f6eee3,#1d1712);
+  --surface:light-dark(#fffaf2,#272019);
+  --side:light-dark(#eee2d0,#16110d);
+  --text:light-dark(#2b2019,#f3e7da);
+  --muted:light-dark(#66574a,#c4b3a2);
+  --rule:light-dark(#e3d3bd,#3e3329);
+  --strong:light-dark(#8c7a66,#958270);
+  --accent:light-dark(#9a4416,#f2a57a);
+  --on-accent:light-dark(#ffffff,#2a1206);
+  --ok:light-dark(#38672c,#a6d78f);
+  --warn:light-dark(#80520c,#eec27a);
+  --danger:light-dark(#b0101c,#ff7b7b);
+  --code:light-dark(#f0e5d5,#30271f);
+  --font-ui:"Hanken Grotesk",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:"Bricolage Grotesque",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-detail:var(--font-display);
+  --root:100%;--fs:1.0625rem;--lh:1.7;--measure:42rem;--tap:2.75rem;
+  --h-weight:400;--h-size:clamp(2.2rem,5.5vw,3.3rem);--h-track:-.03em;
+  --radius:24px;--radius-sm:14px;--btn-radius:999px;--border-w:1.5px;--gap:1.6rem;--pad:1.25rem;
+  --label-case:none;--label-track:0;--shadow:0 10px 30px rgb(60 30 10/.18);--motion:1;
+  --wm-case:lowercase;--wm-weight:750;--wm-track:-.03em;--wm-suffix:".";--wm-b-style:normal;--wm-b-color:var(--accent);
+}
+
+/* THEME midnight: lamp-black ink and brass, a desk at night */
+html[data-theme="midnight"]{
+  --bg:light-dark(#f3efe6,#12110f);
+  --surface:light-dark(#fbf8f1,#1b1a17);
+  --side:light-dark(#e9e3d6,#0c0b0a);
+  --text:light-dark(#16130f,#efe9dc);
+  --muted:light-dark(#514a3f,#b3aa98);
+  --rule:light-dark(#d9d1c1,#2e2b26);
+  --strong:light-dark(#7a7162,#80786a);
+  --accent:light-dark(#7a5a12,#d4a95a);
+  --on-accent:light-dark(#ffffff,#1a1206);
+  --ok:light-dark(#2c5e2e,#9fcf8f);
+  --warn:light-dark(#8a4a14,#f2a47a);
+  --danger:light-dark(#a3261f,#ff9a92);
+  --code:light-dark(#ece6da,#24221e);
+  --font-ui:"Instrument Sans",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:"Instrument Serif",Georgia,"Times New Roman",serif;--font-detail:var(--font-ui);
+  --root:100%;--fs:1rem;--lh:1.6;--measure:46rem;--tap:2.75rem;
+  --h-weight:400;--h-size:clamp(2.5rem,6vw,3.8rem);--h-track:-.01em;
+  --radius:6px;--radius-sm:3px;--btn-radius:3px;--border-w:1.5px;--gap:1.2rem;--pad:1rem;
+  --label-case:uppercase;--label-track:.14em;--shadow:0 12px 40px rgb(0 0 0/.45);--motion:1;
+  --wm-case:none;--wm-weight:400;--wm-track:0;--wm-suffix:"";--wm-b-style:italic;--wm-b-color:var(--accent);
+}
+
+/* THEME clear: black ink on white print; nothing but the words */
+html[data-theme="clear"]{
+  --bg:light-dark(#ffffff,#000000);
+  --surface:light-dark(#ffffff,#0c0c0c);
+  --side:light-dark(#f2f2f2,#141414);
+  --text:light-dark(#000000,#ffffff);
+  --muted:light-dark(#383838,#d6d6d6);
+  --rule:light-dark(#767676,#858585);
+  --strong:light-dark(#3d3d3d,#b8b8b8);
+  --accent:light-dark(#000000,#ffffff);
+  --on-accent:light-dark(#ffffff,#000000);
+  --ok:light-dark(#0b5526,#8ff0ac);
+  --warn:light-dark(#633b00,#ffd47e);
+  --danger:light-dark(#9b0d0d,#ffaaa3);
+  --code:light-dark(#ececec,#1e1e1e);
+  --font-ui:"Atkinson Hyperlegible Next",Verdana,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-ui);--font-detail:var(--font-ui);
+  --root:112.5%;--fs:1.0625rem;--lh:1.7;--measure:40rem;--tap:3rem;
+  --h-weight:500;--h-size:clamp(2rem,5vw,2.8rem);--h-track:0;
+  --radius:4px;--radius-sm:3px;--btn-radius:4px;--border-w:2px;--gap:1.4rem;--pad:1.1rem;
+  --label-case:none;--label-track:0;--shadow:none;--motion:0;
+  --wm-case:none;--wm-weight:800;--wm-track:0;--wm-suffix:"";--wm-b-style:normal;--wm-b-color:inherit;
+}
+
+/* THEME atelier: bone and walnut, an engraver's bench (from the second designer) */
+html[data-theme="atelier"]{
+  --bg:light-dark(#f5f1ea,#1a1612);
+  --surface:light-dark(#fffcf6,#231e19);
+  --side:light-dark(#ece6db,#14110e);
+  --text:light-dark(#231d17,#f1e9de);
+  --muted:light-dark(#5e554b,#b5a998);
+  --rule:light-dark(#ddd4c6,#3a332b);
+  --strong:light-dark(#85796a,#857967);
+  --accent:light-dark(#72543d,#d8b596);
+  --on-accent:light-dark(#ffffff,#241a10);
+  --ok:light-dark(#386b50,#a5c9ad);
+  --warn:light-dark(#7f5819,#f0b45a);
+  --danger:light-dark(#a33f38,#efaaa2);
+  --code:light-dark(#efe8dc,#2c261f);
+  --font-ui:"Hanken Grotesk",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:"Fraunces",Georgia,"Times New Roman",serif;--font-detail:var(--font-ui);
+  --root:100%;--fs:1rem;--lh:1.6;--measure:46rem;--tap:2.75rem;
+  --h-weight:300;--h-size:clamp(2.2rem,5.5vw,3.3rem);--h-track:-.02em;
+  --radius:20px;--radius-sm:12px;--btn-radius:12px;--border-w:1px;--gap:1.3rem;--pad:1rem;
+  --label-case:none;--label-track:0;--shadow:none;--motion:1;
+  --wm-case:none;--wm-weight:400;--wm-track:-.01em;--wm-suffix:"";--wm-b-style:italic;--wm-b-color:var(--accent);
+}
+
+/* THEME grove: sage, moss and bark, a reading room in a glasshouse (from the second designer) */
+html[data-theme="grove"]{
+  --bg:light-dark(#f4f3ef,#171c1a);
+  --surface:light-dark(#fbfcf7,#202724);
+  --side:light-dark(#edf0e8,#121614);
+  --text:light-dark(#202723,#edf1eb);
+  --muted:light-dark(#5a635c,#a9b4aa);
+  --rule:light-dark(#d4d7ce,#3b4740);
+  --strong:light-dark(#79837a,#7c897f);
+  --accent:light-dark(#42634b,#9ab9a6);
+  --on-accent:light-dark(#ffffff,#152019);
+  --ok:light-dark(#386b50,#a5c9ad);
+  --warn:light-dark(#8b6122,#e8c78c);
+  --danger:light-dark(#a33f38,#efaaa2);
+  --code:light-dark(#e8ebe3,#29312d);
+  --font-ui:"Source Serif 4",Georgia,"Times New Roman",serif;--font-display:var(--font-ui);--font-detail:"Hanken Grotesk",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;
+  --root:100%;--fs:1.0625rem;--lh:1.65;--measure:44rem;--tap:2.75rem;
+  --h-weight:350;--h-size:clamp(2.1rem,5.2vw,3.1rem);--h-track:-.01em;
+  --radius:12px;--radius-sm:7px;--btn-radius:999px;--border-w:1px;--gap:1.3rem;--pad:1rem;
+  --label-case:none;--label-track:0;--shadow:none;--motion:1;
+  --wm-case:lowercase;--wm-weight:600;--wm-track:0;--wm-suffix:"";--wm-b-style:italic;--wm-b-color:var(--accent);
+}
+
+/* THEME signal: kraft paper and petrol ink, like wayfinding signs (from the second designer, recoloured) */
+html[data-theme="signal"]{
+  --bg:light-dark(#efe6d2,#141a1a);
+  --surface:light-dark(#fbf6ea,#1c2323);
+  --side:light-dark(#e6dbc3,#0f1414);
+  --text:light-dark(#1b1814,#e9e4d6);
+  --muted:light-dark(#574e40,#a9b0a6);
+  --rule:light-dark(#d8ccb2,#2c3535);
+  --strong:light-dark(#7f735c,#728080);
+  --accent:light-dark(#1f5560,#9fc6b9);
+  --on-accent:light-dark(#ffffff,#0c1a1a);
+  --ok:light-dark(#2f6232,#9fd3a0);
+  --warn:light-dark(#7d4e00,#e8c06a);
+  --danger:light-dark(#a3261f,#ff9a92);
+  --code:light-dark(#e8dfca,#242c2c);
+  --font-ui:"Familjen Grotesk",ui-sans-serif,-apple-system,"Segoe UI",sans-serif;--font-display:var(--font-ui);--font-detail:var(--font-mono);
+  --root:100%;--fs:1rem;--lh:1.55;--measure:50rem;--tap:2.75rem;
+  --h-weight:350;--h-size:clamp(2rem,5vw,3rem);--h-track:-.015em;
+  --radius:6px;--radius-sm:4px;--btn-radius:4px;--border-w:1.5px;--gap:1rem;--pad:.85rem;
+  --label-case:uppercase;--label-track:.08em;--shadow:none;--motion:1;
+  --wm-case:uppercase;--wm-weight:650;--wm-track:.06em;--wm-suffix:"";--wm-b-style:normal;--wm-b-color:var(--accent);
+}
+
+html[data-mode="light"]{color-scheme:light}
+html[data-mode="dark"]{color-scheme:dark}
