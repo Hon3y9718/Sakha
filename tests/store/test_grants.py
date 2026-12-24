@@ -523,3 +523,32 @@ def test_acc_4_a_grants_table_with_a_quoted_name_is_replaced_not_repeated(world:
     world.file.write_text('["grants"]\nfolder = []\n')
     world.store.add(a, "read", "cli")
     assert world.file.read_text() == MARK + entry(a, "read")
+
+
+def test_acc_2_a_session_grant_is_audited_as_not_saved_and_leaves_the_file_alone(
+    world: World,
+) -> None:
+    work = world.folder("work")
+    grant = world.store.hold(work, "write", "cli")
+    assert grant.path == str(work)
+    assert not world.file.exists()
+    assert world.store.load() == ([], [])
+    (event,) = world.events()
+    assert (event.kind, event.outcome, event.actor.kind) == ("grant_added", "ok", "user")
+    assert event.detail == {"path": str(work), "mode": "write", "channel": "cli", "saved": False}
+
+
+def test_acc_4_a_session_grant_to_a_forbidden_folder_is_refused_and_audited(world: World) -> None:
+    with pytest.raises(GrantError):
+        world.store.hold(world.home, "write", "cli")
+    (event,) = world.events()
+    assert (event.kind, event.outcome) == ("grant_refused", "denied")
+
+
+def test_acc_10_a_no_is_audited_and_saves_nothing(world: World) -> None:
+    work = world.folder("work")
+    world.store.deny(work, "write", "cli")
+    assert not world.file.exists()
+    (event,) = world.events()
+    assert (event.kind, event.outcome, event.actor.kind) == ("grant_refused", "denied", "user")
+    assert event.detail == {"path": str(work), "mode": "write", "channel": "cli"}

@@ -203,7 +203,7 @@ class AllowedFolders:
             if write and root.mode == "read":
                 raise ToolError(_READ_ONLY)
         else:
-            raise ToolError("no folders are allowed")
+            raise ToolError("no folders are allowed; the user can allow one with /folders")
         if self._protected(root, rest):
             raise ToolError("that path is protected")
         if write and _write_denied(rest):
