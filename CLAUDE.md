@@ -203,6 +203,10 @@ Update this when the layout changes.
 - **Scale:** up to 15 agents at once across all PMs, in waves of 4 to 6 items per step. Items that share a file run one after the other. `docs/STATE.md` says
   where each step is, so a new session can resume. On a usage limit the PM stops starting
   work, writes `STATE.md` and resumes later.
+- **Testing cadence:** workers run their item's tests plus ruff and pyright, not the whole
+  suite. A PM runs the whole suite once per step branch before opening its pull request, and
+  the final test pass (`docs/PLAN.md`, TEST) runs everything once at the end. A failure is
+  fixed at its cause, then only the affected area and one whole-suite run repeat.
 - **Decisions:** the PM answers worker questions with its recommendation and records it in
   `docs/DECISIONS.md`. These always come to me: a new package, a new network host or
   credential, deleting data, anything touching `main`, hooks, settings or this file, a
