@@ -85,3 +85,11 @@ def test_dbg_10_audit_events_of_gate_decided_calls_carry_rule_and_reason() -> No
     assert seen[("tool_rejected", "refused")] == ("tool_refused", "not allowed")
     assert seen[("tool_rejected", "ghost")][0] == "unknown_tool"
     assert all(rule and reason for rule, reason in seen.values())
+
+
+def test_dbg_10_a_call_with_unreadable_arguments_is_rejected_with_its_rule() -> None:
+    broken = ToolCall("c1", "safe", {}, bad_arguments=True)
+    _, _, log = run_task(ScriptedModel(calls(broken), says("done")), (FakeTool("safe"),))
+    (rejected,) = (e for e in log.events if e.kind == "tool_rejected")
+    assert rejected.detail["rule"] == "bad_arguments"
+    assert rejected.detail["reason"]

@@ -73,9 +73,9 @@ class PermissionGate:
         except Exception:  # noqa: BLE001 - whatever went wrong, the call must not run unasked
             return NeedsApproval("risk evaluation failed", GateRule.RISK_CHECK_FAILED)
         if isinstance(risk, Refused):
-            return Reject(risk.reason, GateRule.TOOL_REFUSED)
+            return Reject(risk.reason)
         if isinstance(risk, Risky):
-            return NeedsApproval(risk.reason, GateRule.TOOL_RISKY)
+            return NeedsApproval(risk.reason)
         if tool.name in self._policy.always_risky:
             return NeedsApproval("marked risky in config", GateRule.MARKED_RISKY)
-        return Allow("safe tool", GateRule.SAFE_TOOL)
+        return Allow()
