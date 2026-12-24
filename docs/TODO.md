@@ -237,3 +237,12 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 152. [ ] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
 153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
 154. [ ] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
+## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
+129. [ ] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
+130. [ ] `agentos setup`: first-run wizard (WIZ 5). After 129.
+131. [ ] `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
+132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
+133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
+134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
+136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
