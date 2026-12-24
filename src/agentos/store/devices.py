@@ -3,20 +3,27 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from agentos.core.devices import (
+    CHARACTERS,
+    LAYOUTS,
+    MODES,
     PAIRING_CODE_TTL_MILLIS,
+    THEMES,
     DeviceKind,
     DeviceStoreError,
+    assistant_name,
     credential_matches,
     device_name,
     hash_credential,
     new_pairing_code,
     new_token,
+    one_of,
 )
 from agentos.core.time import Clock, Timestamp
 from agentos.store.database import open_private_database
@@ -39,6 +46,15 @@ CREATE TABLE IF NOT EXISTS devices (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS devices_active_name ON devices (name) WHERE revoked_at IS NULL;
 """
+# Columns added after the first release; a file made before them gets them when it is opened.
+_SETTING_COLUMNS = {
+    "theme": "'concierge'",
+    "mode": "'system'",
+    "layout": "'sidebar'",
+    "assistant_name": "'AgentOS'",
+    "character": "'clay'",
+}
+_COLUMNS = "name, kind, paired_at, last_seen, theme, mode, layout, assistant_name, character"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +65,11 @@ class Device:
     kind: DeviceKind
     paired_at: Timestamp
     last_seen: Timestamp | None
+    theme: str = "concierge"
+    mode: str = "system"
+    layout: str = "sidebar"
+    assistant_name: str = "AgentOS"
+    character: str = "clay"
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +88,7 @@ class SqliteDeviceStore:
         self._clock = clock
         with _guard(f"cannot open the device store {str(path)!r}"):
             self._db = open_private_database(path, _SCHEMA)
+            self._add_missing_columns()
 
     def create_pairing_code(self, name: str, kind: DeviceKind) -> str:
         """Makes a code, valid 10 minutes and once, for a new device; returns it plain."""
@@ -116,27 +138,40 @@ class SqliteDeviceStore:
         now = self._clock.now().millis
         with _guard("cannot look up the device"), self._db:
             rows = self._db.execute(
-                "SELECT id, name, kind, token_hash, paired_at FROM devices WHERE revoked_at IS NULL"
+                f"SELECT id, token_hash, {_COLUMNS} FROM devices WHERE revoked_at IS NULL"
             ).fetchall()
             # Every hash is compared, so the time does not show how close a guess was.
-            hits = [row for row in rows if credential_matches(row[3], token)]
+            hits = [row for row in rows if credential_matches(row[1], token)]
             if not hits:
                 return None
-            device_id, name, kind, _, paired_at = hits[0]
+            device_id, _, *fields = hits[0]
             self._db.execute("UPDATE devices SET last_seen = ? WHERE id = ?", (now, device_id))
-        return Device(name, DeviceKind(kind), Timestamp(paired_at), Timestamp(now))
+        return _device(fields, Timestamp(now))
 
     def list_devices(self) -> list[Device]:
         """The active devices, oldest first."""
         with _guard("cannot list the devices"):
             rows = self._db.execute(
-                "SELECT name, kind, paired_at, last_seen FROM devices "
-                "WHERE revoked_at IS NULL ORDER BY id"
+                f"SELECT {_COLUMNS} FROM devices WHERE revoked_at IS NULL ORDER BY id"
             ).fetchall()
-        return [
-            Device(n, DeviceKind(k), Timestamp(p), None if s is None else Timestamp(s))
-            for n, k, p, s in rows
-        ]
+        return [_device(row) for row in rows]
+
+    def set_look(self, name: str, theme: str, mode: str, layout: str) -> bool:
+        """Saves the look of the active device with this name; whether there was one.
+
+        Raises `DeviceSettingError` for any value that is not exactly an allowed one.
+        """
+        values = (
+            one_of("theme", theme, THEMES),
+            one_of("mode", mode, MODES),
+            one_of("layout", layout, LAYOUTS),
+        )
+        return self._save(name, "theme = ?, mode = ?, layout = ?", values)
+
+    def set_assistant(self, name: str, assistant: str, character: str) -> bool:
+        """Saves the assistant's name and character for the active device with this name."""
+        values = (assistant_name(assistant), one_of("character", character, CHARACTERS))
+        return self._save(name, "assistant_name = ?, character = ?", values)
 
     def revoke(self, name: str) -> bool:
         """Revokes the active device with this name at once; whether there was one."""
@@ -152,6 +187,24 @@ class SqliteDeviceStore:
         """Closes the file. Using the store afterwards raises `DeviceStoreError`."""
         self._db.close()
 
+    def _save(self, name: str, assignments: str, values: tuple[str, ...]) -> bool:
+        name = device_name(name)
+        with _guard("cannot save the setting"), self._db:
+            changed = self._db.execute(
+                f"UPDATE devices SET {assignments} WHERE name = ? AND revoked_at IS NULL",
+                (*values, name),
+            ).rowcount
+        return changed == 1
+
+    def _add_missing_columns(self) -> None:
+        have = {row[1] for row in self._db.execute("PRAGMA table_info(devices)")}
+        for column, default in _SETTING_COLUMNS.items():
+            if column not in have:
+                self._db.execute(
+                    f"ALTER TABLE devices ADD COLUMN {column} TEXT NOT NULL DEFAULT {default}"
+                )
+        self._db.commit()
+
     def _active_name_exists(self, name: str) -> bool:
         row = self._db.execute(
             "SELECT 1 FROM devices WHERE name = ? AND revoked_at IS NULL", (name,)
@@ -162,6 +215,13 @@ class SqliteDeviceStore:
         self._db.execute(
             "DELETE FROM pairing_codes WHERE created_at + ? <= ?", (PAIRING_CODE_TTL_MILLIS, now)
         )
+
+
+def _device(row: Sequence[Any], last_seen: Timestamp | None = None) -> Device:
+    name, kind, paired_at, seen, *settings = row
+    if last_seen is None and seen is not None:
+        last_seen = Timestamp(seen)
+    return Device(name, DeviceKind(kind), Timestamp(paired_at), last_seen, *settings)
 
 
 @contextmanager
