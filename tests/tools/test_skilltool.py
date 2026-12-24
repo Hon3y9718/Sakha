@@ -281,3 +281,10 @@ def test_chat_22_the_loaded_skills_folder_is_reported_only_for_a_loaded_body(hom
     assert opened == []
     call(subject, name="report")
     assert opened == [folder]
+
+
+@pytest.mark.parametrize("name", ["../report", "../../Documents", "a/b", "/etc", ".", "..", ""])
+def test_chat_8_a_name_that_is_not_a_skill_name_loads_nothing(home: Path, name: str) -> None:
+    install_skill(home, "report")
+    error_of(tool(home), name=name)
+    error_of(tool(home), name=name, file="SKILL.md")

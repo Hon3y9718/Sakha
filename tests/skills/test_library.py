@@ -1,13 +1,17 @@
 """Acceptance tests for finding, installing and changing skills (docs/PLAN.md, CHAT 6, 7, 8, 9)."""
 
 import dataclasses
+import re
 import shutil
 import stat
 import zipfile
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
+from agentos.core.config import SKILL_NAME_PATTERN
 from agentos.skills.checks import CheckedSkill, SkillFile, check
 from agentos.skills.library import (
     FoundSkill,
@@ -700,3 +704,56 @@ def test_chat_6_only_a_checked_skill_that_needs_review_can_be_approved(
         with pytest.raises(LibraryError, match="report"):
             approve(home, refused, NOW)
     assert read_lock(home) == before
+
+
+BAD_NAMES = [
+    "../config.toml",
+    "../../Documents",
+    "a/b",
+    "/etc",
+    ".",
+    "..",
+    "",
+    "a\x1bb",
+    "A",
+    "a--b",
+]
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_chat_8_a_name_that_is_not_a_skill_name_removes_nothing_outside_the_skills_folder(
+    home: Path, tmp_path: Path, name: str
+) -> None:
+    installed(home, "a")
+    outside = home / "config.toml"
+    outside.write_text("keep")
+    (home / "Documents").mkdir()
+    before = read_lock(home)
+    trash = FakeTrash(tmp_path)
+    with pytest.raises(LibraryError, match="not a skill name"):
+        remove(home, name, trash)
+    assert trash.calls == []
+    assert outside.exists()
+    assert (home / "Documents").is_dir()
+    assert read_lock(home) == before
+
+
+@given(name=st.text().filter(lambda text: re.fullmatch(SKILL_NAME_PATTERN, text) is None))
+@settings(max_examples=200, suppress_health_check=[HealthCheck.function_scoped_fixture])
+def test_chat_8_any_name_that_breaks_the_rule_is_refused_before_the_disk_is_read(
+    home: Path, name: str
+) -> None:
+    # A damaged lock would raise LockError if the lock were read first.
+    (home / "skills.lock").write_text("not json")
+    with pytest.raises(LibraryError, match="not a skill name"):
+        remove(home, name, FakeTrash(home))
+
+
+def test_chat_8_a_name_longer_than_the_limit_is_refused(home: Path) -> None:
+    with pytest.raises(LibraryError, match="not a skill name"):
+        remove(home, "a" * 65, FakeTrash(home))
+
+
+def test_chat_8_a_name_of_exactly_the_limit_is_a_skill_name(home: Path) -> None:
+    with pytest.raises(LibraryError, match="is not installed"):
+        remove(home, "a" * 64, FakeTrash(home))

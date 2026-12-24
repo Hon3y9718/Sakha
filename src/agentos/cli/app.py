@@ -85,6 +85,7 @@ from agentos.skills.library import (
     install,
     offered,
     remove,
+    require_name,
     set_enabled,
     skill_message,
     skills_dir,
@@ -1024,6 +1025,8 @@ class ChatApp(App[None]):
         action = words[0].lower() if words else ""
         rest = words[1].strip() if len(words) > 1 else ""
         try:
+            if action in ("enable", "disable", "update", "review", "remove") and rest:
+                require_name(rest)
             match action:
                 case "":
                     await self._list_skills()
