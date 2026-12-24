@@ -28,13 +28,21 @@ def drafts_dir(home: Path) -> Path:
     return home / "skill-drafts"
 
 
+def _quote(value: str) -> str:
+    """A double-quoted YAML scalar; line separators stay escaped so they are not folded away."""
+    quoted = json.dumps(value, ensure_ascii=False)
+    return quoted.replace("\x85", "\\x85").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
 def save_draft(home: Path, name: str, description: str, body: str) -> None:
     """Writes `skill-drafts/<name>/SKILL.md`, replacing a draft of the same name.
 
     Raises `DraftError` if the result is not a valid skill, is over 64 KiB, would be the
     21st draft, or a symbolic link is in the way. Nothing else on disk is touched.
     """
-    text = f"---\nname: {json.dumps(name)}\ndescription: {json.dumps(description)}\n---\n{body}"
+    quoted_name = _quote(name)
+    quoted_description = _quote(description)
+    text = f"---\nname: {quoted_name}\ndescription: {quoted_description}\n---\n{body}"
     try:
         parse_skill(text, name)
     except SkillError as error:
