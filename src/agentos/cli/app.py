@@ -27,6 +27,7 @@ from agentos.cli import slash
 from agentos.cli.agents import MAIN, Agents
 from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
+from agentos.cli.catalogue import about_text, setup_text
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
@@ -1501,7 +1502,7 @@ class ChatApp(App[None]):
     async def _command(self, name: str, arguments: str) -> None:
         match name:
             case "help":
-                await self.notice("\n".join(slash.help_text()))
+                await self.notice(self._help(arguments))
             case "exit" | "quit":
                 await self.leave()
             case "clear":
@@ -1522,6 +1523,17 @@ class ChatApp(App[None]):
                 await self.action_toggle_agents()
             case _:
                 await self._model_command(arguments)
+
+    def _help(self, topic: str) -> str:
+        if not topic:
+            return "\n".join(slash.help_text())
+        setup = setup_text(
+            model=str(self._config.model),
+            key_set=self._key_source is not None,
+            folders=self._config.files.allowed,
+            tools_on=self._runtime.tool_names,
+        )
+        return about_text(topic, setup)
 
     def _status(self) -> list[str]:
         return status_lines(

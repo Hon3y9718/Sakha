@@ -9,6 +9,7 @@ from pathlib import Path
 
 import httpx
 
+from agentos.cli.catalogue import about_text, setup_text
 from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
@@ -34,7 +35,7 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.prompt import ProjectNote, system_prompt
+from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
@@ -56,6 +57,7 @@ from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.tasks import SqliteTaskStore
+from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
@@ -251,7 +253,9 @@ class Runtime:
 
         async def work(task: Task) -> TaskStatus:
             agent = self.agent.with_system_prompt(
-                system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
+                system_prompt(
+                    f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}", self.notes, self.catalogue().text
+                )
             )
             ctx = AgentContext(
                 approver,
@@ -389,6 +393,19 @@ async def build_runtime(
         )
     )
     registry.register(ProposeSkillTool(home))
+    registry.register(
+        AboutTool(
+            lambda topic: about_text(
+                topic,
+                setup_text(
+                    model=str(config.model),
+                    key_set=key is not None or key_name(config) is None,
+                    folders=config.files.allowed,
+                    tools_on=sorted(registry.names()),
+                ),
+            )
+        )
+    )
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,

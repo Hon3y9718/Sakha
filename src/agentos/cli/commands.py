@@ -12,6 +12,7 @@ from pathlib import Path
 import keyring
 from send2trash import send2trash
 
+from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
@@ -23,6 +24,7 @@ from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
+from agentos.cli.usage import USAGE
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import ConfigError, parse_config
@@ -40,15 +42,6 @@ DEFAULT_LOGS = 50
 MAX_TASKS = 1000
 INTERRUPTED = 130
 MODEL_TIMEOUT_SECS = 60.0
-
-USAGE = """usage: agentos                    open the chat
-       agentos run TEXT           do one task and print the reply (TEXT - reads standard input)
-       agentos tasks [--limit N]  list the most recent tasks
-       agentos audit TASK_ID      show what happened in one task
-       agentos logs [--task ID] [--level LEVEL] [--limit N]
-                                  show what was logged (newest last, 50 by default)
-       agentos keys               add an API key
-       agentos help               show this text"""
 
 
 class NoApprover:
@@ -181,6 +174,9 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
         match list(argv):
             case ["help" | "--help" | "-h"]:
                 env.out(USAGE)
+                return 0
+            case ["help", topic]:
+                env.out(about_text(topic))
                 return 0
             case [] if env.interactive:
                 return run_chat(env)

@@ -20,6 +20,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("agents", "show or hide the agents panel (Ctrl+A)"),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
+WIZARDS = frozenset({"keys", "model", "skills"})  # the commands that walk the user through steps
 _PARTIAL = re.compile(r"/[A-Za-z]*")
 _COMMAND = re.compile(r"/([A-Za-z]+)(?:\s+(.*))?", re.DOTALL)
 _SKILL_PARTIAL = re.compile(r"/[A-Za-z0-9-]*")
