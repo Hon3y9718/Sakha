@@ -14,7 +14,7 @@ from decimal import Decimal
 from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver, UserCancelled
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
-from agentos.core.gate import NeedsApproval, PermissionGate, Reject
+from agentos.core.gate import GateRule, NeedsApproval, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import bind_step, bind_task, log_event, unbind
 from agentos.core.models import (
@@ -311,10 +311,16 @@ class ToolLoopAgent:
         self, call: ToolCall, task: Task, ctx: AgentContext, progress: _Progress
     ) -> ToolResult:
         decision = (
-            Reject(_BAD_ARGUMENTS) if call.bad_arguments else self._gate.decide(self._tools, call)
+            Reject(_BAD_ARGUMENTS, GateRule.BAD_ARGUMENTS)
+            if call.bad_arguments
+            else self._gate.decide(self._tools, call)
         )
         if isinstance(decision, Reject):
-            detail: JsonObject = {"tool": call.name, "reason": decision.reason}
+            detail: JsonObject = {
+                "tool": call.name,
+                "reason": decision.reason,
+                "rule": decision.rule.value,
+            }
             self._record(ctx, task, "tool_rejected", "denied", detail)
             self._started(ctx, task, progress, call, self._tools.get(call.name))
             self._finished(ctx, task, progress, call, ok=False, text=decision.reason)
@@ -324,11 +330,24 @@ class ToolLoopAgent:
         assert tool is not None  # the gate only lets registered tools through
         approval = "none"
         if isinstance(decision, NeedsApproval):
-            approval, refusal = await self._ask(call, tool, decision.reason, task, ctx, progress)
+            approval, refusal = await self._ask(
+                call, tool, decision.reason, decision.rule, task, ctx, progress
+            )
             if refusal is not None:
                 self._log_tool_call(call.name, approval, "denied", None)
                 return refusal
-        self._record(ctx, task, "tool_called", "ok", {"tool": call.name, "args": call.args})
+        self._record(
+            ctx,
+            task,
+            "tool_called",
+            "ok",
+            {
+                "tool": call.name,
+                "args": call.args,
+                "rule": decision.rule.value,
+                "reason": decision.reason,
+            },
+        )
         if not isinstance(decision, NeedsApproval):
             self._started(ctx, task, progress, call, tool)
         token = network_asker.set(_DomainAsker(self, ctx, task, call, progress))
@@ -368,6 +387,7 @@ class ToolLoopAgent:
         call: ToolCall,
         tool: Tool,
         reason: str,
+        rule: GateRule,
         task: Task,
         ctx: AgentContext,
         progress: _Progress,
@@ -381,6 +401,7 @@ class ToolLoopAgent:
             call,
             summary,
             reason,
+            extra={"rule": rule.value},
             announce=lambda: self._started(ctx, task, progress, call, tool),
         )
         if answer is ApprovalAnswer.DENIED:
