@@ -8,7 +8,7 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 |---|---|---|---|---|
 | 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | #69 | merged |
 | D | design: DESIGN.md and CSS tokens (owner's order, design skills read-only) | web-design-tokens | | in flight |
-| 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | | in flight |
+| 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | #72 | merged |
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | after 122 |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | after 122 |
 | 125 | devices, status, history | web-pages | | after 122 |
