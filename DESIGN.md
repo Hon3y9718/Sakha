@@ -1,64 +1,54 @@
 ---
 name: AgentOS web
-description: Calm, readable control panel for one owner; approvals are the careful page.
-colors:
-  bg: "#f7f8f9"
-  surface: "#ffffff"
-  text: "#1b2128"
-  muted: "#505a66"
-  accent: "#1f5fa8"
-  danger: "#a3261f"
-rounded:
-  base: "6px"
-spacing:
-  base: "1rem"
+description: A chat-first assistant in one shell, eight themes; approvals are the careful, plain part.
+themes: [concierge, command, studio, midnight, clear, atelier, grove, signal]
+default_theme: concierge
+modes: [system, light, dark]
 ---
 
 ## Overview
-Calm and trustworthy. A quiet cool-neutral surface with one blue accent; red only for refusal and danger. Follows the system light or dark setting (`color-scheme: light dark`). Inter (variable, self-hosted from `static/vendor/`) first, then the system stack; no remote fonts, no inline styles (CSP `style-src 'self'`). All tokens live in `src/agentos/web/static/agentos.css`.
+The home page is the chat. Everything else lives in the left sidebar (or the icon rail), the account
+menu, the top bar and the details panel, which is the assistant's profile. Each device chooses its
+theme, light or dark or system, sidebar or rail, the assistant's name and character, saved on the
+server by plain forms (`/settings/theme`, `/settings/assistant`). The server writes `data-theme` and
+`data-mode` on `<html>`; no script is involved.
 
-## Colors
-Ratios use the WCAG formula. Text pairs need 4.5:1; control borders and focus rings need 3:1.
-
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--bg` | #f7f8f9 | #14181d | page |
-| `--surface` | #ffffff | #1c2127 | inputs, entries |
-| `--text` | #1b2128 | #e8ecf0 | body (15.3 / 15.0 on bg) |
-| `--muted` | #505a66 | #a3adb9 | secondary text (6.6 / 7.8 on bg) |
-| `--border` | #c9d0d8 | #3a424c | dividers only (decorative) |
-| `--border-strong` | #7a8491 | #6f7b88 | control borders (3.6 / 4.1 on bg) |
-| `--accent` | #1f5fa8 | #7db3ee | links, buttons (6.1 / 8.1 on bg) |
-| `--on-accent` | #ffffff | #0e1a29 | text on accent (6.4 / 8.0) |
-| `--danger` | #a3261f | #ff9a92 | Refuse, errors (7.4 / 7.9 on surface) |
-| `--on-danger` | #ffffff | #2a0b08 | text on danger (7.4 / 9.0) |
-| `--ok` | #1d6b3a | #7fd49a | OK badge (6.5 / 9.1 on surface) |
-| `--warn` | #7a4b00 | #e8b15a | waiting badge (7.4 / 8.4 on surface) |
-| `--code-bg` | #eef1f4 | #232a32 | actions, code (text on it 14.3 / 12.2) |
-| `--focus` | #1f5fa8 | #7db3ee | focus ring (6.1 / 8.1 on bg) |
+## Tokens
+Every theme defines the same tokens: thirteen colours as `light-dark()` pairs, fonts, type size,
+radius, spacing, border weight, label case, shadow, motion amount and the wordmark. The list, the
+contrast pairs and the look rules (no purple, gradients, glows, glass or generic blue-button look) are
+in `design/mockups/THEMES.md`; the values in `src/agentos/web/static/themes.css`, shared rules in
+`static/agentos.css`. Every pair meets WCAG AA (text 4.5:1, control borders and focus rings 3:1) in
+all sixteen variants, checked by `tests/web/test_themes.py`.
 
 ## Typography
-`--font-sans` is Inter Variable (latin and latin-extended files, `font-display: swap`) followed by the system UI stack, so text shows at once and never waits for the font; `--font-mono` the system monospace stack, used only for code and exact actions. Scale: `--text-sm` 0.875rem, `--text-base` 1rem, `--text-lg` 1.25rem, `--text-xl` 1.625rem. Body line height 1.55, headings 1.25 and balanced, paragraphs capped at 70ch.
+Self-hosted SIL OFL fonts from `static/vendor/`, listed with hashes in `vendored.toml`: each theme
+has its own pairing (for example Newsreader with Hanken Grotesk for Concierge, IBM Plex Sans and
+Mono for Command, Atkinson Hyperlegible Next for Clear). IBM Plex Mono is the shared monospace for
+code and exact actions. No remote fonts and no system font as the main look.
 
-## Layout
-Single column, max width `--measure` 48rem, centred. Spacing scale `--space-1` 0.25rem to `--space-8` 2rem. Touch targets at least `--tap` 2.75rem high. Tables scroll sideways on narrow screens. Long text wraps (`overflow-wrap: anywhere`).
+## Shapes and motion
+Pills for ordinary controls (inputs, top-bar buttons, chips); approval and destructive buttons use the
+theme's plain `--btn-radius`. Motion is a short fade on new transcript entries (task page only) and
+the character's idle bob; both stop under `prefers-reduced-motion` and in Clear (`--motion: 0`).
+Nothing moves on the approval pages.
 
-## Shapes
-One radius, `--radius` 6px. No shadows; separation comes from borders and surface tint.
+## The character
+A placeholder clay character in six poses (`static/vendor/character/`), shown by class name: empty
+chat, sign-in, sidebar, the waiting card, the empty approvals list, error pages. Never inside the
+approval steps. The final art follows `docs/design/character-brief.md`.
 
 ## Components
-- **Frame and nav:** one nav row that wraps; the AgentOS link is home; the current page's link carries `aria-current="page"` (accent colour and underline).
-- **Forms:** labels above full-width fields with a strong border; visible 3px focus ring with 2px offset.
-- **Buttons:** accent fill by default. On the approval page the pair is `.refuse` (outlined in danger, listed first, focused on load) and `.approve` (neutral outline, never the accent fill). Both sit in `.actions`.
-- **Exact action:** `<pre>` on `--code-bg`; `pre.exact` wraps and is never clipped (`max-height: none`), so the buttons come only after all of it.
-- **Badges:** `.badge` with a word inside, plus `.ok`, `.warn` or `.danger`; never colour alone.
-- **Transcript:** `.entry` boxes with a `.who` label; `.entry.tool` is smaller on the code background. Model replies are plain sans text with no inner box; only tools and the exact action are monospaced.
-- **Notice:** `.notice` has an accent left border on the surface colour and hides when empty; `.notice.danger` (server picks it for 4xx) uses the danger border.
-- **Redaction marker:** shown as plain text like any other characters; no special styling.
+- **Approval sheet:** a dialog over the page, "Step 1 of 2" then "Step 2 of 2". Refuse first,
+  focused and outlined in the danger colour; Approve neutral, never the primary style. The exact
+  action is shown whole, as plain text.
+- **Plain text from outside:** tool output, email and file text sit in a dashed, labelled block in
+  the monospace; AgentOS's own words never use it.
+- **State words:** every dot or colour has its word (Running, Waiting for you, Done, Failed,
+  Cancelled); colour never carries meaning alone.
 
 ## Do's and Don'ts
-- Do show untrusted text as plain text in `pre` or `.entry`.
+- Do keep untrusted text as plain text in its labelled block.
 - Do keep Refuse first and visibly distinct from Approve.
-- Don't use inline styles, remote fonts, `@import` or other hosts.
-- Don't animate longer than 200 ms or when `prefers-reduced-motion` is set; motion is never loaded on the approvals pages.
-- Don't signal state by colour alone.
+- Don't use inline styles, inline scripts, remote fonts, `@import` or other hosts.
+- Don't put the character, motion or pill styling in the approval steps.

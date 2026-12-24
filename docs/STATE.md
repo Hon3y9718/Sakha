@@ -7,7 +7,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `web-redesign` | pm | 1 (resumed 2026-12-24) | none | 158 | 157, then 159, then live 161 | three existing-test changes for the owner: the Inter font test, the home-link test, the approvals crawl's allowed forms |
+| `web-redesign` | pm | 1 (resumed 2026-12-24) | none | 157 | 159, then live 161, then mutation on approvals, chat, settings once the failing tests are decided | three existing-test changes for the owner (Inter font, home link, approvals crawl forms); mutation runs are blocked until then |
 | `cli` | pm | done | PR #2 ready for the user (2026-12-24) | none | the user reviews and merges PR #2 into main | PR #2; the CLAUDE.md lines for item 26 |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
