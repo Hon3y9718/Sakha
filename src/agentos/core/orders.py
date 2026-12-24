@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from enum import Enum
 from typing import Protocol
 from uuid import UUID, uuid7
 
@@ -70,13 +71,23 @@ def _plain_name(name: str) -> bool:
     return 1 <= len(name) <= MAX_NAME_CHARS and name == name.strip() and name.isprintable()
 
 
+class RunOutcome(Enum):
+    """How one scheduled time ended."""
+
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    SKIPPED = "skipped"
+    MISSED = "missed"
+
+
 @dataclass(frozen=True, slots=True)
 class OrderState:
     """What happened on an order's last runs."""
 
     last_scheduled: Timestamp | None
-    last_outcome: str | None
-    failures: int  # runs in a row that ended failed
+    last_outcome: RunOutcome | None
+    failures: int  # failed runs since the last success; other outcomes leave it alone
 
 
 class OrderStore(Protocol):
@@ -107,7 +118,7 @@ class OrderStore(Protocol):
         ...
 
     def record_run(
-        self, order_id: UUID, scheduled: Timestamp, outcome: str, tokens: int, at: Timestamp
+        self, order_id: UUID, scheduled: Timestamp, outcome: RunOutcome, tokens: int, at: Timestamp
     ) -> None:
         """Records a handled scheduled time, its outcome and the tokens the run used."""
         ...

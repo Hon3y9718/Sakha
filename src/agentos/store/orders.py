@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import UUID
 
 from agentos.core.ids import UserId
-from agentos.core.orders import OrderState, OrderStoreError, StandingOrder
+from agentos.core.orders import OrderState, OrderStoreError, RunOutcome, StandingOrder
 from agentos.core.secrets import Redactor
 from agentos.core.time import Timestamp
 from agentos.store.database import open_private_database
@@ -106,31 +106,37 @@ class SqliteOrderStore:
         if row is None:
             raise OrderStoreError("there is no such order")
         scheduled, outcome, failures = row
-        return OrderState(
-            Timestamp(scheduled) if scheduled is not None else None, outcome, failures
-        )
+        try:
+            last = RunOutcome(outcome) if outcome is not None else None
+        except ValueError:
+            raise OrderStoreError(f"the order file has an unknown outcome {outcome!r}") from None
+        return OrderState(Timestamp(scheduled) if scheduled is not None else None, last, failures)
 
     def record_run(
-        self, order_id: UUID, scheduled: Timestamp, outcome: str, tokens: int, at: Timestamp
+        self, order_id: UUID, scheduled: Timestamp, outcome: RunOutcome, tokens: int, at: Timestamp
     ) -> None:
         """Records a handled scheduled time, its outcome and the tokens the run used."""
         try:
             with self._db:
-                user = self._db.execute(
-                    "SELECT user FROM orders WHERE id = ?", (str(order_id),)
+                row = self._db.execute(
+                    "SELECT user, failures FROM orders WHERE id = ?", (str(order_id),)
                 ).fetchone()
-                if user is None:
+                if row is None:
                     raise OrderStoreError("there is no such order")
+                user, failures = row
+                if outcome is RunOutcome.FAILED:
+                    failures += 1
+                elif outcome is RunOutcome.SUCCEEDED:
+                    failures = 0
                 self._db.execute(
-                    "UPDATE orders SET last_scheduled = ?, last_outcome = ?, "
-                    "failures = CASE WHEN ? = 'failed' THEN failures + 1 "
-                    "WHEN ? = 'cancelled' THEN failures ELSE 0 END WHERE id = ?",
-                    (scheduled.millis, outcome, outcome, outcome, str(order_id)),
+                    "UPDATE orders SET last_scheduled = ?, last_outcome = ?, failures = ? "
+                    "WHERE id = ?",
+                    (scheduled.millis, outcome.value, failures, str(order_id)),
                 )
                 self._db.execute(
                     "INSERT INTO order_runs (order_id, user, scheduled_at, outcome, tokens, at) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (str(order_id), user[0], scheduled.millis, outcome, tokens, at.millis),
+                    (str(order_id), user, scheduled.millis, outcome.value, tokens, at.millis),
                 )
         except sqlite3.Error as error:
             raise OrderStoreError(f"cannot record the run: {error}") from None

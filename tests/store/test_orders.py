@@ -1,5 +1,6 @@
 """Acceptance tests for the SQLite order store (docs/PLAN.md, SCHED 7, 8)."""
 
+import sqlite3
 import tempfile
 import uuid
 from pathlib import Path
@@ -10,7 +11,7 @@ from hypothesis import strategies as st
 
 from agentos.core.audit import Actor, AuditEvent
 from agentos.core.ids import UserId
-from agentos.core.orders import OrderState, OrderStoreError, StandingOrder
+from agentos.core.orders import OrderState, RunOutcome, OrderStoreError, StandingOrder
 from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import FromOrder, Task
 from agentos.core.time import Timestamp
@@ -122,18 +123,18 @@ def test_sched_7_run_state_is_kept_across_reopening_and_failures_count_in_a_row(
     order, other = make(), make("other")
     store.add(order)
     store.add(other)
-    store.record_run(order.id, Timestamp(T0 + 10), "failed", 100, Timestamp(T0 + 11))
-    store.record_run(order.id, Timestamp(T0 + 20), "failed", 50, Timestamp(T0 + 21))
-    assert store.state(order.id) == OrderState(Timestamp(T0 + 20), "failed", 2)
+    store.record_run(order.id, Timestamp(T0 + 10), RunOutcome.FAILED, 100, Timestamp(T0 + 11))
+    store.record_run(order.id, Timestamp(T0 + 20), RunOutcome.FAILED, 50, Timestamp(T0 + 21))
+    assert store.state(order.id) == OrderState(Timestamp(T0 + 20), RunOutcome.FAILED, 2)
     store.close()
 
     store = SqliteOrderStore(path, NO_SECRETS)
-    assert store.state(order.id) == OrderState(Timestamp(T0 + 20), "failed", 2)
+    assert store.state(order.id) == OrderState(Timestamp(T0 + 20), RunOutcome.FAILED, 2)
     assert store.state(other.id) == OrderState(None, None, 0)
-    store.record_run(order.id, Timestamp(T0 + 30), "succeeded", 10, Timestamp(T0 + 31))
-    assert store.state(order.id) == OrderState(Timestamp(T0 + 30), "succeeded", 0)
-    store.record_run(order.id, Timestamp(T0 + 40), "cancelled", 0, Timestamp(T0 + 41))
-    store.record_run(order.id, Timestamp(T0 + 50), "failed", 0, Timestamp(T0 + 51))
+    store.record_run(order.id, Timestamp(T0 + 30), RunOutcome.SUCCEEDED, 10, Timestamp(T0 + 31))
+    assert store.state(order.id) == OrderState(Timestamp(T0 + 30), RunOutcome.SUCCEEDED, 0)
+    store.record_run(order.id, Timestamp(T0 + 40), RunOutcome.CANCELLED, 0, Timestamp(T0 + 41))
+    store.record_run(order.id, Timestamp(T0 + 50), RunOutcome.FAILED, 0, Timestamp(T0 + 51))
     assert store.state(order.id).failures == 1
 
 
@@ -141,11 +142,11 @@ def test_sched_7_resuming_an_order_starts_its_failures_in_a_row_again(tmp_path: 
     store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
     order = make()
     store.add(order)
-    store.record_run(order.id, Timestamp(T0), "failed", 1, Timestamp(T0))
+    store.record_run(order.id, Timestamp(T0), RunOutcome.FAILED, 1, Timestamp(T0))
     store.set_enabled(ALICE, "morning", False)
     assert store.state(order.id).failures == 1
     store.set_enabled(ALICE, "morning", True)
-    assert store.state(order.id) == OrderState(Timestamp(T0), "failed", 0)
+    assert store.state(order.id) == OrderState(Timestamp(T0), RunOutcome.FAILED, 0)
 
 
 def test_sched_7_tokens_are_counted_per_user_from_a_moment_on_and_outlive_a_delete(
@@ -155,9 +156,9 @@ def test_sched_7_tokens_are_counted_per_user_from_a_moment_on_and_outlive_a_dele
     mine, bobs = make("a"), make("a", BOB)
     store.add(mine)
     store.add(bobs)
-    store.record_run(mine.id, Timestamp(T0), "succeeded", 100, Timestamp(T0 + 1))
-    store.record_run(mine.id, Timestamp(T0 + 10), "succeeded", 20, Timestamp(T0 + 11))
-    store.record_run(bobs.id, Timestamp(T0 + 10), "succeeded", 7, Timestamp(T0 + 11))
+    store.record_run(mine.id, Timestamp(T0), RunOutcome.SUCCEEDED, 100, Timestamp(T0 + 1))
+    store.record_run(mine.id, Timestamp(T0 + 10), RunOutcome.SUCCEEDED, 20, Timestamp(T0 + 11))
+    store.record_run(bobs.id, Timestamp(T0 + 10), RunOutcome.SUCCEEDED, 7, Timestamp(T0 + 11))
     assert store.tokens_since(ALICE, Timestamp(T0 + 1)) == 120
     assert store.tokens_since(ALICE, Timestamp(T0 + 2)) == 20
     assert store.tokens_since(ALICE, Timestamp(T0 + 12)) == 0
@@ -178,7 +179,7 @@ def test_sched_7_a_closed_store_raises_instead_of_failing_silently(tmp_path: Pat
         lambda: store.set_enabled(ALICE, "morning", False),
         lambda: store.delete(ALICE, "morning"),
         lambda: store.state(order.id),
-        lambda: store.record_run(order.id, Timestamp(T0), "failed", 1, Timestamp(T0)),
+        lambda: store.record_run(order.id, Timestamp(T0), RunOutcome.FAILED, 1, Timestamp(T0)),
         lambda: store.tokens_since(ALICE, Timestamp(0)),
     ):
         with pytest.raises(OrderStoreError):
@@ -190,7 +191,7 @@ def test_sched_7_state_of_an_unknown_order_raises(tmp_path: Path) -> None:
     with pytest.raises(OrderStoreError):
         store.state(uuid.uuid7())
     with pytest.raises(OrderStoreError):
-        store.record_run(uuid.uuid7(), Timestamp(T0), "failed", 1, Timestamp(T0))
+        store.record_run(uuid.uuid7(), Timestamp(T0), RunOutcome.FAILED, 1, Timestamp(T0))
 
 
 @given(st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=8, max_size=20))
@@ -234,3 +235,56 @@ def test_sched_8_deleting_an_order_keeps_its_past_tasks_and_audit_records(
     assert orders.list(ALICE) == []
     assert tasks.recent(ALICE, 10) == [task]
     assert audit.for_task(task.id) == [event]
+
+
+@given(st.lists(st.sampled_from(list(RunOutcome)), max_size=15))
+def test_sched_7_failures_in_a_row_count_failed_runs_since_the_last_success_only(
+    outcomes: list[RunOutcome],
+) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        store = SqliteOrderStore(Path(folder) / "agentos.db", NO_SECRETS)
+        order = make()
+        store.add(order)
+        expected = 0
+        for i, outcome in enumerate(outcomes):
+            at = Timestamp(T0 + i)
+            store.record_run(order.id, at, outcome, 1, at)
+            if outcome is RunOutcome.FAILED:
+                expected += 1
+            elif outcome is RunOutcome.SUCCEEDED:
+                expected = 0
+        state = store.state(order.id)
+        assert state.failures == expected
+        assert state.last_outcome == (outcomes[-1] if outcomes else None)
+        store.close()
+
+
+@pytest.mark.parametrize("outcome", list(RunOutcome))
+def test_sched_7_every_outcome_reads_back_exactly_after_reopening(
+    tmp_path: Path, outcome: RunOutcome
+) -> None:
+    path = tmp_path / "agentos.db"
+    store = SqliteOrderStore(path, NO_SECRETS)
+    order = make()
+    store.add(order)
+    store.record_run(order.id, Timestamp(T0), outcome, 3, Timestamp(T0))
+    store.close()
+    reopened = SqliteOrderStore(path, NO_SECRETS)
+    assert reopened.state(order.id).last_outcome is outcome
+    reopened.close()
+
+
+def test_sched_7_an_unknown_stored_outcome_raises_when_read(tmp_path: Path) -> None:
+    path = tmp_path / "agentos.db"
+    store = SqliteOrderStore(path, NO_SECRETS)
+    order = make()
+    store.add(order)
+    store.close()
+    db = sqlite3.connect(path)
+    db.execute("UPDATE orders SET last_outcome = 'bogus'")
+    db.commit()
+    db.close()
+    reopened = SqliteOrderStore(path, NO_SECRETS)
+    with pytest.raises(OrderStoreError):
+        reopened.state(order.id)
+    reopened.close()
