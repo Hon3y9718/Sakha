@@ -288,3 +288,23 @@ def test_sched_7_an_unknown_stored_outcome_raises_when_read(tmp_path: Path) -> N
     with pytest.raises(OrderStoreError):
         reopened.state(order.id)
     reopened.close()
+
+
+def test_sched_11_the_time_an_order_was_resumed_is_kept_and_survives_reopening(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "agentos.db"
+    store = SqliteOrderStore(path, NO_SECRETS)
+    order = make()
+    store.add(order)
+    assert store.state(order.id).resumed_at is None
+    store.set_enabled(ALICE, "morning", False)
+    assert store.state(order.id).resumed_at is None
+    store.set_enabled(ALICE, "morning", True, Timestamp(T0 + 500))
+    store.close()
+    again = SqliteOrderStore(path, NO_SECRETS)
+    assert again.state(order.id).resumed_at == Timestamp(T0 + 500)
+    again.set_enabled(ALICE, "morning", False)
+    assert again.state(order.id).resumed_at == Timestamp(T0 + 500)
+    again.set_enabled(ALICE, "morning", True, Timestamp(T0 + 900))
+    assert again.state(order.id).resumed_at == Timestamp(T0 + 900)
