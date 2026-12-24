@@ -21,3 +21,8 @@ Notes:
 - Chat's agents panel (20g) did not change `core/approval.py`, so 56 starts now.
 - Voice (PR #41 on `voice`) already changes `core/config.py` and `core/task.py` ahead of the build order; 57 adds whole new sections at the end of `Config`, so the merge into `main` is an append.
 - `cli` merged in 2026-12-23 (web interface plan, WEB 1-24, items 121-128). When 65 (tasks API) and 68 (event stream) are both merged here, send the user a one-line note so the web PM can start. Keep `server/app.py` route mounting one line per module and `UserChannel` a plain enum, so web adds one line and one `web` value.
+
+## Stopped 2026-12-24 (session closed)
+- Merged into `headless`: 45 (#51), 57 (#54), 56 (#57), 65 (#58), 68 (#67), 69 (#64); `cli` merged in with chat's work (meter kept in `with_system_prompt`, test added). Full suite 3155 passed, ruff, pyright and licences clean at f24a751.
+- In flight: item 70 (`agentos serve`, `devices`, `monitor`, meter wiring, spend refusal of new tasks), worker in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve`; it was just started, so expect uncommitted or no work: check `git status` there, then resume the worker or start a new one with the same brief (see this file's row 70 and PLAN SRV 1, 21, 23-27).
+- Next: 75 (`agentos remote`, after 70), 76 (deployment, after 58 and 70). 58 and 94 need the user's VPS. The web interface PM may start from `headless` (told the coordinator).
