@@ -109,6 +109,14 @@ class SkillsConfig(BaseModel):
     warn_above: Annotated[int, Field(ge=1, le=100, strict=True)] = 10
 
 
+class GrantsConfig(BaseModel):
+    """The `[grants]` block AgentOS writes itself; each entry is checked when the grants load."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    folder: tuple[object, ...] = ()
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -131,6 +139,7 @@ class Config(BaseModel):
     files: FilesConfig = FilesConfig()
     shell: ShellConfig = ShellConfig()
     skills: SkillsConfig = SkillsConfig()
+    grants: GrantsConfig = GrantsConfig()
 
     @field_validator("model", mode="before")
     @classmethod
