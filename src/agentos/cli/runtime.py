@@ -59,10 +59,10 @@ from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
-from agentos.tools.runner import RunnerError
+from agentos.tools.runner import RunnerClient, RunnerError
 from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.shell import ShellTool, loaded_skill_folders, start_shell
-from agentos.tools.skilltool import UseSkillTool
+from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
@@ -172,6 +172,15 @@ def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class GitSandbox:
+    """What a clone needs: the shell's runner, the PATH git is found on, the user's home."""
+
+    runner: RunnerClient
+    path: str
+    home: Path
+
+
 @dataclass(slots=True)
 class Runtime:
     """A started AgentOS: the agent, its stores and what was set up on the way."""
@@ -195,6 +204,7 @@ class Runtime:
     skills: SkillsConfig
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
+    git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
@@ -378,6 +388,7 @@ async def build_runtime(
             _note_skill_folder,
         )
     )
+    registry.register(ProposeSkillTool(home))
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
@@ -402,5 +413,6 @@ async def build_runtime(
         trash,
         home,
         config.skills,
+        git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
     )
     return runtime

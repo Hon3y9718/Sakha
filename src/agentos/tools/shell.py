@@ -266,6 +266,16 @@ class ShellTool:
             "required": ["command"],
         }
 
+    @property
+    def runner(self) -> RunnerClient:
+        """The sandbox runner, for other fetches that must run inside the same sandbox."""
+        return self._runner
+
+    @property
+    def path(self) -> str:
+        """The PATH the shell's commands find programs on."""
+        return _expand_path(self._config.path, self._home)
+
     def allow_domain(self, pattern: str) -> None:
         """Lets later commands reach this address, as if it had been in the config all along."""
         if pattern not in self._allowed_domains:

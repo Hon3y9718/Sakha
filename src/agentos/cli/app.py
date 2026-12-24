@@ -8,7 +8,7 @@ import importlib.metadata
 import os
 import time
 import uuid
-from collections.abc import Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
@@ -30,6 +30,7 @@ from agentos.cli.approval import TerminalApprover
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
+from agentos.cli.drafted import drafted_names
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.history import History
 from agentos.cli.home import (
@@ -71,8 +72,10 @@ from agentos.core.shellrisk import rules_to_offer
 from agentos.core.task import Cancelled, Failed, Succeeded, TaskError, TaskStatus, TaskStoreError
 from agentos.models.hosts import provider_host
 from agentos.skills.checks import CheckedSkill, CheckError, check
+from agentos.skills.drafts import DraftError, list_drafts, read_draft, remove_draft
 from agentos.skills.fetch import FetchedSkill, FetchError, fetch_skill
-from agentos.skills.hostask import fetch_approved, update_header
+from agentos.skills.gitclone import clone_skill
+from agentos.skills.hostask import fetch_approved, hosts_question, update_header
 from agentos.skills.library import (
     FoundSkill,
     LibraryError,
@@ -90,7 +93,13 @@ from agentos.skills.library import (
 from agentos.skills.lock import LockEntry, LockError, read_lock
 from agentos.skills.review import list_lines, review_text
 from agentos.skills.skill import is_plain
-from agentos.skills.sources import Source, SourceError, parse_source
+from agentos.skills.sources import (
+    CloneSource,
+    Source,
+    SourceError,
+    parse_clone_source,
+    parse_source,
+)
 from agentos.store.logs import LogStoreError
 
 LIST_TASKS = 20
@@ -98,8 +107,10 @@ MAX_QUEUED = 5
 LIST_LOGS = 50
 MENU_DESCRIPTION = 80
 SKILLS_USAGE = (
-    "/skills install <folder or .zip> to add one.\n"
+    "/skills install <folder, .zip or https address> to add one.\n"
     "/skills [enable|disable|update|review|remove] <name>; /skills alone lists them.\n"
+    "/skills drafts lists what the agent proposed; /skills drafts <name> reviews one, "
+    "/skills drafts remove <name> discards it.\n"
     "/skills use <names> limits the agent to those skills for this session; /skills reset ends it."
 )
 CTRL_C_WINDOW_SECS = 2.0
@@ -502,6 +513,7 @@ class ChatApp(App[None]):
                 if item.shell:
                     await self._share_typed_output(item.text, item.status, item.task)
                 await self._offer_domains(item.task)
+                await self._announce_drafts(item.task)
                 await self._offer_commands(item.task)
             await self._send_next()
             return
@@ -1025,13 +1037,15 @@ class ChatApp(App[None]):
                     await self._review_skill(rest)
                 case "remove" if rest:
                     await self._remove_skill(rest)
+                case "drafts":
+                    await self._drafts_command(rest)
                 case "use" if rest:
                     await self._limit_skills(rest.split())
                 case "reset" if not rest:
                     await self._limit_skills(None)
                 case _:
                     await self.notice(SKILLS_USAGE)
-        except (LockError, LibraryError, CheckError) as error:
+        except (LockError, LibraryError, CheckError, DraftError) as error:
             await self.notice(escape_for_display(str(error)))
 
     async def _list_skills(self) -> None:
@@ -1087,7 +1101,7 @@ class ChatApp(App[None]):
             return
         try:
             change()
-        except (LockError, LibraryError) as error:
+        except (LockError, LibraryError, DraftError) as error:
             with contextlib.suppress(AuditError):
                 self._record("skill_change_failed", "error", {**detail, "attempted": kind})
             await self._add(_error_line(escape_for_display(str(error))))
@@ -1154,6 +1168,11 @@ class ChatApp(App[None]):
         if "://" in entry.source:
             self._run_skill_flow(self._update_remote(name, entry))
             return
+        if entry.source == "draft":
+            await self.notice(
+                f"{name} came from a draft: review a newer draft with /skills drafts."
+            )
+            return
         checked = check(Path(entry.source))
         if checked.skill.name != name:
             await self.notice(f"The source now holds a skill with another name, so {name} is kept.")
@@ -1198,12 +1217,19 @@ class ChatApp(App[None]):
         async def guarded() -> None:
             try:
                 await flow
-            except (LockError, LibraryError, CheckError, FetchError, AuditError) as error:
+            except (
+                LockError,
+                LibraryError,
+                CheckError,
+                DraftError,
+                FetchError,
+                AuditError,
+            ) as error:
                 await self.notice(escape_for_display(str(error)))
 
         self.run_worker(guarded(), exit_on_error=False)
 
-    async def _fetch_remote(self, source: Source) -> FetchedSkill | None:
+    async def _fetch_remote(self, source: Source | CloneSource) -> FetchedSkill | None:
         """Asks about the hosts, then downloads behind a cancel screen; None means nothing was."""
 
         async def ask(title: str, question: str) -> bool:
@@ -1211,6 +1237,17 @@ class ChatApp(App[None]):
                 await self.push_screen(ConfirmScreen(title, question), wait_for_dismiss=True)
             )
 
+        if isinstance(source, CloneSource):
+            fetched = await self._clone_remote(source, ask)
+        else:
+            fetched = await self._download_remote(source, ask)
+        if fetched is None:
+            await self.notice("Nothing was downloaded or kept.")
+        return fetched
+
+    async def _download_remote(
+        self, source: Source, ask: Callable[[str, str], Awaitable[bool]]
+    ) -> FetchedSkill | None:
         async def fetch(hosts: frozenset[str]) -> FetchedSkill | None:
             return await run_cancellable(
                 self,
@@ -1224,15 +1261,37 @@ class ChatApp(App[None]):
                 ),
             )
 
-        fetched = await fetch_approved(source, ask, fetch)
-        if fetched is None:
-            await self.notice("Nothing was downloaded or kept.")
-        return fetched
+        return await fetch_approved(source, ask, fetch)
+
+    async def _clone_remote(
+        self, source: CloneSource, ask: Callable[[str, str], Awaitable[bool]]
+    ) -> FetchedSkill | None:
+        """Asks about the one host, then clones inside the shell's sandbox."""
+        sandbox = self._runtime.git
+        if sandbox is None:
+            await self.notice("Installing from a git address needs the shell tool, which is off.")
+            return None
+        if not await ask("Connect to this host?", hosts_question((source.host,))):
+            return None
+        return await run_cancellable(
+            self,
+            clone_skill(
+                source,
+                approved_host=source.host,
+                runner=sandbox.runner,
+                path=sandbox.path,
+                home=str(sandbox.home),
+                agentos_home=str(self._home),
+                audit=self._runtime.audit,
+                clock=self._runtime.clock,
+                user=self._runtime.user,
+            ),
+        )
 
     async def _install_remote(self, where: str) -> None:
         address = where.strip()
         try:
-            source = parse_source(address)
+            source = _parse_remote(address)
         except SourceError as error:
             await self.notice(
                 f"Not an address a skill can come from: {escape_for_display(str(error))}"
@@ -1240,26 +1299,28 @@ class ChatApp(App[None]):
             return
         self._run_skill_flow(self._install_fetched(source, address))
 
-    async def _install_fetched(self, source: Source, address: str) -> None:
+    async def _install_fetched(self, source: Source | CloneSource, address: str) -> None:
         fetched = await self._fetch_remote(source)
-        if fetched is None:
-            return
-        checked = fetched.checked
+        if fetched is not None:
+            await self._review_install(fetched.checked, address, fetched.commit)
+
+    async def _review_install(self, checked: CheckedSkill, source: str, commit: str | None) -> None:
+        """Shows the review of a new skill and installs it on yes; a worker must run this."""
         name = checked.skill.name
         if self._lock_entry(name) is not None or skills_dir(self._home).joinpath(name).exists():
             await self.notice(f"{name} is already installed: use /skills update {name}")
             return
         review = review_text(
             checked,
-            source=address,
-            commit=fetched.commit,
+            source=source,
+            commit=commit,
             old=None,
             description_chars=self._config.skills.description_chars,
         )
         detail: JsonObject = {
             "name": name,
-            "source": address,
-            "commit": fetched.commit,
+            "source": source,
+            "commit": commit,
             "hash": checked.hash,
         }
         if await self.push_screen(
@@ -1268,13 +1329,69 @@ class ChatApp(App[None]):
             await self._keep_skill_change(
                 "skill_installed",
                 detail,
-                lambda: install(self._home, checked, address, fetched.commit, self._now()),
+                lambda: install(self._home, checked, source, commit, self._now()),
                 f"Installed {name}. Run it with /{name} and your prompt.",
             )
 
+    # Drafts the agent proposed
+
+    async def _announce_drafts(self, task: TaskId) -> None:
+        """Says which skills the agent drafted during the task, if any."""
+        try:
+            events = self._runtime.audit.for_task(task)
+        except AuditError:
+            return
+        for name in drafted_names(events):
+            await self.notice(
+                f"The agent drafted a skill: {escape_for_display(name)}. "
+                "/skills drafts to review it."
+            )
+
+    async def _drafts_command(self, rest: str) -> None:
+        words = rest.split(None, 1)
+        if not words:
+            await self._list_drafts()
+        elif words[0] == "remove" and len(words) == 2:
+            await self._remove_draft(words[1].strip())
+        elif len(words) == 1:
+            self._run_skill_flow(self._review_draft(words[0]))
+        else:
+            await self.notice(SKILLS_USAGE)
+
+    async def _list_drafts(self) -> None:
+        names = list_drafts(self._home)
+        if not names:
+            await self.notice("No drafts. The agent saves one when it proposes a skill.")
+            return
+        await self.notice(
+            "\n".join(names)
+            + "\n/skills drafts <name> to review one, /skills drafts remove <name>."
+        )
+
+    async def _review_draft(self, name: str) -> None:
+        # Read again now, so what the user edited is what they review and what is installed.
+        await self._review_install(read_draft(self._home, name), "draft", None)
+
+    async def _remove_draft(self, name: str) -> None:
+        if name not in list_drafts(self._home):
+            await self.notice(f"There is no draft named {escape_for_display(name)}.")
+            return
+        question = f"Move the draft {name} to the Trash? The agent can propose it again."
+
+        async def answered(yes: bool | None) -> None:
+            if yes:
+                await self._keep_skill_change(
+                    "skill_draft_removed",
+                    {"name": name},
+                    lambda: remove_draft(self._home, name, self._runtime.trash),
+                    f"Removed the draft {name}; its folder is in the Trash.",
+                )
+
+        self.push_screen(ConfirmScreen("Remove this draft?", question), answered)
+
     async def _update_remote(self, name: str, entry: LockEntry) -> None:
         try:
-            source = parse_source(entry.source)
+            source = _parse_remote(entry.source)
         except SourceError as error:
             await self.notice(
                 f"The recorded source is no longer valid: {escape_for_display(str(error))}"
@@ -1635,6 +1752,13 @@ class ChatApp(App[None]):
 def _tail(path: str, width: int = 44) -> str:
     """The end of a long path, which is the part that tells folders apart."""
     return path if len(path) <= width else "\u2026" + path[-(width - 1) :]
+
+
+def _parse_remote(address: str) -> Source | CloneSource:
+    """The source an https address names: a repository ending in .git is cloned."""
+    if address.partition("#")[0].endswith(".git"):
+        return parse_clone_source(address)
+    return parse_source(address)
 
 
 def _block(widget: Static | Horizontal | Collapsible, kind: str) -> Widget:
