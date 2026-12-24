@@ -23,6 +23,7 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.orders import run_orders
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
@@ -34,6 +35,7 @@ from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
+from agentos.core.orders import OrderStoreError
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
 from agentos.core.time import SystemClock
@@ -77,6 +79,11 @@ USAGE = """usage: agentos                    open the chat
        agentos devices revoke NAME
                                   stop a device from using the server
        agentos monitor            show the server's figures
+       agentos orders [list]      list the standing orders
+       agentos orders add NAME SCHEDULE TEXT
+                                  add a standing order (asks first)
+       agentos orders pause NAME | resume NAME | delete NAME
+                                  stop, restart or remove one order
        agentos eval [--runs N] [--save]
                                   run the eval cases offline from their recorded replies
        agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
@@ -244,6 +251,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_revoke(env, name)
             case ["monitor"]:
                 return monitor(env)
+            case ["orders", *words]:
+                return run_orders(env, words)
             case ["eval", *options]:
                 return _eval(env, options)
             case _:
@@ -258,7 +267,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
     except TaskError as error:
         env.err(f"cannot run that: {error}")
         return 2
-    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError) as error:
+    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError, OrderStoreError) as error:
         env.err(f"the records could not be used: {error}")
         return 1
 
