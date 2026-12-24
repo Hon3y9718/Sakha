@@ -88,6 +88,7 @@ class OrderState:
     last_scheduled: Timestamp | None
     last_outcome: RunOutcome | None
     failures: int  # failed runs since the last success; other outcomes leave it alone
+    resumed_at: Timestamp | None = None  # when the user last resumed the order
 
 
 class OrderStore(Protocol):
@@ -105,8 +106,10 @@ class OrderStore(Protocol):
         """That user's order called `name`, if there is one."""
         ...
 
-    def set_enabled(self, user: UserId, name: str, enabled: bool) -> None:
-        """Pauses or resumes an order; resuming also clears its failures in a row."""
+    def set_enabled(
+        self, user: UserId, name: str, enabled: bool, at: Timestamp | None = None
+    ) -> None:
+        """Pauses or resumes an order; resuming clears its failures in a row and keeps `at`."""
         ...
 
     def delete(self, user: UserId, name: str) -> None:

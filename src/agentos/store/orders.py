@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS orders (
     last_scheduled INTEGER,
     last_outcome TEXT,
     failures INTEGER NOT NULL DEFAULT 0,
+    resumed_at INTEGER,
     UNIQUE (user, name)
 );
 CREATE TABLE IF NOT EXISTS order_runs (
@@ -82,12 +83,23 @@ class SqliteOrderStore:
         )
         return found[0] if found else None
 
-    def set_enabled(self, user: UserId, name: str, enabled: bool) -> None:
-        """Pauses or resumes an order; resuming also clears its failures in a row."""
+    def set_enabled(
+        self, user: UserId, name: str, enabled: bool, at: Timestamp | None = None
+    ) -> None:
+        """Pauses or resumes an order; resuming clears its failures in a row and keeps `at`."""
         self._write_one(
-            "UPDATE orders SET enabled = ?, failures = CASE WHEN ? THEN 0 ELSE failures END "
+            "UPDATE orders SET enabled = ?, "
+            "failures = CASE WHEN ? THEN 0 ELSE failures END, "
+            "resumed_at = CASE WHEN ? THEN ? ELSE resumed_at END "
             "WHERE user = ? AND name = ?",
-            (int(enabled), int(enabled), user.value, name),
+            (
+                int(enabled),
+                int(enabled),
+                int(enabled),
+                at.millis if at is not None else None,
+                user.value,
+                name,
+            ),
         )
 
     def delete(self, user: UserId, name: str) -> None:
@@ -98,19 +110,25 @@ class SqliteOrderStore:
         """The order's run state, or raises `OrderStoreError` for an unknown order."""
         try:
             row = self._db.execute(
-                "SELECT last_scheduled, last_outcome, failures FROM orders WHERE id = ?",
+                "SELECT last_scheduled, last_outcome, failures, resumed_at FROM orders "
+                "WHERE id = ?",
                 (str(order_id),),
             ).fetchone()
         except sqlite3.Error as error:
             raise OrderStoreError(f"cannot read the order: {error}") from None
         if row is None:
             raise OrderStoreError("there is no such order")
-        scheduled, outcome, failures = row
+        scheduled, outcome, failures, resumed = row
         try:
             last = RunOutcome(outcome) if outcome is not None else None
         except ValueError:
             raise OrderStoreError(f"the order file has an unknown outcome {outcome!r}") from None
-        return OrderState(Timestamp(scheduled) if scheduled is not None else None, last, failures)
+        return OrderState(
+            Timestamp(scheduled) if scheduled is not None else None,
+            last,
+            failures,
+            Timestamp(resumed) if resumed is not None else None,
+        )
 
     def record_run(
         self, order_id: UUID, scheduled: Timestamp, outcome: RunOutcome, tokens: int, at: Timestamp
@@ -175,13 +193,13 @@ class SqliteOrderStore:
             for order_id, user, name, text, schedule, zone, enabled, created_at in rows
         ]
 
-    def _write(self, sql: str, values: tuple[str | int, ...]) -> int:
+    def _write(self, sql: str, values: tuple[str | int | None, ...]) -> int:
         try:
             with self._db:
                 return self._db.execute(sql, values).rowcount
         except sqlite3.Error as error:
             raise OrderStoreError(f"cannot change the orders: {error}") from None
 
-    def _write_one(self, sql: str, values: tuple[str | int, ...]) -> None:
+    def _write_one(self, sql: str, values: tuple[str | int | None, ...]) -> None:
         if self._write(sql, values) != 1:
             raise OrderStoreError("there is no such order")
