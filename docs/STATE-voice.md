@@ -25,3 +25,7 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 ## Paused again 2026-12-24 after item 83
 Nothing is running. Next: answer the owner's two setup points, then the real model list and the
 `agentos voice setup` command; 90 once item 88 is merged; 91; 97 with the owner.
+
+## 2026-12-24, later
+Owner approved the redirect host and the zip unpacking. Item 89b (real model list, redirect,
+unpack, `agentos voice setup` registered) started on branch `voice-89b-models`.
