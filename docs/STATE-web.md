@@ -13,9 +13,10 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | #75 | merged |
 | 125 | devices, status, history | web-pages | #76 | merged |
 | 126 | manifest and icon, plus Inter and Motion copied into static with the licence check | web-install | #86 | merged |
-| 127 | tests only: nothing received answers; full audit list | web-invariants | | in flight |
+| 127 | tests only: nothing received answers; full audit list | web-invariants | #81 | merged |
 | S | `agentos serve` passes the web settings, status info and clock (WEB 1) | web-serve | #79 | merged |
-| 128 | live in Safari and Chrome | | | approved by the owner 2026-12-24; PM runs it after the page items |
+| P | design fixes from the critique (9 must-fix, 9 polish) | web-polish | | in flight |
+| 128 | live in Safari and Chrome (suite merged, PR #89; PM runs it after P) | | #89 | approved by the owner 2026-12-24; PM runs it after the page items |
 
 Notes:
 - The optional Safari test suite needs the user to run `safaridriver --enable` once; not set up without asking.
