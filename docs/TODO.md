@@ -115,9 +115,9 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
 45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
-46. [ ] Step 5, evals: case files and their checks (EVAL 1).
-47. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
-48. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
+46. [x] Step 5, evals: case files and their checks (EVAL 1).
+47. [x] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
+48. [x] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
 49. [ ] Step 7, spike (no model calls, PM or one worker): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
 50. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
 51. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9).
@@ -128,8 +128,8 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 56. [ ] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse.
 57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106.
 58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
-59. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
-60. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
+59. [x] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
+60. [x] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
 63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
