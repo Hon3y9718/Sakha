@@ -16,12 +16,14 @@ from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.web.app import notice_tone
 from agentos.web.guard import FormTokens, check_post, log_refusal, read_form
 from agentos.web.render import render
-from agentos.web.shell import Shell
+from agentos.web.shell import Look, Shell, character
 
 COOKIE = "agentos_session"
 CODE_BODY_LIMIT = 1024  # all a code and a token need, as for the API's pairing
 _PAIRING_FORM = "pairing"  # what the pairing form's token is made from: there is no cookie yet
 _COOKIE_LIFETIME = 400 * 24 * 3600  # the longest a browser keeps one; it ends by revoking
+
+_SESSION_ENDED = "Your session ended. Pair this browser again to continue."
 
 _events = logging.getLogger("agentos.events")
 
@@ -61,11 +63,26 @@ class Sessions:
     async def _home(self, request: Request) -> Response:
         device = self.device(request)
         if device is None:
-            response = self._pairing_page()
-            if COOKIE in request.cookies:
+            ended = COOKIE in request.cookies
+            response = self._pairing_page(_SESSION_ENDED if ended else "")
+            if ended:
                 response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
             return response
-        return self.shell.page(device, "Home", "home", render("signed_in", device=device.name))
+        return self.chat_page(device, request, "home")
+
+    def chat_page(self, device: Device, request: Request, name: str) -> Response:
+        """The chat's empty state; `?text=` only fills the box, it never sends anything."""
+        body = render(
+            "chat",
+            character=character(Look.of(device), bob=True),
+            text=request.query_params.get("text", ""),
+            form_token=self.tokens.issue(request.cookies[COOKIE]),
+        )
+        return self.shell.page(device, "New task", name, body)
+
+    def device_names(self) -> list[str]:
+        """The names of the paired devices, oldest first."""
+        return [device.name for device in self._devices.list_devices()]
 
     async def _confirm_sign_out(self, request: Request) -> Response:
         if (device := self.device(request)) is None:

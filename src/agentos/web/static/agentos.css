@@ -323,3 +323,26 @@ body:has(#nav-show:checked):has(.app.rail)::after{content:"";position:fixed;z-in
 .auth .card .note{font-size:.85rem;margin:1rem 0 0}
 .auth .card .notice{margin:.8rem 0}
 .auth .card h1.hero{margin:.4rem 0}
+
+/* the chat home, the task as a chat and the assistant's profile panel */
+.page form.bar{display:flex;margin:0;gap:.5rem}
+.page .bar textarea{flex:1;width:auto;min-height:var(--tap);border:0;background:transparent;padding:.65rem .3rem;resize:none}
+.page .bar label{display:block}
+.foot{margin:0;padding:.5rem 1rem 1rem;text-align:center;color:var(--muted);font:.85rem var(--font-detail)}
+.state{display:flex;align-items:center;gap:.5rem;margin:0 0 .75rem;font:600 .9rem var(--font-ui)}
+.thread .entry{margin:0}
+.thread .entry.me{justify-self:end;max-width:85%;border-radius:var(--radius);padding:.7rem 1rem}
+.thread .entry.ai{background:none;border:0;max-width:65ch;padding:0}
+.thread .entry.tool{background:none;border:0;padding:0}
+.untrusted pre{background:none;border:0;margin:0;padding:0;font:inherit;max-height:none}
+.profile .face{display:flex;align-items:flex-start;gap:.5rem;padding-top:1rem}
+.panel .profile .char{width:6rem;height:6rem}
+.panel .profile .pencil{min-width:var(--tap);padding:0}
+.tablist{display:flex;gap:.25rem;margin:1rem 0 .25rem;border-bottom:1px solid var(--rule)}
+.tablist label{padding:.5rem .6rem;cursor:pointer;color:var(--muted);font:600 .85rem var(--font-ui)}
+.tabs .tab{display:none}
+#tab-activity:checked~#pane-activity,#tab-safety:checked~#pane-safety,#tab-audit:checked~#pane-audit,#tab-devices:checked~#pane-devices{display:block}
+#tab-activity:checked~.tablist [for=tab-activity],#tab-safety:checked~.tablist [for=tab-safety],#tab-audit:checked~.tablist [for=tab-audit],#tab-devices:checked~.tablist [for=tab-devices]{color:var(--text);box-shadow:0 2px 0 var(--accent)}
+#tab-activity:focus-visible~.tablist [for=tab-activity],#tab-safety:focus-visible~.tablist [for=tab-safety],#tab-audit:focus-visible~.tablist [for=tab-audit],#tab-devices:focus-visible~.tablist [for=tab-devices]{outline:3px solid var(--accent)}
+.panel .tab ul{font:.85rem var(--font-detail)}
+.panel .tab li{display:block}

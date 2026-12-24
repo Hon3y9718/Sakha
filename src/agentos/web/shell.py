@@ -94,12 +94,22 @@ _RAIL = (
 _ACCOUNT_ICON = "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 20a7 7 0 0 1 14 0"
 
 
+def character(look: Look, pose: str = "", *, bob: bool = False) -> Fragment:
+    """The assistant's character in a pose (`thinking`, `waiting`, `done`, `refused`, `lost`),
+    or nothing at all for a device that chose no character."""
+    if look.character == "none":
+        return EMPTY
+    classes = " ".join(c for c in ("char", pose, "bob" if bob else "") if c)
+    return render("char", classes=classes)
+
+
 def money(amount: Decimal) -> str:
     """Dollars as the pages show them."""
     return f"${amount:.2f}"
 
 
-def _title(text: str) -> str:
+def shortened(text: str) -> str:
+    """A task's request as a title: cut after `REQUEST_CHARS` characters."""
     return text[:REQUEST_CHARS] + "\u2026" if len(text) > REQUEST_CHARS else text
 
 
@@ -134,6 +144,15 @@ class Shell:
         self._observer = observer
         self._status = status
         self._clock = clock
+
+    @property
+    def status(self) -> StatusInfo:
+        """The settings the status page shows."""
+        return self._status
+
+    def sandbox_works(self) -> bool:
+        """Whether the shell sandbox works, by the server's own figures."""
+        return self._observer.collect().sandbox_works
 
     def page(
         self,
@@ -263,7 +282,7 @@ class Shell:
 
     def _item(self, href: str, dot: str, word: str, text: str, current: Fragment) -> Fragment:
         return render(
-            "shell_item", href=href, current=current, dot=dot, state=word, title=_title(text)
+            "shell_item", href=href, current=current, dot=dot, state=word, title=shortened(text)
         )
 
     def _pin(self, waiting: tuple[ApprovalRequest, ...], current: Fragment) -> Fragment:

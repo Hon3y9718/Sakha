@@ -345,6 +345,48 @@ async def test_wrd_16_a_server_error_shows_no_details_and_never_a_blank_page(
         assert "<html" not in failing.text
 
 
+async def test_wrd_16_the_server_error_page_carries_the_security_headers(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=SETTINGS) as server:
+        cookie = await paired_browser(server)
+        server.runtime.tasks.close()
+        transport = httpx.ASGITransport(
+            app=server._app,  # pyright: ignore[reportPrivateUsage]
+            raise_app_exceptions=False,
+        )
+        async with httpx.AsyncClient(transport=transport, base_url="http://server") as client:
+            fine = await client.get("/", headers={**HOST, **BROWSER})
+            broken = await client.get("/history", headers={**with_cookie(cookie), **BROWSER})
+            plain = await client.get("/history", headers=with_cookie(cookie))
+        assert broken.status_code == plain.status_code == 500
+        for response in (broken, plain):
+            for name in (
+                "content-security-policy",
+                "x-frame-options",
+                "x-content-type-options",
+                "referrer-policy",
+                "cross-origin-opener-policy",
+                "cross-origin-resource-policy",
+                "permissions-policy",
+            ):
+                assert response.headers[name] == fine.headers[name]
+            assert response.headers["cache-control"] == "no-store"
+
+
+async def test_wrd_16_a_revoked_or_unknown_cookie_lands_on_pairing_with_a_notice(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=SETTINGS) as server:
+        fresh = await get(server, "/")
+        assert "session ended" not in fresh.text.lower()
+        for cookie in ("unknown-cookie", await paired_browser(server, "laptop")):
+            server.devices.revoke("laptop")
+            response = await get(server, "/", cookie)
+            page = Shape(response.text)
+            assert "Your session ended" in page.said()
+            assert ("/session", "post", ["code", "form_token"]) in page.forms
+            assert "agentos_session=" in response.headers["set-cookie"]
+
+
 async def test_wrd_16_an_api_client_still_gets_a_plain_not_found(tmp_path: Path) -> None:
     async with serving(tmp_path, options=SETTINGS) as server:
         token = server.pair_directly("script", DeviceKind.CLIENT)

@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 
+from agentos.web.guard import SECURITY_HEADERS
 from agentos.web.render import render
 from agentos.web.session import Sessions
 
@@ -34,6 +35,14 @@ class Errors:
         return self._page(request, 404, "Page not found", "There is nothing at this address.")
 
     async def _server_error(self, request: Request, exc: Exception) -> Response:
+        response = self._server_page(request)
+        # Starlette runs this handler outside the guard, so the headers are added here
+        for name, value in SECURITY_HEADERS:
+            response.headers[name.decode()] = value.decode()
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _server_page(self, request: Request) -> Response:
         text = "Something went wrong on the server. Nothing was changed by this page."
         try:
             return self._page(request, 500, "Something went wrong", text)
