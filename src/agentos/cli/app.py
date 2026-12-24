@@ -43,6 +43,7 @@ from agentos.cli.home import (
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
+from agentos.cli.orders import chat_orders
 from agentos.cli.render import (
     Block,
     Failure,
@@ -1520,6 +1521,11 @@ class ChatApp(App[None]):
                 await self._skills_command(arguments)
             case "agents":
                 await self.action_toggle_agents()
+            case "orders":
+                self.run_worker(
+                    chat_orders(self, arguments, self._runtime, self._home, self.notice),
+                    exit_on_error=False,
+                )
             case _:
                 await self._model_command(arguments)
 

@@ -18,6 +18,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("model", "choose the provider and model (or /model provider:name)"),
     ("skills", "list, install and manage skills (/skills install <folder or .zip>)"),
     ("agents", "show or hide the agents panel (Ctrl+A)"),
+    ("orders", "list, add, pause, resume and delete standing orders"),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
 _PARTIAL = re.compile(r"/[A-Za-z]*")
