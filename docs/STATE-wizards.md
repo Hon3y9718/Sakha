@@ -5,7 +5,7 @@ of record; the criteria are WIZ 1-17 in `docs/PLAN.md` section 14.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `wizards` (from `main`, plan from `plan-wizards` merged in; PRs into `wizards`, then one PR into `main`) | wizards PM | 2 done | none | none | 132-135 wait on their steps, then 136 | the pull request `wizards` into `main` (129 and 130) |
+| `wizards` (from `main`, plan from `plan-wizards` merged in; PRs into `wizards`, then one PR into `main`) | wizards PM | 2 done | none | none | 132-135 wait on their steps, then 136 | PR #103 `wizards` into `main` (129 and 130) |
 
 Waves: 1 = 129; 2 = 130 (needs the engine). 131 is dropped (Google moves to Google's MCP
 servers, PLAN GMCP, PR #88). 132 waits for connectors Part A, 133 for deployment (76), 134 for
