@@ -2,7 +2,7 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-**Status: proposal, 2026-12-23. Nothing here is built or approved.** The criteria are WEB 1-24 in
+**Status: approved 2026-12-23 (W1-W8 as recommended); being built on branch `web`.** The criteria are WEB 1-24 in
 docs/PLAN.md; the open decisions W1-W8 are listed there.
 
 ## What it is
