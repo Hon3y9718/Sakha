@@ -27,6 +27,7 @@ from agentos.web.chat import Chat
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
+from agentos.web.settings import settings_routes
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
@@ -98,6 +99,7 @@ def create_app(
                             sessions, pending, user, redactor, approval_timeout_secs
                         ).routes(),
                         *Chat(sessions, task_service, events, audit).routes(),
+                        *settings_routes(sessions, devices, api_audit),
                         *page_routes(
                             sessions, devices, api_audit, observer, status, tasks, logs, user
                         ),

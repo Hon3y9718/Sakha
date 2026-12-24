@@ -1,0 +1,11 @@
+<h1>Assistant</h1>
+<p class="notice$tone">$notice</p>
+<form method="post" action="/settings/assistant">
+<p><label for="assistant_name">Name</label>
+<input type="text" id="assistant_name" name="assistant_name" value="$name" maxlength="40" required></p>
+<fieldset><legend>Character</legend>
+$characters
+</fieldset>
+<input type="hidden" name="form_token" value="$form_token">
+<div class="actions"><button type="submit">Save</button></div>
+</form>
