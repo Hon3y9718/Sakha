@@ -43,11 +43,18 @@ def sidebar(active, menu_open):
 </aside>""".replace('<p class="grp"><a class="items" style="display:none" href="history.html"></a></p>\n', "")
 
 
-def theme_panel():
-    return """<div class="theme-panel" id="theme-panel" role="dialog" aria-label="Theme"><a class="btn close" href="#">Close</a>
-<fieldset><legend>Look</legend><div class="seg"><label><input type="radio" name="theme" id="th-concierge"TH_C>Concierge</label><label><input type="radio" name="theme" id="th-command"TH_K>Command</label></div></fieldset>
-<fieldset><legend>Appearance</legend><div class="seg"><label><input type="radio" name="mode" id="md-auto"MD_A>Match device</label><label><input type="radio" name="mode" id="md-light"MD_L>Light</label><label><input type="radio" name="mode" id="md-dark"MD_D>Dark</label></div></fieldset>
-<p class="muted" style="margin:0;font-size:.85rem">Saved for this device only.</p></div>""".replace('style="margin:0;font-size:.85rem"', 'class="note"')
+THEMES = [("concierge", "Concierge"), ("command", "Command"), ("studio", "Studio"), ("midnight", "Midnight"), ("clear", "Clear")]
+MODES = [("auto", "System"), ("light", "Light"), ("dark", "Dark")]
+
+
+def theme_panel(theme, mode):
+    chk = lambda b: " checked" if b else ""
+    looks = "".join(f'<label><input type="radio" name="theme" id="th-{k}"{chk(k == theme)}><span class="sw sw-{k}" aria-hidden="true"></span><span class="tn-{k}">{n}</span></label>' for k, n in THEMES)
+    modes = "".join(f'<label><input type="radio" name="mode" id="md-{k}"{chk(k == mode)}>{n}</label>' for k, n in MODES)
+    return f"""<div class="theme-panel" id="theme-panel" role="dialog" aria-label="Theme"><a class="btn close" href="#">Close</a>
+<fieldset><legend>Look</legend><div class="seg">{looks}</div></fieldset>
+<fieldset><legend>Appearance</legend><div class="seg">{modes}</div></fieldset>
+<p class="muted note">Saved for this device only.</p></div>"""
 
 
 def topbar(title, details):
@@ -75,16 +82,14 @@ def page(name, title, main, *, active="", details=False, menu=False, info=False,
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} - AgentOS</title><link rel="stylesheet" href="{css}"></head>
 <body class="{'bare ' if bare else ''}{body_class}">
-{theme_panel()}
+{theme_panel(theme, mode)}
 {'' if bare else '<div class="app">' + sidebar(active, menu)}
 {main}
 {'' if bare else '</div>'}
 {sheet}
 </body></html>"""
-    # radios are real inputs near the top of the body; the state inputs are in the topbar
-    html = (html.replace("TH_C", chk(theme == "concierge")).replace("TH_K", chk(theme == "command"))
-            .replace("MD_A", chk(mode == "auto")).replace("MD_L", chk(mode == "light")).replace("MD_D", chk(mode == "dark"))
-            .replace("INFO", chk(info)).replace("NAVS", chk(nav_show)).replace("NAVH", chk(nav_hide)))
+    # the sidebar and details toggles in the top bar get their checked state here
+    html = (html.replace("INFO", chk(info)).replace("NAVS", chk(nav_show)).replace("NAVH", chk(nav_hide)))
     return html
 
 

@@ -10,14 +10,22 @@ shot() { # name file width height out
     "$C" --headless --disable-gpu --hide-scrollbars --window-size=$3,$4 --screenshot="$5" "file://$2" >/dev/null 2>&1
   fi
 }
-for v in concierge-light command-light concierge-dark command-dark; do
-  th=${v%-*}; md=${v#*-}; mkdir -p "$T/$v"; python3 "$D/d/build.py" "$T/$v" "$th" "$md" "$D/d/style.css"
-done
+THEMES="concierge command studio midnight clear"
+for th in $THEMES; do for md in light dark; do
+  v=$th-$md; mkdir -p "$T/$v"; python3 "$D/d/build.py" "$T/$v" "$th" "$md" "$D/d/style.css"
+done; done
 for p in chat-empty chat-running chat-details chat-waiting approval-step1 approval-step2 sidebar-open sidebar-closed menu-open devices status history logs signout error signin; do
   shot x "$T/concierge-light/$p.html" 1280 900 "$D/shots/d/$p-concierge-light-1280.png"
   shot x "$T/concierge-light/$p.html" 390 844 "$D/shots/d/$p-concierge-light-390.png"
 done
-for v in command-light concierge-dark command-dark; do for p in chat-running approval-step1; do
-  shot x "$T/$v/$p.html" 1280 900 "$D/shots/d/$p-$v-1280.png"
-  shot x "$T/$v/$p.html" 390 844 "$D/shots/d/$p-$v-390.png"
-done; done
+for th in $THEMES; do
+  for md in light dark; do v=$th-$md; [ "$v" = concierge-light ] && continue
+    for p in chat-running approval-step1; do
+      shot x "$T/$v/$p.html" 1280 900 "$D/shots/d/$p-$v-1280.png"
+      shot x "$T/$v/$p.html" 390 844 "$D/shots/d/$p-$v-390.png"
+    done
+  done
+  [ "$th" = concierge ] && continue
+  shot x "$T/$th-light/chat-empty.html" 1280 900 "$D/shots/d/chat-empty-$th-light-1280.png"
+  shot x "$T/$th-light/chat-empty.html" 390 844 "$D/shots/d/chat-empty-$th-light-390.png"
+done
