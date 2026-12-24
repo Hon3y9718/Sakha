@@ -16,9 +16,10 @@ from agentos.core.escape import strip_hiding
 from agentos.core.ids import UserId
 from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
 from agentos.core.secrets import Redactor
+from agentos.server.auth import address_of
 from agentos.store.devices import Device
 from agentos.web.app import page
-from agentos.web.guard import check_post, read_form
+from agentos.web.guard import check_post, log_refusal, read_form
 from agentos.web.render import Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
 
@@ -164,6 +165,7 @@ class WebApprovals:
         if asked is None:
             return self._listing(cookie, *self._gone(request_id))
         if choice == "approve" and not self._confirmed(asked.id, device.name, form):
+            log_refusal(address_of(request), "confirmation")
             return self._listing(cookie, _NO_CONFIRMATION, 403)
         answerer = Answerer(self._user, UserChannel.WEB, device.name)
         self._pending.answer(asked.id, answerer, _ANSWERS[choice], comment or None)

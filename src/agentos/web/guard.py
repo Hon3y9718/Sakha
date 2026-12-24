@@ -60,8 +60,13 @@ def _allowed_hosts(settings: WebSettings) -> frozenset[str]:
     return frozenset(_authority(name, settings.port) for name in names)
 
 
-def _refuse(address: str, reason: str, status: int) -> Response:
+def log_refusal(address: str, reason: str) -> None:
+    """Counts one refused request in the logs: the address and the reason, nothing else."""
     log_event(_events, "web_refused", logging.WARNING, address=address, reason=reason)
+
+
+def _refuse(address: str, reason: str, status: int) -> Response:
+    log_refusal(address, reason)
     return Response(status_code=status)
 
 
