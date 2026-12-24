@@ -27,7 +27,7 @@ from agentos.cli import slash
 from agentos.cli.agents import MAIN, Agents
 from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
-from agentos.cli.catalogue import about_text, setup_text
+from agentos.cli.catalogue import about_text
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
@@ -1527,19 +1527,13 @@ class ChatApp(App[None]):
     def _help(self, topic: str) -> str:
         if not topic:
             return "\n".join(slash.help_text())
-        setup = setup_text(
-            model=str(self._config.model),
-            key_set=self._key_source is not None,
-            folders=self._config.files.allowed,
-            tools_on=self._runtime.tool_names,
-        )
-        return about_text(topic, setup)
+        return about_text(topic, self._runtime.setup())
 
     def _status(self) -> list[str]:
         return status_lines(
-            model=str(self._config.model),
+            model=str(self._runtime.model),
             mode=self._config.mode,
-            folders=self._config.files.allowed,
+            folders=self._runtime.allowed,
             tools=self._runtime.tool_names,
             tasks_run=self._tasks_run,
             key_source=self._key_source,

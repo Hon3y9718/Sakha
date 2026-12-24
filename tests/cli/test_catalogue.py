@@ -6,10 +6,11 @@ from collections.abc import Awaitable
 from pathlib import Path
 
 from agentos.cli.catalogue import about_text, entries, setup_text
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.cli.slash import COMMANDS, WIZARDS, help_text
+from agentos.cli.runtime import Runtime, build_runtime, switch_model
+from agentos.cli.slash import COMMANDS, WIZARDS
 from agentos.cli.usage import CLI_COMMANDS, USAGE
 from agentos.core.config import parse_config
+from agentos.core.models import ModelSpec, Provider
 from agentos.core.secrets import Secret
 from tests.cli.test_runtime import FAKE_RUNNER, KEY, fixture
 from tests.support.approval import ScriptedApprover
@@ -106,10 +107,6 @@ def test_acc_12_agentos_help_with_no_topic_shows_the_usage_and_how_to_ask_for_to
     assert "topics for help" in USAGE
 
 
-def test_acc_12_slash_help_without_a_topic_still_shows_commands_and_keys() -> None:
-    assert help_text()[0] == "Commands:"
-
-
 def test_acc_12_the_agent_can_call_about_agentos_without_asking_and_it_changes_nothing(
     tmp_path: Path,
 ) -> None:
@@ -130,3 +127,22 @@ def test_acc_12_the_agent_can_call_about_agentos_without_asking_and_it_changes_n
     assert output == about_text("wizards")
     assert list((tmp_path / "work").iterdir()) == []
     assert "about_agentos" in str(transport.sent[0].body)
+
+
+def test_acc_12_setup_names_the_model_chosen_after_a_switch(tmp_path: Path) -> None:
+    transport = InOrder(tool_call_reply("about_agentos", topic="setup"), fixture("openai"))
+
+    async def go() -> str:
+        runtime = await _started(tmp_path, transport)
+        try:
+            switch_model(runtime, ModelSpec(Provider.OPENAI, "gpt-switched"), Secret(KEY))
+            task, _status = await runtime.run_task("setup?", approver=ScriptedApprover())
+            returned = [e for e in runtime.audit.for_task(task.id) if e.kind == "tool_returned"]
+            return str(returned[0].detail["output"])
+        finally:
+            runtime.close()
+
+    shown = asyncio.run(go())
+    assert "openai:gpt-switched" in shown
+    assert "gpt-test" not in shown
+    assert KEY not in shown

@@ -24,7 +24,7 @@ from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
-from agentos.cli.usage import USAGE
+from agentos.cli.usage import CLI_COMMANDS, USAGE
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import ConfigError, parse_config
@@ -168,9 +168,15 @@ def _run(env: Env, text: str) -> int:
             return INTERRUPTED
 
 
+_DISPATCHED = frozenset({c.name for c in CLI_COMMANDS} | {"--help", "-h"})
+
+
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
     try:
+        if argv and argv[0] not in _DISPATCHED:
+            env.err(USAGE)
+            return 2
         match list(argv):
             case ["help" | "--help" | "-h"]:
                 env.out(USAGE)
