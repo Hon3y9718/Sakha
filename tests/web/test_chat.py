@@ -1,6 +1,7 @@
 """Acceptance tests for the web chat: send, follow, cancel, transcript (WEB 11 to 14)."""
 
 import asyncio
+import json
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
@@ -10,9 +11,9 @@ import httpx
 import pytest
 
 from agentos.core.ids import TaskId
-from agentos.core.models import ModelResponse, ToolCall
+from agentos.core.models import ModelError, ModelResponse, ToolCall
 from tests.server.harness import HANG, KEY, EventStream, Server, serving
-from tests.support.model import calls, says
+from tests.support.model import Streamed, calls, says
 from tests.web.test_app import SCRIPT, Page
 from tests.web.test_session import (
     HEADERS,
@@ -642,3 +643,62 @@ async def test_web_12_the_task_page_says_whether_the_task_is_running(tmp_path: P
         text = (await task_page(server, cookie, task_id)).text
         assert "Running" not in text
         assert "Finished" in text
+
+
+async def test_web_14_the_whole_transcript_of_an_approved_action_reads_in_order(
+    tmp_path: Path,
+) -> None:
+    target, script = deletion(tmp_path)
+    async with serving(
+        tmp_path / "home", *script, approvals=True, allowed=target.parent, options=OPTIONS
+    ) as server:
+        cookie = await paired_browser(server, "laptop")
+        phone = server.pair_directly("my-phone")
+        task_id = task_id_of(await send(server, cookie, "clean up the old file"))
+        request_id = await waiting_request(server, phone)
+        body = {"answer": "approve", "channel": "phone"}
+        await server.request("POST", f"/approvals/{request_id}", phone, json=body)
+        await server.ended(phone, task_id)
+        entries = Transcript((await task_page(server, cookie, task_id)).text).entries
+        assert [(e.who.strip(), e.badges, "tool" in e.classes) for e in entries] == [
+            ("laptop asked", [], False),
+            ("Approval needed for delete_file", ["Waiting"], False),
+            ("Answered by my-phone on phone", ["approved"], False),
+            ("Tool delete_file", [], True),
+            ("delete_file result", ["OK"], True),
+            ("AgentOS", ["Done"], False),
+        ]
+        assert entries[0].body.strip() == "clean up the old file"
+        assert str(target) in entries[1].body
+        assert entries[3].body.strip() == json.dumps({"path": str(target)})
+        assert entries[5].body.strip() == "all done"
+
+
+async def test_web_14_a_refusal_with_a_reason_is_shown_as_denied(tmp_path: Path) -> None:
+    target, script = deletion(tmp_path)
+    async with serving(
+        tmp_path / "home", *script, approvals=True, allowed=target.parent, options=OPTIONS
+    ) as server:
+        cookie = await paired_browser(server)
+        desk = server.pair_directly("desk")
+        task_id = task_id_of(await send(server, cookie, "clean up"))
+        request_id = await waiting_request(server, desk)
+        body = {"answer": "deny", "channel": "desktop", "comment": "keep it"}
+        await server.request("POST", f"/approvals/{request_id}", desk, json=body)
+        await server.ended(desk, task_id)
+        entries = Transcript((await task_page(server, cookie, task_id)).text).entries
+        [answer] = [e for e in entries if e.who.startswith("Answered")]
+        assert (answer.badges, answer.body.strip()) == (["denied"], "keep it")
+
+
+async def test_web_14_a_task_that_failed_shows_why(tmp_path: Path) -> None:
+    async with serving(
+        tmp_path, Streamed(says(""), (), fail=ModelError("auth")), options=OPTIONS
+    ) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "go"))
+        await server.ended(server.pair_directly("watcher"), task_id)
+        entries = Transcript((await task_page(server, cookie, task_id)).text).entries
+        failed = entries[-1]
+        assert (failed.who.strip(), failed.badges) == ("AgentOS", ["Failed"])
+        assert "auth" in failed.body
