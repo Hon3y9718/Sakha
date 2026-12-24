@@ -144,7 +144,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
-75. [ ] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
+75. [x] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
 76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
 77. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.

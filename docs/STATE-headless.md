@@ -13,7 +13,7 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 | 68 | approvals and event stream routes | headless-events | #67 | merged |
 | 69 | metrics, health, monitor text (command registered in 70) | headless-metrics | #64 | merged |
 | 70 | `agentos serve`, `agentos devices`, `agentos monitor`, meter wiring | headless-serve | #70 | merged |
-| 75 | `agentos remote` | headless-75-remote | | running |
+| 75 | `agentos remote` | headless-75-remote | #78 | merged |
 | 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
 | 94 | live end to end on the VPS | | | the user, last |
 
@@ -31,3 +31,5 @@ Notes:
 - Item 70: the earlier worker left uncommitted work in `.claude/worktrees/agent-ab9a47d410733f218` (134 tests, ruff and pyright passing). A new worker is finishing it in that worktree: test gaps for SRV 1, 21 (running task, no price), 27; mutation; PR into `headless`.
 - 75 waits for 70 (both change `cli/commands.py`). 76 waits for 58 (VPS) and 70.
 - Item 70 merged (PR #70): 1750 tests in server, store, cli and core passed, ruff, pyright and licences clean. Item 75 started in `.claude/worktrees/headless-remote`.
+- `origin/main` (step 1, squash-merged as PR #2) merged into `headless`: main is `cli` plus two workflow files, so `cli` was merged first and main recorded with an ours-merge plus those two files.
+- Item 75 merged (PR #78): tests/cli and tests/server 964 passed, ruff, pyright and licences clean. Left: 58 and 94 (the user's VPS), then 76 (after 58). Nothing running.
