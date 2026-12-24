@@ -41,10 +41,11 @@ class Sessions:
         return device if device is not None and device.kind is DeviceKind.DEVICE else None
 
     def routes(self) -> list[Route]:
-        """The home page (pairing or signed in), `POST /session` and `POST /signout`."""
+        """The home page, `POST /session`, and sign out (a confirm view, then a POST)."""
         return [
             Route("/", self._home),
             Route("/session", self._pair, methods=["POST"]),
+            Route("/signout", self._confirm_sign_out, methods=["GET"]),
             Route("/signout", self._sign_out, methods=["POST"]),
         ]
 
@@ -60,9 +61,13 @@ class Sessions:
             if COOKIE in request.cookies:
                 response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
             return response
-        cookie = request.cookies[COOKIE]
-        main = render("signed_in", device=device.name, form_token=self.tokens.issue(cookie))
-        return framed("Home", "home", main)
+        return framed("Home", "home", render("signed_in", device=device.name))
+
+    async def _confirm_sign_out(self, request: Request) -> Response:
+        if self.device(request) is None:
+            return Response(status_code=303, headers={"Location": "/", "Cache-Control": "no-store"})
+        token = self.tokens.issue(request.cookies[COOKIE])
+        return framed("Sign out", "home", render("sign_out", form_token=token))
 
     async def _pair(self, request: Request) -> Response:
         form = await read_form(request, CODE_BODY_LIMIT)

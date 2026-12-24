@@ -112,8 +112,10 @@ async def asked(
 
 
 async def token_for(server: Server, cookie: str) -> str:
-    """The form token of this browser's session, as the home page's form carries it."""
-    return form_token(await server.request("GET", "/", headers=with_cookie(cookie)), "/signout")
+    """The form token of this browser's session, as the sign-out view's form carries it."""
+    return form_token(
+        await server.request("GET", "/signout", headers=with_cookie(cookie)), "/signout"
+    )
 
 
 async def listing(server: Server, cookie: str) -> httpx.Response:
@@ -153,6 +155,10 @@ async def answer(
     if confirmation is not None:
         fields["confirmation"] = confirmation
     return await post(server, cookie, f"/approve/{request.id}/answer", fields)
+
+
+async def followed(server: Server, cookie: str, response: httpx.Response) -> httpx.Response:
+    return await server.request("GET", response.headers["location"], headers=with_cookie(cookie))
 
 
 async def approved_through_two_steps(
@@ -251,7 +257,11 @@ async def test_web_15_a_refusal_can_carry_a_comment(tmp_path: Path) -> None:
         cookie = await paired_browser(server, "laptop")
         request, decision = await asked(server)
         response = await answer(server, cookie, request, "refuse", comment="not today")
-        assert response.status_code == 200
+        assert (response.status_code, response.headers["location"]) == (
+            303,
+            "/approve?done=refuse",
+        )
+        assert "Refused." in Approvals((await followed(server, cookie, response)).text).said
         assert await decision == ApprovalDecision(
             ApprovalAnswer.DENIED, UserId.local(), UserChannel.WEB, "not today", "laptop"
         )
@@ -342,8 +352,11 @@ async def test_web_16_an_approval_through_both_steps_is_answered_on_the_web_chan
         cookie = await paired_browser(server, "laptop")
         request, decision = await asked(server)
         response = await approved_through_two_steps(server, cookie, request)
-        assert response.status_code == 200
-        assert "pproved" in Approvals(response.text).said
+        assert (response.status_code, response.headers["location"]) == (
+            303,
+            "/approve?done=approve",
+        )
+        assert "pproved" in Approvals((await followed(server, cookie, response)).text).said
         assert await decision == ApprovalDecision(
             ApprovalAnswer.APPROVED, UserId.local(), UserChannel.WEB, None, "laptop"
         )
@@ -702,3 +715,33 @@ async def test_web_17_a_refused_answer_shows_its_notice_as_a_danger_notice(
         assert bad.status_code == 403
         assert 'class="notice danger"' in bad.text
         assert 'class="notice danger"' not in (await listing(server, cookie)).text
+
+
+async def test_web_16_loading_the_page_after_an_answer_again_answers_nothing(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server, "laptop")
+        first, decision = await asked(server)
+        second, other = await asked(server, "delete /work/two.txt")
+        done = await answer(server, cookie, first, "refuse")
+        await followed(server, cookie, done)
+        reloaded = await followed(server, cookie, done)
+        assert reloaded.status_code == 200
+        assert not other.done()
+        assert server.pending is not None
+        assert [r.id for r in server.pending.pending()] == [second.id]
+        assert (await decision).answer is ApprovalAnswer.DENIED
+
+
+async def test_web_16_an_unknown_done_word_shows_no_notice(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        for word in ("<b>Approved.</b>", "approved", ""):
+            page = await server.request(
+                "GET", "/approve?" + urlencode({"done": word}), headers=with_cookie(cookie)
+            )
+            assert page.status_code == 200
+            assert '<p class="notice" role="status"></p>' in page.text
+            assert "Approved." not in page.text
+            assert "Refused." not in page.text

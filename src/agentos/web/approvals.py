@@ -119,7 +119,8 @@ class WebApprovals:
     async def _list(self, request: Request) -> Response:
         if self._sessions.device(request) is None:
             return RedirectResponse("/", 303)
-        return self._listing(request.cookies[COOKIE])
+        done = request.query_params.get("done", "")
+        return self._listing(request.cookies[COOKIE], _DONE.get(done, ""))
 
     def _id(self, request: Request) -> UUID | None:
         try:
@@ -172,7 +173,7 @@ class WebApprovals:
             return self._listing(cookie, _NO_CONFIRMATION, 403)
         answerer = Answerer(self._user, UserChannel.WEB, device.name)
         self._pending.answer(asked.id, answerer, _ANSWERS[choice], comment or None)
-        return self._listing(cookie, _DONE[choice])
+        return RedirectResponse(f"/approve?done={choice}", 303, {"Cache-Control": "no-store"})
 
     def _confirmed(self, request_id: UUID, device: str, form: dict[str, str]) -> bool:
         issued = self._confirmations.pop((request_id, device), None)
