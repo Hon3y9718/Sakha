@@ -6,6 +6,7 @@ import stat
 import time
 import uuid
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -354,3 +355,20 @@ def test_log_6_asking_for_one_row_gives_the_newest_one(logs: Setup) -> None:
     for name in ("a", "b", "c"):
         log_event(LOGGER, name)
     assert [row.event for row in logs.handler.recent(None, None, 1)] == ["c"]
+
+
+# SRV 20, 21: spend totals
+
+
+def test_srv_20_spend_since_adds_the_cost_of_model_calls_from_that_time_on(logs: Setup) -> None:
+    now = int(time.time() * 1000)
+    for cost in (0.25, 0.5, None):
+        log_event(LOGGER, "model_call", model="m", cost=cost)
+    log_event(LOGGER, "tool_call", tool="t", cost=100.0)
+    assert logs.handler.spend_since(Timestamp(now - 1000)) == Decimal("0.75")
+    assert logs.handler.spend_since(Timestamp(now + 60_000)) == 0
+
+
+def test_srv_20_spend_since_with_no_costed_calls_is_zero(logs: Setup) -> None:
+    log_event(LOGGER, "model_call", model="m", cost=None)
+    assert logs.handler.spend_since(Timestamp(0)) == 0
