@@ -203,7 +203,9 @@ def _last_id(request: Request) -> int | str | None:
     return int(text) if text.isascii() and text.isdigit() else text
 
 
-class _Events:
+class Events:
+    """The event stream route, shared by the API (bearer token) and the web (cookie session)."""
+
     def __init__(
         self, auth: Authenticator, hub: EventHub, devices: SqliteDeviceStore, sleep: Sleep
     ) -> None:
@@ -211,6 +213,10 @@ class _Events:
         self._hub = hub
         self._devices = devices
         self._sleep = sleep
+
+    def latest(self) -> int:
+        """The id of the newest event, or 0 if there has been none."""
+        return self._hub.latest()
 
     def routes(self) -> list[Route]:
         return [Route("/events", self._auth.required(self.follow), methods=["GET"])]
@@ -272,10 +278,3 @@ class _Events:
         finally:
             getter.cancel()
             self._hub.unsubscribe(subscriber)
-
-
-def event_routes(
-    auth: Authenticator, hub: EventHub, devices: SqliteDeviceStore, sleep: Sleep
-) -> list[Route]:
-    """`GET /events`: the event stream for one paired device or client."""
-    return _Events(auth, hub, devices, sleep).routes()

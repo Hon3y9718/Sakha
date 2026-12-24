@@ -1,1 +1,52 @@
 "use strict";
+// Follows a running task on its page. It only adds text to the page; every action is a form.
+const log = document.getElementById("transcript");
+if (log && log.dataset.stream) {
+  const task = log.dataset.task;
+  const hidden = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]|(?! )\p{Zs}|\\/gu;
+  const named = { "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
+
+  // Shows hiding characters the way the server does, so what you read is what is there.
+  const shown = (text) =>
+    String(text).replace(hidden, (c) => {
+      const code = c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+      return named[c] || "\\u{" + code + "}";
+    });
+
+  const add = (who, text, tool) => {
+    const entry = document.createElement("div");
+    entry.className = tool ? "entry tool" : "entry";
+    const label = document.createElement("p");
+    label.className = "who";
+    label.textContent = shown(who);
+    const body = document.createElement("pre");
+    body.textContent = shown(text);
+    entry.append(label, body);
+    log.append(entry);
+  };
+
+  const source = new EventSource(log.dataset.stream);
+
+  const on = (kind, show) =>
+    source.addEventListener(kind, (event) => {
+      const data = JSON.parse(event.data);
+      if (data.task === task) {
+        show(data);
+      }
+    });
+
+  // The page is read again: it holds the whole transcript as the server keeps it.
+  const again = () => {
+    source.close();
+    window.location.reload();
+  };
+
+  on("model_text", (d) => add("AgentOS", d.text, false));
+  on("tool_started", (d) => add("Tool " + d.tool, d.summary, true));
+  on("tool_finished", (d) => add(d.tool + (d.ok ? " finished" : " failed"), d.brief, true));
+  on("approval_asked", (d) => add("Approval needed for " + d.tool, d.summary + "\n" + d.reason, false));
+  on("approval_answered", (d) => add("Approval " + d.answer, d.comment || "", false));
+  on("task_finished", again);
+  // The server cannot replay what was missed.
+  source.addEventListener("reload", again);
+}

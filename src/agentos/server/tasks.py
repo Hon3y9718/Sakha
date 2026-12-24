@@ -100,26 +100,42 @@ def _not_found() -> Response:
     return JSONResponse({"error": "not found"}, status_code=404)
 
 
+class TaskRefused(Exception):
+    """A task was not started: the HTTP status to answer with and the reason."""
+
+    def __init__(self, status: int, reason: str) -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+
+
 class _Submission:
     """Watches a task: shares its events, records the sender's submission, hands back the new id."""
 
     def __init__(
-        self, sender: Sender, audit: ApiAudit, publish: Callable[[Sender, AgentEvent], None]
+        self,
+        sender: Sender,
+        audit: ApiAudit,
+        publish: Callable[[Sender, AgentEvent], None],
+        detail: JsonObject,
     ) -> None:
         self._sender = sender
         self._audit = audit
         self._publish = publish
+        self._detail = detail
         self.started: asyncio.Future[TaskId] = asyncio.get_running_loop().create_future()
 
     def report(self, event: AgentEvent) -> None:
         """Takes the agent's events; the start is also audited and answers the sender."""
         self._publish(self._sender, event)
         if isinstance(event, TaskStarted):
-            self._audit.record(self._sender, "task_submitted", event.task, {})
+            self._audit.record(self._sender, "task_submitted", event.task, self._detail)
             self.started.set_result(event.task)
 
 
-class _Tasks:
+class Tasks:
+    """Starts, finds and cancels tasks; the API and the web interface share one of these."""
+
     def __init__(
         self,
         auth: Authenticator,
@@ -153,18 +169,36 @@ class _Tasks:
             Route("/tasks/{id}/cancel", required(self.cancel), methods=["POST"]),
         ]
 
+    @property
+    def max_body(self) -> int:
+        """The most bytes a request that sends a task may have."""
+        return self._max_body
+
     async def send(self, request: Request, sender: Sender) -> Response:
         body = await read_limited(request, self._max_body)
         if body is None:
             return too_large()
         text = json_text(body, "text")
-        if text is None or not text.strip() or strip_hiding(text)[1]:
-            return bad_request("send a JSON object with some text and no control characters")
+        if text is None:
+            return bad_request("send a JSON object with some text")
+        try:
+            task_id = await self.start(text, sender, {})
+        except TaskRefused as refused:
+            return JSONResponse({"error": refused.reason}, status_code=refused.status)
+        return JSONResponse({"id": str(task_id)}, status_code=202)
+
+    async def start(self, text: str, sender: Sender, detail: JsonObject) -> TaskId:
+        """Starts a task for `sender` and returns its id, or raises `TaskRefused`.
+
+        `detail` goes into the audit record of the submission.
+        """
+        if not text.strip() or strip_hiding(text)[1]:
+            raise TaskRefused(400, "send some text and no control characters")
         if len(text.encode()) > MAX_INPUT_BYTES:
-            return too_large()
+            raise TaskRefused(413, "the request is too large")
         if len(self._running) >= self._max_running:
-            return JSONResponse({"error": "busy: too many tasks are running"}, status_code=503)
-        submission = _Submission(sender, self._audit, self._publish)
+            raise TaskRefused(503, "busy: too many tasks are running")
+        submission = _Submission(sender, self._audit, self._publish, detail)
         running = asyncio.create_task(
             self._runner.run_task(
                 text,
@@ -177,11 +211,11 @@ class _Tasks:
         running.add_done_callback(self._ended)
         await asyncio.wait({running, submission.started}, return_when=asyncio.FIRST_COMPLETED)
         if not submission.started.done():
-            return JSONResponse({"error": "the task could not be started"}, status_code=500)
+            raise TaskRefused(500, "the task could not be started")
         task_id = submission.started.result()
         self._by_id[task_id] = running
         running.add_done_callback(lambda _done: self._by_id.pop(task_id, None))
-        return JSONResponse({"id": str(task_id)}, status_code=202)
+        return task_id
 
     def _ended(self, done: asyncio.Task[object]) -> None:
         self._running.discard(done)
@@ -196,44 +230,34 @@ class _Tasks:
         ]
         return JSONResponse({"tasks": seen[:LIST_LIMIT]})
 
-    def _find(self, request: Request, sender: Sender) -> Task | None:
+    def find(self, raw_id: str, sender: Sender) -> Task | None:
+        """The task with that id, if it exists and `sender` may see it."""
         try:
-            task_id = TaskId.parse(request.path_params["id"])
+            task_id = TaskId.parse(raw_id)
         except TaskIdError:
             return None
         task = self._tasks.get(self._user, task_id)
         return task if task is not None and can_see(sender, task.origin) else None
 
     async def read(self, request: Request, sender: Sender) -> Response:
-        task = self._find(request, sender)
+        task = self.find(request.path_params["id"], sender)
         return _not_found() if task is None else JSONResponse(_view(task))
 
-    async def cancel(self, request: Request, sender: Sender) -> Response:
-        task = self._find(request, sender)
-        if task is None:
-            return _not_found()
-        running = self._by_id.get(task.id)
+    async def stop(self, task: TaskId, sender: Sender, detail: JsonObject) -> bool:
+        """Cancels a running task as Ctrl+C does, and audits it; False if it is not running."""
+        running = self._by_id.get(task)
         if running is None:
-            return JSONResponse({"error": "the task is not running"}, status_code=409)
-        self._audit.record(sender, "task_cancelled", task.id, {})
+            return False
+        self._audit.record(sender, "task_cancelled", task, detail)
         running.cancel()
         await asyncio.wait({running}, timeout=_CANCEL_WAIT_SECONDS)
+        return True
+
+    async def cancel(self, request: Request, sender: Sender) -> Response:
+        task = self.find(request.path_params["id"], sender)
+        if task is None:
+            return _not_found()
+        if not await self.stop(task.id, sender, {}):
+            return JSONResponse({"error": "the task is not running"}, status_code=409)
         ended = self._tasks.get(self._user, task.id)
         return JSONResponse(_view(ended or task))
-
-
-def task_routes(
-    auth: Authenticator,
-    runner: TaskRunner,
-    tasks: TaskReader,
-    audit: ApiAudit,
-    user: UserId,
-    approver: Approver,
-    publish: Callable[[Sender, AgentEvent], None],
-    max_running_tasks: int,
-    max_body_bytes: int,
-) -> list[Route]:
-    """The task routes, for one runner and one store."""
-    return _Tasks(
-        auth, runner, tasks, audit, user, approver, publish, max_running_tasks, max_body_bytes
-    ).routes()
