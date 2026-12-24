@@ -1,0 +1,10 @@
+<h1>Logs</h1>
+<form method="get" action="/logs">
+<label>Task <input name="task" type="text" value="$task" autocomplete="off"></label>
+<label>From (UTC, like 2026-12-24T09:00) <input name="since" type="text" value="$since" autocomplete="off"></label>
+<label>Until (UTC) <input name="until" type="text" value="$until" autocomplete="off"></label>
+<button type="submit">Show</button>
+</form>
+<p class="notice">$notice</p>
+<pre>$lines</pre>
+$pager

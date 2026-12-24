@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,7 +21,7 @@ def page(body: Fragment, status: int = 200) -> HTMLResponse:
     return HTMLResponse(body, status, {"Cache-Control": "no-store"})
 
 
-def web_routes(sessions: Sessions) -> list[BaseRoute]:
+def web_routes(sessions: Sessions, pages: Sequence[BaseRoute] = ()) -> list[BaseRoute]:
     """The pages, the session routes and the script and style sheet under `/static`."""
     static = Path(__file__).parent / "static"
-    return [*sessions.routes(), Mount("/static", StaticFiles(directory=static))]
+    return [*sessions.routes(), *pages, Mount("/static", StaticFiles(directory=static))]

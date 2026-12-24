@@ -44,3 +44,8 @@ def render(name: str, /, **values: str) -> Fragment:
     any place a placeholder can be. A `Fragment` is inserted as it is.
     """
     return Fragment(_template(name).substitute({k: _value(v) for k, v in values.items()}))
+
+
+def terminal_text(text: str) -> Fragment:
+    """Text the terminal's own functions already wrote out: only HTML-escaped, not escaped twice."""
+    return Fragment(html.escape(text, quote=True))

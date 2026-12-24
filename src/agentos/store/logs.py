@@ -18,6 +18,7 @@ from agentos.store.database import open_private_database
 
 MAX_MESSAGE_CHARS = 500
 MAX_FIELDS_CHARS = 8000
+_LATEST = 2**62  # later than any time a record can have
 BUSY_WAIT_MS = 250  # the longest a write waits for another writer before giving up
 DAY_MS = 86_400_000
 
@@ -136,8 +137,18 @@ class SqliteLogHandler(logging.Handler):
             encoded,
         )
 
-    def recent(self, task: TaskId | None, level: str | None, limit: int) -> list[LogRow]:
-        """The newest `limit` rows (of one task, and of this level or worse), oldest first."""
+    def recent(
+        self,
+        task: TaskId | None,
+        level: str | None,
+        limit: int,
+        *,
+        offset: int = 0,
+        since: Timestamp | None = None,
+        until: Timestamp | None = None,
+    ) -> list[LogRow]:
+        """The newest `limit` rows after skipping the newest `offset` (of one task, of this level
+        or worse, and from `since` to `until` inclusive), oldest first."""
         minimum = 0
         if level is not None:
             numbers = logging.getLevelNamesMapping()
@@ -150,8 +161,16 @@ class SqliteLogHandler(logging.Handler):
             rows: list[_Stored] = self._db.execute(  # type: ignore[assignment]
                 "SELECT at, level, logger, event, task, user, agent, step, message, fields FROM ("
                 "SELECT * FROM logs WHERE (? IS NULL OR task = ?) AND levelno >= ? "
-                "ORDER BY seq DESC LIMIT ?) ORDER BY seq",
-                (str(task) if task else None, str(task) if task else None, minimum, limit),
+                "AND at >= ? AND at <= ? ORDER BY seq DESC LIMIT ? OFFSET ?) ORDER BY seq",
+                (
+                    str(task) if task else None,
+                    str(task) if task else None,
+                    minimum,
+                    since.millis if since else 0,
+                    until.millis if until else _LATEST,
+                    limit,
+                    max(offset, 0),
+                ),
             ).fetchall()
         except sqlite3.Error as error:
             raise LogStoreError(f"cannot read the log: {error}") from None
