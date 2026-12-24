@@ -23,6 +23,7 @@ from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
+from agentos.cli.wizards import doctor
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import ConfigError, parse_config
@@ -48,6 +49,7 @@ USAGE = """usage: agentos                    open the chat
        agentos logs [--task ID] [--level LEVEL] [--limit N]
                                   show what was logged (newest last, 50 by default)
        agentos keys               add an API key
+       agentos doctor             check the setup and say what to run to fix each problem
        agentos help               show this text"""
 
 
@@ -196,6 +198,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
+            case ["doctor"]:
+                return doctor(env)
             case _:
                 env.err(USAGE)
                 return 2
