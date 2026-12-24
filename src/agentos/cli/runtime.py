@@ -29,6 +29,7 @@ from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundEr
 from agentos.core.task import (
     Channel,
     Failed,
+    Origin,
     Task,
     TaskStatus,
     TaskStoreError,
@@ -51,6 +52,7 @@ from agentos.tools.shell import ShellTool, start_shell
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
+FROM_CHAT = UserCommand(Channel.CLI)
 
 
 def key_name(config: Config) -> str | None:
@@ -129,13 +131,14 @@ class Runtime:
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
         stream_text: bool = False,
+        origin: Origin = FROM_CHAT,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
         Raises `TaskError` for text that cannot be a task and `TaskStoreError` if it cannot be
         recorded; in both cases nothing has run.
         """
-        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
+        task = Task.new(self.user, origin, text, self.clock)
         self.tasks.insert(task)
         status: TaskStatus = Failed("stopped unexpectedly")
         try:

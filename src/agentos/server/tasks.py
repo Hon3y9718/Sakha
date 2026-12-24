@@ -1,0 +1,231 @@
+"""Task routes: send a task, list them, read one, cancel one. Each sender sees what it may."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Protocol
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from agentos.core.approval import Approver
+from agentos.core.devices import DeviceKind
+from agentos.core.escape import strip_hiding
+from agentos.core.ids import TaskId, TaskIdError, UserId
+from agentos.core.jsonvalue import JsonObject
+from agentos.core.logctx import log_event
+from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
+from agentos.core.task import (
+    MAX_INPUT_BYTES,
+    Cancelled,
+    Channel,
+    Failed,
+    Origin,
+    Running,
+    Sender,
+    Succeeded,
+    Task,
+    TaskStatus,
+    UserCommand,
+)
+from agentos.server.auth import (
+    ApiAudit,
+    Authenticator,
+    bad_request,
+    json_text,
+    read_limited,
+    too_large,
+)
+
+LIST_LIMIT = 50
+_SCAN_LIMIT = 1000  # how far back to look for the tasks a client may see
+_CANCEL_WAIT_SECONDS = 5
+
+_events = logging.getLogger("agentos.events")
+
+
+class TaskRunner(Protocol):
+    """Whatever records a task, runs it and records how it ended (the runtime)."""
+
+    async def run_task(
+        self, text: str, *, approver: Approver, reporter: Reporter, origin: Origin
+    ) -> tuple[Task, TaskStatus]:
+        """Runs one task to its end."""
+        ...
+
+
+class TaskReader(Protocol):
+    """Where task records are read from."""
+
+    def recent(self, user: UserId, limit: int) -> list[Task]:
+        """That user's tasks, newest first."""
+        ...
+
+    def get(self, user: UserId, task: TaskId) -> Task | None:
+        """One of that user's tasks."""
+        ...
+
+
+def can_see(viewer: Sender, origin: Origin) -> bool:
+    """A device sees every task of the user; a client only the tasks it sent itself."""
+    return viewer.kind is DeviceKind.DEVICE or origin.sender == viewer
+
+
+def _view(task: Task) -> JsonObject:
+    sender = task.origin.sender
+    view: JsonObject = {
+        "id": str(task.id),
+        "input": task.input,
+        "sender": {"name": sender.name, "kind": sender.kind.value} if sender else None,
+        "channel": task.origin.channel.value,
+        "created_at": task.created_at.millis,
+        "finished_at": task.finished_at.millis if task.finished_at else None,
+    }
+    match task.status:
+        case Running():
+            view["status"] = "running"
+        case Succeeded(reply):
+            view |= {"status": "succeeded", "reply": reply}
+        case Failed(reason):
+            view |= {"status": "failed", "reason": reason}
+        case Cancelled():
+            view["status"] = "cancelled"
+    return view
+
+
+def _not_found() -> Response:
+    return JSONResponse({"error": "not found"}, status_code=404)
+
+
+class _Submission:
+    """Watches a task start: records the sender's submission and hands back the new id."""
+
+    def __init__(self, sender: Sender, audit: ApiAudit) -> None:
+        self._sender = sender
+        self._audit = audit
+        self.started: asyncio.Future[TaskId] = asyncio.get_running_loop().create_future()
+
+    def report(self, event: AgentEvent) -> None:
+        """Takes the agent's events; only the start matters here."""
+        if isinstance(event, TaskStarted):
+            self._audit.record(self._sender, "task_submitted", event.task, {})
+            self.started.set_result(event.task)
+
+
+class _Tasks:
+    def __init__(
+        self,
+        auth: Authenticator,
+        runner: TaskRunner,
+        tasks: TaskReader,
+        audit: ApiAudit,
+        user: UserId,
+        approver: Approver,
+        max_running: int,
+        max_body: int,
+    ) -> None:
+        self._auth = auth
+        self._runner = runner
+        self._tasks = tasks
+        self._audit = audit
+        self._user = user
+        self._approver = approver
+        self._max_running = max_running
+        self._max_body = max_body
+        self._running: set[asyncio.Task[object]] = set()
+        self._by_id: dict[TaskId, asyncio.Task[object]] = {}
+
+    def routes(self) -> list[Route]:
+        required = self._auth.required
+        return [
+            Route("/tasks", required(self.send), methods=["POST"]),
+            Route("/tasks", required(self.list), methods=["GET"]),
+            Route("/tasks/{id}", required(self.read), methods=["GET"]),
+            Route("/tasks/{id}/cancel", required(self.cancel), methods=["POST"]),
+        ]
+
+    async def send(self, request: Request, sender: Sender) -> Response:
+        body = await read_limited(request, self._max_body)
+        if body is None:
+            return too_large()
+        text = json_text(body, "text")
+        if text is None or not text.strip() or strip_hiding(text)[1]:
+            return bad_request("send a JSON object with some text and no control characters")
+        if len(text.encode()) > MAX_INPUT_BYTES:
+            return too_large()
+        if len(self._running) >= self._max_running:
+            return JSONResponse({"error": "busy: too many tasks are running"}, status_code=503)
+        submission = _Submission(sender, self._audit)
+        running = asyncio.create_task(
+            self._runner.run_task(
+                text,
+                approver=self._approver,
+                reporter=submission,
+                origin=UserCommand(Channel.API, sender),
+            )
+        )
+        self._running.add(running)
+        running.add_done_callback(self._ended)
+        await asyncio.wait({running, submission.started}, return_when=asyncio.FIRST_COMPLETED)
+        if not submission.started.done():
+            return JSONResponse({"error": "the task could not be started"}, status_code=500)
+        task_id = submission.started.result()
+        self._by_id[task_id] = running
+        running.add_done_callback(lambda _done: self._by_id.pop(task_id, None))
+        return JSONResponse({"id": str(task_id)}, status_code=202)
+
+    def _ended(self, done: asyncio.Task[object]) -> None:
+        self._running.discard(done)
+        if not done.cancelled() and (error := done.exception()) is not None:
+            log_event(_events, "task_error", logging.ERROR, error=type(error).__name__)
+
+    async def list(self, _request: Request, sender: Sender) -> Response:
+        seen = [
+            _view(t)
+            for t in self._tasks.recent(self._user, _SCAN_LIMIT)
+            if can_see(sender, t.origin)
+        ]
+        return JSONResponse({"tasks": seen[:LIST_LIMIT]})
+
+    def _find(self, request: Request, sender: Sender) -> Task | None:
+        try:
+            task_id = TaskId.parse(request.path_params["id"])
+        except TaskIdError:
+            return None
+        task = self._tasks.get(self._user, task_id)
+        return task if task is not None and can_see(sender, task.origin) else None
+
+    async def read(self, request: Request, sender: Sender) -> Response:
+        task = self._find(request, sender)
+        return _not_found() if task is None else JSONResponse(_view(task))
+
+    async def cancel(self, request: Request, sender: Sender) -> Response:
+        task = self._find(request, sender)
+        if task is None:
+            return _not_found()
+        running = self._by_id.get(task.id)
+        if running is None:
+            return JSONResponse({"error": "the task is not running"}, status_code=409)
+        self._audit.record(sender, "task_cancelled", task.id, {})
+        running.cancel()
+        await asyncio.wait({running}, timeout=_CANCEL_WAIT_SECONDS)
+        ended = self._tasks.get(self._user, task.id)
+        return JSONResponse(_view(ended or task))
+
+
+def task_routes(
+    auth: Authenticator,
+    runner: TaskRunner,
+    tasks: TaskReader,
+    audit: ApiAudit,
+    user: UserId,
+    approver: Approver,
+    max_running_tasks: int,
+    max_body_bytes: int,
+) -> list[Route]:
+    """The task routes, for one runner and one store."""
+    return _Tasks(
+        auth, runner, tasks, audit, user, approver, max_running_tasks, max_body_bytes
+    ).routes()

@@ -1,5 +1,6 @@
 """Acceptance tests for the SQLite task store (docs/PLAN.md, AUD 6, 10, 11)."""
 
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -7,12 +8,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from agentos.core.devices import DeviceKind
 from agentos.core.ids import UserId
 from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    Sender,
     Succeeded,
     Task,
     TaskStoreError,
@@ -159,3 +162,42 @@ def test_aud_11_a_registered_secret_never_reaches_the_database_file(tail: str, w
         store.close()
         assert secret.encode() not in path.read_bytes()
     assert "[REDACTED]" in repr(stored)
+
+
+# SRV 7
+
+
+def test_srv_7_the_sender_of_an_api_task_is_stored_and_read_back_by_id(tmp_path: Path) -> None:
+    clock = FixedClock(Timestamp(T0))
+    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    sender = Sender("phone", DeviceKind.DEVICE)
+    sent = Task.new(ALICE, UserCommand(Channel.API, sender), "from the phone", clock)
+    typed = new_task(clock)
+    store.insert(sent)
+    store.insert(typed)
+    assert store.get(ALICE, sent.id) == sent
+    assert store.get(ALICE, typed.id) == typed
+    assert store.get(BOB, sent.id) is None
+    assert store.get(ALICE, Task.new(ALICE, CLI, "x", clock).id) is None
+    assert [t.origin for t in store.recent(ALICE, 5)] == [typed.origin, sent.origin]
+
+
+def test_srv_7_a_task_file_from_before_senders_existed_is_still_readable(tmp_path: Path) -> None:
+    path = tmp_path / "agentos.db"
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE tasks (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, "
+        "user TEXT NOT NULL, origin TEXT NOT NULL, input TEXT NOT NULL, status TEXT NOT NULL, "
+        "outcome TEXT, created_at INTEGER NOT NULL, finished_at INTEGER);"
+    )
+    task = new_task(FixedClock(Timestamp(T0)))
+    db.execute(
+        "INSERT INTO tasks (id, user, origin, input, status, created_at) "
+        "VALUES (?, 'alice', 'cli', 'old', 'running', 1)",
+        (str(task.id),),
+    )
+    db.commit()
+    db.close()
+    store = SqliteTaskStore(path, NO_SECRETS)
+    [old] = store.recent(ALICE, 5)
+    assert (old.input, old.origin) == ("old", CLI)
