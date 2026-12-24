@@ -12,8 +12,8 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 | 53b [45b] real engine adapters, packages, licence allowlist and overrides | voice-53b-engines | merged, PR #85 (15 engine tests; adapters go to the final mutation sweep) |
 | 89 [46] model setup logic | voice-setup | merged, PR #40 (command not registered; real model list waits on the owner, see below) |
 | 78 [47] push-to-talk session | voice-session | merged, PR #84 (29 session tests; mutation 120 of 126 caught, 6 equivalent or cosmetic) |
-| 83 [49] wake-word session | voice-83-wake | worker running |
-| 90, 91 [48, 50] chat wiring | - | chat extras are in main now; after 78 and 83 |
+| 83 [49] wake-word session | voice-83-wake | merged, PR #87 (11 wake tests, two equivalent survivors) |
+| 90, 91 [48, 50] chat wiring | - | 90 waits for item 88 (step 7, shares cli/app.py and /status); 91 after 90. Import engines.py only when voice is on |
 | 97 [51] live checks | - | needs the owner's yes |
 
 ## 2026-12-24
@@ -21,3 +21,7 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 - 0BSD added to CLAUDE.md rule 13 on `voice` by the owner's approval (mention it in the step PR).
 - Model hashes looked up (see DECISIONS). Waiting on the owner: the huggingface.co redirect to
   us.aws.cdn.hf.co (a new host) and unpacking the Vosk zip in setup.
+
+## Paused again 2026-12-24 after item 83
+Nothing is running. Next: answer the owner's two setup points, then the real model list and the
+`agentos voice setup` command; 90 once item 88 is merged; 91; 97 with the owner.
