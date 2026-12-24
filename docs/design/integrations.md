@@ -134,7 +134,11 @@ Re-check before building; the spike records what the live servers say.
     refused and audited.
   - **What a question may hold:** form mode, a plain accept, decline or cancel and at most a choice
     from a fixed list. Any other field (text, number, a secret, a password, a payment detail) refuses
-    the whole question. URL mode (the server wants a browser opened) is refused in v1.
+    the whole question. **URL mode** (the server wants a browser opened, for sign-in or a payment
+    page) is not refused outright: the user is asked, with the full address shown and its domain
+    in bold, "Open this in your browser? yes once / no"; AgentOS opens it only on a yes, never
+    for a non-http(s) address or one with a user name in it, and never fills anything in. It is
+    still an extra step that approves nothing (invariant 8), and with no one to ask it is refused.
   - **How it is shown:** in AgentOS's own approval screen on the user's own devices (CLI, desktop,
     web, phone), as "<server name> asks: <escaped text>", beside AgentOS's own exact action. It
     is an extra check only: it never approves, denies or changes an approval. The gate still asks
@@ -159,9 +163,20 @@ Re-check before building; the spike records what the live servers say.
   registered, even if the server lists them, even with an Always yes. When the user asks for one,
   AgentOS says plainly that it cannot do that through a connector and gives the link or the steps
   to do it themselves (for example the event's link in Google Calendar and where the Delete
-  button is). Open for the owner: whether a triple-approval path should exist for a delete; not
-  built unless the owner says yes. The built-in file tools' own delete (which always asks) is a
-  separate thing.
+  button is). The owner decided 2026-12-24: no triple-approval path. The built-in file tools' own
+  delete (which always asks) is a separate thing.
+- **Known outside MCP servers (candidates, checked 2026-12-24 by web search; each is added only by the user
+  with `agentos connectors add`, which asks about questions, hosts and secrets; none is on until then).**
+  An official endpoint here is a lead to verify against the vendor's own docs at add time, not a promise.
+  | Service | Endpoint found | Notes |
+  |---|---|---|
+  | Google Gmail, Drive, Calendar | `gmailmcp`, `drivemcp`, `calendarmcp` `.googleapis.com/mcp/v1` | Google docs; preloaded for questions |
+  | Zomato | `https://mcp-server.zomato.com/mcp` (repo `Zomato/mcp-server-manifest`) | search, cart, QR payment; OAuth through a login link; the repo says third-party apps may not build commercial integrations on it (personal use to confirm); money is a pay action: always asks |
+  | Swiggy | `mcp.swiggy.com/food`, `/im` (one source says `/instamart`), `/dineout` | OAuth 2.1 with PKCE; local development needs no approval, production access is by application (Builders Club); sessions expire after a few days; money is a pay action: always asks |
+  | Figma | `https://mcp.figma.com/mcp` | seen only on a third-party mirror; verify in Figma's docs |
+  | GitHub, Notion, Stripe, Atlassian, Sentry, Cloudflare | hosted remote servers exist (a guide says so) | URLs not found; verify. Stripe is money: pay action, always asks |
+  | Facebook / Meta, Slack | nothing found | not preloaded |
+  The MCP project's official registry (`registry.modelcontextprotocol.io`, `GET /v0.1/servers`) is a place to look servers up; a registry entry is never trusted for its risk.
 - **Known limitations (also in the README):** no sending, replying or forwarding email through
   AgentOS (our choice; Google's servers can); Gmail attachment download is not in Gmail's tool list;
   Drive can share, trash and copy at Google but AgentOS does not expose share or any delete in v1, and
