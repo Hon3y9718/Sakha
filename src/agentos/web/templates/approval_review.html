@@ -1,0 +1,11 @@
+<h1>Approve this exact action?</h1>
+$details
+<form method="post" action="/approve/$id/answer">
+<input type="hidden" name="form_token" value="$form_token">
+<input type="hidden" name="confirmation" value="$confirmation">
+<label>Comment, if you refuse <input name="comment" type="text" autocomplete="off"></label>
+<div class="actions">
+<button type="submit" name="choice" value="refuse" class="refuse" autofocus>Refuse</button>
+<button type="submit" name="choice" value="approve" class="approve">Approve this exact action</button>
+</div>
+</form>

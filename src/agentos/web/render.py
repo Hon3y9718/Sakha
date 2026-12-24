@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 from string import Template
@@ -44,3 +45,8 @@ def render(name: str, /, **values: str) -> Fragment:
     any place a placeholder can be. A `Fragment` is inserted as it is.
     """
     return Fragment(_template(name).substitute({k: _value(v) for k, v in values.items()}))
+
+
+def join(parts: Iterable[Fragment]) -> Fragment:
+    """Several fragments one after the other."""
+    return Fragment("".join(parts))

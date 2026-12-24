@@ -21,6 +21,7 @@ from agentos.server.metrics import LogStats, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, Tasks
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
+from agentos.web.approvals import WebApprovals
 from agentos.web.chat import Chat
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.session import Sessions
@@ -57,7 +58,7 @@ def create_app(
     approval wait; devices answer what is on `pending` through the API. With `web` (the listen
     address and port) the web interface is served too and every request is host-checked.
     """
-    pending = pending if pending is not None else PendingApprovals()
+    pending = pending if pending is not None else PendingApprovals(clock)
     approver = approver or ServerApprover(pending, approval_timeout_secs)
     hub = EventHub(clock, event_buffer, queue_size=event_queue)
     auth = Authenticator(devices, limiter, sleep)
@@ -82,7 +83,19 @@ def create_app(
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *events.routes(),
             *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
-            *(web_routes(sessions, Chat(sessions, task_service, events, audit)) if web else []),
+            *(
+                web_routes(
+                    sessions,
+                    [
+                        *WebApprovals(
+                            sessions, pending, user, redactor, approval_timeout_secs
+                        ).routes(),
+                        *Chat(sessions, task_service, events, audit).routes(),
+                    ],
+                )
+                if web
+                else []
+            ),
         ],
         middleware=[Middleware(Guard, settings=web)] if web else [],
     )

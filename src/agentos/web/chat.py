@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from functools import reduce
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -18,7 +17,7 @@ from agentos.server.tasks import TaskRefused, Tasks
 from agentos.store.devices import Device
 from agentos.web.app import page
 from agentos.web.guard import check_post, read_form
-from agentos.web.render import EMPTY, Fragment, render
+from agentos.web.render import EMPTY, Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
 
 _WEB: JsonObject = {"channel": "web"}
@@ -47,10 +46,6 @@ def _badge(tone: str, word: str) -> Fragment:
 
 def _entry(who: str, text: str, badge: Fragment = EMPTY, *, tool: bool = False) -> Fragment:
     return render("entry", kind=" tool" if tool else "", who=who, badge=badge, text=text)
-
-
-def _stack(parts: list[Fragment]) -> Fragment:
-    return reduce(lambda earlier, part: render("stack", earlier=earlier, next=part), parts, EMPTY)
 
 
 def _text(event: AuditEvent, key: str) -> str:
@@ -161,7 +156,7 @@ class Chat:
             return _not_found()
         running = isinstance(task.status, Running)
         records = (_record(e, task) for e in self._audit.for_task(task.id))
-        entries = _stack([entry for entry in records if entry is not None])
+        entries = join(entry for entry in records if entry is not None)
         body = render(
             "task",
             status=_badge("warn", "Running") if running else _badge("ok", "Finished"),
