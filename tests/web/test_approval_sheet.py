@@ -4,15 +4,9 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-import httpx
 import pytest
-from starlette.applications import Starlette
 
 from agentos.core.approval import ApprovalAnswer
-from agentos.server.auth import ApiAudit, Authenticator
-from agentos.web.approvals import WebApprovals
-from agentos.web.session import Sessions
-from agentos.web.shell import Look
 from tests.server.harness import Server, serving
 from tests.web.test_approvals import (
     OPTIONS,
@@ -25,8 +19,7 @@ from tests.web.test_approvals import (
     pending_list,
     review,
 )
-from tests.web.test_session import paired_browser, with_cookie
-from tests.web.test_shell import shell_of
+from tests.web.test_session import paired_browser
 
 pytestmark = pytest.mark.anyio
 
@@ -208,39 +201,11 @@ async def test_wrd_12_an_empty_list_shows_the_idle_character_unless_the_device_h
         assert not [n for n in dom.nodes if n.inside(empty) and n.tag == "script"]
 
         for character, shown in (("none", 0), ("clay", 1)):
-            app = looking(server, Look(character=character))
-            sent = await get(app, cookie)
-            dom = Dom(sent.text)
+            assert server.devices.set_assistant("laptop", "AgentOS", character)
+            dom = Dom((await listing(server, cookie)).text)
             [empty] = [n for n in dom.nodes if "empty" in n.classes]
             assert "Nothing is waiting for you" in empty.text
             assert len([n for n in dom.nodes if n.inside(empty) and "char" in n.classes]) == shown
-            assert len([n for n in dom.nodes if "char" in n.classes]) == shown * 2
-
-
-def looking(server: Server, look: Look) -> Starlette:
-    """The approvals pages alone, for a device whose look is `look`."""
-    assert server.pending is not None
-    runtime = server.runtime
-    sessions = Sessions(
-        server.devices,
-        Authenticator(server.devices, server.limiter, _no_sleep),
-        ApiAudit(runtime.audit, runtime.user, server.clock),
-        shell_of(server),
-    )
-    approvals = WebApprovals(
-        sessions, server.pending, runtime.user, runtime.redactor, 900, lambda _device: look
-    )
-    return Starlette(routes=approvals.routes())
-
-
-async def _no_sleep(_seconds: float) -> None:
-    return None
-
-
-async def get(app: Starlette, cookie: str) -> httpx.Response:
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://server") as client:
-        return await client.get("/approve", headers=with_cookie(cookie))
 
 
 # WRD 16

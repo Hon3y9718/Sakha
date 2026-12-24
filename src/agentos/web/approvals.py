@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hmac
 import secrets
-from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -50,14 +49,12 @@ class WebApprovals:
         user: UserId,
         redactor: Redactor,
         timeout_secs: float,
-        look_of: Callable[[Device], Look] = lambda _device: Look(),
     ) -> None:
         self._sessions = sessions
         self._pending = pending
         self._user = user
         self._redactor = redactor
         self._timeout_secs = timeout_secs
-        self._look_of = look_of
         # one confirmation per request and device, made by the review step and used once
         self._confirmations: dict[tuple[UUID, str], str] = {}
 
@@ -99,7 +96,7 @@ class WebApprovals:
         notice: str = "",
         card: str = "",
     ) -> Response:
-        look = self._look_of(device)
+        look = Look.of(device)
         if sheet or behind:
             entries = join(
                 render(
