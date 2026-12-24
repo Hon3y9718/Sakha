@@ -10,7 +10,7 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 | 74 [44] core logic and config | voice-core | merged, PR #41 |
 | 53a [45a] protocols, error lines, test fakes and fixtures | voice-audio | merged, PR #36 |
 | 53b [45b] real engine adapters, packages, licence allowlist and overrides | voice-53b-engines | merged, PR #85 (15 engine tests; adapters go to the final mutation sweep) |
-| 89 [46] model setup logic | voice-setup | merged, PR #40 (command not registered; real model list waits on the owner, see below) |
+| 89 [46] model setup logic | voice-setup | merged, PR #40; real list, redirect, unpack and the command merged as 89b, PR #99 |
 | 78 [47] push-to-talk session | voice-session | merged, PR #84 (29 session tests; mutation 120 of 126 caught, 6 equivalent or cosmetic) |
 | 83 [49] wake-word session | voice-83-wake | merged, PR #87 (11 wake tests, two equivalent survivors) |
 | 90, 91 [48, 50] chat wiring | - | 90 waits for item 88 (step 7, shares cli/app.py and /status); 91 after 90. Import engines.py only when voice is on |
@@ -29,3 +29,5 @@ Nothing is running. Next: answer the owner's two setup points, then the real mod
 ## 2026-12-24, later
 Owner approved the redirect host and the zip unpacking. Item 89b (real model list, redirect,
 unpack, `agentos voice setup` registered) started on branch `voice-89b-models`.
+
+Item 89b merged (PR #99). Nothing is running. Left: 90 (after item 88 in step 7), 91, 97 with the owner.
