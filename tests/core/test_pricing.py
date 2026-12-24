@@ -140,3 +140,16 @@ def test_srv_21_spend_is_the_sum_of_the_costs_added(
         assert cost is not None
         total += cost
     assert spend.spent_today == total
+
+
+# SRV 20: no limit set (the chat): prices and counts, never refuses
+
+
+def test_srv_20_with_no_limit_every_call_is_allowed_even_without_a_price() -> None:
+    spend = SpendMeter(PRICES, None, FixedClock(Timestamp(DAY0)))
+    assert spend.check(OTHER) is None
+    assert spend.record(MODEL, ONE_CALL) == Decimal("0.70")
+    assert spend.record(OTHER, ONE_CALL) is None
+    assert spend.check(MODEL) is None
+    assert not spend.limit_reached
+    assert spend.spent_today == Decimal("0.70")

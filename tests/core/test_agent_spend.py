@@ -31,12 +31,14 @@ def echo_call(call_id: str) -> ToolCall:
 
 
 def make(
-    model: ScriptedModel, limit: str, prices: dict[ModelSpec, Price] | None = None
+    model: ScriptedModel, limit: str | None, prices: dict[ModelSpec, Price] | None = None
 ) -> tuple[ToolLoopAgent, AgentContext, Task, SpendMeter]:
     registry = ToolRegistry()
     registry.register(FakeTool("echo"))
     clock = FixedClock(Timestamp(DAY0 + 1000))
-    meter = SpendMeter(PRICES if prices is None else prices, Decimal(limit), clock)
+    meter = SpendMeter(
+        PRICES if prices is None else prices, None if limit is None else Decimal(limit), clock
+    )
     agent = ToolLoopAgent(model, registry, PermissionGate(PolicyConfig()), 10, meter=meter)
     ctx = AgentContext(ScriptedApprover(), ListAuditLog(), clock, Redactor([]))
     task = Task.new(UserId.local(), UserCommand(Channel.CLI), "do the thing", clock)
@@ -109,3 +111,16 @@ def test_srv_21_the_failure_is_written_to_the_audit_log_with_its_reason() -> Non
     assert isinstance(ctx.audit, ListAuditLog)
     finished = [e for e in ctx.audit.events if e.kind == "task_finished"]
     assert "spend limit" in str(finished[-1].detail["reason"])
+
+
+def test_srv_20_with_no_limit_a_priced_call_logs_its_cost_and_an_unpriced_model_still_runs() -> (
+    None
+):
+    agent, ctx, task, _ = make(ScriptedModel(says("hi")), None)
+    with capturing() as capture:
+        assert run(agent, ctx, task) == Succeeded("hi")
+    assert data(capture.named("model_call")[0])["cost"] == 0.015
+    agent, ctx, task, _ = make(ScriptedModel(says("hi")), None, prices={})
+    with capturing() as capture:
+        assert run(agent, ctx, task) == Succeeded("hi")
+    assert data(capture.named("model_call")[0])["cost"] is None

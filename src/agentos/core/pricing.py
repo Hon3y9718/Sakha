@@ -23,12 +23,12 @@ def cost_of(prices: Mapping[ModelSpec, Price], spec: ModelSpec, usage: Usage) ->
 
 
 class SpendMeter:
-    """Counts today's spend (the UTC day) and says whether another model call may go ahead."""
+    """Counts today's spend (the UTC day); with a limit, says if a call may go on."""
 
     def __init__(
         self,
         prices: Mapping[ModelSpec, Price],
-        limit: Decimal,
+        limit: Decimal | None,
         clock: Clock,
         spent_today: Decimal = Decimal(0),
     ) -> None:
@@ -54,13 +54,13 @@ class SpendMeter:
     @property
     def limit_reached(self) -> bool:
         """True when today's spend has reached the limit, so no new task may start."""
-        return self.spent_today >= self._limit
+        return self._limit is not None and self.spent_today >= self._limit
 
     def check(self, spec: ModelSpec) -> str | None:
         """Why a call to `spec` must not go ahead, or None when it may."""
         if self.limit_reached:
             return f"today's spend limit of ${self._limit} is reached"
-        if spec not in self._prices:
+        if self._limit is not None and spec not in self._prices:
             return f"no price for {spec} while a spend limit is set"
         return None
 
