@@ -1,9 +1,13 @@
 """Acceptance tests for skill drafts (docs/PLAN.md, CHAT 24)."""
 
+import json
 import stat
+import uuid
 from pathlib import Path
 
 import pytest
+from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import strategies as st
 
 from agentos.skills.checks import check
 from agentos.skills.drafts import (
@@ -18,6 +22,7 @@ from agentos.skills.drafts import (
 )
 from agentos.skills.library import State, find, offered, skills_dir
 from agentos.skills.lock import read_lock
+from agentos.skills.skill import SkillError, parse_skill
 
 
 def mode(path: Path) -> int:
@@ -200,3 +205,33 @@ def test_chat_8_a_draft_name_that_is_not_a_skill_name_reads_and_removes_nothing(
     with pytest.raises(DraftError):
         remove_draft(tmp_path, name, trashed.append)
     assert trashed == []
+
+
+def test_chat_24_description_with_emoji_is_saved_unchanged(tmp_path: Path) -> None:
+    save_draft(tmp_path, "weekly-report", "Weekly report \U0001f4c8", "Body.\n")
+    assert read_draft(tmp_path, "weekly-report").skill.description == "Weekly report \U0001f4c8"
+
+
+@settings(max_examples=100, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(description=st.text(st.characters(exclude_categories=("Cc", "Cs", "Zl", "Zp")), max_size=80))
+def test_chat_24_any_description_a_skill_file_accepts_is_saved_unchanged(
+    tmp_path: Path, description: str
+) -> None:
+    direct = f"---\nname: abc\ndescription: {json.dumps(description, ensure_ascii=False)}\n---\nB\n"
+    try:
+        parse_skill(direct, "abc")
+    except SkillError:
+        assume(False)
+    home = tmp_path / uuid.uuid4().hex
+    home.mkdir()
+    save_draft(home, "abc", description, "B\n")
+    assert read_draft(home, "abc").skill.description == description
+
+
+@pytest.mark.parametrize("separator", ["\x85", "\u2028", "\u2029"])
+def test_chat_24_description_with_a_line_separator_is_refused_not_altered(
+    tmp_path: Path, separator: str
+) -> None:
+    with pytest.raises(DraftError):
+        save_draft(tmp_path, "weekly-report", f"one{separator}two", "Body.\n")
+    assert not list_drafts(tmp_path)
