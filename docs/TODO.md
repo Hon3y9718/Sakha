@@ -226,5 +226,5 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 137. [ ] Grants core: rules, store, deny list, unsafe roots refused, audit (ACC 3-6, 9, 10). Security-critical.
 138. [ ] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.
 139. [ ] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
-140. [ ] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
+140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
 141. [ ] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
