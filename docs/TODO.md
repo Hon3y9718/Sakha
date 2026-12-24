@@ -222,7 +222,7 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 127. [ ] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
 128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
-## Folder trust, grants and self-knowledge (ACC, proposed, see PLAN 15)
+## Folder trust, grants and self-knowledge (ACC, approved 2026-12-24, see PLAN 15)
 137. [ ] Grants core: rules, store, deny list, unsafe roots refused, audit (ACC 3-6, 9, 10). Security-critical.
 138. [ ] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.
 139. [ ] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.

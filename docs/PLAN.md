@@ -1645,7 +1645,7 @@ guard, with the criterion it covers and why the test, not the code, is wrong or 
 5. Say yes to the CLAUDE.md edit in E19, if wanted.
 6. Approve each test change or deletion as the guard asks.
 
-## 15. Folder trust, access grants and AgentOS knowing itself (ACC), proposed 2026-12-24, waiting for approval
+## 15. Folder trust, access grants and AgentOS knowing itself (ACC), approved 2026-12-24 (A-1 to A-4 as recommended)
 
 **Why.** (a) On a fresh install no folder is allowed, so AgentOS cannot read a file or run a shell command until the user hand-edits `config.toml`, and nothing asks. Claude Code asks "do you trust this folder?" at start. (b) The user wants Desktop, Downloads and more reachable. (c) AgentOS does not know its own commands, wizards and features, so it cannot tell the user how to do things.
 
