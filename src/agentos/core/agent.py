@@ -47,7 +47,15 @@ from agentos.core.reporter import (
     ToolStarted,
 )
 from agentos.core.secrets import Redactor, StreamRedactor
-from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus, UserCommand
+from agentos.core.task import (
+    Cancelled,
+    Failed,
+    FromOrder,
+    Succeeded,
+    Task,
+    TaskStatus,
+    UserCommand,
+)
 from agentos.core.time import Clock
 from agentos.core.tools import Tool, ToolError, ToolRegistry, network_asker
 
@@ -105,6 +113,13 @@ class AgentContext:
     agent: str = "main"
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
     approval_timeout_secs: float | None = None  # how long a question waits; None waits for ever
+
+
+def _asking(task: Task, ctx: AgentContext) -> str:
+    """Who the user is told is asking: the standing order, when the run is an order's."""
+    if isinstance(task.origin, FromOrder):
+        return f"order {escape_for_display(task.origin.name)}"
+    return ctx.agent
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,11 +434,12 @@ class ToolLoopAgent:
         self._record(ctx, task, "approval_requested", "ok", requested)
         if announce is not None:
             announce()
+        asking = _asking(task, ctx)
         self._report(
             ctx,
             ApprovalAsked(
                 task.id,
-                ctx.agent,
+                asking,
                 progress.step,
                 call.id,
                 call.name,
@@ -432,7 +448,7 @@ class ToolLoopAgent:
             ),
         )
         request = ApprovalRequest(
-            uuid.uuid7(), task.id, task.user, call.name, summary, reason, ctx.agent
+            uuid.uuid7(), task.id, task.user, call.name, summary, reason, asking
         )
         try:
             limit = ctx.approval_timeout_secs if timeout_secs is None else timeout_secs
