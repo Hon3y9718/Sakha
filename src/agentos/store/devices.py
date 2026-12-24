@@ -148,6 +148,10 @@ class SqliteDeviceStore:
             ).rowcount
         return changed == 1
 
+    def close(self) -> None:
+        """Closes the file. Using the store afterwards raises `DeviceStoreError`."""
+        self._db.close()
+
     def _active_name_exists(self, name: str) -> bool:
         row = self._db.execute(
             "SELECT 1 FROM devices WHERE name = ? AND revoked_at IS NULL", (name,)

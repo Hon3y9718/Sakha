@@ -139,7 +139,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
 68. [x] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65. PR #67.
 69. [x] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `agentos monitor` command is registered with item 70).
-70. [ ] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
+70. [x] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
 71. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9). After 49 and 67.
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.

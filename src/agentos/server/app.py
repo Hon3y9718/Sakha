@@ -12,6 +12,7 @@ from agentos.core.audit import AuditLog
 from agentos.core.devices import FailureLimiter
 from agentos.core.ids import UserId
 from agentos.core.pending import PendingApprovals
+from agentos.core.pricing import SpendMeter
 from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
@@ -50,6 +51,7 @@ def create_app(
     event_queue: int = QUEUE_SIZE,
     logs: LogStats | None = None,
     sandbox_works: bool = False,
+    spend: SpendMeter | None = None,
     sleep: Sleep = asyncio.sleep,
     web: WebSettings | None = None,
     status: StatusInfo = StatusInfo(),  # noqa: B008 - a frozen value
@@ -76,6 +78,7 @@ def create_app(
         hub.publish,
         max_running_tasks,
         max_body_bytes,
+        spend,
     )
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)

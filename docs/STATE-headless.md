@@ -12,8 +12,8 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 | 65 | HTTP API: auth, pairing, tasks | headless-api | #58 | merged |
 | 68 | approvals and event stream routes | headless-events | #67 | merged |
 | 69 | metrics, health, monitor text (command registered in 70) | headless-metrics | #64 | merged |
-| 70 | `agentos serve`, `agentos devices`, `agentos monitor`, meter wiring | headless-serve | | running |
-| 75 | `agentos remote` | | | after 68, 70 |
+| 70 | `agentos serve`, `agentos devices`, `agentos monitor`, meter wiring | headless-serve | #70 | merged |
+| 75 | `agentos remote` | headless-75-remote | | running |
 | 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
 | 94 | live end to end on the VPS | | | the user, last |
 
@@ -26,3 +26,8 @@ Notes:
 - Merged into `headless`: 45 (#51), 57 (#54), 56 (#57), 65 (#58), 68 (#67), 69 (#64); `cli` merged in with chat's work (meter kept in `with_system_prompt`, test added). Full suite 3155 passed, ruff, pyright and licences clean at f24a751.
 - In flight: item 70 (`agentos serve`, `devices`, `monitor`, meter wiring, spend refusal of new tasks), worker in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve`; it was just started, so expect uncommitted or no work: check `git status` there, then resume the worker or start a new one with the same brief (see this file's row 70 and PLAN SRV 1, 21, 23-27).
 - Next: 75 (`agentos remote`, after 70), 76 (deployment, after 58 and 70). 58 and 94 need the user's VPS. The web interface PM may start from `headless` (told the coordinator).
+
+## Resumed 2026-12-24
+- Item 70: the earlier worker left uncommitted work in `.claude/worktrees/agent-ab9a47d410733f218` (134 tests, ruff and pyright passing). A new worker is finishing it in that worktree: test gaps for SRV 1, 21 (running task, no price), 27; mutation; PR into `headless`.
+- 75 waits for 70 (both change `cli/commands.py`). 76 waits for 58 (VPS) and 70.
+- Item 70 merged (PR #70): 1750 tests in server, store, cli and core passed, ruff, pyright and licences clean. Item 75 started in `.claude/worktrees/headless-remote`.

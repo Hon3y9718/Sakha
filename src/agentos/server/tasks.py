@@ -17,6 +17,7 @@ from agentos.core.escape import strip_hiding
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import log_event
+from agentos.core.pricing import SpendMeter
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
 from agentos.core.task import (
     MAX_INPUT_BYTES,
@@ -147,6 +148,7 @@ class Tasks:
         publish: Callable[[Sender, AgentEvent], None],
         max_running: int,
         max_body: int,
+        spend: SpendMeter | None,
     ) -> None:
         self._auth = auth
         self._runner = runner
@@ -157,6 +159,7 @@ class Tasks:
         self._publish = publish
         self._max_running = max_running
         self._max_body = max_body
+        self._spend = spend
         self._running: set[asyncio.Task[object]] = set()
         self._by_id: dict[TaskId, asyncio.Task[object]] = {}
 
@@ -196,6 +199,8 @@ class Tasks:
             raise TaskRefused(400, "send some text and no control characters")
         if len(text.encode()) > MAX_INPUT_BYTES:
             raise TaskRefused(413, "the request is too large")
+        if self._spend is not None and self._spend.limit_reached:
+            raise TaskRefused(429, "today's spend limit is reached")
         if len(self._running) >= self._max_running:
             raise TaskRefused(503, "busy: too many tasks are running")
         submission = _Submission(sender, self._audit, self._publish, detail)
