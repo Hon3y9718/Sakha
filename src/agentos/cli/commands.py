@@ -14,6 +14,7 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
+from agentos.cli.foldergrants import FolderCommand
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
@@ -23,7 +24,7 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime
-from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
+from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
 from agentos.cli.usage import CLI_COMMANDS, USAGE
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
@@ -32,8 +33,10 @@ from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
+from agentos.core.time import SystemClock
 from agentos.models.http import HttpxTransport
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import GrantStore
 from agentos.store.logs import LogStoreError, SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 
@@ -131,6 +134,29 @@ def _keys(env: Env) -> int:
     return 0 if saved else 1
 
 
+def _folders(env: Env, words: Sequence[str]) -> int:
+    home = open_home(env)
+    config = load_config(home)
+    log = SqliteAuditLog(home / DATABASE_NAME, Redactor([]))
+    try:
+        store = GrantStore(
+            home, user_home=env.user_home, user=UserId.local(), clock=SystemClock(), audit=log
+        )
+        command = FolderCommand(
+            store,
+            user_home=env.user_home,
+            cwd=env.cwd,
+            configured=config.files.allowed,
+            live=None,
+        )
+        worked, lines = command.run(words)
+    finally:
+        log.close()
+    for line in lines:
+        (env.out if worked else env.err)(line)
+    return 0 if worked else 2
+
+
 async def _work(env: Env, started: Startup, text: str) -> tuple[Task, TaskStatus]:
     runtime = await build_runtime(
         started.config,
@@ -198,6 +224,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
+            case ["folders", *words]:
+                return _folders(env, words)
             case _:
                 env.err(USAGE)
                 return 2

@@ -10,6 +10,7 @@ from agentos.core.audit import AuditEvent
 from tests.cli.test_app_domains import answer, on_screen, screen_words, start
 from tests.support.chat import Chat, drive, until
 from tests.support.replies import InOrder, text_reply, tool_call_reply
+from tests.support.terminal import Terminal
 from tests.support.transport import FixtureTransport
 
 NONE_ALLOWED = 'model = "openai:gpt-test"\n'
@@ -280,3 +281,149 @@ def test_acc_6_text_in_a_file_asking_to_be_trusted_grants_nothing(tmp_path: Path
         assert "quarterly numbers" not in json.dumps(replies.sent[-1].body)
 
     in_chat(tmp_path, scenario, replies)
+
+
+# ACC 8: /folders and `agentos folders` agree
+
+
+def no_trust_chat(tmp_path: Path, scenario: object, **options: object) -> None:
+    drive(tmp_path, scenario, config=NONE_ALLOWED, cwd=tmp_path / "work", **options)  # type: ignore[arg-type]
+
+
+def cli_list(chat: Chat, tmp_path: Path, *words: str) -> tuple[int, str]:
+    term = Terminal(tmp_path)
+    term.environ = {"AGENTOS_HOME": str(chat.home)}
+    code = term.run("folders", *words)
+    return code, term.printed
+
+
+def notices(chat: Chat) -> str:
+    return "\n".join(chat.texts("notice"))
+
+
+def test_acc_8_a_folder_added_in_the_chat_is_in_the_command_list_and_remove_stops_access(
+    tmp_path: Path,
+) -> None:
+    docs = tmp_path / "Docs"
+    docs.mkdir()
+    (docs / "a.txt").write_text("quarterly numbers")
+    replies = InOrder(tool_call_reply("read_file", path=str(docs / "a.txt")), text_reply("ok"))
+
+    async def scenario(chat: Chat) -> None:
+        await chat.send(f"/folders add {docs} --read")
+        assert "read only" in notices(chat)
+        assert str(docs.resolve()) in chat.runtime.folders.paths
+        code, listing = cli_list(chat, tmp_path)
+        assert code == 0
+        assert f"{docs.resolve()}  read only  saved" in listing
+        await chat.send(f"/folders remove {docs}")
+        assert str(docs.resolve()) not in chat.runtime.folders.paths
+        assert str(docs.resolve()) not in cli_list(chat, tmp_path)[1]
+        await start(chat, "read it")
+        words = await waiting_question(chat)  # the next call asks again instead of reading
+        assert str(docs.resolve()) in words
+        await chat.press("escape")
+        await chat.settle()
+        assert "quarterly numbers" not in json.dumps(replies.sent[1].body)
+
+    no_trust_chat(tmp_path, scenario, transport=replies)
+
+
+def test_acc_8_a_folder_added_by_the_command_is_in_the_chat_list(tmp_path: Path) -> None:
+    docs = tmp_path / "Docs"
+    docs.mkdir()
+
+    async def scenario(chat: Chat) -> None:
+        term = Terminal(tmp_path)
+        term.environ = {"AGENTOS_HOME": str(chat.home)}
+        assert term.run("folders", "add", str(docs)) == 0
+        await chat.send("/folders")
+        assert f"{docs.resolve()}  read and write  saved" in notices(chat)
+
+    no_trust_chat(tmp_path, scenario)
+
+
+def test_acc_8_a_refused_place_is_refused_in_the_chat_with_the_reason(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send(f"/folders add {tmp_path}")
+        assert "cannot be granted" in notices(chat)
+        assert chat.runtime.folders.paths == ()
+        assert len(audit_of(chat, "grant_refused")) == 1
+
+    no_trust_chat(tmp_path, scenario)
+
+
+def test_acc_8_a_session_only_folder_is_listed_and_can_be_removed(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await waiting_question(chat)
+        await chat.press("2")
+        await chat.send("/folders")
+        assert "read and write  this session only" in notices(chat)
+        await chat.send(f"/folders remove {tmp_path / 'work'}")
+        assert chat.runtime.folders.paths == ()
+
+    at_start(tmp_path, scenario)
+
+
+def test_acc_8_a_folder_in_config_cannot_be_removed_in_the_chat(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send(f"/folders remove {tmp_path / 'work'}")
+        assert "config.toml" in notices(chat)
+        assert chat.runtime.folders.paths != ()
+
+    drive(tmp_path, scenario, config='model = "openai:gpt-test"\n[files]\nallowed = ["{work}"]\n')
+
+
+def test_acc_8_slash_folders_offers_suggested_places_with_one_key_each(tmp_path: Path) -> None:
+    for name in ("Desktop", "Downloads"):
+        (tmp_path / name).mkdir()
+
+    async def scenario(chat: Chat) -> None:
+        await chat.write("/folders")
+        await chat.press("enter")
+        words = await waiting_question(chat)
+        assert "1. Desktop" in words
+        assert "2. Downloads" in words
+        assert "Documents" not in words  # not on this machine
+        assert "This folder" in words
+        await chat.press("2")
+        words = await waiting_question(chat)
+        assert str((tmp_path / "Downloads").resolve()) in words
+        assert "Read only" in words
+        assert "Read and write" in words
+        await chat.press("1")
+        await until(lambda: not on_screen(chat, GrantScreen), chat)
+        assert saved_modes(chat) == {str((tmp_path / "Downloads").resolve()): "read"}
+        assert str((tmp_path / "Downloads").resolve()) in chat.runtime.folders.paths
+
+    no_trust_chat(tmp_path, scenario)
+
+
+def test_acc_8_the_home_folder_is_never_a_suggested_place(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send("/folders")
+        assert not on_screen(chat, GrantScreen)  # nothing to offer, so no question
+
+    drive(tmp_path, scenario, config=NONE_ALLOWED, cwd=tmp_path)
+
+
+def test_acc_8_removing_a_session_only_folder_is_audited(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await waiting_question(chat)
+        await chat.press("2")
+        await chat.send(f"/folders remove {tmp_path / 'work'}")
+        (event,) = audit_of(chat, "grant_removed")
+        assert event.detail["saved"] is False
+        assert event.detail["path"] == str((tmp_path / "work").resolve())
+
+    at_start(tmp_path, scenario)
+
+
+def test_acc_8_adding_a_config_folder_as_read_only_changes_nothing(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send(f"/folders add {tmp_path / 'work'} --read")
+        assert "already allowed for reading and writing in config.toml" in notices(chat)
+        assert str((tmp_path / "work").resolve()) in chat.runtime.folders.write_paths
+        assert saved_modes(chat) == {}
+
+    drive(tmp_path, scenario, config='model = "openai:gpt-test"\n[files]\nallowed = ["{work}"]\n')
