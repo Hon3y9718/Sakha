@@ -7,12 +7,14 @@ import getpass
 import os
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import keyring
 from send2trash import send2trash
 
 from agentos.cli.chat import run_chat
+from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
@@ -21,21 +23,39 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
-from agentos.cli.runtime import StartupError, build_runtime
+from agentos.cli.runtime import StartupError, build_runtime, find_key
+from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
+from agentos.cli.wizards import doctor, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
-from agentos.core.config import ConfigError, parse_config
+from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
+from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
+from agentos.core.time import SystemClock
+from agentos.evals.cases import CaseError, load_cases
+from agentos.evals.report import (
+    SavedRunError,
+    dropped_categories,
+    exit_code,
+    last_run,
+    render,
+    save_run,
+)
+from agentos.evals.run import Live, run_cases
 from agentos.models.http import HttpxTransport
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.logs import LogStoreError, SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 
 DEFAULT_TASKS = 20
+DEFAULT_EVAL_RUNS = 3
+MAX_EVAL_RUNS = 5
+MAX_EVAL_TOKENS = 10**12
 DEFAULT_LOGS = 50
 MAX_TASKS = 1000
 INTERRUPTED = 130
@@ -48,6 +68,19 @@ USAGE = """usage: agentos                    open the chat
        agentos logs [--task ID] [--level LEVEL] [--limit N]
                                   show what was logged (newest last, 50 by default)
        agentos keys               add an API key
+       agentos setup [--check]    first-run setup: model, key, allowed folders, sandbox check
+       agentos doctor             check the setup and say what to run to fix each problem
+       agentos serve              run the headless server
+       agentos devices add NAME --kind device|client
+                                  print a one-time pairing code
+       agentos devices list       show the paired devices
+       agentos devices revoke NAME
+                                  stop a device from using the server
+       agentos monitor            show the server's figures
+       agentos eval [--runs N] [--save]
+                                  run the eval cases offline from their recorded replies
+       agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
+                                  run them against a real model (costs money)
        agentos help               show this text"""
 
 
@@ -196,22 +229,131 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
+            case ["setup", *options]:
+                redactor = Redactor([])
+                return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
+            case ["doctor"]:
+                return doctor(env)
+            case ["serve"]:
+                return serve(env, os.geteuid())
+            case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
+                return devices_add(env, name, DeviceKind(kind))
+            case ["devices", "list"]:
+                return devices_list(env)
+            case ["devices", "revoke", name]:
+                return devices_revoke(env, name)
+            case ["monitor"]:
+                return monitor(env)
+            case ["eval", *options]:
+                return _eval(env, options)
             case _:
                 env.err(USAGE)
                 return 2
     except (StartupError, HomeError, ConfigError) as error:
         env.err(str(error))
         return 2
+    except DeviceNameError as error:
+        env.err(str(error))
+        return 2
     except TaskError as error:
         env.err(f"cannot run that: {error}")
         return 2
-    except (TaskStoreError, AuditError, LogStoreError) as error:
+    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError) as error:
         env.err(f"the records could not be used: {error}")
         return 1
 
 
-def _is_limit(text: str) -> bool:
-    return text.isascii() and text.isdecimal() and 0 < int(text) <= MAX_TASKS
+@dataclass(frozen=True, slots=True)
+class _EvalOptions:
+    live: bool
+    record: bool
+    save: bool
+    model: ModelSpec | None
+    max_tokens: int | None
+    runs: int
+
+
+def _eval_options(options: Sequence[str]) -> _EvalOptions | None:
+    """The `eval` options, each at most once; None if anything is wrong."""
+    flags = {name for name in options if name in ("--live", "--record", "--save")}
+    rest = [o for o in options if o not in flags]
+    if len(flags) != sum(o in flags for o in options) or len(rest) % 2:
+        return None
+    given: dict[str, str] = {}
+    for name, value in zip(rest[::2], rest[1::2], strict=True):
+        if name in given or name not in ("--model", "--max-tokens", "--runs"):
+            return None
+        given[name] = value
+    runs, max_tokens = given.get("--runs", str(DEFAULT_EVAL_RUNS)), given.get("--max-tokens")
+    try:
+        model = ModelSpec.parse(given["--model"]) if "--model" in given else None
+    except ModelSpecError:
+        return None
+    live = "--live" in flags
+    if (
+        (live and (model is None or max_tokens is None))
+        or ("--record" in flags and not live)
+        or not _is_limit(runs, MAX_EVAL_RUNS)
+        or (max_tokens is not None and not _is_limit(max_tokens, MAX_EVAL_TOKENS))
+    ):
+        return None
+    return _EvalOptions(
+        live,
+        "--record" in flags,
+        "--save" in flags,
+        model,
+        int(max_tokens) if max_tokens is not None else None,
+        int(runs),
+    )
+
+
+def _eval(env: Env, options: Sequence[str]) -> int:
+    parsed = _eval_options(options)
+    if parsed is None:
+        env.err(USAGE)
+        return 2
+    root = env.cwd / "evals"
+    try:
+        cases = load_cases(root / "cases")
+    except CaseError as error:
+        env.err(str(error))
+        return 2
+    if not cases:
+        env.err(f"no eval cases found in {escape_for_display(str(root / 'cases'))}")
+        return 2
+    spec = parsed.model or DEFAULT_MODEL
+    mode = "live" if parsed.live else "offline"
+    live = None
+    if parsed.live:
+        config = Config.model_validate({"model": str(spec)})
+        found = find_key(config, secret_store(env, config))
+        live = Live(env.transport, found[0] if found else None, parsed.record)
+    results = asyncio.run(
+        run_cases(
+            cases,
+            fixtures=root / "fixtures",
+            spec=spec,
+            runs=parsed.runs,
+            live=live,
+            max_tokens=parsed.max_tokens,
+            warn=lambda line: env.err(f"warning: {escape_for_display(line)}"),
+        )
+    )
+    try:
+        previous = last_run(root / "results", spec, mode)
+    except SavedRunError as error:
+        env.err(escape_for_display(str(error)))
+        return 2
+    before = previous.results if previous is not None else None
+    env.out(render(results, before))
+    dropped = dropped_categories(results, before or ())
+    if parsed.save:
+        save_run(root / "results", spec, mode, SystemClock().now(), results)
+    return exit_code(results, dropped)
+
+
+def _is_limit(text: str, most: int = MAX_TASKS) -> bool:
+    return text.isascii() and text.isdecimal() and len(text) <= 18 and 0 < int(text) <= most
 
 
 def main() -> int:

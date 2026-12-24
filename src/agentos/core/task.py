@@ -8,6 +8,7 @@ from enum import Enum
 from typing import Protocol
 from uuid import UUID
 
+from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
 from agentos.core.time import Clock, Timestamp
 
@@ -20,13 +21,23 @@ class Channel(Enum):
     """Where a user command came from."""
 
     CLI = "cli"
+    API = "api"
+
+
+@dataclass(frozen=True, slots=True)
+class Sender:
+    """The paired device or client that sent a task through the API."""
+
+    name: str
+    kind: DeviceKind
 
 
 @dataclass(frozen=True, slots=True)
 class UserCommand:
-    """A command typed or spoken by the user."""
+    """A command typed or spoken by the user; `sender` names the device or client for the API."""
 
     channel: Channel
+    sender: Sender | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +46,11 @@ class FromOrder:
 
     order_id: UUID
     name: str
+
+    @property
+    def sender(self) -> None:
+        """No paired device or client sent an order's run."""
+        return None
 
 
 type Origin = UserCommand | FromOrder
