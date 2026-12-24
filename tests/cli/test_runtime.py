@@ -174,13 +174,29 @@ def test_sta_6_with_allowed_folders_the_file_tools_are_there_and_the_shell_if_it
     assert runtime.notices == ()
 
 
-def test_sta_6_with_no_allowed_folder_there_are_no_file_tools_and_the_notice_says_how_to_add_one(
+def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_one_is_granted(
     tmp_path: Path,
 ) -> None:
-    runtime = asyncio.run(start(config_for("openai:g"), tmp_path))
-    runtime.close()
-    assert not set(FILE_TOOLS) & set(runtime.tool_names)
+    (tmp_path / "Downloads").mkdir()
+    (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
+    transport = InOrder(
+        tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+    )
+
+    async def go() -> Runtime:
+        runtime = await start(config_for("openai:g"), tmp_path, transport)
+        try:
+            await runtime.run_task("go", approver=ScriptedApprover())
+        finally:
+            runtime.close()
+        return runtime
+
+    runtime = asyncio.run(go())
+    assert set(FILE_TOOLS) <= set(runtime.tool_names)
     assert any("[files]" in notice and "allowed" in notice for notice in runtime.notices)
+    seen = json.dumps(transport.sent[1].body)
+    assert "/folders" in seen
+    assert "quarterly numbers" not in seen
 
 
 def test_sta_6_an_allowed_folder_that_does_not_exist_stops_startup_naming_it(

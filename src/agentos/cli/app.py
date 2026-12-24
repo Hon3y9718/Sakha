@@ -344,7 +344,7 @@ class ChatApp(App[None]):
         self._trusted = {tuple(rule.split()) for rule in config.shell.trusted}
         self._used = {config.model.provider}  # providers this session has already talked to
         self._approver = TerminalApprover(self)
-        self._access = FolderAccess(runtime.grant_store, runtime.folders, runtime.add_file_tools)
+        self._access = FolderAccess(runtime.grant_store, runtime.folders)
         self._grants = TerminalGrantAsker(self, self._access)
         self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()

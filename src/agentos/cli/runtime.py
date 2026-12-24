@@ -213,7 +213,6 @@ class Runtime:
     key_set: bool
     grant_store: GrantStore
     user_home: Path
-    add_file_tools: Callable[[], None]  # called once a folder is allowed
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
@@ -380,31 +379,20 @@ async def build_runtime(
     shell: ShellTool | None = None
     registry = ToolRegistry()
 
-    runtime: Runtime | None = None
-
-    def add_file_tools() -> None:
-        """Registers the file tools (once), so the next model call sees them."""
-        if registry.get("read_file") is not None:
-            return
-        for tool in (
-            ListDirTool(folders),
-            ReadFileTool(folders, config.files.max_read_bytes),
-            WriteFileTool(folders),
-            EditFileTool(folders, config.files.max_read_bytes),
-            GlobTool(folders),
-            SearchTool(folders, config.files.max_read_bytes),
-            DeleteFileTool(folders, trash),
-        ):
-            registry.register(tool)
-        if runtime is not None:
-            runtime.tool_names = tuple(sorted(registry.names()))
-
-    if folders.paths:
-        add_file_tools()
-    else:
+    for tool in (
+        ListDirTool(folders),
+        ReadFileTool(folders, config.files.max_read_bytes),
+        WriteFileTool(folders),
+        EditFileTool(folders, config.files.max_read_bytes),
+        GlobTool(folders),
+        SearchTool(folders, config.files.max_read_bytes),
+        DeleteFileTool(folders, trash),
+    ):
+        registry.register(tool)
+    if not folders.paths:
         notices.append(
-            "No folder is allowed yet, so the file tools are off. "
-            "Add one under [files] allowed in config.toml, or allow one with /folders."
+            "No folder is allowed yet, so file and shell calls are refused. Allow one with "
+            "/folders, or under [files] allowed in config.toml."
         )
     if config.shell.enabled:
         try:
@@ -424,6 +412,7 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
+    runtime: Runtime | None = None
     registry.register(
         UseSkillTool(
             home,
@@ -467,7 +456,6 @@ async def build_runtime(
         key is not None or key_name(config) is None,
         grant_store,
         user_home,
-        add_file_tools,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
     )
     return runtime

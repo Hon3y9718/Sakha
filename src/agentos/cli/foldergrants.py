@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Callable
 from pathlib import Path
 
 from textual.app import App
@@ -39,10 +38,7 @@ def _parts(path: str) -> tuple[str, ...]:
 class FolderAccess:
     """Applies the user's folder answers: saves or holds a grant, audits it, widens the folders."""
 
-    def __init__(
-        self, store: GrantStore, folders: AllowedFolders, allowed: Callable[[], None]
-    ) -> None:
-        self._allowed = allowed
+    def __init__(self, store: GrantStore, folders: AllowedFolders) -> None:
         self._store = store
         self._folders = folders
 
@@ -56,7 +52,6 @@ class FolderAccess:
             self._folders.add(Path(path), mode)
         except (GrantError, ToolError) as error:
             return str(error)
-        self._allowed()
         return None
 
     def deny(self, path: str, mode: Mode) -> None:

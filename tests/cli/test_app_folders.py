@@ -280,19 +280,3 @@ def test_acc_6_text_in_a_file_asking_to_be_trusted_grants_nothing(tmp_path: Path
         assert "quarterly numbers" not in json.dumps(replies.sent[-1].body)
 
     in_chat(tmp_path, scenario, replies)
-
-
-def test_acc_1_the_file_tools_appear_on_the_next_call_once_a_folder_is_granted(
-    tmp_path: Path,
-) -> None:
-    async def scenario(chat: Chat) -> None:
-        assert "read_file" not in chat.runtime.tool_names
-        await waiting_question(chat)
-        await chat.press("2")  # this session
-        assert "read_file" in chat.runtime.tool_names
-        await start(chat, "hello")
-        await chat.settle()
-        tools = json.dumps(chat.runtime.transport.sent[0].body)  # type: ignore[attr-defined]
-        assert "read_file" in tools
-
-    at_start(tmp_path, scenario)

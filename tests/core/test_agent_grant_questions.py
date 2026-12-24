@@ -67,6 +67,8 @@ def test_acc_3_a_yes_in_chat_lets_the_call_run_and_the_grant_stays(
     assert status == Succeeded("done")
     (asked,) = grants.asked
     assert (asked.path, asked.write) == (str(outside), False)
+    assert (asked.user, asked.agent) == (UserId.local(), "main")
+    assert asked.task is not None
     assert "quarterly numbers" in last_results(model)[0][0]
     assert str(outside) in folders.paths
     assert grants.released == []
@@ -167,3 +169,18 @@ def test_acc_3_cancelling_the_folder_question_cancels_the_task(
         ScriptedGrants(folders, GrantAnswer.CANCELLED),
     )
     assert isinstance(status, Cancelled)
+
+
+def test_acc_3_a_yes_that_does_not_cover_the_call_is_refused_with_no_second_question(
+    places: tuple[Path, Path, AllowedFolders],
+) -> None:
+    _, outside, folders = places
+    read = ToolCall("c1", "read_file", {"path": f"{outside}/report.txt"})
+    model = ScriptedModel(calls(read), says("done"))
+    grants = ScriptedGrants(folders, GrantAnswer.READ_ONLY, apply=False)
+    run(model, folders, grants)
+    ((text, is_error),) = last_results(model)
+    assert is_error
+    assert str(outside) in text
+    assert "/folders" in text
+    assert len(grants.asked) == 1
