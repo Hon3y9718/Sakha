@@ -22,6 +22,7 @@ from typing import Literal, cast
 ALLOWED: frozenset[str] = frozenset(
     {
         "MIT",
+        "MIT-0",
         "Apache-2.0",
         "Apache-2.0 WITH LLVM-exception",
         "BSD-2-Clause",

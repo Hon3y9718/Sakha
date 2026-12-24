@@ -26,7 +26,7 @@ from agentos.core.models import (
 )
 from agentos.core.secrets import Secret
 from agentos.models.gemini import GeminiModel
-from tests.support.transport import FixtureTransport
+from tests.support.transport import FixtureTransport, StreamingTransport
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "gemini"
 KEY = "AIza-test-0123456789abcdef"
@@ -226,3 +226,57 @@ def test_mod_8_every_call_in_a_reply_gets_its_own_id_however_many_there_are() ->
     parts = complete(FixtureTransport(reply=json.dumps(reply))).parts
     ids = [part.id for part in parts if isinstance(part, ToolCall)]
     assert ids == ["gemini-call-1-0", "gemini-call-1-1", "gemini-call-1-2"]
+
+
+# Gemini's thought signature must go back on the call it came with
+
+
+def followup(first: ModelResponse) -> ModelRequest:
+    calls = tuple(p for p in first.parts if isinstance(p, ToolCall))
+    results = tuple(ToolResult(c.id, "ok", is_error=False) for c in calls)
+    return ModelRequest(
+        "s",
+        (UserMessage("go"), AssistantMessage(first.parts), ToolResultsMessage(results)),
+        (),
+    )
+
+
+def model_turn_parts(transport: FixtureTransport) -> object:
+    contents = transport.sent[-1].body["contents"]
+    assert isinstance(contents, list)
+    turn = contents[1]
+    assert isinstance(turn, dict)
+    return turn["parts"]
+
+
+def signed_first_reply(streamed: bool) -> ModelResponse:
+    if streamed:
+        lines = fixture("stream_signed_call.sse").splitlines()
+        streaming = GeminiModel(
+            ModelSpec(Provider.GEMINI, "gemini-test"), StreamingTransport(lines), Secret(KEY)
+        )
+        return asyncio.run(streaming.complete(REQUEST, lambda _: None))
+    return complete(FixtureTransport(reply=fixture("reply_signed_call.json")))
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+def test_mod_11_the_signature_goes_back_unchanged_on_the_call_part_it_came_with(
+    streamed: bool,
+) -> None:
+    transport = FixtureTransport(reply=fixture("reply_text.json"))
+    complete(transport, followup(signed_first_reply(streamed)))
+    assert model_turn_parts(transport) == [
+        {"text": "Let me look."},
+        {
+            "functionCall": {"name": "read_file", "args": {"path": "a.txt"}},
+            "thoughtSignature": "SIG-CALL-opaque==",
+        },
+        {"functionCall": {"name": "list_dir", "args": {"path": "."}}},
+    ]
+
+
+def test_mod_11_a_call_without_a_signature_is_sent_without_one() -> None:
+    first = complete(FixtureTransport(reply=fixture("reply_tool_calls.json")))
+    transport = FixtureTransport(reply=fixture("reply_text.json"))
+    complete(transport, followup(first))
+    assert "thoughtSignature" not in json.dumps(transport.sent[0].body)

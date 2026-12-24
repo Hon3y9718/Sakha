@@ -13,12 +13,31 @@
       "Bash(uv run ruff *)",
       "Bash(uv run pyright *)",
       "Bash(uv run pyright)",
-      "Bash(uv run mutmut *)"
+      "Bash(uv run mutmut *)",
+      "Bash(git status*)",
+      "Bash(git log*)",
+      "Bash(git diff*)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch *)",
+      "Bash(git worktree *)",
+      "Bash(git fetch*)",
+      "Bash(gh pr *)",
+      "Bash(gh repo view*)",
+      "Bash(gh auth status)"
     ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
-      "Read(./secrets/**)"
+      "Read(./secrets/**)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(gh api *)",
+      "Bash(gh auth token*)"
     ]
   },
   "hooks": {

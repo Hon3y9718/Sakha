@@ -528,3 +528,8 @@ def test_lic_the_command_fails_with_a_reason_when_the_project_cannot_be_read(
 ) -> None:
     assert main(["--root", str(tmp_path)], lambda name, version: None) == 1
     assert "uv.lock" in capsys.readouterr().err
+
+
+def test_lic_4_mit_0_is_allowed_by_the_owners_decision_of_2026_12_22() -> None:
+    assert check([pkg("MIT-0", "cffi")], []) == []
+    assert check([pkg("MIT-0 OR GPL-2.0-only", "x")], []) == []

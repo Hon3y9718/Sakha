@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from typing import Literal, Protocol
@@ -65,6 +66,22 @@ class ModelSpec:
         return f"{self.provider.value}:{self.model}"
 
 
+DEFAULT_MODEL = ModelSpec(Provider.OPENAI, "gpt-4.1-mini")
+
+# The first name is the one used when a provider is chosen; the rest are stronger or alternatives.
+SUGGESTED_MODELS: Mapping[Provider, tuple[str, ...]] = {
+    Provider.OPENAI: ("gpt-4.1-mini", "gpt-4.1", "gpt-4o"),
+    Provider.ANTHROPIC: ("claude-sonnet-5-5", "claude-opus-5-5"),
+    Provider.GEMINI: ("gemini-2.5-flash", "gemini-2.5-pro"),
+    Provider.TOGETHER: ("deepseek-ai/DeepSeek-V4.1-Flash", "moonshotai/Kimi-K3.1-Pro"),
+    Provider.GROQ: ("llama-3.3-70b-versatile",),
+    Provider.DEEPSEEK: ("deepseek-chat", "deepseek-reasoner"),
+    Provider.QWEN: ("qwen-plus", "qwen-max"),
+    Provider.DEEPINFRA: ("meta-llama/Llama-3.3-70B-Instruct",),
+    Provider.OLLAMA: ("llama3.1:8b",),
+}
+
+
 @dataclass(frozen=True, slots=True)
 class ToolCall:
     """The model's request to run a tool."""
@@ -72,6 +89,10 @@ class ToolCall:
     id: str
     name: str
     args: JsonObject
+    bad_arguments: bool = (
+        False  # the model sent arguments that were not valid JSON; `args` is empty
+    )
+    signature: str | None = None  # opaque provider data, sent back unchanged and never shown
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,12 +164,17 @@ class Usage:
     output_tokens: int
 
 
+DEFAULT_MAX_OUTPUT_TOKENS = 4096
+MAX_OUTPUT_TOKENS_LIMIT = 32768
+
+
 @dataclass(frozen=True, slots=True)
 class ModelResponse:
     """The model's reply and what it cost in tokens."""
 
     parts: tuple[Part, ...]
     usage: Usage
+    cut_off_at: int | None = None  # set to the token limit when the reply stopped at it
 
 
 type ModelErrorKind = Literal["auth", "rate_limited", "http", "malformed", "transport"]
@@ -162,6 +188,9 @@ class ModelError(Exception):
         self.kind = kind
 
 
+type TextSink = Callable[[str], None]
+
+
 class ModelProvider(Protocol):
     """A model the agent can talk to."""
 
@@ -170,6 +199,12 @@ class ModelProvider(Protocol):
         """Which provider and model this is."""
         ...
 
-    async def complete(self, request: ModelRequest) -> ModelResponse:
-        """One turn. Raises `ModelError` if the call fails."""
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
+        """One turn. Raises `ModelError` if the call fails.
+
+        With `on_text` the reply is streamed: each piece of reply text is handed over, in order,
+        as it arrives. The response returned at the end is the same either way.
+        """
         ...

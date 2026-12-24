@@ -1,0 +1,94 @@
+# Web interface
+
+Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+
+**Status: proposal, 2026-12-23. Nothing here is built or approved.** The criteria are WEB 1-24 in
+docs/PLAN.md; the open decisions W1-W8 are listed there.
+
+## What it is
+A browser client of the headless server's API (step 4), served by `agentos serve` itself on the same
+address and port. It works against a VPS (over Tailscale or an SSH tunnel) and against AgentOS on
+the Mac (`agentos serve` on `http://127.0.0.1:<port>`). It does what the terminal chat does: send a
+task, follow it live, cancel it, read the transcript and tool calls, answer approvals, list and
+revoke devices, show `/status`, browse past tasks and logs. Everything stays on the server; the
+browser holds only its device token, in a cookie its script cannot read.
+
+## Shape
+```
+src/agentos/web/
+  app.py         routes, mounted on agentos.server.app
+  render.py      the one render function: string.Template, every value escaped
+  guard.py       host check, origin and form-token check, security headers
+  session.py     pairing, cookie, sign out, revoke ends the session
+  chat.py        send, follow, cancel, transcript
+  approvals.py   the two steps and the one-time confirmation
+  pages.py       devices, status, history
+  templates/     one .html file per page, $name placeholders only
+  static/        agentos.js (the one script), agentos.css, manifest.webmanifest, icon
+```
+Web routes call the same server functions as the JSON API, with the same token-kind checks, limits
+and audit. There is never a second path to a task or an approval.
+
+## Rendering
+- Pages are rendered on the server. `render(template, **values)` escapes every value: control and
+  bidi characters made visible by `agentos.core.escape` (the terminal's function), then HTML escaping
+  with quotes. A rendered fragment is a `NewType` over `str` that only `render` returns, so a list
+  of rows can be put into a page without escaping it twice and plain text can never be put in
+  unescaped (pyright checks it).
+- No markdown rendering and no auto-linking in v1: replies are plain text with preserved line breaks.
+- No template engine: a dozen small pages do not need one, and one escape function keeps the
+  terminal and the browser identical.
+
+## The script
+- One hand-written file, no npm, no build step, no library (CLAUDE.md rule 9).
+- Every action works without it through plain forms (POST, then redirect, so a reload never resends).
+  The script only opens the task's event stream with `EventSource`, appends events to the transcript
+  with `textContent`, and shows a fixed-text notice with a link to the approvals page when an
+  approval is asked. It never posts anything.
+- A Python test reads its source and fails on any HTML-inserting, code-running or request-making
+  API other than reading the stream and the transcript (WEB 9).
+
+## Security headers
+`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
+connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
+`Permissions-Policy: microphone=(), camera=(), geolocation=()`, and `Cache-Control: no-store` on
+every page with the user's data.
+
+## Sign-in and forged requests (recommended answers to W1, W2, W6)
+- Each browser pairs on its own with `agentos devices add <name> --kind device`; the code is typed
+  into the pairing page. A client code is refused.
+- The device token goes into a cookie: `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS,
+  lasting until revoked. The cookie works only on web routes; the JSON API takes only the
+  `Authorization` header.
+- A request whose `Host` is not the listen address is refused (DNS rebinding). Every POST needs the
+  cookie, an `Origin` equal to the server's own, and the per-session form token. GET changes nothing.
+- Revoking ends the session at once; "Sign out" revokes this browser's token on the server.
+
+## Approvals (invariants 2 and 8)
+- Step one shows the exact action, Refuse first and focused, and "Review to approve". Step two shows
+  the action again with Refuse still focused and the default for Enter; Approve needs a click.
+- The approve form carries a one-time confirmation issued by step two for that request and device.
+- The answer is recorded on the `web` channel with the device name; the first answer from any channel
+  wins. Nothing the page receives can answer: the script never posts.
+
+## Install as a window (W5)
+A manifest and one icon from the same origin, no service worker, no offline storage. Installing works
+from a secure address: `127.0.0.1` on the Mac directly, the VPS through an SSH tunnel; HTTPS through
+Tailscale is a later decision.
+
+## Testing
+- The real server app with the web mounted, in-process through httpx's ASGI transport, with the
+  scripted model, runner fixtures, `FixedClock` and test devices paired through the real route.
+- Pages parsed with the standard library's HTML parser to check structure, not matched as text.
+- Hypothesis for escaping, the host check and the origin and form-token check.
+- With the user's yes (W8), a `browser`-marked suite drives Safari through `safaridriver` over plain
+  HTTP, run by hand by the PM.
+- Mutation tests on `render`, `guard`, `session` and `approvals`.
+
+## Not in v1
+A native Mac app (later: global hotkey, menu-bar icon and system notifications; needs native code and
+signing), browser voice (browser speech recognition sends audio to a cloud service, against
+invariants 6 and 7), notifications, offline use, pairing or config editing from the browser, HTTPS
+and public addresses, Tailscale short names, markdown rendering, more than one user.

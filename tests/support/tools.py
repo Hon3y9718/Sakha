@@ -1,7 +1,7 @@
 """A scripted tool for tests of the registry, the permission gate and the agent loop."""
 
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import BuiltIn, Risk, Safe, ToolOutput, ToolSource
+from agentos.core.tools import BuiltIn, Risk, Safe, ToolOutput, ToolSource, network_asker
 
 
 class FakeTool:
@@ -49,3 +49,41 @@ class FakeTool:
         if isinstance(self._output, BaseException):
             raise self._output
         return self._output
+
+
+class AskingTool(FakeTool):
+    """A tool that asks the user to let it reach an address while it runs, as the shell does."""
+
+    def __init__(
+        self,
+        name: str = "net",
+        host: str = "example.com",
+        port: int | None = 443,
+        note: str = "",
+        timeout_secs: float = 5.0,
+    ) -> None:
+        super().__init__(name)
+        self.host, self.port, self.note, self.timeout_secs = host, port, note, timeout_secs
+        self.finished = False
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        asker = network_asker.get()
+        allowed = (
+            False
+            if asker is None
+            else await asker.allow_network(self.host, self.port, self.note, self.timeout_secs)
+        )
+        self.finished = True
+        return ToolOutput(f"allowed={allowed}", f"allowed={allowed}")
+
+
+class ProbeTool(FakeTool):
+    """A tool that notes which asker it was given on each run."""
+
+    def __init__(self, name: str = "probe") -> None:
+        super().__init__(name)
+        self.askers: list[object] = []
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        self.askers.append(network_asker.get())
+        return ToolOutput("ok", "ok")

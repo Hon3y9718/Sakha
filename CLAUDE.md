@@ -1,7 +1,7 @@
 # AgentOS
 
 ## What this is
-A source-available (PolyForm Noncommercial 1.0.0), agent-first personal assistant
+An open-source (Apache-2.0), agent-first personal assistant
 runtime, written in Python. Think Jarvis: it has its own intelligence and tools, and it
 does tasks on its user's behalf by voice, text or chat.
 
@@ -39,6 +39,10 @@ decision changes it.
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
+- `ci.md`: GitHub checks on every pull request
+- `mobile.md`: Flutter app, pairing, phone approvals
+- `web.md`: browser interface, cookie session, CSP, two-step approvals
+- `voice.md`: push-to-talk and wake word, on-device
 
 ## Code style
 - Python 3.13+, pinned in `.python-version`. Managed with `uv`.
@@ -67,7 +71,11 @@ decision changes it.
    recorded fixtures. Never mock the unit under test.
 5. Every bug fix starts with a failing test that reproduces it.
 6. Use property tests (`hypothesis`) for parsers, the permission gate and the scheduler.
-7. Run mutation testing (`mutmut`) on core, store and tools before calling them done.
+7. Run mutation testing (`mutmut`) per item, before calling it done, on security-critical
+   code: the permission gate, agent loop, audit log, secrets and redaction, model adapters,
+   the file and shell tools, the shell risk reader and the guard hook. All other code
+   (screens, slash commands, glue) is covered once by the final mutation sweep (TODO item
+   24), run one module at a time with no other agents running.
 8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
@@ -91,6 +99,7 @@ decision changes it.
 
 ## Build order
 1. Core, agents, text chat (CLI), permission gate, audit log, logging
+1b. Coding tools for the built-in agent: `edit_file`, `glob`, `search`, ranged reads, project notes, smart shell approval
 2. Connectors: Gmail, Drive, Calendar
 3. Standing orders (scheduler)
 4. Headless server mode + API + monitoring
@@ -116,6 +125,8 @@ Current stage: step 1, switching from Rust to Python (see `docs/DECISIONS.md`).
 - Licenses: `uv run python scripts/check_licenses.py`
 - API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
 - Runner tests: `cd srt-runner && node --test`
+- Evals: `uv run agentos eval`
+- Mobile: `cd mobile && flutter test && flutter analyze && dart format .`
 
 ## Layout
 ```
@@ -125,6 +136,12 @@ src/agentos/store/      SQLite audit log and task records
 src/agentos/models/     model provider adapters
 src/agentos/tools/      file tools, shell tool (via srt-runner)
 src/agentos/cli/        the `agentos` command
+src/agentos/skills/     skill files: parser, lock file, install, catalogue
+src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
+src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
+src/agentos/web/        browser interface: server-rendered pages, templates, one static script
+mobile/                 Flutter app (Dart)
+evals/                  eval cases and recorded replies
 srt-runner/             Node runner for srt (shell sandbox)
 tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
 ```
@@ -132,20 +149,17 @@ Update this when the layout changes.
 
 ## Rules
 1. If anything is unclear or you're unsure, ask me. Don't guess.
-2. Never run `git commit` or `git push` (`.claude/hooks/guard.py` blocks them; never work
-   around it). Ask me to commit. Branches and read-only git
-   commands are fine. When you give me a commit command, write the message in plain
-   English saying what changed, the way a person would: no criterion ids, item numbers,
+2. Never commit, merge or push on `main`, and never merge a pull request into `main`: `main`
+   changes only through a pull request that I merge. On every other branch you may commit,
+   merge and push (`.claude/hooks/guard.py` enforces this, and blocks force pushes, deleting
+   remote branches and pushing secrets; never work around it). Commit messages say what
+   changed, in plain English, the way a person would: no criterion ids, item numbers,
    library names or semicolon lists. Example: "Read and check the config file", not
-   "Add parse_config (CFG 1, 2, 5, 6) with pydantic; item 5 done".
-   Never work directly on `main`. Each big task (a build step, or a large piece of one
-   such as a slice) gets its own branch with a short plain name, for example
-   `permission-gate`, created before the first change. Each sub-task (TODO item) is one
-   commit on that branch: when one is done, give me its commit command. When the whole
-   task is done, tell me and give me the command to merge it into `main`.
+   "Add parse_config (CFG 1, 2, 5, 6) with pydantic; item 5 done". See Workflow.
 3. No AI attribution anywhere: code, comments, docs, commit text, PR text.
-4. Plan first. Write the plan to `docs/PLAN.md` and wait for my approval before
-   changing code.
+4. Plan first. Write the plan to `docs/PLAN.md`. I approve each step's plan once; inside an
+   approved step the PM approves the item details (see Workflow). Don't change code before
+   the plan is approved.
 5. One-line comments, only where the code isn't obvious. Docstrings on public classes
    and functions are fine.
 6. Keep code simple. After each change, explain it in 2 to 3 sentences in chat.
@@ -155,14 +169,14 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`. Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's small hand-written script (no npm packages, no build step). Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
-12. `pyproject.toml` has `license = "PolyForm-Noncommercial-1.0.0"` and
+12. `pyproject.toml` has `license = "Apache-2.0"` and
     `license-files = ["LICENSE"]`. Other manifests (`package.json`, `pubspec.yaml`) use
     the same SPDX ID.
-13. License allowlist for all dependencies, including transitive ones: MIT, Apache-2.0
+13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0
     (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
     domain/Unlicense/CC0, and MPL-2.0 for unmodified third-party packages only (never
     copy, vendor or patch MPL-licensed files without asking). Ask about anything else
@@ -170,7 +184,41 @@ Update this when the layout changes.
 14. Explain every question to me in plain language first, say why it matters and what you
     recommend. Only ask about decisions that affect security, cost money, or are hard to
     undo. For everything else, pick your recommendation, record it in `docs/DECISIONS.md`
-    and keep going. Give a 3-line summary after each TODO item.
+    and keep going. Give a 3-line summary after each TODO item. When a sub-agent asks,
+    the PM answers the same way and escalates only what Workflow lists.
+
+## Workflow
+- **Branches:** one branch per build step (`cli`, `connectors`...), created from `main`
+  before the first change. Each TODO item gets its own branch `<step>-<number>-<name>` (for example `cli-29-read-ranges`; git cannot have both `cli` and `cli/29`) in
+  its own git worktree and is one pull request into its step branch, squash-merged: one
+  commit per item, plain-English message. When every item is merged and tests, ruff,
+  pyright and the license check pass on the step branch, the PM opens one pull request
+  from it into `main` for me. The remote is `origin` (Hon3y9718/Sakha).
+- **PM** (Opus 5.5) owns a step branch. It splits the step into items, writes each worker's
+  brief (the files the item owns, its criteria, its limits), reviews every PR against rule
+  14 and the invariants, asks for changes or squash-merges, and keeps `docs/PLAN.md`,
+  `TODO.md`, `DECISIONS.md` and `STATE.md` (workers do not edit them). **Workers** (Sonnet)
+  each do one item: tests first, code, mutation tests, then a PR that states the criteria
+  covered, the test counts and the mutation result.
+- **Scale:** up to 15 agents at once across all PMs, in waves of 4 to 6 items per step. Items that share a file run one after the other. `docs/STATE.md` says
+  where each step is, so a new session can resume. On a usage limit the PM stops starting
+  work, writes `STATE.md` and resumes later.
+- **Testing cadence:** workers run their item's tests plus ruff and pyright, not the whole
+  suite. A PM runs the whole suite once per step branch before opening its pull request, and
+  the final test pass (`docs/PLAN.md`, TEST) runs everything once at the end. A failure is
+  fixed at its cause, then only the affected area and one whole-suite run repeat.
+- **Decisions:** the PM answers worker questions with its recommendation and records it in
+  `docs/DECISIONS.md`. These always come to me: a new package, a new network host or
+  credential, deleting data, anything touching `main`, hooks, settings or this file, a
+  license change, weakening an invariant, and spending provider credit beyond the agreed
+  budget. The PM may approve a change to an existing test only when it is an exact-list
+  update that a PLAN criterion requires (recorded in `DECISIONS.md`); any change that
+  loosens what a test checks comes to me.
+- **Workers never** read `.env`, make real model or network calls, edit this file, the
+  hooks or the settings, or touch `main`. Live checks and the blind review are run by the
+  PM, one at a time.
+- **Authorship:** commits use my git identity (the GitHub no-reply address) and never carry
+  a co-author line or any "generated by" text, in commits or pull requests.
 
 ## Limitations
 - Not a kernel or bootloader. It's a runtime on top of an existing OS.

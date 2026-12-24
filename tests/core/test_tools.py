@@ -31,3 +31,11 @@ def test_gate_10_a_name_can_be_registered_only_once_so_nothing_takes_over_a_buil
     with pytest.raises(ToolError):
         registry.register(impostor)
     assert registry.get("a" * 64) is shell
+
+
+def test_sta_6_the_registry_lists_its_tool_names_in_the_order_they_were_added() -> None:
+    registry = ToolRegistry()
+    assert registry.names() == ()
+    registry.register(FakeTool("write"))
+    registry.register(FakeTool("read"))
+    assert registry.names() == ("write", "read")

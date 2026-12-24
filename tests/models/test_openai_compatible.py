@@ -135,7 +135,6 @@ ARGUMENTS_NOT_AN_OBJECT = fixture("reply_tool_calls.json").replace('{\\"path\\":
             "malformed",
         ),
         (200, '{"choices": [{"message": {}}]}', "malformed"),
-        (200, BAD_ARGUMENTS, "malformed"),
         (200, ARGUMENTS_NOT_AN_OBJECT, "malformed"),
     ],
 )
@@ -145,6 +144,16 @@ def test_mod_4_each_kind_of_failure_is_reported_by_its_kind(
     with pytest.raises(ModelError) as caught:
         complete(FixtureTransport(status, reply))
     assert caught.value.kind == kind
+
+
+def test_code_12_a_reply_whose_tool_arguments_are_not_valid_json_marks_that_call_bad() -> None:
+    response = complete(FixtureTransport(200, BAD_ARGUMENTS))
+    good, bad = [p for p in response.parts if isinstance(p, ToolCall)]
+    assert not good.bad_arguments
+    assert good.args == {"path": "a.txt"}
+    assert bad.bad_arguments
+    assert bad.args == {}
+    assert "not json" not in repr(response)
 
 
 def test_mod_4_a_server_that_cannot_be_reached_is_a_transport_error() -> None:

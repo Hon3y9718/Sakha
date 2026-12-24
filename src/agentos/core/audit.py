@@ -60,3 +60,7 @@ class AuditLog(Protocol):
     def for_task(self, task: TaskId) -> list[AuditEvent]:
         """That task's events, in the order they were appended."""
         ...
+
+    def without_task(self) -> list[AuditEvent]:
+        """The events that belong to no task (a setting changed in the chat), in order."""
+        ...
