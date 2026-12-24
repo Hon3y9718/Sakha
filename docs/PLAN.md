@@ -1644,3 +1644,40 @@ guard, with the criterion it covers and why the test, not the code, is wrong or 
 4. Approve editing `.claude/settings.json` for A6 (Bash deny rules), after seeing the exact rules.
 5. Say yes to the CLAUDE.md edit in E19, if wanted.
 6. Approve each test change or deletion as the guard asks.
+
+## 15. Folder trust, access grants and AgentOS knowing itself (ACC), proposed 2026-12-24, waiting for approval
+
+**Why.** (a) On a fresh install no folder is allowed, so AgentOS cannot read a file or run a shell command until the user hand-edits `config.toml`, and nothing asks. Claude Code asks "do you trust this folder?" at start. (b) The user wants Desktop, Downloads and more reachable. (c) AgentOS does not know its own commands, wizards and features, so it cannot tell the user how to do things.
+
+**A. Folder trust and grants.**
+- At chat start, if the current folder is not granted, ask once: *"Trust this folder? AgentOS will read and edit files here and run commands in the sandbox here."* Choices: **Yes, always** (saved), **Yes, this session**, **Read only**, **No** (the chat starts with no file or shell access and says how to grant it later). Never asked in `serve` or standing orders (no one to ask): they use only saved grants.
+- In chat, when a tool names a path outside every grant, the gate asks right there: *"Allow `~/Downloads`? read only / read and write / once / no"*, shown with the exact path. The path is resolved first (symlinks, `..`). The answer comes only from the user (invariant 8); a caller or sub-agent cannot grant.
+- Grants are saved in their own file under the AgentOS home (`grants.toml`, 0600), not in `config.toml`; `[files] allowed` stays and counts as read and write. Each grant: absolute path, `read` or `write`, when and where it was given.
+- **Suggested places** the wizard and `/folders` offer with one key: Desktop, Documents, Downloads, and the current project. Never offered or allowed as a grant: the home folder itself, `/`, `/System`, `/Library`, `/etc`, `~/Library`, anything holding `.ssh`, `.gnupg`, keychains, cloud-credential folders (`.aws`, `.config/gcloud`), or the AgentOS home. The file-tool deny list (`.env*`, `.ssh/`, `.git/config`, keychain files) still applies inside every grant.
+- **Read grants** allow reads, search, listing and read-only shell tier 0; **write grants** add edits, still asking as today for writes and risky commands (the gate is unchanged: a grant widens where, not what needs approval).
+- Commands: `agentos folders` (list, add, remove) and chat `/folders`, both through the same functions; remove takes effect at once.
+- Every grant, refusal and removal is audited (who, path, mode, when).
+
+**B. AgentOS knows itself.**
+- A **catalogue** built from the real registries (CLI commands, slash commands, wizards, tools, features with their docs page), never typed by hand.
+- A read-only tool `about_agentos` (topic: `commands`, `wizards`, `tools`, `features`, `setup`, or a name) returns the catalogue entry and, for `setup`, the `doctor` result. The system prompt carries only a few lines saying the tool exists and that the user must run wizards and commands themselves (the agent tells the user the command to type; it does not run a wizard, invariant 1).
+- `agentos help [topic]` and `/help [topic]` print the same catalogue.
+
+**Criteria.**
+1. With no grant for the current folder the chat asks to trust it before any file or shell tool runs; "No" leaves every file and shell call refused with a message naming `/folders`.
+2. "Yes, always" is saved in `grants.toml` and not asked again; "this session" is not saved; "Read only" refuses writes and every shell tier above 0.
+3. A path outside all grants (after resolving `..` and symlinks) asks in chat with the resolved path; a refusal changes nothing; a once-answer is gone after that call (property test: random paths and symlink layouts never reach a file outside a grant without a recorded answer).
+4. The home folder, `/`, system folders, `~/Library`, credential folders and the AgentOS home cannot be granted, however the path is spelled; `grants.toml` edited by hand to include one is ignored with a warning.
+5. Inside every grant the deny list (`.env*`, `.ssh/`, `.git/config`, keychain files) still refuses; a grant on Desktop does not expose a `.env` on it.
+6. Only the user's own answer grants: nothing from an MCP or API caller, a sub-agent, a tool result or model text can add, widen or answer a grant (invariants 2 and 8; test with a hostile tool result that asks to be trusted).
+7. In `serve` and standing orders no question is asked; only saved grants apply, and a missing grant is refused with its path.
+8. `agentos folders add/list/remove` and `/folders` agree; removing a grant stops access in the running chat on the next call.
+9. The shell sandbox's read and write lists are built from the grants (reads for read grants, writes only for write grants) and from nothing else.
+10. Every grant, refusal and removal is written to the audit log; no secret or file content appears in it.
+11. Every registered CLI command, slash command, wizard and tool appears in the catalogue (test fails when one is added without an entry); catalogue text is escaped for display.
+12. `about_agentos` is read-only, makes no network call, changes nothing, and `agentos help` prints the same entries.
+13. Asked "what can you do?" or "how do I connect Google?", the agent's answer comes from the catalogue and names the exact command (recorded-reply eval case).
+
+**Items (proposed, numbers 137 on).** 137 grants core: rules, store, deny list, refusal of unsafe roots (ACC 3-6, 9, 10; security-critical: mutation tests). 138 the trust question at start and the in-chat ask, `serve` behaviour (ACC 1, 2, 7). 139 `agentos folders`, `/folders`, suggested places (ACC 8). 140 catalogue, `about_agentos`, `agentos help`, `/help` (ACC 11-13). 141 eval cases for 13 and for the hostile grant request. 137 first; 138-140 after it (140 can start now). Touches `core/gate.py`, `tools/folders.py`, `tools/shell.py`, `core/config.py`, so it runs on its own step branch `access`, one item at a time on shared files.
+
+**Decisions for the user.** A-1: ask at start with the four choices, and ask again in chat for paths outside grants (recommended). A-2: grants live in `grants.toml`, separate from config (recommended). A-3: never allow the whole home folder or `/`, but suggest Desktop, Documents, Downloads and the project (recommended). A-4: agents tell the user which wizard to run, never run it (recommended: invariant 1). No new package.
