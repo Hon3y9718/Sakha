@@ -213,7 +213,7 @@ Live (PM only, one at a time, after the user's yes):
 
 Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Waiting for the user's answers to W1-W8. Waves are in the build order above.
 
-121. [ ] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
+121. [x] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
 122. [ ] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
 123. [ ] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
 124. [ ] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.

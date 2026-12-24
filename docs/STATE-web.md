@@ -6,8 +6,8 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | | in flight (worker resumed in the same worktree, 2026-12-24) |
-| 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | | after 121 |
+| 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | #69 | merged |
+| 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | | in flight |
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | after 122 |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | after 122 |
 | 125 | devices, status, history | web-pages | | after 122 |
