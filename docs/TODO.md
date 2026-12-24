@@ -166,7 +166,7 @@ Last (PM only, one at a time, each after the user's yes):
 92. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand (HANDS 15).
 93. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
 94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39).
-95. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result.
+95. [x] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. (Recorded by the user on openai:gpt-4.1-mini 2026-12-24, 10/10 passed; the offline replay passes the same with identical token counts.)
 96. [ ] Step 7, live, by hand: one small delegation per enabled agent, only with a named budget (DELEG 17).
 97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
 98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).
