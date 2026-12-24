@@ -224,8 +224,8 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
-142. [ ] Generic MCP client: streamable HTTP with OAuth next to stdio; one client for every server (GMCP 2, 4, 14, 15). After 102.
-143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling (GMCP 3, 5, 6, 9). After 142.
+142. [ ] Generic MCP client: streamable HTTP with OAuth next to stdio; one client for every server (GMCP 2, 4, 14-18). After 102.
+143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
 144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129).
 145. [ ] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
 146. [ ] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
