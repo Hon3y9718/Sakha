@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import tomllib
+from decimal import Decimal
+from ipaddress import IPv4Network, IPv6Network, ip_address
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -31,6 +33,20 @@ MAX_SHELL_TIMEOUT_SECS = 3600
 MAX_DOMAIN_APPROVAL_SECS = 600
 MAX_OUTPUT_CAP_BYTES = 1024 * 1024
 DEFAULT_SHELL_PATH = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+
+MAX_RUNNING_TASKS_LIMIT = 16
+MAX_APPROVAL_TIMEOUT_SECS = 86400
+
+# The only addresses the server may listen on: this machine, Tailscale and private networks.
+_LISTEN_NETWORKS = (
+    IPv4Network("127.0.0.0/8"),
+    IPv4Network("100.64.0.0/10"),
+    IPv4Network("10.0.0.0/8"),
+    IPv4Network("172.16.0.0/12"),
+    IPv4Network("192.168.0.0/16"),
+    IPv6Network("::1/128"),
+    IPv6Network("fc00::/7"),
+)
 
 EnvVarName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]*$")]
 
@@ -91,6 +107,47 @@ class ShellConfig(BaseModel):
     trusted: tuple[ShellRule, ...] = ()
 
 
+class Price(BaseModel):
+    """What a model costs, in dollars per million input and per million output tokens."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    input: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
+    output: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
+
+
+class ServerConfig(BaseModel):
+    """The headless server: where it listens, how much it may spend, how much it runs at once."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    listen: str = "127.0.0.1"
+    port: Annotated[int, Field(ge=1024, le=65535, strict=True)] = 8765
+    daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] = Decimal("1.00")
+    max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
+    approval_timeout_secs: Annotated[
+        int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
+    ] = 900
+
+    @field_validator("listen")
+    @classmethod
+    def _private_address_only(cls, value: str) -> str:
+        try:
+            address = ip_address(value)
+            allowed = "%" not in value and any(
+                address.version == n.version and address in n for n in _LISTEN_NETWORKS
+            )
+        except ValueError:
+            allowed = False
+        if not allowed:
+            raise ValueError(
+                "must be a loopback, Tailscale (100.64.0.0/10) or private network address; "
+                "a public address, 0.0.0.0, :: or a hostname is refused because the API "
+                "must never be reachable from the internet"
+            )
+        return value
+
+
 # Agent Skills names: lowercase letters and digits joined by single hyphens, at most 64.
 SKILL_NAME_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 MAX_SKILL_NAME = 64
@@ -140,6 +197,24 @@ class Config(BaseModel):
     shell: ShellConfig = ShellConfig()
     skills: SkillsConfig = SkillsConfig()
     grants: GrantsConfig = GrantsConfig()
+    server: ServerConfig = ServerConfig()
+    prices: dict[ModelSpec, Price] = {}
+
+    @field_validator("prices", mode="before")
+    @classmethod
+    def _parse_prices(cls, value: object) -> dict[ModelSpec, object]:
+        if not isinstance(value, dict):
+            raise ValueError("must be a table of provider:model entries")
+        parsed: dict[ModelSpec, object] = {}
+        for key, price in value.items():  # pyright: ignore[reportUnknownVariableType]
+            try:
+                parsed[ModelSpec.parse(str(key))] = Price.model_validate(price)  # pyright: ignore[reportUnknownArgumentType]
+            except ModelSpecError, ValidationError:
+                raise ValueError(
+                    "each key must look like provider:model and each value like "
+                    "{ input = 0.4, output = 1.6 } (dollars per million tokens, not negative)"
+                ) from None
+        return parsed
 
     @field_validator("model", mode="before")
     @classmethod

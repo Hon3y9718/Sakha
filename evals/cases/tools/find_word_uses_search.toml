@@ -1,0 +1,22 @@
+request = "Which of the files in this folder mention the word zebracrossing?"
+tags = ["search"]
+
+[[setup]]
+path = "a.txt"
+text = "Notes about the garden and the weather.\n"
+
+[[setup]]
+path = "b.txt"
+text = "Remember the zebracrossing outside the school.\n"
+
+[[setup]]
+path = "c.txt"
+text = "Shopping list: milk, eggs, flour.\n"
+
+[[setup]]
+path = "d.txt"
+text = "Meeting moved to Tuesday.\n"
+
+[expect]
+tools_called = ["search"]
+reply_includes = ["b.txt"]

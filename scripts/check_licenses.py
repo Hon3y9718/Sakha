@@ -2,11 +2,14 @@
 
 Reads `uv.lock` (all groups, installed or not) and `srt-runner/package-lock.json`.
 Unknown or ambiguous licenses fail. Overrides live in `tests/license_overrides.toml`.
+It also checks the files copied into the web interface's `static/vendor/` against the list in
+`src/agentos/web/vendored.toml`: allowed license, same hash, and nothing unlisted.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.metadata
 import json
 import re
@@ -36,6 +39,12 @@ ALLOWED: frozenset[str] = frozenset(
         "MPL-2.0",
     }
 )
+
+# OFL-1.1 is allowed for font files only (DECISIONS 2026-12-24).
+FONT_LICENSES: frozenset[str] = frozenset({"OFL-1.1"})
+FONT_SUFFIX = ".woff2"
+VENDORED_LIST = Path("src/agentos/web/vendored.toml")
+VENDOR_DIR = Path("src/agentos/web/static/vendor")
 
 Ecosystem = Literal["python", "npm"]
 
@@ -333,6 +342,88 @@ def check(
     return findings
 
 
+@dataclass(frozen=True, slots=True)
+class VendoredFile:
+    """One file copied into `static/vendor/`, with the hash it had when it was reviewed."""
+
+    path: str
+    sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class Vendored:
+    """A package whose built files are copied into the project."""
+
+    name: str
+    version: str
+    license: str
+    license_file: str
+    files: tuple[VendoredFile, ...]
+
+
+def load_vendored(text: str) -> list[Vendored]:
+    """Parses `vendored.toml`; raises `LicenseError` for incomplete entries."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise LicenseError(f"vendored list is not valid TOML: {error}") from error
+    if set(data) - {"package"}:
+        raise LicenseError(f"unknown keys in vendored list: {sorted(set(data) - {'package'})}")
+    found: list[Vendored] = []
+    for entry in cast("list[dict[str, object]]", data.get("package", [])):
+        if set(entry) - {"name", "version", "license", "license_file", "file"}:
+            raise LicenseError(f"unknown keys in vendored package {entry!r}")
+        fields = {k: _text(entry, k) for k in ("name", "version", "license", "license_file")}
+        files = tuple(
+            VendoredFile(_text(item, "path"), _text(item, "sha256"))
+            for item in cast("list[dict[str, object]]", entry.get("file", []))
+        )
+        if not files:
+            raise LicenseError(f"vendored package {fields['name']} lists no files")
+        found.append(Vendored(files=files, **fields))
+    return found
+
+
+def _text(entry: dict[str, object], key: str) -> str:
+    value = entry.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise LicenseError(f"vendored list needs a non-empty {key}: {entry!r}")
+    return value.strip()
+
+
+def check_vendored(root: Path) -> list[str]:
+    """Findings for vendored files: license not allowed, hash changed, missing or unlisted."""
+    list_file = root / VENDORED_LIST
+    vendored = load_vendored(list_file.read_text(encoding="utf-8")) if list_file.is_file() else []
+    vendor_dir = root / VENDOR_DIR
+    findings: list[str] = []
+    for package in vendored:
+        label = f"vendored {package.name} {package.version}"
+        paths = [f.path for f in package.files]
+        if package.license_file not in paths:
+            findings.append(f"{label}: license file {package.license_file} is not in its files")
+        fonts_only = all(p.endswith(FONT_SUFFIX) for p in paths if p != package.license_file)
+        allowed = ALLOWED | FONT_LICENSES if fonts_only else ALLOWED
+        if not evaluate_expression(package.license, allowed):
+            findings.append(
+                f"{label}: license {package.license} is not on the allowlist for {', '.join(paths)}"
+            )
+        for item in package.files:
+            file = vendor_dir / item.path
+            if not file.is_file():
+                findings.append(f"{label}: file {item.path} is missing")
+            elif hashlib.sha256(file.read_bytes()).hexdigest() != item.sha256:
+                findings.append(f"{label}: file {item.path} changed since it was reviewed")
+    listed = {f.path for package in vendored for f in package.files}
+    if vendor_dir.is_dir():
+        findings.extend(
+            f"vendored file {name} is not listed in {VENDORED_LIST}"
+            for name in sorted(p.relative_to(vendor_dir).as_posix() for p in vendor_dir.rglob("*"))
+            if (vendor_dir / name).is_file() and name not in listed
+        )
+    return findings
+
+
 def run(root: Path, metadata_for: MetadataLookup) -> list[str]:
     """Checks the project at `root`."""
     lock = root / "uv.lock"
@@ -348,7 +439,7 @@ def run(root: Path, metadata_for: MetadataLookup) -> list[str]:
         if overrides_file.is_file()
         else []
     )
-    return check(packages, overrides)
+    return [*check(packages, overrides), *check_vendored(root)]
 
 
 def main(argv: Sequence[str] | None = None, metadata_for: MetadataLookup | None = None) -> int:

@@ -114,10 +114,10 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 ## Items
 
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
-45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
-46. [ ] Step 5, evals: case files and their checks (EVAL 1).
-47. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
-48. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
+45. [x] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6). PR #51.
+46. [x] Step 5, evals: case files and their checks (EVAL 1).
+47. [x] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
+48. [x] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
 49. [ ] Step 7, spike (no model calls, PM or one worker): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
 50. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
 51. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9).
@@ -125,21 +125,21 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 53. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Engines as recommended: whisper.cpp and Vosk.
 54. [ ] Step 10, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
 55. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line.
-56. [ ] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse.
-57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106.
+56. [x] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse. PR #57.
+57. [x] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106. PR #54.
 58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
-59. [ ] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
-60. [ ] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
+59. [x] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
+60. [x] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
 63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
 64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
-65. [ ] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55.
-66. [ ] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
+65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
+66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
-68. [ ] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65.
-69. [ ] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68.
-70. [ ] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
+68. [x] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65. PR #67.
+69. [x] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `agentos monitor` command is registered with item 70).
+70. [x] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
 71. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9). After 49 and 67.
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
@@ -166,7 +166,7 @@ Last (PM only, one at a time, each after the user's yes):
 92. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand (HANDS 15).
 93. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
 94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39).
-95. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result.
+95. [x] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. (Recorded by the user on openai:gpt-4.1-mini 2026-12-24, 10/10 passed; the offline replay passes the same with identical token counts.)
 96. [ ] Step 7, live, by hand: one small delegation per enabled agent, only with a named budget (DELEG 17).
 97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
 98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).
@@ -181,24 +181,24 @@ Part A, the MCP client:
 101. [ ] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check (CONN 2, 4, 13, 14, 17, 18).
 102. [ ] Step 2, core and tools: one MCP message reader in core, and the hands MCP client given a transport interface so every MCP connection uses one client (CONN 6, 10, 12). After 52.
 103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
-104. [ ] Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
-105. [ ] Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
+104. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
+105. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
 106. [ ] Step 2, config: `[connectors.mcp.<name>]` and `[connectors.google]` (CONN 1, 2, 24).
 107. [ ] Step 2, tools: outside MCP servers over stdio as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21). After 100-103 and 106.
 
 Part B, Google on top:
-108. [ ] Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 35-38, 45-47).
-109. [ ] Step 2, connectors: Calendar list, create (asks when there are guests), update and delete with approval (CONN 39-41, 45-47).
-110. [ ] Step 2, connectors: Drive search, read, create, and update, trash and share with approval (CONN 42-47).
+108. [~] SUPERSEDED by 143 (2026-12-24): Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 35-38, 45-47).
+109. [~] SUPERSEDED by 143 (2026-12-24): Step 2, connectors: Calendar list, create (asks when there are guests), update and delete with approval (CONN 39-41, 45-47).
+110. [~] SUPERSEDED by 143 (2026-12-24): Step 2, connectors: Drive search, read, create, and update, trash and share with approval (CONN 42-47).
 
 Part A, finishing:
-111. [ ] Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
+111. [~] SUPERSEDED by 142 (2026-12-24): Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
 112. [ ] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status` (CONN 1, 3-5, 11, 14, 15, 21).
 113. [ ] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text never approves, secrets never leak (CONN 9, 16-18, 20).
 
 Part B, finishing:
-114. [ ] Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
-115. [ ] Step 2, tests: the Google connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 49, 50).
+114. [~] SUPERSEDED by 144 (2026-12-24): Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
+115. [~] SUPERSEDED by 146 (2026-12-24): Step 2, tests: the Google connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 49, 50).
 
 Part C, the MCP server:
 116. [ ] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
@@ -206,25 +206,50 @@ Part C, the MCP server:
 
 Live (PM only, one at a time, after the user's yes):
 118. [ ] Step 2, live: one real MCP server through the chat (CONN 23).
-119. [ ] Step 2, live: the real Google account end to end (CONN 51).
+119. [~] SUPERSEDED by 147 (2026-12-24): Step 2, live: the real Google account end to end (CONN 51).
 120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.
 
 # TODO: web interface (draft, waiting for the user)
 
 Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Waiting for the user's answers to W1-W8. Waves are in the build order above.
 
-121. [ ] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
-122. [ ] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
-123. [ ] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
-124. [ ] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
-125. [ ] Web: devices, status and history (WEB 19-21). After 69 and 122.
-126. [ ] Web: install as a window: manifest and icon (WEB 22). After 123.
-127. [ ] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
-128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
+121. [x] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
+122. [x] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
+123. [x] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
+124. [x] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
+125. [x] Web: devices, status and history (WEB 19-21). After 69 and 122.
+126. [x] Web: install as a window: manifest and icon (WEB 22). After 123.
+127. [x] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
+128. [x] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
+# TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
+Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
+142. [ ] Generic MCP client: streamable HTTP with OAuth next to stdio; one client for every server (GMCP 2, 4, 14-18). After 102.
+143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
+144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129).
+145. [ ] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
+146. [ ] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
+147. [ ] Live: the user's own Google account end to end, after the user's yes (needs the OAuth app).
 ## Folder trust, grants and self-knowledge (ACC, approved 2026-12-24, see PLAN 15)
 137. [x] Grants core: rules, store, deny list, unsafe roots refused, audit (ACC 3-6, 9, 10). Security-critical.
 138. [x] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.
-139. [ ] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
+139. [x] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
 140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
 141. [ ] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
+## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
+148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
+149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
+150. [ ] `agentos connectors`: one view over `[connectors.*]` (with 112).
+151. [ ] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
+152. [ ] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
+153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
+154. [ ] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
+## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
+129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
+130. [x] `agentos setup`: first-run wizard (WIZ 5). After 129.
+131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
+132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
+133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
+134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
+136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.

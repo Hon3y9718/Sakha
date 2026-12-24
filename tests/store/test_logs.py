@@ -6,6 +6,7 @@ import stat
 import time
 import uuid
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -331,6 +332,28 @@ def test_log_6_recent_gives_the_newest_rows_oldest_first_for_one_task_and_a_leve
     assert logs.handler.recent(None, None, 0) == []
 
 
+def test_web_21_recent_can_skip_the_newest_rows_and_keep_to_a_time_range(logs: Setup) -> None:
+    for second, name in enumerate("abcde"):
+        record = logging.LogRecord("agentos.test", logging.INFO, __file__, 1, name, None, None)
+        record.created = 1000 + second
+        logs.handler.emit(record)
+
+    rows = [r.message for r in logs.handler.recent(None, None, 2, offset=2)]
+    assert rows == ["b", "c"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, offset=4)] == ["a"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, offset=5)] == []
+    inside = logs.handler.recent(
+        None, None, 9, since=Timestamp(1_001_000), until=Timestamp(1_003_000)
+    )
+    assert [r.message for r in inside] == ["b", "c", "d"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, since=Timestamp(1_004_000))] == [
+        "e"
+    ]
+    assert [r.message for r in logs.handler.recent(None, None, 9, until=Timestamp(1_000_000))] == [
+        "a"
+    ]
+
+
 def test_log_6_an_unknown_level_name_is_refused(logs: Setup) -> None:
     with pytest.raises(LogStoreError, match="level"):
         logs.handler.recent(None, "loud", 5)
@@ -354,3 +377,44 @@ def test_log_6_asking_for_one_row_gives_the_newest_one(logs: Setup) -> None:
     for name in ("a", "b", "c"):
         log_event(LOGGER, name)
     assert [row.event for row in logs.handler.recent(None, None, 1)] == ["c"]
+
+
+# SRV 20, 21: spend totals
+
+
+def test_srv_20_spend_since_adds_the_cost_of_model_calls_from_that_time_on(logs: Setup) -> None:
+    now = int(time.time() * 1000)
+    for cost in (0.25, 0.5, None):
+        log_event(LOGGER, "model_call", model="m", cost=cost)
+    log_event(LOGGER, "tool_call", tool="t", cost=100.0)
+    assert logs.handler.spend_since(Timestamp(now - 1000)) == Decimal("0.75")
+    assert logs.handler.spend_since(Timestamp(now + 60_000)) == 0
+
+
+def test_srv_20_spend_since_with_no_costed_calls_is_zero(logs: Setup) -> None:
+    log_event(LOGGER, "model_call", model="m", cost=None)
+    assert logs.handler.spend_since(Timestamp(0)) == 0
+
+
+# SRV 22: counts for /metrics
+
+
+def test_srv_22_model_calls_since_adds_up_calls_tokens_and_latency_from_that_time_on(
+    logs: Setup,
+) -> None:
+    now = int(time.time() * 1000)
+    log_event(LOGGER, "model_call", tokens_in=10, tokens_out=5, latency_ms=100)
+    log_event(LOGGER, "model_call", tokens_in=None, tokens_out=None, latency_ms=50)
+    log_event(LOGGER, "tool_call", tokens_in=999, tokens_out=999, latency_ms=999)
+    calls = logs.handler.model_calls_since(Timestamp(now - 1000))
+    assert (calls.count, calls.tokens_in, calls.tokens_out, calls.latency_ms) == (2, 10, 5, 150)
+    assert logs.handler.model_calls_since(Timestamp(now + 60_000)).count == 0
+
+
+def test_srv_22_errors_since_counts_error_records_and_worse_only(logs: Setup) -> None:
+    now = int(time.time() * 1000)
+    log_event(LOGGER, "a", logging.WARNING)
+    log_event(LOGGER, "b", logging.ERROR)
+    log_event(LOGGER, "c", logging.CRITICAL)
+    assert logs.handler.errors_since(Timestamp(now - 1000)) == 2
+    assert logs.handler.errors_since(Timestamp(now + 60_000)) == 0

@@ -26,6 +26,27 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand("keys", "agentos keys", "add an API key", wizard=True),
     CliCommand(
+        "setup",
+        "agentos setup [--check]",
+        "first-run setup: model, key, allowed folders, sandbox check",
+        wizard=True,
+    ),
+    CliCommand(
+        "doctor", "agentos doctor", "check the setup and say what to run to fix each problem"
+    ),
+    CliCommand("serve", "agentos serve", "run the headless server"),
+    CliCommand(
+        "devices",
+        "agentos devices add NAME --kind device|client | list | revoke NAME",
+        "pair a device (prints a one-time code), list paired devices, or stop one",
+    ),
+    CliCommand("monitor", "agentos monitor", "show the server's figures"),
+    CliCommand(
+        "eval",
+        "agentos eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]",
+        "run the eval cases from their recorded replies, or live against a model (costs money)",
+    ),
+    CliCommand(
         "folders",
         "agentos folders [add PATH [--read] | remove PATH]",
         "list, add or remove the folders AgentOS may use (add is read and write unless --read)",

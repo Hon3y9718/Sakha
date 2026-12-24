@@ -37,6 +37,8 @@ decision changes it.
 - `shell.md`: shell tool, risk tiers, `srt` sandbox via `srt-runner/` (never unsandboxed)
 - `os-control.md`: hands contract, cua-driver in `bounded` mode, macOS-first
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
+  Google Workspace only through Google's MCP servers. Never call Workspace REST APIs.
+- `mcp.md`: MCP client, connectors, Google through Google's MCP servers, elicitation
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
 - `ci.md`: GitHub checks on every pull request
@@ -169,7 +171,7 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`, plus the web interface's small hand-written script (no npm packages, no build step). Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/agentos/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
@@ -178,7 +180,7 @@ Update this when the layout changes.
     the same SPDX ID.
 13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0
     (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
-    domain/Unlicense/CC0, and MPL-2.0 for unmodified third-party packages only (never
+    domain/Unlicense/CC0, OFL-1.1 for font files only, and MPL-2.0 for unmodified third-party packages only (never
     copy, vendor or patch MPL-licensed files without asking). Ask about anything else
     (GPL, AGPL, LGPL, SSPL, unknown).
 14. Explain every question to me in plain language first, say why it matters and what you
