@@ -774,3 +774,11 @@ def test_code_11_a_reply_cut_off_at_the_limit_runs_no_tool_and_ends_with_a_clear
     assert echo.ran_with == []
     assert len(model.requests) == 1
     assert [e.kind for e in log.events if e.kind == "model_call"] == ["model_call"]
+
+
+def test_code_13_a_providers_opaque_signature_on_a_call_is_never_written_to_the_audit_log() -> None:
+    signed = ToolCall("c1", "echo", {"x": 1}, signature="SIG-CALL-opaque==")
+    model = ScriptedModel(calls(signed), says("done"))
+    _, _, log = run_task(model, (FakeTool("echo"),))
+    assert any(e.kind == "tool_called" for e in log.events)
+    assert "SIG-CALL-opaque==" not in repr(log.events)
