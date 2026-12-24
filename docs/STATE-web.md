@@ -16,7 +16,7 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 127 | tests only: nothing received answers; full audit list | web-invariants | #81 | merged |
 | S | `agentos serve` passes the web settings, status info and clock (WEB 1) | web-serve | #79 | merged |
 | P | design fixes from the critique (9 must-fix, 9 polish) | web-polish | #91 | merged (two findings wait for the owner: sign-out confirmation, redirect after answering) |
-| 128 | live in Safari and Chrome (suite PR #89) | | #89 | Chrome passed 2026-12-24; Safari waits for Remote Automation | approved by the owner 2026-12-24; PM runs it after the page items |
+| 128 | live in Safari and Chrome (suite PR #89) | | #89 | Chrome and Safari passed on the Mac 2026-12-24; VPS part after item 94 | approved by the owner 2026-12-24; PM runs it after the page items |
 
 Notes:
 - The optional Safari test suite needs the user to run `safaridriver --enable` once; not set up without asking.

@@ -201,7 +201,14 @@ class Safari(Browser):
 
     def click(self, selector: str) -> None:
         self._harvest()
+        self.run("(window.__left = false, true)")
         self._call("POST", f"/element/{self._element(selector)}/click", {})
+        # Safari answers the click before the form's page has loaded: wait for the new page.
+        _until(
+            "the page after the click",
+            STEP,
+            lambda: self.run("window.__left === undefined && document.readyState === 'complete'"),
+        )
         self._watch()
 
     def violations(self) -> list[str]:
