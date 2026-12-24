@@ -50,3 +50,8 @@ def render(name: str, /, **values: str) -> Fragment:
 def join(parts: Iterable[Fragment]) -> Fragment:
     """Several fragments one after the other."""
     return Fragment("".join(parts))
+
+
+def terminal_text(text: str) -> Fragment:
+    """Text the terminal's own functions already wrote out: only HTML-escaped, not escaped twice."""
+    return Fragment(html.escape(text, quote=True))

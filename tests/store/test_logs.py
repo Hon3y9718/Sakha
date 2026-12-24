@@ -332,6 +332,28 @@ def test_log_6_recent_gives_the_newest_rows_oldest_first_for_one_task_and_a_leve
     assert logs.handler.recent(None, None, 0) == []
 
 
+def test_web_21_recent_can_skip_the_newest_rows_and_keep_to_a_time_range(logs: Setup) -> None:
+    for second, name in enumerate("abcde"):
+        record = logging.LogRecord("agentos.test", logging.INFO, __file__, 1, name, None, None)
+        record.created = 1000 + second
+        logs.handler.emit(record)
+
+    rows = [r.message for r in logs.handler.recent(None, None, 2, offset=2)]
+    assert rows == ["b", "c"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, offset=4)] == ["a"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, offset=5)] == []
+    inside = logs.handler.recent(
+        None, None, 9, since=Timestamp(1_001_000), until=Timestamp(1_003_000)
+    )
+    assert [r.message for r in inside] == ["b", "c", "d"]
+    assert [r.message for r in logs.handler.recent(None, None, 9, since=Timestamp(1_004_000))] == [
+        "e"
+    ]
+    assert [r.message for r in logs.handler.recent(None, None, 9, until=Timestamp(1_000_000))] == [
+        "a"
+    ]
+
+
 def test_log_6_an_unknown_level_name_is_refused(logs: Setup) -> None:
     with pytest.raises(LogStoreError, match="level"):
         logs.handler.recent(None, "loud", 5)
