@@ -138,3 +138,29 @@ class StuckRecogniser:
             self.cancelled = True
             raise
         return ""
+
+
+def level_frame(level: int) -> bytes:
+    """One frame holding a constant sample: 0 is silence, 1000 or more counts as speech."""
+    return level.to_bytes(2, "little", signed=True) * (FRAME_BYTES // 2)
+
+
+class ScriptedAudioSource(FakeAudioSource):
+    """Plays the given frames once and then ends, recording opening and closing."""
+
+    def __init__(self, frames: list[bytes]) -> None:
+        self._frames = frames
+        self._fail = None
+        self.events = []
+
+
+class ScriptedWakeDetector:
+    """Fires on every frame whose zero-based index is in `fire_at`."""
+
+    def __init__(self, fire_at: set[int]) -> None:
+        self._fire_at = fire_at
+        self.frames: list[bytes] = []
+
+    def feed(self, frame: bytes) -> bool:
+        self.frames.append(frame)
+        return len(self.frames) - 1 in self._fire_at
