@@ -2,8 +2,8 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-- **Step 1:** every command needs approval showing the exact command, and runs inside
-  `srt` (see below). Runs in an allowed
+- **Step 1:** every command runs inside `srt` (see below); whether it asks first is decided
+  by risk tier (step 1b, below). A command that asks shows the exact command. Runs in an allowed
   folder with a timeout (default 60s, kill the process group), an output cap for the
   model (full output to the audit log), a scrubbed env (no keys or tokens) and no TTY.
 - **Step 1 details** (from the srt spike, 2026-12-19; fixtures in
@@ -41,6 +41,13 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     folders and scratch only. Denied both ways: the file-tool deny list (including
     `.agentos-quarantine/`, `~/.agentos`) and `~/.cargo/credentials*`. `/tmp/claude` (srt's
     shared default temp dir, also used by Claude Code) is write-denied.
+  - **Nothing planted to run later (FIX 1):** srt protects its own list of files that other
+    programs run (`.git/hooks`, `.gitconfig`, `.gitmodules`, shell startup files, `.vscode`,
+    `.idea`, `.mcp.json`, `.claude/commands`, `.claude/agents`) only under the runner's
+    folder, so AgentOS write-denies the same names, and the exact path `.git`, under every
+    allowed folder. The file tools refuse writes under `.git` and those names too. Git cannot
+    read `.git/config` in the sandbox (it can hold credentials), so git commands that need
+    the repository config fail there.
   - **Scratch dir per run** (0700, per-user temp dir, removed afterwards): `HOME`, `TMPDIR`
     and `CARGO_HOME` point into it; `RUSTUP_HOME` is the real one, read-only. cargo and npm
     need a writable HOME and TMPDIR. srt overrides `TMPDIR`, so it's passed as
@@ -58,7 +65,11 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   - Installed with `npm ci --ignore-scripts` (srt 0.0.84 has no install scripts).
     `node-forge` is `BSD-3-Clause OR GPL-2.0`, used under BSD-3-Clause.
   - **Env:** `PATH` (from config), `HOME`, `LANG`, `TMPDIR`, `CARGO_HOME`, `RUSTUP_HOME`,
-    plus srt's proxy variables. Nothing else.
+    the git settings below, plus srt's proxy variables. Nothing else.
+  - **Git (FIX 3):** every command gets `GIT_CONFIG_NOSYSTEM=1`, `core.fsmonitor` and
+    `diff.external` set to empty (through `GIT_CONFIG_COUNT`), and `GIT_CEILING_DIRECTORIES`
+    set to the parents of the allowed folders, so a repository's settings cannot start a
+    program and git never finds a repository above an allowed folder.
   - stdin closed, stdout/stderr as pipes (srt blocks writes to inherited file handles
     outside allowed folders), own process group, no TTY. The exit code passes through.
   - **Network:** allowlist empty by default, applies only to shell commands. AgentOS's own
@@ -66,15 +77,23 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     runner's ask callback → an approval through the normal Approver (invariant 8) showing the
     exact `host:port`, for that run only, denied on timeout. Afterwards the user can add it
     to config.
-- **Later:** a tier classifier, using a real shell parser and taking the riskiest part of
-  compound commands:
-  - 0 read-only, 1 workspace write: run in sandbox without asking
-  - 2 network: ask unless the domain is allowlisted
-  - 3 destructive/system (`rm -r`, `chmod`, `kill`, `launchctl`, `osascript`, `git push`):
-    always ask, even in standing orders
-  - 4 forbidden (`sudo` outside the allowlist, `dd`, disk erase, keychain dumps,
-    `curl | sh`, editing shell startup files): deny
-  - unparseable or obfuscated (`eval`, encoded payloads): ask
+- **Step 1b, risk tiers (built, ASK and FIX 2-4 in PLAN):** `agentos.core.shellrisk` reads a
+  line with its own small, strict parser into simple commands joined by `|`, `&&`, `||` and
+  `;`, and the line takes the riskiest part:
+  - 0 read-only (a built-in table of commands and safe options: `ls`, `cat`, `grep`, `rg`,
+    `find` without `-exec`, `git status|diff|log|show|branch|rev-parse|ls-files`): runs
+    without asking. Read-only git asks when the nearest `.git` is a file or a link.
+  - 1 changes files or runs project code (also any command it does not know): asks; after a
+    yes the chat offers to trust it (`[shell] trusted`, a name plus subcommand such as
+    `pytest` or `git add`). A trusted line runs without asking only if every part matches.
+  - 2 network, 3 destructive or system (`rm`, `chmod`, `kill`, `sudo`, `git push`): always
+    ask, never trusted, even in standing orders.
+  - 4 forbidden (`dd` to a disk, `curl | sh`, `rm -r` of `/` or the home folder, `shutdown`, `reboot`, `halt`, `poweroff`, also behind `sudo`, `env`, `xargs` or keywords): refused with no question.
+  - unclear: substitutions, redirects, here-documents, subshells, variable prefixes,
+    `eval`, `source`, inline code (`sh -c`), shell keywords (`if`, `for`, `!`, `time`),
+    commands that run another command (`nohup`, `caffeinate`, `env`, `xargs`), and git read
+    commands naming a protected path or a pathspec pattern: asks, never trusted.
+  The classifier only decides whether to ask; the sandbox is the boundary.
 - **Tiers 0 and 1 only run without approval inside an OS sandbox.** Text classification
   alone is never a security boundary.
 - **Sandbox: Anthropic `sandbox-runtime` (`srt`)**, the same sandbox Claude Code uses
