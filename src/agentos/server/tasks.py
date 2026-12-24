@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Protocol
 
 from starlette.requests import Request
@@ -100,15 +101,19 @@ def _not_found() -> Response:
 
 
 class _Submission:
-    """Watches a task start: records the sender's submission and hands back the new id."""
+    """Watches a task: shares its events, records the sender's submission, hands back the new id."""
 
-    def __init__(self, sender: Sender, audit: ApiAudit) -> None:
+    def __init__(
+        self, sender: Sender, audit: ApiAudit, publish: Callable[[Sender, AgentEvent], None]
+    ) -> None:
         self._sender = sender
         self._audit = audit
+        self._publish = publish
         self.started: asyncio.Future[TaskId] = asyncio.get_running_loop().create_future()
 
     def report(self, event: AgentEvent) -> None:
-        """Takes the agent's events; only the start matters here."""
+        """Takes the agent's events; the start is also audited and answers the sender."""
+        self._publish(self._sender, event)
         if isinstance(event, TaskStarted):
             self._audit.record(self._sender, "task_submitted", event.task, {})
             self.started.set_result(event.task)
@@ -123,6 +128,7 @@ class _Tasks:
         audit: ApiAudit,
         user: UserId,
         approver: Approver,
+        publish: Callable[[Sender, AgentEvent], None],
         max_running: int,
         max_body: int,
     ) -> None:
@@ -132,6 +138,7 @@ class _Tasks:
         self._audit = audit
         self._user = user
         self._approver = approver
+        self._publish = publish
         self._max_running = max_running
         self._max_body = max_body
         self._running: set[asyncio.Task[object]] = set()
@@ -157,7 +164,7 @@ class _Tasks:
             return too_large()
         if len(self._running) >= self._max_running:
             return JSONResponse({"error": "busy: too many tasks are running"}, status_code=503)
-        submission = _Submission(sender, self._audit)
+        submission = _Submission(sender, self._audit, self._publish)
         running = asyncio.create_task(
             self._runner.run_task(
                 text,
@@ -222,10 +229,11 @@ def task_routes(
     audit: ApiAudit,
     user: UserId,
     approver: Approver,
+    publish: Callable[[Sender, AgentEvent], None],
     max_running_tasks: int,
     max_body_bytes: int,
 ) -> list[Route]:
     """The task routes, for one runner and one store."""
     return _Tasks(
-        auth, runner, tasks, audit, user, approver, max_running_tasks, max_body_bytes
+        auth, runner, tasks, audit, user, approver, publish, max_running_tasks, max_body_bytes
     ).routes()
