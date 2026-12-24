@@ -112,6 +112,36 @@ class SqliteTaskStore:
         found = self._read(" WHERE user = ? AND id = ?", (user.value, str(task)), user)
         return found[0] if found else None
 
+    def outcomes_since(self, since: Timestamp) -> dict[str, int]:
+        """How many tasks (of any user) ended since `since`, by outcome."""
+        try:
+            rows = self._db.execute(
+                "SELECT status, COUNT(*) FROM tasks WHERE finished_at >= ? GROUP BY status",
+                (since.millis,),
+            ).fetchall()
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot read the tasks: {error}") from None
+        return {status: count for status, count in rows}
+
+    def running_count(self) -> int:
+        """How many tasks (of any user) have no outcome yet."""
+        try:
+            (count,) = self._db.execute(
+                "SELECT COUNT(*) FROM tasks WHERE status = 'running'"
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot read the tasks: {error}") from None
+        return int(count)
+
+    def writable(self) -> bool:
+        """Whether the file can take a write right now (takes the write lock, writes nothing)."""
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            self._db.execute("ROLLBACK")
+        except sqlite3.Error:
+            return False
+        return True
+
     def _read(self, clause: str, values: tuple[str | int, ...], user: UserId) -> list[Task]:
         try:
             rows = self._db.execute(_SELECT + clause, values).fetchall()

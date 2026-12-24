@@ -372,3 +372,27 @@ def test_srv_20_spend_since_adds_the_cost_of_model_calls_from_that_time_on(logs:
 def test_srv_20_spend_since_with_no_costed_calls_is_zero(logs: Setup) -> None:
     log_event(LOGGER, "model_call", model="m", cost=None)
     assert logs.handler.spend_since(Timestamp(0)) == 0
+
+
+# SRV 22: counts for /metrics
+
+
+def test_srv_22_model_calls_since_adds_up_calls_tokens_and_latency_from_that_time_on(
+    logs: Setup,
+) -> None:
+    now = int(time.time() * 1000)
+    log_event(LOGGER, "model_call", tokens_in=10, tokens_out=5, latency_ms=100)
+    log_event(LOGGER, "model_call", tokens_in=None, tokens_out=None, latency_ms=50)
+    log_event(LOGGER, "tool_call", tokens_in=999, tokens_out=999, latency_ms=999)
+    calls = logs.handler.model_calls_since(Timestamp(now - 1000))
+    assert (calls.count, calls.tokens_in, calls.tokens_out, calls.latency_ms) == (2, 10, 5, 150)
+    assert logs.handler.model_calls_since(Timestamp(now + 60_000)).count == 0
+
+
+def test_srv_22_errors_since_counts_error_records_and_worse_only(logs: Setup) -> None:
+    now = int(time.time() * 1000)
+    log_event(LOGGER, "a", logging.WARNING)
+    log_event(LOGGER, "b", logging.ERROR)
+    log_event(LOGGER, "c", logging.CRITICAL)
+    assert logs.handler.errors_since(Timestamp(now - 1000)) == 2
+    assert logs.handler.errors_since(Timestamp(now + 60_000)) == 0
