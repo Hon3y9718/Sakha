@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 from agentos.core.audit import AuditEvent
 from agentos.core.escape import escape_for_display
-from agentos.core.task import Cancelled, Failed, Running, Succeeded, Task
+from agentos.core.task import Cancelled, Failed, FromOrder, Running, Succeeded, Task, UserCommand
 from agentos.core.time import Timestamp
 from agentos.store.logs import LogRow
 
@@ -39,13 +39,21 @@ def _status_word(task: Task) -> str:
             return "cancelled"
 
 
+def _origin_words(task: Task) -> str:
+    match task.origin:
+        case FromOrder(_, name):
+            return f"order {escape_for_display(name)}  "
+        case UserCommand():
+            return ""
+
+
 def task_lines(tasks: Sequence[Task]) -> list[str]:
     """One line per task: id, time, status and the start of the request."""
     if not tasks:
         return ["no tasks yet"]
     return [
         f"{task.id}  {clock_text(task.created_at)}  {_status_word(task)}  "
-        f"{_short(task.input, REQUEST_CHARS)}"
+        f"{_origin_words(task)}{_short(task.input, REQUEST_CHARS)}"
         for task in tasks
     ]
 

@@ -45,7 +45,7 @@ from agentos.core.reporter import (
     ToolStarted,
 )
 from agentos.core.secrets import Redactor, StreamRedactor
-from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus
+from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus, UserCommand
 from agentos.core.time import Clock
 from agentos.core.tools import Tool, ToolError, ToolRegistry, network_asker
 
@@ -185,7 +185,8 @@ class ToolLoopAgent:
         self, task: Task, history: Sequence[Message], ctx: AgentContext, progress: _Progress
     ) -> TaskStatus:
         self._record(ctx, task, "task_started", "ok", {"input": task.input})
-        log_event(_events, "task", phase="start", origin=task.origin.channel.value)
+        origin = task.origin.channel.value if isinstance(task.origin, UserCommand) else "order"
+        log_event(_events, "task", phase="start", origin=origin)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))
         messages = [self._redact_message(m, ctx) for m in history]
         messages.append(UserMessage(ctx.redactor.redact(task.input)))
