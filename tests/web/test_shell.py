@@ -169,8 +169,8 @@ async def test_wrd_1_a_signed_in_page_has_the_sidebar_with_tasks_and_what_waits(
         [side] = [a for a in shape.attrs_of("aside") if a.get("aria-label") == "Tasks"]
         assert side
         assert shape.link("New task").href == "/"
-        [(_, method, fields)] = [f for f in shape.forms if f[0] == "/history"]
-        assert (method, fields) == ("get", ["q"])
+        assert shape.link("Search").href == "/history"
+        assert shape.forms == []  # the search is a link; the history page has its own form
         said = shape.said()
         assert "Waiting for you 1" in said
         assert shape.link("Waiting: Reply to Maria about the quote").href == "/approve"
