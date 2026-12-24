@@ -71,3 +71,21 @@ name = "secretstorage"
 version = "3.5.0"
 license = "BSD-3-Clause"
 reason = "Linux only (keyring's Secret Service backend); PyPI METADATA License-Expression is BSD-3-Clause"
+
+[[override]]
+name = "pywhispercpp"
+version = "1.5.1"
+license = "MIT"
+reason = "Metadata has only the old License field; LICENSE is the MIT License (reviewed 2026-12-24)"
+
+[[override]]
+name = "tqdm"
+version = "4.70.2"
+license = "MPL-2.0 AND MIT"
+reason = "Metadata has only the old License field; LICENCE says the MIT licence for most files and MPL-2.0 for the rest, unmodified (reviewed 2026-12-24)"
+
+[[override]]
+name = "charset-normalizer"
+version = "3.5.3"
+license = "MIT"
+reason = "Metadata has only the old License field; LICENSE is the MIT License (reviewed 2026-12-24)"
