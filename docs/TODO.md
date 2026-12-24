@@ -72,7 +72,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40b. [x] Step 1b, fix: deleting `/` or the home folder and shutting the machine down are refused, never asked (FIX 5, approved by the user 2026-12-24). PR #62.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
-42-43. Reserved for the CI work on branch `ci` (pull request #11).
+42. [ ] CI: GitHub Actions runs the checks on every pull request into main, on pushes to main and on version tags, and builds and checks the package (CI 1-8, 10, 11; branch `ci-main`, replaces pull request #11).
+43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Proposed, waiting for approval.
+155. [ ] Releases: a version tag publishes the checked wheel, source archive and checksums as a GitHub Release after the owner approves (REL 1-7; branch `ci-main`).
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
