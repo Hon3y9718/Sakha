@@ -44,6 +44,17 @@ def test_srv_2_a_code_gives_a_working_token_with_the_name_and_kind(tmp_path: Pat
     assert (found.name, found.kind) == ("laptop", DeviceKind.CLIENT)
 
 
+def test_srv_2_a_code_of_another_kind_than_asked_for_is_refused_and_stays_valid(
+    tmp_path: Path,
+) -> None:
+    store, _ = make(tmp_path)
+    code = store.create_pairing_code("laptop", DeviceKind.CLIENT)
+    assert store.redeem_code(code, DeviceKind.DEVICE) is None
+    paired = store.redeem_code(code, DeviceKind.CLIENT)
+    assert paired is not None
+    assert paired.kind is DeviceKind.CLIENT
+
+
 def test_srv_2_a_code_works_once(tmp_path: Path) -> None:
     store, _ = make(tmp_path)
     code = store.create_pairing_code("laptop", DeviceKind.DEVICE)

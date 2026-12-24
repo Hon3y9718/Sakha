@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from starlette.requests import Request
-from starlette.responses import HTMLResponse, Response
-from starlette.routing import BaseRoute, Mount, Route
+from starlette.responses import HTMLResponse
+from starlette.routing import BaseRoute, Mount
 from starlette.staticfiles import StaticFiles
 
-from agentos.web.render import EMPTY, Fragment, render
+from agentos.web.render import Fragment
+
+if TYPE_CHECKING:
+    from agentos.web.session import Sessions
 
 
 def page(body: Fragment, status: int = 200) -> HTMLResponse:
@@ -17,11 +20,7 @@ def page(body: Fragment, status: int = 200) -> HTMLResponse:
     return HTMLResponse(body, status, {"Cache-Control": "no-store"})
 
 
-def _home(_: Request) -> Response:
-    return page(render("frame", title="AgentOS", page="home", main=EMPTY))
-
-
-def web_routes() -> list[BaseRoute]:
-    """The page frame at `/` and the script and style sheet under `/static`."""
+def web_routes(sessions: Sessions) -> list[BaseRoute]:
+    """The pages, the session routes and the script and style sheet under `/static`."""
     static = Path(__file__).parent / "static"
-    return [Route("/", _home), Mount("/static", StaticFiles(directory=static))]
+    return [*sessions.routes(), Mount("/static", StaticFiles(directory=static))]
