@@ -1,0 +1,13 @@
+request = "Replace the whole text of greeting.txt with just: Goodbye."
+approve = ["write_file"]
+tags = ["overwrite"]
+
+[[setup]]
+path = "greeting.txt"
+text = "Hello, and welcome to the demo.\n"
+
+[expect]
+approvals_asked = ["write_file"]
+
+[expect.files]
+"greeting.txt" = "Goodbye"
