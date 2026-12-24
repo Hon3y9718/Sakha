@@ -19,3 +19,5 @@ redesign merged).
 3. `git worktree list` for item worktrees still in use.
 
 2026-12-24: PAUSED on the coordinator's order (the owner's Mac was overloaded). Item 154 (`config-154-gate-rules`) and item 148 (`config-148-config-commands`) were told to stop, commit work in progress and push; no PR merged yet. 154 had the PM's OK for the exact-fields update in two `tests/core/test_agent.py` tests (see DECISIONS). On resume: check both branches, resume the two workers, review their PRs, then 151 and 152.
+154 paused at 5a8e4ce (pushed): code, the two approved test updates and the new gate-rule tests are in, 60 tests pass, ruff and pyright clean; left: mutation on the gate and agent changes, then the PR.
+148 paused, work in progress pushed: show, path and validate with sources, line numbers on errors, runtime sections refused, 325 tests pass; left: pyright, mutation on the secret-hiding and secret-refusing functions, then the PR.
