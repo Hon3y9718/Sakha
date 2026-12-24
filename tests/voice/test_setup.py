@@ -2,7 +2,9 @@
 
 import asyncio
 import hashlib
+import io
 import stat
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -198,3 +200,208 @@ def test_voice_12_model_entry_must_be_a_plain_https_host_and_file(host: str, pat
 def test_voice_12_model_entry_hash_must_be_sha256_hex() -> None:
     with pytest.raises(SetupError):
         ModelEntry("models.example.org", "a.bin", 1, "MIT", "abc")
+
+
+# Zip models: unpacked only after the hash matches, and never outside the model folder
+
+
+def make_zip(entries: dict[str, bytes], symlinks: dict[str, str] | None = None) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, body in entries.items():
+            archive.writestr(name, body)
+        for name, target in (symlinks or {}).items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (0o120777 << 16) | 0x20
+            archive.writestr(info, target)
+    return buffer.getvalue()
+
+
+def zip_entry(body: bytes) -> ModelEntry:
+    return ModelEntry(
+        "models.example.org",
+        "pub/small-0.1.zip",
+        len(body),
+        "Apache-2.0",
+        hashlib.sha256(body).hexdigest(),
+        unpack=True,
+    )
+
+
+GOOD_ZIP = make_zip({"small-0.1/am/final.mdl": b"net", "small-0.1/conf/model.conf": b"c"})
+
+
+def test_voice_12_a_good_zip_is_kept_and_unpacked_into_a_private_folder(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    audit = ListAuditLog()
+    results = setup(
+        tmp_path, FakeDownloader({url_of(entry): GOOD_ZIP}), models=[entry], audit=audit
+    )
+    assert results == [ModelResult("small-0.1.zip", "downloaded")]
+    folder = tmp_path / "voice" / "small-0.1"
+    assert (folder / "am" / "final.mdl").read_bytes() == b"net"
+    assert (folder / "conf" / "model.conf").read_bytes() == b"c"
+    assert files(tmp_path) == ["small-0.1", "small-0.1.zip"]
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    assert stat.S_IMODE((folder / "am").stat().st_mode) == 0o700
+    kinds = [(e.kind, e.outcome, e.detail["result"]) for e in audit.events]
+    assert kinds == [
+        ("voice_model_download", "ok", "downloaded"),
+        ("voice_model_unpack", "ok", "unpacked"),
+    ]
+    assert audit.events[1].detail["file"] == "pub/small-0.1.zip"
+    assert audit.events[1].detail["sha256"] == entry.sha256
+    assert "net" not in str(audit.events[1].detail)
+
+
+def test_voice_12_a_zip_that_is_not_the_pinned_one_is_never_unpacked(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    other = make_zip({"small-0.1/x": b"evil"})
+    results = setup(tmp_path, FakeDownloader({url_of(entry): other}), models=[entry])
+    assert results == [ModelResult("small-0.1.zip", "hash_mismatch")]
+    assert files(tmp_path) == []
+
+
+def test_voice_12_second_run_with_the_zip_and_folder_present_does_nothing(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    setup(tmp_path, FakeDownloader({url_of(entry): GOOD_ZIP}), models=[entry])
+    downloader = FakeDownloader({})
+    ask = Yes()
+    audit = ListAuditLog()
+    assert setup(tmp_path, downloader, models=[entry], ask=ask, audit=audit) == []
+    assert (ask.questions, downloader.calls, audit.events) == ([], [], [])
+
+
+def test_voice_12_a_missing_folder_is_unpacked_again_from_the_kept_zip(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    (tmp_path / "voice").mkdir()
+    (tmp_path / "voice" / "small-0.1.zip").write_bytes(GOOD_ZIP)
+    downloader = FakeDownloader({})
+    ask = Yes()
+    audit = ListAuditLog()
+    results = setup(tmp_path, downloader, models=[entry], ask=ask, audit=audit)
+    assert results == [ModelResult("small-0.1.zip", "downloaded")]
+    assert (tmp_path / "voice" / "small-0.1" / "am" / "final.mdl").read_bytes() == b"net"
+    assert (downloader.calls, ask.questions) == ([], [])
+    assert [e.kind for e in audit.events] == ["voice_model_unpack"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "symlinks"),
+    [
+        ({"/etc/evil": b"x"}, None),
+        ({"small-0.1/../../evil": b"x"}, None),
+        ({"../evil": b"x"}, None),
+        ({"small-0.1/a/../../../evil": b"x"}, None),
+        ({"small-0.1\\..\\evil": b"x"}, None),
+        ({"small-0.1/ok": b"fine"}, {"small-0.1/link": "/etc"}),
+    ],
+)
+def test_voice_12_an_unsafe_zip_entry_fails_the_unpack_and_leaves_no_folder(
+    tmp_path: Path, entries: dict[str, bytes], symlinks: dict[str, str] | None
+) -> None:
+    body = make_zip(entries, symlinks)
+    entry = zip_entry(body)
+    audit = ListAuditLog()
+    results = setup(tmp_path, FakeDownloader({url_of(entry): body}), models=[entry], audit=audit)
+    assert results == [ModelResult("small-0.1.zip", "unpack_failed")]
+    assert files(tmp_path) == ["small-0.1.zip"]
+    assert not (tmp_path / "evil").exists()
+    assert not (tmp_path.parent / "evil").exists()
+    assert audit.events[-1].kind == "voice_model_unpack"
+    assert (audit.events[-1].outcome, audit.events[-1].detail["result"]) == (
+        "error",
+        "unpack_failed",
+    )
+
+
+def test_voice_12_a_zip_that_is_not_a_zip_fails_the_unpack(tmp_path: Path) -> None:
+    entry = zip_entry(b"not a zip at all")
+    results = setup(tmp_path, FakeDownloader({url_of(entry): b"not a zip at all"}), models=[entry])
+    assert results == [ModelResult("small-0.1.zip", "unpack_failed")]
+    assert files(tmp_path) == ["small-0.1.zip"]
+
+
+def test_voice_12_a_zip_without_the_top_folder_is_unpacked_as_it_is(tmp_path: Path) -> None:
+    body = make_zip({"am/final.mdl": b"net"})
+    entry = zip_entry(body)
+    setup(tmp_path, FakeDownloader({url_of(entry): body}), models=[entry])
+    assert (tmp_path / "voice" / "small-0.1" / "am" / "final.mdl").read_bytes() == b"net"
+
+
+def test_voice_12_only_a_zip_entry_may_ask_to_be_unpacked() -> None:
+    with pytest.raises(SetupError):
+        ModelEntry("models.example.org", "pub/tiny.bin", 1, "MIT", GOOD_HASH, unpack=True)
+
+
+@pytest.mark.parametrize("host", ["us.aws.cdn.hf.co", "a-b.example.org"])
+def test_voice_12_a_redirect_host_is_a_plain_host(host: str) -> None:
+    assert ModelEntry("h.example", "a.bin", 1, "MIT", GOOD_HASH, redirect_host=host)
+
+
+@pytest.mark.parametrize("host", ["", "x.org/evil", "x.org:8443", "u@x.org"])
+def test_voice_12_a_redirect_host_with_more_than_a_host_is_refused(host: str) -> None:
+    with pytest.raises(SetupError):
+        ModelEntry("h.example", "a.bin", 1, "MIT", GOOD_HASH, redirect_host=host)
+
+
+def make_zip_with_folders() -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("small-0.1/", b"")
+        archive.writestr("small-0.1/empty/", b"")
+        archive.writestr("small-0.1/deep/er/", b"")
+        archive.writestr("small-0.1/a/b/one", b"1")
+        archive.writestr("small-0.1/a/b/two", b"2")
+    return buffer.getvalue()
+
+
+def test_voice_12_folder_entries_and_nested_files_are_unpacked_privately(tmp_path: Path) -> None:
+    body = make_zip_with_folders()
+    entry = zip_entry(body)
+    results = setup(tmp_path, FakeDownloader({url_of(entry): body}), models=[entry])
+    assert results == [ModelResult("small-0.1.zip", "downloaded")]
+    folder = tmp_path / "voice" / "small-0.1"
+    assert (folder / "a" / "b" / "one").read_bytes() == b"1"
+    assert (folder / "a" / "b" / "two").read_bytes() == b"2"
+    assert (folder / "deep" / "er").is_dir()
+    assert stat.S_IMODE((folder / "empty").stat().st_mode) == 0o700
+    assert stat.S_IMODE((folder / "a" / "b").stat().st_mode) == 0o700
+
+
+def test_voice_12_a_stale_temporary_folder_does_not_stop_the_unpack(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    stale = tmp_path / "voice" / ".small-0.1.unpack"
+    stale.mkdir(parents=True)
+    (stale / "junk").write_bytes(b"old")
+    setup(tmp_path, FakeDownloader({url_of(entry): GOOD_ZIP}), models=[entry])
+    assert files(tmp_path) == ["small-0.1", "small-0.1.zip"]
+    assert not (tmp_path / "voice" / "small-0.1" / "junk").exists()
+
+
+def test_voice_12_the_unpack_is_audited_for_the_user(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    audit = ListAuditLog()
+    setup(tmp_path, FakeDownloader({url_of(entry): GOOD_ZIP}), models=[entry], audit=audit)
+    assert audit.events[1].user == UserId.local()
+    bad = make_zip({"../x": b"x"})
+    other = zip_entry(bad)
+    audit = ListAuditLog()
+    setup(tmp_path / "b", FakeDownloader({url_of(other): bad}), models=[other], audit=audit)
+    assert audit.events[1].user == UserId.local()
+
+
+def test_voice_12_no_declines_every_missing_model(tmp_path: Path) -> None:
+    other = ModelEntry("models.example.org", "pub/other.bin", 5, "MIT", GOOD_HASH)
+    results = setup(tmp_path, FakeDownloader({}), models=[ENTRY, other], ask=Yes(False))
+    assert results == [ModelResult("tiny.bin", "declined"), ModelResult("other.bin", "declined")]
+
+
+def test_voice_12_a_failed_first_model_does_not_stop_a_zip_after_it(tmp_path: Path) -> None:
+    entry = zip_entry(GOOD_ZIP)
+    downloader = FakeDownloader({url_of(ENTRY): None, url_of(entry): GOOD_ZIP})
+    results = setup(tmp_path, downloader, models=[ENTRY, entry])
+    assert results == [
+        ModelResult("tiny.bin", "failed"),
+        ModelResult("small-0.1.zip", "downloaded"),
+    ]
