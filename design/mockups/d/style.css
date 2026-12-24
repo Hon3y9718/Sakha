@@ -67,7 +67,7 @@ html:has(#th-studio:checked){
   --on-accent:light-dark(#ffffff,#2a1206);
   --ok:light-dark(#38672c,#a6d78f);
   --warn:light-dark(#80520c,#eec27a);
-  --danger:light-dark(#9d1b45,#ff9fbc);
+  --danger:light-dark(#b0101c,#ff7b7b);
   --code:light-dark(#f0e5d5,#30271f);
   --font-display:"Avenir Next","Seravek","Gill Sans","Inter",system-ui,sans-serif;--font-detail:var(--font-display);
   --root:100%;--fs:1.0625rem;--lh:1.7;--measure:42rem;--tap:2.75rem;

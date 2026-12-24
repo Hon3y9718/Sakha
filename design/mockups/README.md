@@ -26,7 +26,7 @@ Themes change tokens only: colour, fonts, type size, radius, density, border wei
 
 **Command.** Cool grey, Inter for prose and the system monospace for labels, times, ids and tool calls. Compact (15px body, tight gaps), 10px corners, square-ish 6px buttons, vermilion accent. Wordmark: `agentos_` with a vermilion cursor. For an owner who reads logs and wants more on screen.
 
-**Studio.** Sand and clay: a warm earthy palette with a terracotta accent, a moss green for OK and a crimson-rose danger kept apart from the accent in hue. A rounded humanist sans (Avenir Next, then Seravek, Gill Sans, Inter) for headings, labels and the wordmark; the largest corners (24px) and pill controls; roomy spacing and sentence-case labels, no small capitals. Wordmark: lowercase bold `agentos.` with a clay "os" and full stop. For an owner who wants the tool to feel friendly and handmade rather than technical. Free webfont if wanted later: Nunito or Figtree (SIL Open Font Licence, Google Fonts and their GitHub repositories); shipped here as the system stack only.
+**Studio.** Sand and clay: a warm earthy palette with a terracotta accent, a moss green for OK and a true red danger, darker and well apart from the clay accent. A rounded humanist sans (Avenir Next, then Seravek, Gill Sans, Inter) for headings, labels and the wordmark; the largest corners (24px) and pill controls; roomy spacing and sentence-case labels, no small capitals. Wordmark: lowercase bold `agentos.` with a clay "os" and full stop. For an owner who wants the tool to feel friendly and handmade rather than technical. Free webfont if wanted later: Nunito or Figtree (SIL Open Font Licence, Google Fonts and their GitHub repositories); shipped here as the system stack only.
 
 **Midnight.** Deep ink navy, built dark-first with the strongest dark contrast of the colour themes, plus a crisp cool-white light mode. A condensed sans (Avenir Next Condensed, then DIN Condensed, Arial Narrow, Inter) for headings and the wordmark, Inter body, widely tracked capital labels, sharp 3 to 6px corners and a deep shadow on sheets. Periwinkle accent in dark, cobalt in light. Wordmark: tracked capitals `AGENTOS` with "OS" in the accent. For night use and for an owner who likes a focused, instrument-panel feel. Free webfont if wanted later: Barlow Condensed (SIL Open Font Licence, Google Fonts); shipped here as the system stack only.
 
@@ -51,7 +51,7 @@ Every theme block defines every token below; `d/contrast.py` fails if one is mis
 | `--on-accent` | #ffffff / #0d1f17 | #ffffff / #1f0b00 | #ffffff / #2a1206 | #ffffff / #08102a | #ffffff / #000000 |
 | `--ok` | #2b6b43 / #8fd69f | #1d6b3a / #7fd49a | #38672c / #a6d78f | #11693c / #7fe0a9 | #0b5526 / #8ff0ac |
 | `--warn` | #85500a / #e8b15a | #7a4b00 / #e8b15a | #80520c / #eec27a | #7a4b00 / #f5c76a | #633b00 / #ffd47e |
-| `--danger` | #a3261f / #ff9a92 | #a3261f / #ff9a92 | #9d1b45 / #ff9fbc | #a3261f / #ff9a92 | #9b0d0d / #ffaaa3 |
+| `--danger` | #a3261f / #ff9a92 | #a3261f / #ff9a92 | #b0101c / #ff7b7b | #a3261f / #ff9a92 | #9b0d0d / #ffaaa3 |
 | `--code` (code, hover) | #f1eadc / #2d2920 | #e9ebe5 / #1b1f25 | #f0e5d5 / #30271f | #e8edf8 / #18223d | #eceef1 / #1d2025 |
 | `--font-display` | system serif | `--font-ui` (Inter) | Avenir Next stack | Avenir Next Condensed stack | `--font-ui` (Atkinson, Verdana) |
 | `--font-detail` | Inter | system mono | Avenir Next stack | Inter | Atkinson, Verdana |
@@ -200,8 +200,8 @@ Full table:
 | studio | light | count badge text (`bg` on `warn`) | 5.8 | 4.5 | pass |
 | studio | light | OK chip (`ok` on `surface`) | 6.4 | 4.5 | pass |
 | studio | light | waiting chip (`warn` on `surface`) | 6.5 | 4.5 | pass |
-| studio | light | Refuse and danger (`danger` on `surface`) | 7.6 | 4.5 | pass |
-| studio | light | Refuse on sheet (`danger` on `bg`) | 6.8 | 4.5 | pass |
+| studio | light | Refuse and danger (`danger` on `surface`) | 6.9 | 4.5 | pass |
+| studio | light | Refuse on sheet (`danger` on `bg`) | 6.2 | 4.5 | pass |
 | studio | light | waiting group title (`warn` on `side`) | 5.2 | 4.5 | pass |
 | studio | light | control border on page (`strong` on `bg`) | 3.6 | 3.0 | pass |
 | studio | light | control border on cards (`strong` on `surface`) | 4.0 | 3.0 | pass |
@@ -224,8 +224,8 @@ Full table:
 | studio | dark | count badge text (`bg` on `warn`) | 10.7 | 4.5 | pass |
 | studio | dark | OK chip (`ok` on `surface`) | 9.7 | 4.5 | pass |
 | studio | dark | waiting chip (`warn` on `surface`) | 9.7 | 4.5 | pass |
-| studio | dark | Refuse and danger (`danger` on `surface`) | 8.4 | 4.5 | pass |
-| studio | dark | Refuse on sheet (`danger` on `bg`) | 9.2 | 4.5 | pass |
+| studio | dark | Refuse and danger (`danger` on `surface`) | 6.4 | 4.5 | pass |
+| studio | dark | Refuse on sheet (`danger` on `bg`) | 7.1 | 4.5 | pass |
 | studio | dark | waiting group title (`warn` on `side`) | 11.3 | 4.5 | pass |
 | studio | dark | control border on page (`strong` on `bg`) | 4.8 | 3.0 | pass |
 | studio | dark | control border on cards (`strong` on `surface`) | 4.4 | 3.0 | pass |
