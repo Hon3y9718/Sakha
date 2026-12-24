@@ -1,5 +1,6 @@
 """Fakes and helpers for voice tests: no microphone, no engine, no network."""
 
+import asyncio
 import hashlib
 import socket
 import wave
@@ -81,3 +82,59 @@ def block_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket.socket, "connect", _blocked)
     monkeypatch.setattr(socket.socket, "connect_ex", _blocked)
     monkeypatch.setattr(socket, "getaddrinfo", _blocked)
+
+
+class LiveAudioSource(FakeAudioSource):
+    """Like a microphone that never runs out: the fixture repeats, with a pause between frames.
+
+    `fail_after` raises a plain error after that many frames, as a device that goes away would.
+    """
+
+    def __init__(self, path: Path, fail_after: int | None = None) -> None:
+        super().__init__(path)
+        self._fail_after = fail_after
+        self.emitted = 0
+
+    async def frames(self) -> AsyncIterator[bytes]:
+        while True:
+            for frame in self._frames:
+                if self.emitted == self._fail_after:
+                    raise OSError("device unplugged")
+                self.emitted += 1
+                await asyncio.sleep(0)
+                yield frame
+
+
+class FixedRecogniser:
+    """Always hears `text`, keeps every frame it was given, and raises `fail` if one is set."""
+
+    def __init__(self, text: str = "", fail: Exception | None = None) -> None:
+        self._text = text
+        self._fail = fail
+        self.frames: list[bytes] = []
+
+    async def transcribe(self, frames: AsyncIterator[bytes]) -> str:
+        async for frame in frames:
+            self.frames.append(frame)
+        if self._fail is not None:
+            raise self._fail
+        return self._text
+
+
+class StuckRecogniser:
+    """Takes its frames and then waits forever; `cancelled` says whether it was stopped."""
+
+    def __init__(self) -> None:
+        self.started = asyncio.Event()
+        self.cancelled = False
+
+    async def transcribe(self, frames: AsyncIterator[bytes]) -> str:
+        async for _ in frames:
+            pass
+        self.started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        return ""
