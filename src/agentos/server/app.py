@@ -22,6 +22,7 @@ from agentos.server.tasks import TaskRunner, task_routes
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
 from agentos.web.guard import Guard, WebSettings
+from agentos.web.session import Sessions
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
@@ -77,7 +78,7 @@ def create_app(
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *event_routes(auth, hub, devices, sleep),
             *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
-            *(web_routes() if web else []),
+            *(web_routes(Sessions(devices, auth, api_audit)) if web else []),
         ],
         middleware=[Middleware(Guard, settings=web)] if web else [],
     )
