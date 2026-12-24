@@ -10,9 +10,9 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 | 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | #54 | merged |
 | 58 | Linux sandbox on the VPS | | | waits for the user's VPS |
 | 65 | HTTP API: auth, pairing, tasks | headless-api | #58 | merged |
-| 68 | approvals and event stream routes | | | after 56, 65 |
-| 69 | metrics, health, `agentos monitor` | | | after 57, 65, 68 |
-| 70 | `agentos serve`, `agentos devices` | | | after 45, 65 |
+| 68 | approvals and event stream routes | headless-events | | running |
+| 69 | metrics, health, monitor text (command registered in 70) | headless-metrics | | running; merge after 68 |
+| 70 | `agentos serve`, `agentos devices`, `agentos monitor` | | | waits for chat PR #56 into cli (runtime.py), then merge cli in |
 | 75 | `agentos remote` | | | after 68, 70 |
 | 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
 | 94 | live end to end on the VPS | | | the user, last |
