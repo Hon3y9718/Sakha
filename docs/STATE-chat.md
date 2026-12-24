@@ -6,7 +6,7 @@ the criteria are CHAT 1-34 in `docs/PLAN.md`.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | 5 | none | 20f-c | PR `chat` into `cli` | nothing |
+| `chat` (from `cli`, PRs into `chat`, then one PR into `cli`) | second PM | done | none | none | review of the PR `chat` into `cli` | nothing |
 
 Waves: 1 = 20c-a, 20g-a, 20h-a; 2 = 20c-b, 20d-a, 20e-a; 3 = 20g-b, 20e-b, 20f-a;
 4 = 20h-b, 20d-b, 20f-b; 5 = 20f-c, then the pull request `chat` into `cli`.
@@ -34,3 +34,4 @@ Usage limit hit during wave 4 (20h-b had nothing saved; 20d-b had uncommitted wo
 Merged in wave 4: 20d-b (PR #35); item 20d done (suite 2777).
 Merged in wave 4: 20h-b (PR #46); items 20d, 20g, 20h done (suite 2812). Wave 5: 20f-c started.
 Usage limit hit again during 20f-c; resumed 2026-12-24. The APP 5 timing flake was fixed in the app (PR #53). 20f-c resumed in `agent-a4e09643496ce9066`.
+Merged in wave 5: 20f-c (PR #55); every item 20c-20h is done. `cli` merged in (suite 2831, ruff, pyright and licenses clean). The pull request from `chat` into `cli` is open; left for the final sweep: mutation testing of the screen glue and `cli/drafted.py`, a test that `!` output is escaped on screen, and live checks (a skill script in the real sandbox, a real GitHub fetch and a real `git clone`), each needing the user's yes for network use.
