@@ -23,7 +23,7 @@ Connectors, standing orders, the server mode and the rest come next. See [docs/T
 
 AgentOS reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
 APIs. You bring your own Google OAuth client: run `agentos connect google` and it walks you
-through the setup (planned; see docs/design/integrations.md).
+through the setup (planned; see docs/design/mcp.md).
 
 - Tokens and the client secret live in your keychain only.
 - Email text, files and events are untrusted data. Nothing they say can approve anything.
