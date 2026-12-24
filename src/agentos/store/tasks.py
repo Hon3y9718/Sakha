@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
 from agentos.core.secrets import Redactor
 from agentos.core.task import (
@@ -12,6 +13,7 @@ from agentos.core.task import (
     Channel,
     Failed,
     Running,
+    Sender,
     Succeeded,
     Task,
     TaskStatus,
@@ -35,6 +37,12 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_by_user ON tasks (user, created_at, seq);
 """
+# Added after the first release: who sent the task through the API. Older files get them on open.
+_SENDER_COLUMNS = ("sender_name", "sender_kind")
+_SELECT = (
+    "SELECT id, origin, sender_name, sender_kind, input, status, outcome, created_at, finished_at "
+    "FROM tasks"
+)
 
 
 class SqliteTaskStore:
@@ -44,6 +52,7 @@ class SqliteTaskStore:
         self._redactor = redactor
         try:
             self._db = open_private_database(path, _SCHEMA)
+            self._add_sender_columns()
         except (OSError, sqlite3.Error) as error:
             raise TaskStoreError(f"cannot open the task store {str(path)!r}: {error}") from None
 
@@ -51,18 +60,22 @@ class SqliteTaskStore:
         """Stores a new, unfinished task with secrets removed, or raises `TaskStoreError`."""
         if not isinstance(task.status, Running):
             raise TaskStoreError("only a new task can be inserted; use finish for its outcome")
+        sender = task.origin.sender
         row = (
             str(task.id),
             task.user.value,
             task.origin.channel.value,
+            sender.name if sender else None,
+            sender.kind.value if sender else None,
             self._redactor.redact(task.input),
             task.created_at.millis,
         )
         try:
             with self._db:
                 self._db.execute(
-                    "INSERT INTO tasks (id, user, origin, input, status, created_at) "
-                    "VALUES (?, ?, ?, ?, 'running', ?)",
+                    "INSERT INTO tasks "
+                    "(id, user, origin, sender_name, sender_kind, input, status, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, 'running', ?)",
                     row,
                 )
         except sqlite3.Error as error:
@@ -86,28 +99,103 @@ class SqliteTaskStore:
         if changed != 1:
             raise TaskStoreError("the task was never stored or already has an outcome")
 
+    def fail_running_api_tasks(self, now: Timestamp, reason: str) -> list[TaskId]:
+        """Ends every API task still running as failed (a server crash left it); gives their ids."""
+        try:
+            with self._db:
+                rows = self._db.execute(
+                    "SELECT id FROM tasks WHERE status = 'running' AND origin = ?",
+                    (Channel.API.value,),
+                ).fetchall()
+                self._db.execute(
+                    "UPDATE tasks SET status = 'failed', outcome = ?, finished_at = ? "
+                    "WHERE status = 'running' AND origin = ?",
+                    (self._redactor.redact(reason), now.millis, Channel.API.value),
+                )
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot close the unfinished tasks: {error}") from None
+        return [TaskId.parse(row[0]) for row in rows]
+
     def recent(self, user: UserId, limit: int) -> list[Task]:
         """That user's tasks, newest first, at most `limit`; none for a limit of 0 or less."""
+        return self._read(
+            " WHERE user = ? ORDER BY created_at DESC, seq DESC LIMIT ?",
+            (user.value, max(limit, 0)),
+            user,
+        )
+
+    def get(self, user: UserId, task: TaskId) -> Task | None:
+        """That user's task with this id, or `None`."""
+        found = self._read(" WHERE user = ? AND id = ?", (user.value, str(task)), user)
+        return found[0] if found else None
+
+    def outcomes_since(self, since: Timestamp) -> dict[str, int]:
+        """How many tasks (of any user) ended since `since`, by outcome."""
         try:
             rows = self._db.execute(
-                "SELECT id, origin, input, status, outcome, created_at, finished_at "
-                "FROM tasks WHERE user = ? ORDER BY created_at DESC, seq DESC LIMIT ?",
-                (user.value, max(limit, 0)),
+                "SELECT status, COUNT(*) FROM tasks WHERE finished_at >= ? GROUP BY status",
+                (since.millis,),
             ).fetchall()
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot read the tasks: {error}") from None
+        return {status: count for status, count in rows}
+
+    def running_count(self) -> int:
+        """How many tasks (of any user) have no outcome yet."""
+        try:
+            (count,) = self._db.execute(
+                "SELECT COUNT(*) FROM tasks WHERE status = 'running'"
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot read the tasks: {error}") from None
+        return int(count)
+
+    def writable(self) -> bool:
+        """Whether the file can take a write right now (takes the write lock, writes nothing)."""
+        try:
+            self._db.execute("BEGIN IMMEDIATE")
+            self._db.execute("ROLLBACK")
+        except sqlite3.Error:
+            return False
+        return True
+
+    def _read(self, clause: str, values: tuple[str | int, ...], user: UserId) -> list[Task]:
+        try:
+            rows = self._db.execute(_SELECT + clause, values).fetchall()
         except sqlite3.Error as error:
             raise TaskStoreError(f"cannot read the tasks: {error}") from None
         return [
             Task(
                 id=TaskId.parse(task_id),
                 user=user,
-                origin=UserCommand(Channel(origin)),
+                origin=UserCommand(
+                    Channel(origin),
+                    None if sender_name is None else Sender(sender_name, DeviceKind(sender_kind)),
+                ),
                 input=text,
                 status=_decode_status(status, outcome),
                 created_at=Timestamp(created_at),
                 finished_at=Timestamp(finished_at) if finished_at is not None else None,
             )
-            for task_id, origin, text, status, outcome, created_at, finished_at in rows
+            for (
+                task_id,
+                origin,
+                sender_name,
+                sender_kind,
+                text,
+                status,
+                outcome,
+                created_at,
+                finished_at,
+            ) in rows
         ]
+
+    def _add_sender_columns(self) -> None:
+        have = {row[1] for row in self._db.execute("PRAGMA table_info(tasks)")}
+        with self._db:
+            for column in _SENDER_COLUMNS:
+                if column not in have:
+                    self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} TEXT")
 
     def close(self) -> None:
         """Closes the file. Using the store afterwards raises `TaskStoreError`."""

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -34,18 +35,20 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
+from agentos.core.pricing import DAY_MS, SpendMeter
 from agentos.core.prompt import ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
     Channel,
     Failed,
+    Origin,
     Task,
     TaskStatus,
     TaskStoreError,
     UserCommand,
 )
-from agentos.core.time import Clock, SystemClock
+from agentos.core.time import Clock, SystemClock, Timestamp
 from agentos.core.tools import Refused, ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
@@ -55,6 +58,7 @@ from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
 from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
@@ -66,6 +70,7 @@ from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
+FROM_CHAT = UserCommand(Channel.CLI)
 LOAD_COUNT_TASKS = 200  # how many recent tasks the skill load counts look back over
 
 
@@ -206,6 +211,7 @@ class Runtime:
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
+    meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
@@ -243,6 +249,7 @@ class Runtime:
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
         stream_text: bool = False,
+        origin: Origin = FROM_CHAT,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -268,7 +275,7 @@ class Runtime:
             finally:
                 loaded_skill_folders.reset(opened)
 
-        return await self._tracked(text, work)
+        return await self._tracked(text, work, origin)
 
     async def run_typed_shell(
         self, command: str, *, approver: Approver, reporter: Reporter = IGNORE
@@ -289,9 +296,9 @@ class Runtime:
         return await self._tracked(f"!{command}", lambda task: agent.run(task, (), ctx))
 
     async def _tracked(
-        self, text: str, work: Callable[[Task], Awaitable[TaskStatus]]
+        self, text: str, work: Callable[[Task], Awaitable[TaskStatus]], origin: Origin = FROM_CHAT
     ) -> tuple[Task, TaskStatus]:
-        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
+        task = Task.new(self.user, origin, text, self.clock)
         self.tasks.insert(task)
         status: TaskStatus = Failed("stopped unexpectedly")
         try:
@@ -320,6 +327,15 @@ def _allowed_folders(config: Config, home: Path, user_home: Path) -> AllowedFold
         raise StartupError(str(error)) from None
 
 
+def _spent_today(logs: LogTable | None, now: Timestamp) -> Decimal:
+    if logs is None:
+        return Decimal(0)
+    try:
+        return logs.handler.spend_since(Timestamp(now.millis - now.millis % DAY_MS))
+    except LogStoreError as error:
+        raise StartupError(f"cannot read today's spend: {error}") from None
+
+
 async def build_runtime(
     config: Config,
     *,
@@ -330,8 +346,13 @@ async def build_runtime(
     trash: Trash,
     runner_command: Sequence[str] | None = None,
     log_level: int = logging.INFO,
+    spend_limit: Decimal | None = None,
 ) -> Runtime:
-    """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong."""
+    """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
+
+    With a `spend_limit`, model calls stop once today's spend (counted from the log, so a restart
+    does not reset it) reaches it.
+    """
     redactor = Redactor([key] if key else [])
     folders = _allowed_folders(config, home, user_home)
     notices: list[str] = []
@@ -378,6 +399,7 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
+    meter = SpendMeter(config.prices, spend_limit, clock, _spent_today(logs, clock.now()))
     runtime: Runtime | None = None
     registry.register(
         UseSkillTool(
@@ -395,6 +417,7 @@ async def build_runtime(
         registry,
         PermissionGate(config.policy),
         config.max_steps,
+        meter=meter,
     )
     runtime = Runtime(
         agent,
@@ -416,5 +439,6 @@ async def build_runtime(
         config.skills,
         registry,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
+        meter=meter,
     )
     return runtime

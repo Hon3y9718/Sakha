@@ -1,0 +1,28 @@
+# Files copied into static/vendor/, read by scripts/check_licenses.py (paths relative to that folder).
+
+[[package]]
+name = "motion"
+version = "15.0.3"
+license = "MIT"
+license_file = "motion-LICENSE.md"
+[[package.file]]
+path = "motion-15.0.3.js"
+sha256 = "c37ba99f27232bf8d99ff79fe9e3eb121b4262a7bc6cb821bdc70843bfdceea6"
+[[package.file]]
+path = "motion-LICENSE.md"
+sha256 = "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1"
+
+[[package]]
+name = "inter"
+version = "5.3.2"
+license = "OFL-1.1"
+license_file = "inter-LICENSE.txt"
+[[package.file]]
+path = "inter-latin-wght-normal.woff2"
+sha256 = "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+[[package.file]]
+path = "inter-latin-ext-wght-normal.woff2"
+sha256 = "8bfb02595f5ea5b0869793008207c2b3cd9f8bebb4760c53f761c23c5d80b110"
+[[package.file]]
+path = "inter-LICENSE.txt"
+sha256 = "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
