@@ -186,12 +186,13 @@ class Server:
         json: object = None,
         content: bytes | None = None,
         headers: dict[str, str] | None = None,
+        scheme: str = "http",
     ) -> httpx.Response:
         sent = dict(headers or {})
         if token is not None:
             sent["Authorization"] = f"Bearer {token}"
         transport = httpx.ASGITransport(app=self._app, client=(address or self.address, 4000))
-        async with httpx.AsyncClient(transport=transport, base_url="http://server") as client:
+        async with httpx.AsyncClient(transport=transport, base_url=f"{scheme}://server") as client:
             response = await client.request(method, url, headers=sent, json=json, content=content)
         if url != "/pair":
             self.seen.append(response.text)

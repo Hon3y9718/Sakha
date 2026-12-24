@@ -67,13 +67,13 @@ class Authenticator:
         """A route that runs `handler` only for a valid token; nothing of the body is read first."""
 
         async def route(request: Request) -> Response:
-            address = _address(request)
-            if (refusal := await self._admit(address)) is not None:
+            address = address_of(request)
+            if (refusal := await self.admit(address)) is not None:
                 return refusal
             token = _bearer(request)
             device = self._devices.lookup(token) if token is not None else None
             if device is None:
-                return self._failed(address, "auth_failed")
+                return self.failed(address, "auth_failed")
             return await handler(request, Sender(device.name, device.kind))
 
         return route
@@ -82,8 +82,8 @@ class Authenticator:
         """`POST /pair`: a one-time code for a token, shown once."""
 
         async def pair(request: Request) -> Response:
-            address = _address(request)
-            if (refusal := await self._admit(address)) is not None:
+            address = address_of(request)
+            if (refusal := await self.admit(address)) is not None:
                 return refusal
             body = await read_limited(request, PAIRING_BODY_LIMIT)
             if body is None:
@@ -96,7 +96,7 @@ class Authenticator:
             except DeviceStoreError:
                 return JSONResponse({"error": "cannot pair this device"}, status_code=409)
             if paired is None:
-                return self._failed(address, "pairing_failed")
+                return self.failed(address, "pairing_failed")
             sender = Sender(paired.name, paired.kind)
             audit.record(sender, "device_paired", None, {"kind": paired.kind.value})
             return JSONResponse(
@@ -106,7 +106,8 @@ class Authenticator:
 
         return [Route("/pair", pair, methods=["POST"])]
 
-    async def _admit(self, address: str) -> Response | None:
+    async def admit(self, address: str) -> Response | None:
+        """The 429 for an address that is refused for now; else waits as the limiter says."""
         verdict = self._limiter.check(address)
         if verdict.refused:
             seconds = math.ceil(verdict.retry_after_millis / 1000)
@@ -115,13 +116,14 @@ class Authenticator:
             await self._sleep(verdict.delay_millis / 1000)
         return None
 
-    def _failed(self, address: str, event: str) -> Response:
+    def failed(self, address: str, event: str) -> Response:
+        """Counts a failure for `address`, logs `event`, and gives the empty 401."""
         self._limiter.record_failure(address)
         log_event(_events, event, logging.WARNING, address=address)
         return Response(status_code=401)  # the same, empty answer for every kind of failure
 
 
-def _address(request: Request) -> str:
+def address_of(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
