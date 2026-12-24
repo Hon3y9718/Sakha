@@ -12,7 +12,7 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 | 65 | HTTP API: auth, pairing, tasks | headless-api | #58 | merged |
 | 68 | approvals and event stream routes | headless-events | #67 | merged |
 | 69 | metrics, health, monitor text (command registered in 70) | headless-metrics | #64 | merged |
-| 70 | `agentos serve`, `agentos devices`, `agentos monitor` | | | waits for chat PR #56 into cli (runtime.py), then merge cli in |
+| 70 | `agentos serve`, `agentos devices`, `agentos monitor`, meter wiring | headless-serve | | running |
 | 75 | `agentos remote` | | | after 68, 70 |
 | 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
 | 94 | live end to end on the VPS | | | the user, last |
