@@ -11,7 +11,7 @@ from hypothesis import strategies as st
 
 from agentos.core.audit import Actor, AuditEvent
 from agentos.core.ids import UserId
-from agentos.core.orders import OrderState, RunOutcome, OrderStoreError, StandingOrder
+from agentos.core.orders import OrderState, OrderStoreError, RunOutcome, StandingOrder
 from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import FromOrder, Task
 from agentos.core.time import Timestamp
