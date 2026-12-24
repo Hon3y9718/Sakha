@@ -219,6 +219,9 @@ class FolderCommand:
 
     def add(self, path: Path, mode: Mode) -> tuple[bool, list[str]]:
         """Saves the folder as allowed, and widens the running chat's folders."""
+        if os.path.realpath(path) in self._configured:
+            shown = escape_for_display(os.path.realpath(path))
+            return True, [f"{shown} is already allowed for reading and writing in config.toml."]
         try:
             grant = self._store.add(path, mode, CHANNEL)
             if self._live is not None:
@@ -236,7 +239,10 @@ class FolderCommand:
             return False, [f"{shown} {_CONFIG_NOTE}."]
         stopped = False
         if self._live is not None and real not in self._configured:
+            mode: Mode = "write" if real in self._live.write_paths else "read"
             stopped = self._live.remove(Path(real))
+            if stopped and not saved:
+                self._store.release(real, mode, CHANNEL)
         if not saved and not stopped:
             return False, [f"{shown} is not an allowed folder."]
         return True, [f"Removed {shown}."]

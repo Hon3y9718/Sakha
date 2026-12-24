@@ -86,6 +86,12 @@ class GrantStore:
         self._record("grant_added", "ok", actor, real, mode, channel, saved=False)
         return Grant(real, mode, self._clock.now(), channel)
 
+    def release(self, path: str, mode: Mode, channel: str) -> None:
+        """Audits that a grant kept in memory only was removed; nothing is saved."""
+        self._record(
+            "grant_removed", "ok", Actor("user", channel), path, mode, channel, saved=False
+        )
+
     def deny(self, path: Path, mode: Mode, channel: str) -> None:
         """Audits that the user said no to a folder; nothing is granted or remembered."""
         self._record(

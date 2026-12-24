@@ -405,3 +405,25 @@ def test_acc_8_the_home_folder_is_never_a_suggested_place(tmp_path: Path) -> Non
         assert not on_screen(chat, GrantScreen)  # nothing to offer, so no question
 
     drive(tmp_path, scenario, config=NONE_ALLOWED, cwd=tmp_path)
+
+
+def test_acc_8_removing_a_session_only_folder_is_audited(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await waiting_question(chat)
+        await chat.press("2")
+        await chat.send(f"/folders remove {tmp_path / 'work'}")
+        (event,) = audit_of(chat, "grant_removed")
+        assert event.detail["saved"] is False
+        assert event.detail["path"] == str((tmp_path / "work").resolve())
+
+    at_start(tmp_path, scenario)
+
+
+def test_acc_8_adding_a_config_folder_as_read_only_changes_nothing(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.send(f"/folders add {tmp_path / 'work'} --read")
+        assert "already allowed for reading and writing in config.toml" in notices(chat)
+        assert str((tmp_path / "work").resolve()) in chat.runtime.folders.write_paths
+        assert saved_modes(chat) == {}
+
+    drive(tmp_path, scenario, config='model = "openai:gpt-test"\n[files]\nallowed = ["{work}"]\n')
