@@ -35,3 +35,5 @@ Resume (2026-12-24, session closed):
 Resume 2 (2026-12-24): merged origin/headless (approvals, events, metrics) into `web`; brought web-base up to date and resolved its conflicts in `server/app.py` and `pyproject.toml`; a new worker continues 121 in that worktree.
 
 Resume 3 (2026-12-24): 121-125 and design tokens merged; `headless` (with `main`) merged into `web`. In flight: S, 126 (+ fonts and motion, files staged by the PM under the session scratchpad `vendor/`; if lost, re-fetch with `npm pack --ignore-scripts motion@15.0.3 @fontsource-variable/inter@5.3.2` outside the repo), 127. Then: impeccable-style critique and audit as a read of the finished pages, then 128 (owner approved; owner ran `safaridriver --enable` 2026-12-24), then the whole suite and the PR into `main`.
+
+Done (2026-12-24): every item merged; whole suite 3377 passed, ruff, pyright and licences clean; live Chrome and Safari passed on the Mac. PR #97 from `web` into `main` is open for the user. Open: the VPS live check after item 94; two design findings that need the owner (sign-out confirmation, redirect after answering), since they change existing tests.
