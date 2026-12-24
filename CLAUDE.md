@@ -177,7 +177,7 @@ Update this when the layout changes.
     `license-files = ["LICENSE"]`. Other manifests (`package.json`, `pubspec.yaml`) use
     the same SPDX ID.
 13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0
-    (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
+    (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, 0BSD, Unicode-3.0, PSF-2.0, public
     domain/Unlicense/CC0, and MPL-2.0 for unmodified third-party packages only (never
     copy, vendor or patch MPL-licensed files without asking). Ask about anything else
     (GPL, AGPL, LGPL, SSPL, unknown).
