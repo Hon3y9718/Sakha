@@ -5,7 +5,7 @@ of record; the criteria are ACC 1-13 in `docs/PLAN.md` section 15.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `access` (from `main`, plan from `plan-access` merged in; PRs into `access`, then one PR into `main`) | access PM | 2 | none | 138 (`access-138-trust`) | 139, then 141 | PR #83 (plan) into `main` |
+| `access` (from `main`, plan from `plan-access` merged in; PRs into `access`, then one PR into `main`) | access PM | 3 | none | 139 (`access-139-folders`) | 141 | PR #83 (plan) into `main` |
 
 Waves: 1 = 137 and 140 (no shared file); 2 = 138 (after 137); 3 = 139 (after 138, shares the
 chat and commands files); 4 = 141 (after 138 and 140), then the pull request `access` into `main`.
@@ -19,3 +19,4 @@ chat and commands files); 4 = 141 (after 138 and 140), then the pull request `ac
 Merged in wave 1: 140 (PR #90, suite 2927 passed, ruff, pyright and licenses clean).
 Merged in wave 1: 137 (PR #104, suite 3055 passed, ruff, pyright and licenses clean). Wave 2: 138 started.
 2026-12-24: 138 is in progress in `.claude/worktrees/agent-a8f4072b37c7c7cbf` (branch `access-138-trust`, one local commit, not pushed, mutation runs in progress). It must keep the STA 6 test unchanged (file tools registered on the first grant). Then 139 (`agentos folders`, `/folders`, suggested places, catalogue entries), then 141, then the PR `access` into `main`. 141 note: there is no eval harness on this branch, so the ACC 13 case needs either recorded-reply tests or waiting for step 5.
+Merged in wave 2: 138 (PR #107, suite 3097 passed, ruff, pyright and licenses clean). Wave 3: 139 started.
