@@ -7,7 +7,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `web-redesign` | pm | 1 (resumed 2026-12-24) | #109 (155, changes asked), #110 (156, wiring after 155) | 155 | 156 wiring, then 157, 158, 159 one at a time (load rule: one worker, mutmut nice 15 with 2 workers, one mutation run at a time) | two existing-test changes for the owner: the Inter font test and the home-link test |
+| `web-redesign` | pm | 1 (resumed 2026-12-24) | #110 (156, wiring) | 156 | 157, 158, 159 one at a time, then live 161 | two existing-test changes for the owner: the Inter font test and the home-link test |
 | `cli` | pm | done | PR #2 ready for the user (2026-12-24) | none | the user reviews and merges PR #2 into main | PR #2; the CLAUDE.md lines for item 26 |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
