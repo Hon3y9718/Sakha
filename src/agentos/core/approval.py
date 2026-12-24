@@ -16,6 +16,7 @@ class UserChannel(Enum):
     CLI = "cli"
     DESKTOP = "desktop"
     PHONE = "phone"
+    WEB = "web"
 
 
 class ApprovalAnswer(Enum):
