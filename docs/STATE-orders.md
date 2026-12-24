@@ -10,7 +10,7 @@ Item numbers are those of the merged plan (PLAN "Standing orders (SCHED)", TODO 
 | 63 | which orders run now, `core/scheduler.py` (SCHED 11-15), plus last-resume time in `store/orders.py` | merged 2026-12-24, suite 3062 passed | #98 |
 | 64 | approvals in order runs (SCHED 16-19) | worker running | |
 | 77 | scheduler in the chat, `[orders]` config, kill switch (SCHED 20-23) | after 64 and 81 | |
-| 81 | `agentos orders` and `/orders` (SCHED 9-10, 24-25) | worker running | |
+| 81 | `agentos orders` and `/orders` (SCHED 9-10, 24-25) | merged 2026-12-24, 27 new tests | #111 |
 
 Limits for this session: at most 2 workers at once, keep machine load low.
 

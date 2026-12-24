@@ -150,7 +150,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
 80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
-81. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75.
+81. [x] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75. PR #111.
 82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
 83. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15). After 78.
 84. [ ] Step 10, mobile: send a task, follow it live, cancel it (MOB 4-6). After 80.
