@@ -14,6 +14,8 @@ class UserChannel(Enum):
     """Where the user answered. There is no channel for API callers or sub-agents."""
 
     CLI = "cli"
+    DESKTOP = "desktop"
+    PHONE = "phone"
 
 
 class ApprovalAnswer(Enum):
@@ -44,20 +46,24 @@ class ApprovalRequest:
 
 @dataclass(frozen=True, slots=True)
 class ApprovalDecision:
-    """The answer, and which user gave it on which channel."""
+    """The answer, and which user gave it on which channel and device.
+
+    `channel` is None when no device answered (the server cancelled the request).
+    """
 
     answer: ApprovalAnswer
     user: UserId
-    channel: UserChannel
+    channel: UserChannel | None
     comment: str | None = None  # why the user said no, in their own words
+    device: str | None = None  # the name of the answering device, when there is one
 
 
 class Approver(Protocol):
     """Whatever puts a request to the user and returns their answer."""
 
     @property
-    def channel(self) -> UserChannel:
-        """Where this approver reaches the user."""
+    def channel(self) -> UserChannel | None:
+        """Where this approver reaches the user; None if it has no single place."""
         ...
 
     async def request(self, request: ApprovalRequest) -> ApprovalDecision:

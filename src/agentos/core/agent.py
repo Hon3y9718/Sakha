@@ -104,6 +104,7 @@ class AgentContext:
     reporter: Reporter = IGNORE
     agent: str = "main"
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
+    approval_timeout_secs: float | None = None  # how long a question waits; None waits for ever
 
 
 @dataclass(frozen=True, slots=True)
@@ -421,15 +422,19 @@ class ToolLoopAgent:
             uuid.uuid7(), task.id, task.user, call.name, summary, reason, ctx.agent
         )
         try:
-            async with asyncio.timeout(timeout_secs):
+            limit = ctx.approval_timeout_secs if timeout_secs is None else timeout_secs
+            async with asyncio.timeout(limit):
                 decision = await ctx.approver.request(request)
         except TimeoutError:
             return self._unanswered(ctx, task, progress, call)
         answered: JsonObject = {
             "answer": decision.answer.value,
             "user": decision.user.value,
-            "channel": decision.channel.value,
         }
+        if decision.channel is not None:
+            answered["channel"] = decision.channel.value
+        if decision.device is not None:
+            answered["device"] = decision.device
         comment = ""
         if decision.answer is ApprovalAnswer.DENIED:
             comment = _clean_comment(decision.comment, ctx.redactor)
@@ -455,9 +460,10 @@ class ToolLoopAgent:
         answered: JsonObject = {
             "answer": ApprovalAnswer.DENIED.value,
             "user": task.user.value,
-            "channel": ctx.approver.channel.value,
             "reason": reason,
         }
+        if (channel := ctx.approver.channel) is not None:
+            answered["channel"] = channel.value  # the place that was asked, not who answered
         self._record(ctx, task, "approval_answered", "denied", answered)
         self._report(
             ctx,
