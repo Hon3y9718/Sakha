@@ -554,3 +554,98 @@ def test_fix_4_a_git_read_with_a_pathspec_pattern_is_never_tier_0_or_trusted(lin
     assert classify(line).tier >= Tier.PROJECT
     assert not is_trusted(line, _all_rules(line))
     assert rules_to_offer(line, []) == ()
+
+
+_WIPES = [
+    f"rm {flags} {target}"
+    for flags in ("-r", "-R", "--recursive", "-rf", "-fr", "-Rf", "-fR", "-r -f")
+    for target in (
+        "/",
+        "/*",
+        "~",
+        "~/",
+        "~/*",
+        "$HOME",
+        "${HOME}",
+        '"$HOME"',
+        "$HOME/",
+        "$HOME/*",
+        "/Users/ann",
+        "/Users/ann/",
+        "/home/bob/*",
+    )
+] + ["shutdown", "shutdown -h now", "reboot", "halt", "poweroff", "poweroff --force"]
+_PREFIXES = st.lists(
+    st.sampled_from(
+        [
+            "sudo ",
+            "doas ",
+            "env ",
+            "env A=1 ",
+            "xargs ",
+            "nohup ",
+            "uv run ",
+            "sudo -u root ",
+            "if true; then ",
+            "while true; do ",
+            "! ",
+            "ls && ",
+            "echo hi; ",
+            "cat x | ",
+            "true || ",
+        ]
+    ),
+    max_size=3,
+)
+
+
+@given(line=st.sampled_from(_WIPES), prefixes=_PREFIXES, closer=st.sampled_from(["", "; fi"]))
+def test_fix_5_wipe_and_shutdown_are_forbidden_in_any_wrapper(
+    line: str, prefixes: list[str], closer: str
+) -> None:
+    text = "".join(prefixes) + line + (closer if "then" in "".join(prefixes) else "")
+    risk = classify(text)
+    assert risk.tier is Tier.FORBIDDEN
+    assert not is_trusted(text, [("rm",), ("shutdown",), ("env",), ("sudo",)])
+
+
+@pytest.mark.parametrize(
+    "line", ["rm file", "rm -rf ./build", "rm -r src/x", "rm -rf ~/old", "rm -rf /tmp/x"]
+)
+def test_fix_5_ordinary_rm_still_asks(line: str) -> None:
+    assert classify(line).tier is Tier.DESTRUCTIVE
+
+
+def test_fix_5_chmod_still_asks() -> None:
+    assert classify("chmod 644 x").tier is Tier.DESTRUCTIVE
+
+
+@pytest.mark.parametrize("line", ["echo reboot", "git commit -m shutdown", "grep halt notes.txt"])
+def test_fix_5_naming_a_command_is_not_running_it(line: str) -> None:
+    assert classify(line).tier is not Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'sh -c "rm -rf /"',
+        "timeout 5s reboot",
+        "A=1 reboot",
+        "sudo -u root reboot",
+        "sudo --user=root reboot",
+    ],
+)
+def test_fix_5_quoted_and_prefixed_forms_are_forbidden(line: str) -> None:
+    assert classify(line).tier is Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize("line", ["rm /", "sudo ls reboot", "sudo --user=root ls reboot"])
+def test_fix_5_only_a_recursive_wipe_or_the_command_itself_is_forbidden(
+    line: str,
+) -> None:
+    assert classify(line).tier is not Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize("line", ['rm -rf "/', "rm -rf '$HOME", 'rm -rf "~/'])
+def test_fix_5_an_unbalanced_quote_does_not_hide_a_wipe(line: str) -> None:
+    assert classify(line).tier is Tier.FORBIDDEN
