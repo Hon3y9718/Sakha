@@ -349,8 +349,8 @@ async def test_web_23_every_browser_action_is_audited_and_every_refusal_is_logge
         refused = [data(r) for r in logs.named("web_refused")]
         assert refused == [
             {"address": "10.0.0.5", "reason": reason}
-            for reason in ("host", "origin", "form_token", "session")
-        ]
+            for reason in ("confirmation", "host", "origin", "form_token", "session")
+        ] + [{"address": "10.0.0.9", "reason": "rate_limit"}]
         assert wrong_confirmation == [{"address": "10.0.0.5", "reason": "confirmation"}]
         assert rate_limited == [{"address": "10.0.0.9", "reason": "rate_limit"}]
         text = " ".join(str(data(r)) + r.getMessage() for r in logs.events())

@@ -14,7 +14,7 @@ from agentos.core.task import Sender
 from agentos.server.auth import ApiAudit, Authenticator, address_of
 from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.web.app import page
-from agentos.web.guard import FormTokens, check_post, read_form
+from agentos.web.guard import FormTokens, check_post, log_refusal, read_form
 from agentos.web.render import render
 
 COOKIE = "agentos_session"
@@ -70,6 +70,7 @@ class Sessions:
             return refusal
         address = address_of(request)
         if (refused := await self._auth.admit(address)) is not None:
+            log_refusal(address, "rate_limit")
             response = self._pairing_page("Too many wrong codes. Try again in a while.", 429)
             response.headers["Retry-After"] = refused.headers["Retry-After"]
             return response
