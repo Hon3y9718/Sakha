@@ -92,6 +92,7 @@ class ToolCall:
     bad_arguments: bool = (
         False  # the model sent arguments that were not valid JSON; `args` is empty
     )
+    signature: str | None = None  # opaque provider data, sent back unchanged and never shown
 
 
 @dataclass(frozen=True, slots=True)
