@@ -154,11 +154,13 @@ class Shell:
         `name` says which page it is, and `task` which task a task page shows; the link for that
         page is marked as current. `panel` is the details panel, `sheet` a dialog over the page.
         """
+        look = Look() if device is None else look or Look.of(device)
+        if name == "message":  # every notice and error page shows the lost pose
+            pose = EMPTY if look.character == "none" else render("shell_lost")
+            main = render("shell_error", pose=pose, main=main)
         if device is None:
-            look = Look()
             body = render("shell_bare", main=main)
         else:
-            look = look or Look.of(device)
             body = self._app(device, look, title, name, main, task, panel, sheet)
         document = render(
             "shell",

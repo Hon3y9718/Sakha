@@ -1,13 +1,21 @@
 <h1>Status</h1>
-<table>
-<tbody>
+<p class="lede">What the assistant runs on and what it has spent.</p>
+<div class="cards">
+<section class="card"><h2>Assistant</h2>
+<table><tbody>
 <tr><th scope="row">Model</th><td>$model</td></tr>
 <tr><th scope="row">Folders</th><td>$folders</td></tr>
 <tr><th scope="row">Trusted commands</th><td>$trusted</td></tr>
-<tr><th scope="row">Shell sandbox</th><td>$sandbox</td></tr>
-<tr><th scope="row">Spend today</th><td>$today</td></tr>
-<tr><th scope="row">Spend this month</th><td>$month</td></tr>
+</tbody></table></section>
+<section class="card"><h2>Server</h2>
+<table><tbody>
+<tr><th scope="row">Shell sandbox</th><td><span class="chip $sandbox_tone">$sandbox</span></td></tr>
 <tr><th scope="row">Running tasks</th><td>$running</td></tr>
 <tr><th scope="row">Pending approvals</th><td>$pending</td></tr>
-</tbody>
-</table>
+</tbody></table></section>
+<section class="card"><h2>Spending</h2>
+<table><tbody>
+<tr><th scope="row">Spend today</th><td>$today</td></tr>
+<tr><th scope="row">Spend this month</th><td>$month</td></tr>
+</tbody></table></section>
+</div>

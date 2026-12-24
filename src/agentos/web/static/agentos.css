@@ -304,3 +304,22 @@ body:has(#nav-show:checked):has(.app.rail)::after{content:"";position:fixed;z-in
   .app.rail{grid-template-columns:minmax(0,1fr)}
   .rail-col{display:none}
 }
+/* history search, the cards of the other pages, the bare pairing page */
+.page form.filters{display:flex;align-items:center}
+.page form.filters .search{flex:1;min-width:12rem;width:auto;border-radius:999px;padding:0 1rem}
+.page .lede a{color:var(--accent)}
+.page .card{margin:0 0 var(--gap)}
+.page .card table{display:table;margin:0}
+.page .card h2{margin:0 0 .5rem}
+.page .card .notice:empty{display:none}
+.page .gapt{margin-top:1.2rem}
+.page dl.kv{margin:0}
+.page pre.log{background:var(--code);font:.82rem/1.7 var(--font-mono)}
+.empty .char.lost{margin-bottom:.6rem}
+.empty h1{font:var(--h-weight) 1.6rem var(--font-display);margin:0 0 .4rem;color:var(--text)}
+.empty p{max-width:none}
+.auth-page:has(.auth){max-width:none;padding:0}
+.auth .card .muted{color:var(--muted)}
+.auth .card .note{font-size:.85rem;margin:1rem 0 0}
+.auth .card .notice{margin:.8rem 0}
+.auth .card h1.hero{margin:.4rem 0}

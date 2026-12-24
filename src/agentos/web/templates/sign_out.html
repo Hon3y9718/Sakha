@@ -1,6 +1,8 @@
 <h1>Sign out?</h1>
-<p>This browser will be signed out at once and must be paired again to come back.</p>
+<section class="card">
+<p>This browser will be signed out at once and must be paired again to come back. Tasks keep running on the server.</p>
 <form method="post" action="/signout">
 <input type="hidden" name="form_token" value="$form_token">
-<div class="actions"><button type="submit" class="refuse">Sign out</button> <a href="/" autofocus>Cancel</a></div>
+<div class="actions"><button type="submit" class="refuse">Sign out</button> <a class="btn" href="/" autofocus>Cancel</a></div>
 </form>
+</section>
