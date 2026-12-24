@@ -143,6 +143,7 @@ class Server:
         approver: Approver | None = None,
         pending: PendingApprovals | None = None,
         options: Mapping[str, object] | None = None,
+        with_logs: bool = False,
     ) -> None:
         self.runtime = runtime
         self.home = home
@@ -170,6 +171,7 @@ class Server:
             max_running_tasks=max_running,
             max_body_bytes=max_body,
             sleep=self._sleep,
+            logs=runtime.logs.handler if with_logs and runtime.logs else None,
             **(options or {}),  # type: ignore[arg-type]
         )
 
@@ -246,6 +248,7 @@ async def serving(
     pending: PendingApprovals | None = None,
     allowed: Path | None = None,
     options: Mapping[str, object] | None = None,
+    with_logs: bool = False,
 ) -> AsyncGenerator[Server]:
     prepare_home(home)
     runtime = await build_runtime(
@@ -271,6 +274,7 @@ async def serving(
         approver,
         pending or (PendingApprovals() if approvals else None),
         options,
+        with_logs,
     )
     try:
         yield server

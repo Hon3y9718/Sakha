@@ -17,13 +17,14 @@ from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, Events
-from agentos.server.metrics import LogStats, TaskStats, metrics_routes
+from agentos.server.metrics import LogStats, Observer, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, Tasks
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
 from agentos.web.approvals import WebApprovals
 from agentos.web.chat import Chat
 from agentos.web.guard import Guard, WebSettings
+from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
@@ -51,12 +52,14 @@ def create_app(
     sandbox_works: bool = False,
     sleep: Sleep = asyncio.sleep,
     web: WebSettings | None = None,
+    status: StatusInfo = StatusInfo(),  # noqa: B008 - a frozen value
 ) -> Starlette:
     """The API for paired devices and clients. It listens on nothing; the caller serves it.
 
     Tasks ask `approver`, which defaults to `pending` (a new list if none is given) with the
     approval wait; devices answer what is on `pending` through the API. With `web` (the listen
-    address and port) the web interface is served too and every request is host-checked.
+    address and port) the web interface is served too and every request is host-checked;
+    `status` is what its status page shows besides the figures.
     """
     pending = pending if pending is not None else PendingApprovals(clock)
     approver = approver or ServerApprover(pending, approval_timeout_secs)
@@ -75,6 +78,7 @@ def create_app(
         max_body_bytes,
     )
     events = Events(auth, hub, devices, sleep)
+    observer = Observer(tasks, logs, pending, clock, sandbox_works)
     sessions = Sessions(devices, auth, api_audit)
     return Starlette(
         routes=[
@@ -82,7 +86,7 @@ def create_app(
             *task_service.routes(),
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *events.routes(),
-            *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
+            *metrics_routes(auth, observer),
             *(
                 web_routes(
                     sessions,
@@ -91,6 +95,9 @@ def create_app(
                             sessions, pending, user, redactor, approval_timeout_secs
                         ).routes(),
                         *Chat(sessions, task_service, events, audit).routes(),
+                        *page_routes(
+                            sessions, devices, api_audit, observer, status, tasks, logs, user
+                        ),
                     ],
                 )
                 if web

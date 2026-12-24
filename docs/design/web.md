@@ -40,7 +40,7 @@ and audit. There is never a second path to a task or an approval.
   terminal and the browser identical.
 
 ## The script
-- One hand-written file, no npm, no build step, no library (CLAUDE.md rule 9).
+- One hand-written file, no build step, no runtime npm (CLAUDE.md rule 9). It may use a few well-known allowlisted packages (e.g. Motion for animation) copied into `static/` at a pinned version, with the user's approval each; none on the approvals page, and the CSP stays `'self'` only. Fonts are self-hosted files (e.g. Inter, OFL-1.1), never a CDN. A Python test still checks that our own script never posts.
 - Every action works without it through plain forms (POST, then redirect, so a reload never resends).
   The script only opens the task's event stream with `EventSource`, appends events to the transcript
   with `textContent`, and shows a fixed-text notice with a link to the approvals page when an

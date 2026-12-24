@@ -14,7 +14,8 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 125 | devices, status, history | web-pages | | in flight |
 | 126 | manifest and icon | web-install | | after 123 |
 | 127 | tests only: nothing received answers; full audit list | web-invariants | | after 123, 124 |
-| 128 | live in Safari and Chrome | | | the user's yes only; never started by the PM alone |
+| F | fonts and motion: Inter and Motion copied into static, licence check | web-fonts-motion | | after 123 and 125 |
+| 128 | live in Safari and Chrome | | | approved by the owner 2026-12-24; PM runs it after the page items |
 
 Notes:
 - The optional Safari test suite needs the user to run `safaridriver --enable` once; not set up without asking.
