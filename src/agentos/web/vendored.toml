@@ -221,3 +221,30 @@ sha256 = "c53f18ecf4be5e1cd6966ad62e3d4bdfbc267cf8f8501b62e6d1c8ffb5382923"
 [[package.file]]
 path = "familjen-grotesk-LICENSE.txt"
 sha256 = "3775f2441de413d148650ae0c5688c1065fe9db6cfc54d99eeeb92d97f832cc4"
+
+[[package]]
+name = "agentos-character-placeholder"
+version = "0.1.0"
+license = "Apache-2.0"
+license_file = "character/LICENSE.txt"
+[[package.file]]
+path = "character/LICENSE.txt"
+sha256 = "c08a707fb967131a027072d77f949a2af6a83eba109c67fa8c232790456ee591"
+[[package.file]]
+path = "character/character-done.svg"
+sha256 = "b2434dd1b4c95215487db6659175390ef01a5e2756bde7fd51147f2e1876d6c4"
+[[package.file]]
+path = "character/character-idle.svg"
+sha256 = "56cf6f0e0f515967f8a1b182ce94d89b1e9d9684dd419b8d9efa95d7d94a7b2d"
+[[package.file]]
+path = "character/character-lost.svg"
+sha256 = "293e8e25d74b1d8d23415e007908f9e45b856658836e9c16ee96caa5aa46060c"
+[[package.file]]
+path = "character/character-refused.svg"
+sha256 = "1dbdc5988dc35196247802e9d4687aae01c447c721500b457d3f56c62853d96b"
+[[package.file]]
+path = "character/character-thinking.svg"
+sha256 = "fe220ce944f073482614790890cbba7326331b87289705da4772287907fe25f7"
+[[package.file]]
+path = "character/character-waiting.svg"
+sha256 = "f93b4ae128a05cc8397810af64de9bbeb553dee3830754d7210e318be275292e"
