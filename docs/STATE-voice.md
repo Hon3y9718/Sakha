@@ -9,10 +9,10 @@ plan's own (44-51, `origin/plan-voice`); they change after the integration.
 |---|---|---|
 | 74 [44] core logic and config | voice-core | merged, PR #41 |
 | 53a [45a] protocols, error lines, test fakes and fixtures | voice-audio | merged, PR #36 |
-| 53b [45b] real engine adapters, packages, licence allowlist and overrides | - | licence questions answered 2026-12-24; next |
+| 53b [45b] real engine adapters, packages, licence allowlist and overrides | voice-53b-engines | worker running |
 | 89 [46] model setup logic | voice-setup | merged, PR #40 (command not registered; real model list waits on the owner, see below) |
-| 78 [47] push-to-talk session | voice-session | resumed 2026-12-24 |
-| 83 [49] wake-word session | - | after 78 (same file) |
+| 78 [47] push-to-talk session | voice-session | merged, PR #84 (29 session tests; mutation 120 of 126 caught, 6 equivalent or cosmetic) |
+| 83 [49] wake-word session | voice-83-wake | worker running |
 | 90, 91 [48, 50] chat wiring | - | chat extras are in main now; after 78 and 83 |
 | 97 [51] live checks | - | needs the owner's yes |
 
