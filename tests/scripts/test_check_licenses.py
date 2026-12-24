@@ -638,6 +638,12 @@ def test_lic_7_a_vendor_folder_without_a_list_fails(tmp_path: Path) -> None:
     assert any("lib.js" in f and "not listed" in f for f in findings)
 
 
+def test_lic_7_an_empty_list_means_every_vendored_file_is_unlisted(tmp_path: Path) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDORED).write_text("")
+    assert len(vendor_findings(tmp_path)) == 2
+
+
 def test_lic_7_a_license_not_on_the_allowlist_fails_and_names_package_and_license(
     tmp_path: Path,
 ) -> None:
