@@ -23,6 +23,8 @@ CODE_BODY_LIMIT = 1024  # all a code and a token need, as for the API's pairing
 _PAIRING_FORM = "pairing"  # what the pairing form's token is made from: there is no cookie yet
 _COOKIE_LIFETIME = 400 * 24 * 3600  # the longest a browser keeps one; it ends by revoking
 
+_SESSION_ENDED = "Your session ended. Pair this browser again to continue."
+
 _events = logging.getLogger("agentos.events")
 
 
@@ -61,8 +63,9 @@ class Sessions:
     async def _home(self, request: Request) -> Response:
         device = self.device(request)
         if device is None:
-            response = self._pairing_page()
-            if COOKIE in request.cookies:
+            ended = COOKIE in request.cookies
+            response = self._pairing_page(_SESSION_ENDED if ended else "")
+            if ended:
                 response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
             return response
         return self.chat_page(device, request, "home")

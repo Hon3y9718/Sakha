@@ -24,6 +24,7 @@ from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
 from agentos.web.approvals import WebApprovals
 from agentos.web.chat import Chat
+from agentos.web.errors import Errors
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
@@ -112,4 +113,5 @@ def create_app(
             ),
         ],
         middleware=[Middleware(Guard, settings=web)] if web else [],
+        exception_handlers=Errors(sessions).handlers() if web else None,
     )

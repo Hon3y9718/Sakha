@@ -34,6 +34,7 @@ TASK_PAGE = "/task/"  # the web page of one task; `/tasks` is the API
 PAGE_SIZE = 20
 LOG_PAGE_SIZE = 50
 MAX_PAGE = 1000
+SEARCH_SCAN = MAX_PAGE * PAGE_SIZE  # the most tasks a history search reads
 
 _events = logging.getLogger("agentos.events")
 _OWN = "This is the browser you are using; it will be signed out."
@@ -118,6 +119,7 @@ class Pages:
             Route("/devices/revoke", self._confirm_revoke, methods=["GET"]),
             Route("/devices/revoke", self._revoke, methods=["POST"]),
             Route("/status", self._status_page),
+            Route("/account", self._account),
             Route("/history", self._history),
             Route("/logs", self._logs_page),
         ]
@@ -162,6 +164,25 @@ class Pages:
         )
         return self._shown(device, body, "Devices")
 
+    def _forbidden(self, device: Device, status: int) -> Response:
+        body = render(
+            "message", title="Not allowed", text="That request was refused. Nothing changed."
+        )
+        return self._sessions.shell.page(device, "Not allowed", "message", body, status)
+
+    async def _account(self, request: Request) -> Response:
+        if (device := self._sessions.device(request)) is None:
+            return _redirect("/")
+        seen = "never" if device.last_seen is None else clock_text(device.last_seen)
+        body = render(
+            "account",
+            name=device.name,
+            kind=device.kind.value,
+            paired=clock_text(device.paired_at),
+            seen=seen,
+        )
+        return self._shown(device, body, "Account")
+
     async def _revoke(self, request: Request) -> Response:
         form = await read_form(request)
         if (device := self._sessions.device(request)) is None:
@@ -170,7 +191,7 @@ class Pages:
             return Response(status_code=403)
         cookie = request.cookies[COOKIE]
         if (refusal := check_post(request, form, self._sessions.tokens.issue(cookie))) is not None:
-            return refusal
+            return self._forbidden(device, refusal.status_code)
         name = form.get("name", "")
         if not any(listed.name == name for listed in self._devices.list_devices()):
             return _redirect("/devices")
@@ -204,6 +225,7 @@ class Pages:
             folders=terminal_text(shown_folders(info.folders)),
             trusted=terminal_text(trusted),
             sandbox="works" if figures.sandbox_works else "unavailable",
+            sandbox_tone="ok" if figures.sandbox_works else "danger",
             today=today,
             month=money(figures.spend_month),
             running=str(figures.running_tasks),
@@ -215,7 +237,14 @@ class Pages:
         if (device := self._sessions.device(request)) is None:
             return _redirect("/")
         number = _page_number(request.query_params)
-        found = self._tasks.recent(self._user, number * PAGE_SIZE + 1)
+        search = request.query_params.get("q", "").strip()
+        if search:
+            needle = search.casefold()
+            every = self._tasks.recent(self._user, SEARCH_SCAN)
+            found = [task for task in every if needle in task.input.casefold()]
+            found = found[: number * PAGE_SIZE + 1]
+        else:
+            found = self._tasks.recent(self._user, number * PAGE_SIZE + 1)
         rows = [
             render(
                 "history_row",
@@ -229,9 +258,15 @@ class Pages:
             )
             for task in found[(number - 1) * PAGE_SIZE : number * PAGE_SIZE]
         ]
-        pager = _pager("/history", {}, number, len(found) > number * PAGE_SIZE)
-        listed = render("history_table", rows=join(rows)) if rows else render("history_none")
-        return self._shown(device, render("history", list=listed, pager=pager), "History")
+        pager = _pager(
+            "/history", {"q": search} if search else {}, number, len(found) > number * PAGE_SIZE
+        )
+        empty = "No tasks match that search." if search else "No tasks yet."
+        listed = (
+            render("history_table", rows=join(rows)) if rows else render("history_none", text=empty)
+        )
+        body = render("history", q=search, list=listed, pager=pager)
+        return self._shown(device, body, "History")
 
     async def _logs_page(self, request: Request) -> Response:
         if (device := self._sessions.device(request)) is None:
