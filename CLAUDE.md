@@ -37,6 +37,7 @@ decision changes it.
 - `shell.md`: shell tool, risk tiers, `srt` sandbox via `srt-runner/` (never unsandboxed)
 - `os-control.md`: hands contract, cua-driver in `bounded` mode, macOS-first
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
+  Google Workspace only through Google's MCP servers. Never call Workspace REST APIs.
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
 - `ci.md`: GitHub checks on every pull request

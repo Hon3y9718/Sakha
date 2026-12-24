@@ -1,0 +1,10 @@
+request = "In settings.txt, change the line 'colour = blue' to 'colour = green'. Leave everything else as it is."
+approve = ["edit_file", "write_file"]
+tags = ["edit"]
+
+[[setup]]
+path = "settings.txt"
+text = "name = demo\ncolour = blue\nsize = 3\n"
+
+[expect.files]
+"settings.txt" = "colour = green"

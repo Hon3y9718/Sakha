@@ -207,6 +207,7 @@ class Runtime:
     trash: Trash
     home: Path
     skills: SkillsConfig
+    registry: ToolRegistry
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
@@ -436,6 +437,7 @@ async def build_runtime(
         trash,
         home,
         config.skills,
+        registry,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
         meter=meter,
     )
