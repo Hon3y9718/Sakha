@@ -600,7 +600,7 @@ _PREFIXES = st.lists(
 
 
 @given(line=st.sampled_from(_WIPES), prefixes=_PREFIXES, closer=st.sampled_from(["", "; fi"]))
-def test_shellrisk_fix5_wipe_and_shutdown_are_forbidden_in_any_wrapper(
+def test_fix_5_wipe_and_shutdown_are_forbidden_in_any_wrapper(
     line: str, prefixes: list[str], closer: str
 ) -> None:
     text = "".join(prefixes) + line + (closer if "then" in "".join(prefixes) else "")
@@ -612,16 +612,16 @@ def test_shellrisk_fix5_wipe_and_shutdown_are_forbidden_in_any_wrapper(
 @pytest.mark.parametrize(
     "line", ["rm file", "rm -rf ./build", "rm -r src/x", "rm -rf ~/old", "rm -rf /tmp/x"]
 )
-def test_shellrisk_fix5_ordinary_rm_still_asks(line: str) -> None:
+def test_fix_5_ordinary_rm_still_asks(line: str) -> None:
     assert classify(line).tier is Tier.DESTRUCTIVE
 
 
-def test_shellrisk_fix5_chmod_still_asks() -> None:
+def test_fix_5_chmod_still_asks() -> None:
     assert classify("chmod 644 x").tier is Tier.DESTRUCTIVE
 
 
 @pytest.mark.parametrize("line", ["echo reboot", "git commit -m shutdown", "grep halt notes.txt"])
-def test_shellrisk_fix5_naming_a_command_is_not_running_it(line: str) -> None:
+def test_fix_5_naming_a_command_is_not_running_it(line: str) -> None:
     assert classify(line).tier is not Tier.FORBIDDEN
 
 
@@ -635,17 +635,17 @@ def test_shellrisk_fix5_naming_a_command_is_not_running_it(line: str) -> None:
         "sudo --user=root reboot",
     ],
 )
-def test_shellrisk_fix5_quoted_and_prefixed_forms_are_forbidden(line: str) -> None:
+def test_fix_5_quoted_and_prefixed_forms_are_forbidden(line: str) -> None:
     assert classify(line).tier is Tier.FORBIDDEN
 
 
 @pytest.mark.parametrize("line", ["rm /", "sudo ls reboot", "sudo --user=root ls reboot"])
-def test_shellrisk_fix5_only_a_recursive_wipe_or_the_command_itself_is_forbidden(
+def test_fix_5_only_a_recursive_wipe_or_the_command_itself_is_forbidden(
     line: str,
 ) -> None:
     assert classify(line).tier is not Tier.FORBIDDEN
 
 
 @pytest.mark.parametrize("line", ['rm -rf "/', "rm -rf '$HOME", 'rm -rf "~/'])
-def test_shellrisk_fix5_an_unbalanced_quote_does_not_hide_a_wipe(line: str) -> None:
+def test_fix_5_an_unbalanced_quote_does_not_hide_a_wipe(line: str) -> None:
     assert classify(line).tier is Tier.FORBIDDEN
