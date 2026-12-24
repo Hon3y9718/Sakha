@@ -1644,3 +1644,53 @@ guard, with the criterion it covers and why the test, not the code, is wrong or 
 4. Approve editing `.claude/settings.json` for A6 (Bash deny rules), after seeing the exact rules.
 5. Say yes to the CLAUDE.md edit in E19, if wanted.
 6. Approve each test change or deletion as the guard asks.
+
+## 14. Setup wizards (WIZ), approved 2026-12-24 (W-1 to W-4 as recommended)
+
+**Why.** Setup is scattered: the key prompt, `devices add`, `voice setup`, macOS permissions, the VPS, Google OAuth. Each is a list of steps the user must get right alone. A wizard walks the steps, checks each one, and fixes what it safely can. The user asked: wherever a wizard can simplify a setup, build one (`agentos connect google` is the model).
+
+**Shape.** One small wizard engine, many wizards. A wizard is a list of steps, each with: *check* (is it already done?), *explain* (one plain sentence, and why), *do* (the action, or the exact instruction when only the user can act), *verify* (prove it worked). Steps are idempotent, so re-running skips what is done and resumes after a failure.
+```
+agentos setup                first run: provider and key, model, allowed folders, daily spend limit, sandbox check
+agentos connect google       Google Cloud project, APIs, consent screen, client, sign-in, test (see below)
+agentos connect mcp <name>   add any MCP server (command or URL), show what it can do, ask before enabling tools
+agentos server setup         on the VPS: sandbox dependencies, service user, service file, sudo allowlist, firewall, first device
+agentos pair                 pair a phone, browser or desktop: code (and QR for the phone), wait until it connects
+agentos voice setup          microphone permission, push-to-talk key, pinned model download with hash check, mic test, wake word later
+agentos hands setup          macOS Accessibility and Screen Recording: open the right pane, wait for the grant, run a safe test
+agentos doctor               checks everything above without changing anything and names the wizard that fixes each problem
+```
+Existing commands stay (`keys`, `devices`, `voice setup`); the wizards call the same functions, never a second path.
+
+**`agentos connect google` in detail.** (1) Say what it will do and which hosts it will contact (`accounts.google.com`, `oauth2.googleapis.com`, `*.googleapis.com`), and which services (Gmail, Drive, Calendar) and scopes the user picks; default read-only. (2) Open the Cloud Console pages in the browser, one per step, with the exact thing to click (create project, enable the chosen APIs, consent screen "External", publishing status "In production" so logins do not expire after 7 days, client type "Desktop app"). (3) Ask for the client id, and the secret with the letters hidden; the secret goes to the keychain only. (4) Sign in with the loopback redirect and PKCE on the Mac; on a machine with no browser, print a URL for another device and take the code back (never a secret in the URL printed to logs). (5) Verify with one read-only call per chosen service and show the account and the granted scopes. (6) Record in the audit log. `agentos connect list` shows state and expiry; `agentos connect remove google` revokes at Google and deletes the keychain entries.
+
+**Rules for every wizard.**
+- A wizard runs only when the user types the command (invariant 1). Saving a credential, opening a network connection to a new host, installing something and changing system settings each show the exact action and ask first (invariant 2); no step is silently skipped under `--yes`, which only accepts the safe defaults.
+- Secrets are typed hidden, go only to the keychain, are never echoed, logged, audited, put in a URL, or sent to a model (invariant 4). A machine with no keychain is told so and nothing is written to a file.
+- Every wizard also runs without a screen: `--check` prints each step as done / needed with its fix and exits 0 or 1; line mode works over SSH.
+- Wizard steps are data in `core` (pure, no I/O); the screen, keychain, browser and network live in `cli`. Text shown comes from the step, so it is tested without a terminal.
+- Nothing the wizard prints contains a model's words or a remote string unescaped (control characters escaped).
+- The web interface and the phone do not run wizards in v1: they show the status and the command to run (secrets never travel through them).
+
+**Criteria.**
+1. A wizard step list runs in order, skips a step whose check says done, stops at the first failed verify with the fix text, and a second run resumes there (property test: running twice changes nothing).
+2. A step that saves a secret, contacts a new host, installs, or changes system settings asks first; a refusal stops that step and leaves the machine unchanged.
+3. `--check` changes nothing, makes no network call, and exits 1 when any step is needed (property test over random states).
+4. No secret value appears in any wizard output, log, audit entry or error, including a keychain failure that echoes it (property test with a stand-in that echoes).
+5. `agentos setup` on a fresh home asks for provider and key, model, allowed folders and daily spend limit, writes the config with the usual permissions, and ends by running the sandbox check.
+6. `agentos connect google` lists every host before contacting any; with the user's refusal it contacts none.
+7. The Google wizard stores the client secret and tokens only in the keychain, never in `config.toml` or the database, and `connect remove google` deletes them and revokes at Google (recorded Google responses).
+8. A Google sign-in whose returned `state` does not match, or whose code is replayed, is refused (OAuth state and PKCE checked against recorded fixtures).
+9. The Google wizard's verify makes one read-only call per chosen service and reports the account and the scopes granted; a scope that was not granted is named.
+10. With no browser available the sign-in prints a URL and takes the code from the user; the printed URL holds no secret.
+11. `agentos connect mcp <name>` shows the server's tools and asks before any is enabled; nothing is enabled by default.
+12. `agentos server setup` on Linux checks sandbox dependencies, service user, service file, sudo allowlist (exactly the deployment doc's list, nothing wider) and firewall, prints what it will change, and changes it only after a yes; it never needs the user's VPS login to be given to an agent.
+13. `agentos pair` shows a one-time code (and a QR for the phone), waits until the device connects or the code expires, and refuses a client code in the wrong place, as `devices add` does.
+14. `agentos voice setup` downloads only pinned files and refuses one whose hash differs; microphone use starts only when the user runs the mic test (invariant 7).
+15. `agentos hands setup` (macOS) opens the Accessibility and Screen Recording panes, detects the grant, and runs one safe test through the hands contract only.
+16. `agentos doctor` changes nothing, covers every wizard's checks, and prints the wizard command for each problem found.
+17. Every wizard run and each state-changing step is written to the audit log (who, what, when, result), without secrets.
+
+**Items (proposed, numbers 129 on).** 129 wizard engine and `agentos doctor` skeleton (WIZ 1-3, 16, 17); 130 `agentos setup` (WIZ 5); 131 `agentos connect google` (WIZ 6-10; after connectors Part A and the keychain pieces; live check needs the user's OAuth app and a yes); 132 `connect mcp` (WIZ 11; after connectors Part A); 133 `server setup` (WIZ 12; with deployment 76); 134 `pair` (WIZ 13; after 70); 135 `voice setup` and `hands setup` wizard wrappers (WIZ 14, 15; after their steps); 136 doctor completeness and docs page per wizard in `docs/features/`. 129 and 130 can start now; the rest follow their step.
+
+**Decisions for the user.** W-1: one `agentos setup` for first run, plus one wizard per outside thing (recommended). W-2: wizards open the browser only after asking (recommended). W-3: no wizards in the web or phone in v1, status only (recommended). W-4: a `doctor` command that only reports (recommended). No new package is needed (the screens use what the chat already uses; the QR code is drawn as text with a small pure function, or skipped until the user approves a package).
