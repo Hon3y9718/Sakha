@@ -29,7 +29,7 @@ from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
 from agentos.cli.usage import CLI_COMMANDS, USAGE
-from agentos.cli.wizards import doctor, run_wizard_command, setup_wizard
+from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import Config, ConfigError, parse_config
@@ -227,7 +227,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 env.out(USAGE)
                 return 0
             case ["help", topic]:
-                env.out(about_text(topic))
+                found = doctor_lines(env) if topic.strip().lower() == "setup" else []
+                env.out(about_text(topic, "\n".join(found or ["no problems found"])))
                 return 0
             case [] if env.interactive:
                 return run_chat(env)

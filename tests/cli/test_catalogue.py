@@ -15,7 +15,7 @@ from agentos.core.secrets import Secret
 from tests.cli.test_runtime import FAKE_RUNNER, KEY, fixture
 from tests.support.approval import ScriptedApprover
 from tests.support.replies import InOrder, tool_call_reply
-from tests.support.terminal import Terminal
+from tests.support.terminal import Terminal, configured
 from tests.support.transport import FixtureTransport
 
 
@@ -146,3 +146,36 @@ def test_acc_12_setup_names_the_model_chosen_after_a_switch(tmp_path: Path) -> N
     assert "openai:gpt-switched" in shown
     assert "gpt-test" not in shown
     assert KEY not in shown
+
+
+def test_acc_12_agentos_help_setup_names_what_the_doctor_found_and_never_the_key(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    assert term.run("help", "setup") == 0
+    shown = "\n".join(term.out)
+    assert "agentos keys" in shown
+    assert KEY not in shown
+
+
+def test_acc_12_agentos_help_setup_on_a_good_setup_says_no_problems(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    assert term.run("help", "setup") == 0
+    assert "no problems found" in "\n".join(term.out)
+
+
+def test_acc_12_chat_setup_keeps_its_lines_and_adds_the_doctor_findings(tmp_path: Path) -> None:
+    async def go() -> str:
+        runtime = await _started(tmp_path)
+        try:
+            runtime.findings = lambda: ["problem: the key", "  fix: run agentos keys"]
+            return runtime.setup()
+        finally:
+            runtime.close()
+
+    shown = asyncio.run(go())
+    assert "Model: openai:gpt-test" in shown
+    assert "Tools on:" in shown
+    assert "problem: the key" in shown
+    assert "agentos keys" in shown

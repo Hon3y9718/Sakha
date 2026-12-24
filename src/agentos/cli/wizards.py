@@ -43,6 +43,7 @@ from agentos.tools.runner import RunnerError
 from agentos.tools.shell import start_shell
 
 CHECK = "--check"
+SANDBOX_STEP = "sandbox check"
 
 
 def _home_is_private(env: Env) -> bool:
@@ -259,7 +260,7 @@ def _sandbox_step(env: Env) -> Step:
         return problem() is None
 
     return Step(
-        "sandbox check",
+        SANDBOX_STEP,
         "Shell commands run in a sandbox; this checks that it works on this machine.",
         "see docs/design/shell.md for what the sandbox needs",
         done,
@@ -340,20 +341,25 @@ def run_wizard_command(
     return 0 if result.status is WizardStatus.DONE else 1
 
 
-def doctor(env: Env) -> int:
-    """Checks every wizard's steps and says which command fixes each problem. Changes nothing."""
-    problems = 0
-    reported: set[str] = set()
+def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
+    """What the checks found, as lines (empty when nothing is wrong); `skip` names steps to leave out."""
+    lines: list[str] = []
+    reported = set(skip)
     for wizard in registry(env):
         for step in check_wizard(wizard).steps:
             if step.done or step.name in reported:
                 continue
             reported.add(step.name)
-            problems += 1
-            env.out(f"problem: {escape_for_display(step.name)}")
-            env.out(f"  fix: {escape_for_display(step.fix)}")
+            lines.append(f"problem: {escape_for_display(step.name)}")
+            lines.append(f"  fix: {escape_for_display(step.fix)}")
             if wizard.command:
-                env.out(f"  or run: {escape_for_display(wizard.command)}")
-    if problems == 0:
-        env.out("no problems found")
-    return 1 if problems else 0
+                lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    return lines
+
+
+def doctor(env: Env) -> int:
+    """Checks every wizard's steps and says which command fixes each problem. Changes nothing."""
+    lines = doctor_lines(env)
+    for line in lines or ["no problems found"]:
+        env.out(line)
+    return 1 if lines else 0

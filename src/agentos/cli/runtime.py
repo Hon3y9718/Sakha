@@ -223,15 +223,19 @@ class Runtime:
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
     meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
+    findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
 
     def setup(self) -> str:
         """What `/status` and `about_agentos setup` say about the setup, as it is now."""
-        return setup_text(
+        text = setup_text(
             model=str(self.model),
             key_set=self.key_set,
             folders=self.allowed,
             tools_on=self.tool_names,
         )
+        if self.findings is None:
+            return text
+        return "\n".join([text, "Checks:", *(self.findings() or ["no problems found"])])
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
