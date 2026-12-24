@@ -530,7 +530,12 @@ def test_acc_2_a_session_grant_is_audited_as_not_saved_and_leaves_the_file_alone
 ) -> None:
     work = world.folder("work")
     grant = world.store.hold(work, "write", "cli")
-    assert grant.path == str(work)
+    assert (grant.path, grant.mode, grant.given_at, grant.channel) == (
+        str(work),
+        "write",
+        Timestamp(T0),
+        "cli",
+    )
     assert not world.file.exists()
     assert world.store.load() == ([], [])
     (event,) = world.events()
@@ -542,7 +547,8 @@ def test_acc_4_a_session_grant_to_a_forbidden_folder_is_refused_and_audited(worl
     with pytest.raises(GrantError):
         world.store.hold(world.home, "write", "cli")
     (event,) = world.events()
-    assert (event.kind, event.outcome) == ("grant_refused", "denied")
+    assert (event.kind, event.outcome, event.actor.kind) == ("grant_refused", "denied", "user")
+    assert event.detail == {"path": str(world.home), "mode": "write", "channel": "cli"}
 
 
 def test_acc_10_a_no_is_audited_and_saves_nothing(world: World) -> None:
