@@ -11,6 +11,7 @@ from agentos.cli.keys import add_key
 from agentos.cli.runtime import StartupError, find_key
 from agentos.cli.startup import Env, load_config, open_home, secret_store
 from agentos.core.audit import Actor, AuditEvent, Outcome
+from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.secrets import Redactor, Secret, SecretError
@@ -28,7 +29,6 @@ from agentos.core.wizard import (
 from agentos.store.audit import SqliteAuditLog
 
 CHECK = "--check"
-YES = "--yes"
 
 
 def _home_is_private(env: Env) -> bool:
@@ -142,11 +142,10 @@ def run_wizard_command(
 ) -> int:
     """Runs one wizard (or only its checks with `--check`) and returns the exit code.
 
-    `--yes` is accepted and changes nothing: a step that saves a secret, contacts a new host,
-    installs or changes settings always asks.
+    A step that saves a secret, contacts a new host, installs or changes settings always asks.
     """
-    if any(option not in (CHECK, YES) for option in options):
-        env.err(f"usage: {wizard.command or wizard.name} [{CHECK}] [{YES}]")
+    if any(option != CHECK for option in options):
+        env.err(f"usage: {wizard.command or wizard.name} [{CHECK}]")
         return 2
     if CHECK in options:
         report = check_wizard(wizard)
@@ -171,10 +170,10 @@ def doctor(env: Env) -> int:
             if step.done:
                 continue
             problems += 1
-            env.out(f"problem: {step.name}")
-            env.out(f"  fix: {step.fix}")
+            env.out(f"problem: {escape_for_display(step.name)}")
+            env.out(f"  fix: {escape_for_display(step.fix)}")
             if wizard.command:
-                env.out(f"  or run: {wizard.command}")
+                env.out(f"  or run: {escape_for_display(wizard.command)}")
     if problems == 0:
         env.out("no problems found")
     return 1 if problems else 0

@@ -112,7 +112,9 @@ class CheckReport:
 
     def lines(self) -> list[str]:
         return [
-            f"done: {step.name}" if step.done else f"needed: {step.name} - {step.fix}"
+            escape_for_display(
+                f"done: {step.name}" if step.done else f"needed: {step.name} - {step.fix}"
+            )
             for step in self.steps
         ]
 

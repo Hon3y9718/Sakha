@@ -108,18 +108,10 @@ def test_wiz_1_a_failing_step_exits_1_and_says_how_to_do_it_by_hand(tmp_path: Pa
 # WIZ 2
 
 
-def test_wiz_2_yes_never_answers_a_question_about_a_risky_step(tmp_path: Path) -> None:
-    term = Terminal(tmp_path, "n")
-    machine = Machine(Risk.INSTALLS)
-    assert run_wizard_command(machine.wizard(), term.env(), ["--yes"]) == 1
-    assert machine.changes == 0
-    assert term.answers == []  # the question was asked and the user's no was used
-
-
 def test_wiz_2_with_no_terminal_a_risky_step_is_not_run(tmp_path: Path) -> None:
     term = Terminal(tmp_path, interactive=False)
     machine = Machine(Risk.SAVES_SECRET)
-    assert run_wizard_command(machine.wizard(), term.env(), ["--yes"]) == 1
+    assert run_wizard_command(machine.wizard(), term.env(), []) == 1
     assert machine.changes == 0
 
 
@@ -190,3 +182,12 @@ def test_wiz_16_doctor_reports_a_folder_others_can_read_and_leaves_it_as_it_is(
 
 def test_wiz_16_doctor_is_in_the_usage() -> None:
     assert "agentos doctor" in USAGE
+
+
+def test_wiz_16_doctor_writes_out_control_characters_in_the_folder_name(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    term.environ = {"AGENTOS_HOME": str(tmp_path / "bad\x1b[31mname")}
+    (tmp_path / "bad\x1b[31mname").mkdir(mode=0o755)
+    assert term.run("doctor") == 1
+    assert "\x1b" not in term.printed
+    assert "\\u{001B}" in term.printed
