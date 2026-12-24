@@ -1,9 +1,11 @@
 """Acceptance tests for the license checker (docs/PLAN.md, LIC 1-6)."""
 
 import contextlib
+import hashlib
 import json
 from importlib.metadata import version as installed_version
 from pathlib import Path
+from typing import cast
 
 import pytest
 from hypothesis import given
@@ -14,6 +16,7 @@ from scripts.check_licenses import (
     Override,
     Package,
     check,
+    check_vendored,
     collect_python,
     evaluate_expression,
     installed_metadata,
@@ -533,3 +536,172 @@ def test_lic_the_command_fails_with_a_reason_when_the_project_cannot_be_read(
 def test_lic_4_mit_0_is_allowed_by_the_owners_decision_of_2026_12_22() -> None:
     assert check([pkg("MIT-0", "cffi")], []) == []
     assert check([pkg("MIT-0 OR GPL-2.0-only", "x")], []) == []
+
+
+# vendored files (web fonts and script copied into static/vendor)
+
+VENDOR = "src/agentos/web/static/vendor"
+VENDORED = "src/agentos/web/vendored.toml"
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def vendored_project(
+    root: Path,
+    *,
+    files: dict[str, bytes] | None = None,
+    entries: list[dict[str, object]] | None = None,
+    spdx: str = "MIT",
+    license_file: str = "LICENSE.md",
+) -> None:
+    """A project with a vendor folder and its list; by default one MIT script and its license."""
+    files = files if files is not None else {"lib.js": b"code", "LICENSE.md": b"text"}
+    (root / VENDOR).mkdir(parents=True)
+    for name, data in files.items():
+        (root / VENDOR / name).write_bytes(data)
+    if entries is None:
+        entries = [
+            {
+                "name": "lib",
+                "version": "1.0.0",
+                "license": spdx,
+                "license_file": license_file,
+                "files": [{"path": n, "sha256": sha(d)} for n, d in files.items()],
+            }
+        ]
+    lines: list[str] = []
+    for entry in entries:
+        lines += [
+            "[[package]]",
+            f'name = "{entry["name"]}"',
+            f'version = "{entry["version"]}"',
+            f'license = "{entry["license"]}"',
+            f'license_file = "{entry["license_file"]}"',
+        ]
+        for item in cast("list[dict[str, str]]", entry["files"]):
+            lines += ["[[package.file]]", f'path = "{item["path"]}"', f'sha256 = "{item["sha256"]}"']
+    (root / "src/agentos/web").mkdir(parents=True, exist_ok=True)
+    (root / VENDORED).write_text("\n".join(lines))
+
+
+def vendor_findings(root: Path) -> list[str]:
+    (root / "uv.lock").write_text(UV_LOCK)
+    return run(root, lambda name, version: metadata("MIT"))
+
+
+def test_lic_7_listed_vendored_files_with_an_allowed_license_and_matching_hash_pass(
+    tmp_path: Path,
+) -> None:
+    vendored_project(tmp_path)
+    assert vendor_findings(tmp_path) == []
+
+
+def test_lic_7_a_vendored_file_changed_after_it_was_listed_fails_and_is_named(
+    tmp_path: Path,
+) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDOR / "lib.js").write_bytes(b"tampered")
+    findings = vendor_findings(tmp_path)
+    assert len(findings) == 1
+    assert "lib.js" in findings[0]
+    assert "changed" in findings[0]
+
+
+def test_lic_7_a_listed_file_that_is_missing_fails(tmp_path: Path) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDOR / "lib.js").unlink()
+    findings = vendor_findings(tmp_path)
+    assert len(findings) == 1
+    assert "lib.js" in findings[0]
+    assert "missing" in findings[0]
+
+
+def test_lic_7_a_file_in_the_vendor_folder_that_is_not_listed_fails(tmp_path: Path) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDOR / "sub").mkdir()
+    (tmp_path / VENDOR / "sub" / "extra.js").write_bytes(b"x")
+    findings = vendor_findings(tmp_path)
+    assert len(findings) == 1
+    assert "sub/extra.js" in findings[0]
+    assert "not listed" in findings[0]
+
+
+def test_lic_7_a_vendor_folder_without_a_list_fails(tmp_path: Path) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDORED).unlink()
+    findings = vendor_findings(tmp_path)
+    assert any("lib.js" in f and "not listed" in f for f in findings)
+
+
+def test_lic_7_a_license_not_on_the_allowlist_fails_and_names_package_and_license(
+    tmp_path: Path,
+) -> None:
+    vendored_project(tmp_path, spdx="GPL-3.0-only")
+    findings = vendor_findings(tmp_path)
+    assert len(findings) == 1
+    assert "lib" in findings[0]
+    assert "1.0.0" in findings[0]
+    assert "GPL-3.0-only" in findings[0]
+
+
+def test_lic_7_ofl_is_allowed_for_font_files_only(tmp_path: Path) -> None:
+    fonts = {"f.woff2": b"font", "OFL.txt": b"text"}
+    vendored_project(tmp_path / "fonts", files=fonts, spdx="OFL-1.1", license_file="OFL.txt")
+    assert vendor_findings(tmp_path / "fonts") == []
+    script = {"lib.js": b"code", "LICENSE.md": b"text"}
+    vendored_project(tmp_path / "script", files=script, spdx="OFL-1.1")
+    findings = vendor_findings(tmp_path / "script")
+    assert len(findings) == 1
+    assert "OFL-1.1" in findings[0]
+    assert "lib.js" in findings[0]
+
+
+def test_lic_7_ofl_does_not_widen_the_allowlist_for_other_licenses(tmp_path: Path) -> None:
+    vendored_project(
+        tmp_path,
+        files={"f.woff2": b"font", "OFL.txt": b"t"},
+        spdx="OFL-1.1 AND GPL-3.0-only",
+        license_file="OFL.txt",
+    )
+    assert len(vendor_findings(tmp_path)) == 1
+
+
+def test_lic_7_the_license_file_must_be_one_of_the_listed_files(tmp_path: Path) -> None:
+    vendored_project(
+        tmp_path,
+        entries=[
+            {
+                "name": "lib",
+                "version": "1",
+                "license": "MIT",
+                "license_file": "NOPE.md",
+                "files": [{"path": "lib.js", "sha256": sha(b"code")}],
+            }
+        ],
+        files={"lib.js": b"code"},
+    )
+    findings = vendor_findings(tmp_path)
+    assert any("NOPE.md" in f for f in findings)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not toml [",
+        "[[package]]\nname = 'a'\n",
+        "[[package]]\nname = 'a'\nversion = '1'\nlicense = 'MIT'\nlicense_file = 'L'\n",
+        "[extra]\nx = 1\n",
+    ],
+)
+def test_lic_7_an_unreadable_vendored_list_is_an_error(tmp_path: Path, text: str) -> None:
+    vendored_project(tmp_path)
+    (tmp_path / VENDORED).write_text(text)
+    with pytest.raises(LicenseError):
+        vendor_findings(tmp_path)
+
+
+def test_lic_7_the_real_vendored_list_matches_the_files_in_the_repository() -> None:
+    root = Path(__file__).parents[2]
+    assert check_vendored(root) == []
