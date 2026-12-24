@@ -103,6 +103,29 @@ def test_voice_15_a_wake_inside_the_cooldown_is_ignored_and_one_after_it_is_take
     assert len(heard) == expected
 
 
+def test_voice_10_esc_during_a_wake_session_sends_nothing_and_the_loop_can_still_stop() -> None:
+    async def go() -> list[Cleaned]:
+        heard: list[Cleaned] = []
+
+        async def keep(cleaned: Cleaned) -> None:
+            heard.append(cleaned)
+
+        task = asyncio.create_task(voice.wake_loop(ScriptedWakeDetector({0}), keep))
+        await settle()
+        voice.cancel()
+        await settle()
+        voice.stop_wake()
+        await task
+        return heard
+
+    source = LiveAudioSource(TONE)
+    recogniser = FixedRecogniser("hello")
+    voice = make(source, recogniser)
+    assert asyncio.run(go()) == []
+    assert recogniser.frames == []
+    assert source.events == ["open", "close"]
+
+
 def test_voice_13_stopping_the_loop_closes_the_microphone() -> None:
     async def go() -> None:
         task = asyncio.create_task(voice.wake_loop(ScriptedWakeDetector(set()), _ignore))
