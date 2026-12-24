@@ -1,11 +1,18 @@
-<h1>Approve this exact action?</h1>
-$details
+<a class="scrim" href="/approve" aria-label="Close and go back"></a>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ask-$id">
+<a class="btn close" href="/approve">Back</a>
+<div class="steps s2"><b>Step 2 of 2</b><span class="bar2" aria-hidden="true"></span><span>Decide</span></div>
+<h1 id="ask-$id">Approve this exact action?</h1>
+<p>You are about to allow exactly the action below, and nothing else. It cannot be changed after you answer.</p>
+$facts
+$exact
 <form method="post" action="/approve/$id/answer">
 <input type="hidden" name="form_token" value="$form_token">
 <input type="hidden" name="confirmation" value="$confirmation">
 <label>Comment, if you refuse <input name="comment" type="text" autocomplete="off"></label>
 <div class="actions">
-<button type="submit" name="choice" value="refuse" class="refuse" autofocus>Refuse</button>
-<button type="submit" name="choice" value="approve" class="approve">Approve this exact action</button>
+<button type="submit" name="choice" value="refuse" class="btn refuse" autofocus>Refuse</button>
+<button type="submit" name="choice" value="approve" class="btn approve">Approve this exact action</button>
 </div>
 </form>
+</section>
