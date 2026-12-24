@@ -130,6 +130,9 @@ body:has(#info-show:checked) .panel{display:block}
 .steps .bar2{flex:1;height:4px;background:var(--rule);border-radius:2px;position:relative;overflow:hidden}.steps .bar2::after{content:"";position:absolute;inset:0 var(--rest,50%) 0 0;background:var(--warn)}
 .steps.s2{--rest:0%}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem;margin:1rem 0;font-size:.95rem}.facts dt{color:var(--muted)}.facts dd{margin:0}
+.untrusted pre.exact{background:none;border:0;border-radius:0;margin:0;padding:0;max-height:none;font:inherit}
+.answered{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:var(--radius-sm);margin:0 0 1rem;padding:.6rem .9rem}
+.answered.danger{border-left-color:var(--danger)}.answered p{margin:0}
 .actions{display:grid;gap:.7rem;margin-top:1.2rem}
 .refuse,.approve{border-radius:var(--btn-radius)}
 .refuse{min-height:3.4rem;border:2px solid var(--danger);color:var(--danger);font-size:1.05rem}

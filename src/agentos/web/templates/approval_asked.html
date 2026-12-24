@@ -1,12 +1,17 @@
-<section class="entry" aria-labelledby="ask-$id">
-<h2 id="ask-$id">$tool for $agent</h2>
-$details
+<a class="scrim" href="/task/$task" aria-label="Close and go back"></a>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ask-$id">
+<a class="btn close" href="/task/$task">Close</a>
+<div class="steps"><b>Step 1 of 2</b><span class="bar2" aria-hidden="true"></span><span>Read</span></div>
+<h1 id="ask-$id">Review this action</h1>
+$facts
+$exact
+<p><span class="label">Why I am asking</span>$reason</p>
 <form method="post" action="/approve/$id/answer">
 <input type="hidden" name="form_token" value="$form_token">
 <label>Comment, if you refuse <input name="comment" type="text" autocomplete="off"></label>
 <div class="actions">
-<button type="submit" name="choice" value="refuse" class="refuse" autofocus>Refuse</button>
-<button type="submit" formaction="/approve/$id/review" class="approve">Review to approve</button>
+<button type="submit" name="choice" value="refuse" class="btn refuse" autofocus>Refuse</button>
+<button type="submit" formaction="/approve/$id/review" class="btn approve">Review to approve</button>
 </div>
 </form>
 </section>
