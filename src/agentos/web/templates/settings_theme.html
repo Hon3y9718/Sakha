@@ -1,0 +1,15 @@
+<h1>Look</h1>
+<p class="notice$tone">$notice</p>
+<form method="post" action="/settings/theme">
+<fieldset><legend>Theme</legend>
+$themes
+</fieldset>
+<fieldset><legend>Mode</legend>
+$modes
+</fieldset>
+<fieldset><legend>Layout</legend>
+$layouts
+</fieldset>
+<input type="hidden" name="form_token" value="$form_token">
+<div class="actions"><button type="submit">Save</button></div>
+</form>
