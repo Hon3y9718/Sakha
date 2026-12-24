@@ -223,9 +223,9 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
-129. [ ] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
+129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
 130. [ ] `agentos setup`: first-run wizard (WIZ 5). After 129.
-131. [ ] `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
+131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
 132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
 133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
 134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.

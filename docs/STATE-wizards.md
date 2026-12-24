@@ -5,7 +5,7 @@ of record; the criteria are WIZ 1-17 in `docs/PLAN.md` section 14.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `wizards` (from `main`, plan from `plan-wizards` merged in; PRs into `wizards`, then one PR into `main`) | wizards PM | 1 | none | 129 (`wizards-129-engine`) | 130 | nothing |
+| `wizards` (from `main`, plan from `plan-wizards` merged in; PRs into `wizards`, then one PR into `main`) | wizards PM | 2 | none | 130 (`wizards-130-setup`) | 132-135 wait on their steps, then 136 | nothing |
 
 Waves: 1 = 129; 2 = 130 (needs the engine). 131 is dropped (Google moves to Google's MCP
 servers, PLAN GMCP, PR #88). 132 waits for connectors Part A, 133 for deployment (76), 134 for
@@ -20,6 +20,8 @@ Coordination with other steps (not merged into `main` yet):
   offers the suggested folders and saves them as grants with the `access` writer.
 - `headless` brings `[server] daily_spend_limit_usd`. Until it is merged, `agentos setup` has no
   spend-limit step; the step is added once the setting exists on `main`.
+
+Merged: 129 (PR #101; 97 tests in its files; mutation on the engine 156 of 164 killed, the rest wording or equivalent).
 
 ## Resume checklist
 
