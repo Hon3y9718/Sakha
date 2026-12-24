@@ -11,6 +11,10 @@ from starlette.responses import HTMLResponse
 
 from agentos.cli.format import REQUEST_CHARS
 from agentos.core.approval import ApprovalRequest
+from agentos.core.devices import CHARACTERS as CHARACTERS
+from agentos.core.devices import LAYOUTS as LAYOUTS
+from agentos.core.devices import MODES as MODES
+from agentos.core.devices import THEMES as THEMES
 from agentos.core.ids import TaskId, UserId
 from agentos.core.task import Cancelled, Failed, Running, Succeeded, Task
 from agentos.core.time import Clock
@@ -23,10 +27,6 @@ from agentos.web.render import EMPTY, Fragment, join, render
 if TYPE_CHECKING:
     from agentos.web.pages import StatusInfo
 
-THEMES = ("concierge", "command", "studio", "midnight", "clear", "atelier", "grove", "signal")
-MODES = ("system", "light", "dark")
-LAYOUTS = ("sidebar", "rail")
-CHARACTERS = ("clay", "none")
 RECENT_TASKS = 15
 DEFAULT_ASSISTANT = "AgentOS"
 
@@ -40,6 +40,13 @@ class Look:
     layout: str = "sidebar"
     assistant: str = DEFAULT_ASSISTANT
     character: str = "clay"
+
+    @classmethod
+    def of(cls, device: Device) -> Look:
+        """The look a device saved."""
+        return cls(
+            device.theme, device.mode, device.layout, device.assistant_name, device.character
+        )
 
 
 # the page names that have a link of their own in the shell, and which link that is
@@ -136,7 +143,7 @@ class Shell:
         main: Fragment,
         status: int = 200,
         *,
-        look: Look = Look(),
+        look: Look | None = None,
         task: TaskId | None = None,
         panel: Fragment | None = None,
         sheet: Fragment = EMPTY,
@@ -151,6 +158,7 @@ class Shell:
             look = Look()
             body = render("shell_bare", main=main)
         else:
+            look = look or Look.of(device)
             body = self._app(device, look, title, name, main, task, panel, sheet)
         document = render(
             "shell",
