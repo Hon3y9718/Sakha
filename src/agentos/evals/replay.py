@@ -128,6 +128,28 @@ def _strings(value: JsonValue) -> Iterator[str]:
             yield from _strings(item)
 
 
+CASE_ROOT = "{case}"  # stands for the case's throwaway folder in a saved recording
+
+
+def _swap(value: JsonValue, old: str, new: str) -> JsonValue:
+    """The same JSON with `old` replaced by `new` in every string, dict keys included."""
+    if isinstance(value, str):
+        return value.replace(old, new)
+    if isinstance(value, list):
+        return [_swap(item, old, new) for item in value]
+    if isinstance(value, dict):
+        return _swap_object(value, old, new)
+    return value
+
+
+def _swap_object(value: JsonObject, old: str, new: str) -> JsonObject:
+    return {key.replace(old, new): _swap(item, old, new) for key, item in value.items()}
+
+
+def _in_root(value: JsonObject, root: str | None, new: str) -> JsonObject:
+    return value if root is None else _swap_object(value, root, new)
+
+
 def _record_part(part: Part) -> _PartRecord:
     if isinstance(part, TextPart):
         return _Text(text=part.text)
@@ -138,6 +160,15 @@ def _part(record: _PartRecord) -> Part:
     if isinstance(record, _Text):
         return TextPart(record.text)
     return ToolCall(record.id, record.name, record.args, record.bad_arguments)
+
+
+def _in_case(part: Part, root: str) -> Part:
+    """A recorded part with the case folder's placeholder replaced by the current folder."""
+    if isinstance(part, TextPart):
+        return TextPart(part.text.replace(CASE_ROOT, root))
+    return ToolCall(
+        part.id, part.name, _swap_object(part.args, CASE_ROOT, root), part.bad_arguments
+    )
 
 
 def _message(message: Message) -> JsonObject:
@@ -183,9 +214,10 @@ class ReplayModel:
     system prompt alone only adds a line to `warnings`.
     """
 
-    def __init__(self, recording: Recording, spec: ModelSpec) -> None:
+    def __init__(self, recording: Recording, spec: ModelSpec, root: str | None = None) -> None:
         self._exchanges = recording.exchanges
         self._spec = spec
+        self._root = root
         self._turn = 0
         self.stale: str | None = None
         self.warnings: list[str] = []
@@ -202,7 +234,8 @@ class ReplayModel:
             self._fail(f"turn {turn}: asked for more replies than the {self._turn} recorded")
         recorded = self._exchanges[self._turn]
         sent = _request(request)
-        if sent.messages != recorded.request.messages:
+        masked = [_in_root(m, self._root, CASE_ROOT) for m in sent.messages]
+        if masked != recorded.request.messages:
             self._fail(f"turn {turn}: the conversation differs from the recording")
         if sent.tools != recorded.request.tools:
             self._fail(f"turn {turn}: the tool list differs from the recording")
@@ -210,7 +243,9 @@ class ReplayModel:
             self.warnings.append(f"turn {turn}: the system prompt differs from the recording")
         self._turn += 1
         reply = recorded.reply
-        parts = tuple(_part(p) for p in reply.parts)
+        parts = tuple(
+            _part(p) if self._root is None else _in_case(_part(p), self._root) for p in reply.parts
+        )
         if on_text is not None:
             for part in parts:
                 if isinstance(part, TextPart):
@@ -227,8 +262,14 @@ class ReplayModel:
 class RecordingModel:
     """Wraps a real model, passes every call through and keeps the exchanges to save."""
 
-    def __init__(self, inner: ModelProvider, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        inner: ModelProvider,
+        clock: Callable[[], float] = time.monotonic,
+        root: str | None = None,
+    ) -> None:
         self._inner = inner
+        self._root = root
         self._clock = clock
         self._exchanges: list[_Exchange] = []
 
@@ -254,8 +295,10 @@ class RecordingModel:
 
     def save(self, path: Path, secrets: Iterable[Secret]) -> None:
         """Writes the recording; raises `HoldsSecret`, writing nothing, if it holds a secret."""
-        recording = Recording(exchanges=self._exchanges)
-        data = recording.model_dump(mode="json")
+        data = _in_root(
+            Recording(exchanges=self._exchanges).model_dump(mode="json"), self._root, CASE_ROOT
+        )
+        recording = Recording.model_validate(data)
         if Redactor(secrets).redact_json(data) != data or any(
             _KEY_SHAPE.search(s) for s in _strings(data)
         ):
