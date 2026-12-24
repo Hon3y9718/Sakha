@@ -10,7 +10,7 @@ shot() { # name file width height out
     "$C" --headless --disable-gpu --hide-scrollbars --window-size=$3,$4 --screenshot="$5" "file://$2" >/dev/null 2>&1
   fi
 }
-THEMES="concierge command studio midnight clear"
+THEMES="concierge command studio midnight clear atelier grove signal"
 for th in $THEMES; do for md in light dark; do
   v=$th-$md; mkdir -p "$T/$v"; python3 "$D/d/build.py" "$T/$v" "$th" "$md" "$D/d/style.css"
 done; done

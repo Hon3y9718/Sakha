@@ -43,7 +43,8 @@ def sidebar(active, menu_open):
 </aside>""".replace('<p class="grp"><a class="items" style="display:none" href="history.html"></a></p>\n', "")
 
 
-THEMES = [("concierge", "Concierge"), ("command", "Command"), ("studio", "Studio"), ("midnight", "Midnight"), ("clear", "Clear")]
+THEMES = [("concierge", "Concierge"), ("command", "Command"), ("studio", "Studio"), ("midnight", "Midnight"), ("clear", "Clear"),
+          ("atelier", "Atelier"), ("grove", "Grove"), ("signal", "Signal")]
 MODES = [("auto", "System"), ("light", "Light"), ("dark", "Dark")]
 
 

@@ -127,6 +127,78 @@ html:has(#th-clear:checked){
 }
 /* END THEME */
 
+/* THEME atelier (from the second designer's prototype; base palette shared, accent and shape its own) */
+html:has(#th-atelier:checked){
+  --bg:light-dark(#f4f3ef,#171c1a);
+  --surface:light-dark(#fffefa,#202724);
+  --side:light-dark(#eeede7,#29312d);
+  --text:light-dark(#202723,#edf1eb);
+  --muted:light-dark(#5a635c,#a9b4aa);
+  --rule:light-dark(#d4d7ce,#3b4740);
+  --strong:light-dark(#79837a,#7c897f);
+  --accent:light-dark(#72543d,#d8b596);
+  --on-accent:light-dark(#ffffff,#241a10);
+  --ok:light-dark(#386b50,#a5c9ad);
+  --warn:light-dark(#8b6122,#e8c78c);
+  --danger:light-dark(#a33f38,#efaaa2);
+  --code:light-dark(#e6e4dc,#35403a);
+  --font-display:"Georgia","Times New Roman",serif;--font-detail:var(--font-ui);
+  --root:100%;--fs:.9375rem;--lh:1.55;--measure:46rem;--tap:2.75rem;
+  --h-weight:400;--h-size:clamp(1.8rem,4.5vw,2.4rem);--h-track:-.01em;
+  --radius:20px;--radius-sm:12px;--btn-radius:12px;--border-w:1px;--gap:1.25rem;--pad:1rem;
+  --label-case:none;--label-track:0;--shadow:none;--motion:1;
+  --wm-case:none;--wm-weight:400;--wm-track:0;--wm-suffix:"";--wm-b-style:italic;--wm-b-color:var(--accent);
+}
+/* END THEME */
+
+/* THEME grove (from the second designer's prototype; base palette shared, accent and shape its own) */
+html:has(#th-grove:checked){
+  --bg:light-dark(#f4f3ef,#171c1a);
+  --surface:light-dark(#fbfcf7,#202724);
+  --side:light-dark(#edf0e8,#29312d);
+  --text:light-dark(#202723,#edf1eb);
+  --muted:light-dark(#5a635c,#a9b4aa);
+  --rule:light-dark(#d4d7ce,#3b4740);
+  --strong:light-dark(#79837a,#7c897f);
+  --accent:light-dark(#42634b,#9ab9a6);
+  --on-accent:light-dark(#ffffff,#152019);
+  --ok:light-dark(#386b50,#a5c9ad);
+  --warn:light-dark(#8b6122,#e8c78c);
+  --danger:light-dark(#a33f38,#efaaa2);
+  --code:light-dark(#e6e4dc,#35403a);
+  --font-display:"Georgia","Times New Roman",serif;--font-detail:var(--font-ui);
+  --root:100%;--fs:.9375rem;--lh:1.6;--measure:46rem;--tap:2.75rem;
+  --h-weight:400;--h-size:clamp(1.8rem,4.5vw,2.4rem);--h-track:0;
+  --radius:12px;--radius-sm:7px;--btn-radius:999px;--border-w:1px;--gap:1.3rem;--pad:1rem;
+  --label-case:none;--label-track:0;--shadow:none;--motion:1;
+  --wm-case:lowercase;--wm-weight:400;--wm-track:0;--wm-suffix:"";--wm-b-style:normal;--wm-b-color:var(--accent);
+}
+/* END THEME */
+
+/* THEME signal (from the second designer's prototype; base palette shared, accent and shape its own) */
+html:has(#th-signal:checked){
+  --bg:light-dark(#f4f3ef,#171c1a);
+  --surface:light-dark(#fffefa,#202724);
+  --side:light-dark(#eeede7,#29312d);
+  --text:light-dark(#202723,#edf1eb);
+  --muted:light-dark(#5a635c,#a9b4aa);
+  --rule:light-dark(#d4d7ce,#3b4740);
+  --strong:light-dark(#79837a,#7c897f);
+  --accent:light-dark(#245b78,#8fc3e0);
+  --on-accent:light-dark(#ffffff,#0b1f2a);
+  --ok:light-dark(#386b50,#a5c9ad);
+  --warn:light-dark(#8b6122,#e8c78c);
+  --danger:light-dark(#a33f38,#efaaa2);
+  --code:light-dark(#e6e4dc,#35403a);
+  --font-display:var(--font-ui);--font-detail:var(--font-mono);
+  --root:100%;--fs:.9375rem;--lh:1.55;--measure:50rem;--tap:2.75rem;
+  --h-weight:600;--h-size:clamp(1.5rem,4vw,2rem);--h-track:-.01em;
+  --radius:8px;--radius-sm:5px;--btn-radius:5px;--border-w:1px;--gap:1rem;--pad:.85rem;
+  --label-case:uppercase;--label-track:.08em;--shadow:none;--motion:1;
+  --wm-case:none;--wm-weight:600;--wm-track:0;--wm-suffix:"";--wm-b-style:normal;--wm-b-color:var(--accent);
+}
+/* END THEME */
+
 html:has(#md-light:checked){color-scheme:light}
 html:has(#md-dark:checked){color-scheme:dark}
 
@@ -338,6 +410,12 @@ body:has(#info-show:checked) .panel{display:block}
 .sw-studio{background:linear-gradient(135deg,#f6eee3 45%,#9a4416 45% 72%,#38672c 72%)}
 .sw-midnight{background:linear-gradient(135deg,#0a1022 45%,#9db4ff 45% 72%,#eef2ff 72%)}
 .sw-clear{background:linear-gradient(135deg,#ffffff 45%,#003da6 45% 72%,#000000 72%)}
+.sw-atelier{background:linear-gradient(135deg,#f4f3ef 45%,#72543d 45% 72%,#202723 72%)}
+.sw-grove{background:linear-gradient(135deg,#fbfcf7 45%,#42634b 45% 72%,#202723 72%)}
+.sw-signal{background:linear-gradient(135deg,#f4f3ef 45%,#245b78 45% 72%,#202723 72%)}
+.tn-atelier{font-family:Georgia,"Times New Roman",serif;font-style:italic}
+.tn-grove{font-family:Georgia,"Times New Roman",serif}
+.tn-signal{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 .tn-concierge{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
 .tn-command{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 .tn-studio{font-family:"Avenir Next","Seravek","Gill Sans","Inter",sans-serif}

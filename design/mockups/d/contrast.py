@@ -4,7 +4,7 @@ exits 1 on any missing token or failing pair."""
 import re, sys
 from pathlib import Path
 
-THEMES = ("concierge", "command", "studio", "midnight", "clear")
+THEMES = ("concierge", "command", "studio", "midnight", "clear", "atelier", "grove", "signal")
 COLOURS = ("bg", "surface", "side", "text", "muted", "rule", "strong", "accent", "on-accent", "ok", "warn", "danger", "code")
 OTHER = ("font-display", "font-detail", "root", "fs", "lh", "measure", "tap", "h-weight", "h-size", "h-track", "radius",
          "radius-sm", "btn-radius", "border-w", "gap", "pad", "label-case", "label-track", "shadow", "motion",
