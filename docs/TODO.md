@@ -114,7 +114,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 ## Items
 
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
-45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
+45. [x] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6). PR #51.
 46. [x] Step 5, evals: case files and their checks (EVAL 1).
 47. [x] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
 48. [x] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
@@ -125,8 +125,8 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 53. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Engines as recommended: whisper.cpp and Vosk.
 54. [ ] Step 10, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
 55. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line.
-56. [ ] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse.
-57. [ ] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106.
+56. [x] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse. PR #57.
+57. [x] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106. PR #54.
 58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
 59. [x] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
 60. [x] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
@@ -134,12 +134,12 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
 63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
 64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
-65. [ ] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55.
+65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
 66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
-68. [ ] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65.
-69. [ ] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68.
-70. [ ] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
+68. [x] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65. PR #67.
+69. [x] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `agentos monitor` command is registered with item 70).
+70. [x] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
 71. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9). After 49 and 67.
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
@@ -213,14 +213,14 @@ Live (PM only, one at a time, after the user's yes):
 
 Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Waiting for the user's answers to W1-W8. Waves are in the build order above.
 
-121. [ ] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
-122. [ ] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
-123. [ ] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
-124. [ ] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
-125. [ ] Web: devices, status and history (WEB 19-21). After 69 and 122.
-126. [ ] Web: install as a window: manifest and icon (WEB 22). After 123.
-127. [ ] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
-128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
+121. [x] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
+122. [x] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
+123. [x] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
+124. [x] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
+125. [x] Web: devices, status and history (WEB 19-21). After 69 and 122.
+126. [x] Web: install as a window: manifest and icon (WEB 22). After 123.
+127. [x] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
+128. [x] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
@@ -236,7 +236,6 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 139. [ ] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
 140. [ ] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
 141. [ ] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
-
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
 148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
 149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.

@@ -2,7 +2,7 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-**Status: proposal, 2026-12-23. Nothing here is built or approved.** The criteria are WEB 1-24 in
+**Status: approved 2026-12-23 (W1-W8 as recommended); being built on branch `web`.** The criteria are WEB 1-24 in
 docs/PLAN.md; the open decisions W1-W8 are listed there.
 
 ## What it is
@@ -40,7 +40,7 @@ and audit. There is never a second path to a task or an approval.
   terminal and the browser identical.
 
 ## The script
-- One hand-written file, no npm, no build step, no library (CLAUDE.md rule 9).
+- One hand-written file, no build step, no runtime npm (CLAUDE.md rule 9). It may use a few well-known allowlisted packages (e.g. Motion for animation) copied into `static/` at a pinned version, with the user's approval each; none on the approvals page, and the CSP stays `'self'` only. Fonts are self-hosted files (e.g. Inter, OFL-1.1), never a CDN. A Python test still checks that our own script never posts.
 - Every action works without it through plain forms (POST, then redirect, so a reload never resends).
   The script only opens the task's event stream with `EventSource`, appends events to the transcript
   with `textContent`, and shows a fixed-text notice with a link to the approvals page when an
@@ -49,9 +49,9 @@ and audit. There is never a second path to a task or an approval.
   API other than reading the stream and the transcript (WEB 9).
 
 ## Security headers
-`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
+`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
 connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` (not `no-referrer`: under it browsers send `Origin: null` on form posts, which the origin check must refuse),
 `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
 `Permissions-Policy: microphone=(), camera=(), geolocation=()`, and `Cache-Control: no-store` on
 every page with the user's data.

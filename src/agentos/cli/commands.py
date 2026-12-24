@@ -14,6 +14,7 @@ import keyring
 from send2trash import send2trash
 
 from agentos.cli.chat import run_chat
+from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
@@ -23,10 +24,12 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.runtime import StartupError, build_runtime, find_key
+from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
@@ -64,6 +67,13 @@ USAGE = """usage: agentos                    open the chat
        agentos logs [--task ID] [--level LEVEL] [--limit N]
                                   show what was logged (newest last, 50 by default)
        agentos keys               add an API key
+       agentos serve              run the headless server
+       agentos devices add NAME --kind device|client
+                                  print a one-time pairing code
+       agentos devices list       show the paired devices
+       agentos devices revoke NAME
+                                  stop a device from using the server
+       agentos monitor            show the server's figures
        agentos eval [--runs N] [--save]
                                   run the eval cases offline from their recorded replies
        agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
@@ -216,6 +226,16 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
+            case ["serve"]:
+                return serve(env, os.geteuid())
+            case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
+                return devices_add(env, name, DeviceKind(kind))
+            case ["devices", "list"]:
+                return devices_list(env)
+            case ["devices", "revoke", name]:
+                return devices_revoke(env, name)
+            case ["monitor"]:
+                return monitor(env)
             case ["eval", *options]:
                 return _eval(env, options)
             case _:
@@ -224,10 +244,13 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
     except (StartupError, HomeError, ConfigError) as error:
         env.err(str(error))
         return 2
+    except DeviceNameError as error:
+        env.err(str(error))
+        return 2
     except TaskError as error:
         env.err(f"cannot run that: {error}")
         return 2
-    except (TaskStoreError, AuditError, LogStoreError) as error:
+    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError) as error:
         env.err(f"the records could not be used: {error}")
         return 1
 
