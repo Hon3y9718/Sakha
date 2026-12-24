@@ -34,6 +34,10 @@ One page per feature for users: `docs/features/` (index in `docs/features/README
 - **Headless (`headless` branch):** merged: devices/tokens, spend limit, pending approvals, tasks API (#58), approvals and event stream
   (#67). Open: metrics (#64, `headless-metrics`). Still to do: `serve`/`devices` commands, `agentos remote`, deployment, Linux sandbox on a VPS
   (owner creates it).
+- **Headless detail (from its PM at session end, state in `docs/STATE-headless.md` on `headless`, tip e7f51a7):** merged PRs #51, #54, #57,
+  #58, #67, #64; full suite on `headless` 3155 passed, checks clean. In flight: item 70 (`agentos serve`, `devices`, `monitor`, spend limit
+  wiring) in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve` (barely started). Next: 75 (`agentos remote`),
+  76 (deployment). Items 58 (Linux sandbox) and 94 (live end-to-end) need the VPS the owner creates.
 - **Web interface PM was started** (branch `web`, cut from `origin/headless`, items 121-128, state in `docs/STATE-web.md`). Check
   `git log origin/web` and `docs/STATE-web.md` and resume it with a new `pm` if it stopped.
 - All agents were stopped at session end. Unfinished work is in branches and worktrees (`git worktree list`); resume as in section 7.
