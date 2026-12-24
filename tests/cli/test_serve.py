@@ -1,13 +1,16 @@
 """Acceptance tests for `agentos serve` (docs/PLAN.md, SRV 1, 21, 24 to 27)."""
 
 import asyncio
+import contextlib
 import logging
 import os
+import re
 import signal
 import socket
 import subprocess
 import sys
 import time
+from collections.abc import Generator
 from decimal import Decimal
 from pathlib import Path
 
@@ -313,3 +316,69 @@ def test_srv_25_sigterm_stops_the_server_within_ten_seconds_and_cancels_the_runn
     finally:
         tasks.close()
         audit.close()
+
+
+# WEB 1: the real process serves the web interface
+
+
+@contextlib.contextmanager
+def serving_process(tmp_path: Path, model: str) -> Generator[tuple[str, str, int]]:
+    """Starts `agentos serve` for real; yields the base address, a pairing code and the port."""
+    home = tmp_path / "home"
+    prepare_home(home)
+    port = free_port()
+    (home / "config.toml").write_text(f'model = "{model}"\n[server]\nport = {port}\n')
+    (home / "config.toml").chmod(0o600)
+    devices = SqliteDeviceStore(home / "devices.db", SystemClock())
+    code = devices.create_pairing_code("browser", DeviceKind.DEVICE)
+    devices.close()
+    process = subprocess.Popen(
+        [sys.executable, "-m", "tests.support.serve_process", str(home)],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        stderr=subprocess.DEVNULL,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        for _ in range(100):
+            try:
+                httpx.get(f"{base}/health", timeout=1)
+                break
+            except httpx.TransportError:
+                time.sleep(0.1)
+        yield base, code, port
+    finally:
+        process.kill()
+        process.wait()
+
+
+def test_web_1_the_pairing_page_is_served_with_the_security_headers(tmp_path: Path) -> None:
+    with serving_process(tmp_path, "openai:gpt-test") as (base, _, _):
+        page = httpx.get(f"{base}/", timeout=5)
+    assert page.status_code == 200
+    assert 'action="/session"' in page.text
+    assert "default-src 'none'" in page.headers["content-security-policy"]
+    assert page.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.parametrize("path", ["/", "/health"])
+def test_web_1_a_request_with_a_wrong_host_is_refused(tmp_path: Path, path: str) -> None:
+    with serving_process(tmp_path, "openai:gpt-test") as (base, _, _):
+        refused = httpx.get(f"{base}{path}", headers={"Host": "evil.example:80"}, timeout=5)
+    assert refused.status_code == 421
+
+
+def test_web_1_the_status_page_of_a_paired_browser_shows_the_configured_model(
+    tmp_path: Path,
+) -> None:
+    with serving_process(tmp_path, "openai:gpt-status-check") as (base, code, port):
+        origin = f"http://127.0.0.1:{port}"
+        with httpx.Client(base_url=base, headers={"Origin": origin}, timeout=5) as browser:
+            home = browser.get("/")
+            token = re.search(r'name="form_token" value="([^"]+)"', home.text)
+            assert token
+            paired = browser.post("/session", data={"code": code, "form_token": token.group(1)})
+            assert paired.status_code == 303
+            status = browser.get("/status")
+    assert status.status_code == 200
+    assert "openai:gpt-status-check" in status.text
