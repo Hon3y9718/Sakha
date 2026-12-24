@@ -215,9 +215,9 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 
 121. [x] Web: the base: render and escaping, host check, origin and form-token check, security headers, static files, page frame, the script's safety test, the mount line in `server/app.py` (WEB 1, 2, 6-10). After 65 and 68.
 122. [x] Web: pairing, the cookie session, sign out, revoke ends the session, pairing rate limit, audit (WEB 3-5, 23 for these actions). After 45 and 121.
-123. [ ] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
+123. [x] Web: the chat: send, follow live, cancel, transcript (WEB 11-14). After 68 and 122. Owns the script.
 124. [x] Web: approvals: two steps, one-time confirmation, first answer wins, the `web` channel (WEB 15-17). After 56, 68 and 122; `core/approval.py` after 64, before 79.
-125. [ ] Web: devices, status and history (WEB 19-21). After 69 and 122.
+125. [x] Web: devices, status and history (WEB 19-21). After 69 and 122.
 126. [ ] Web: install as a window: manifest and icon (WEB 22). After 123.
 127. [ ] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
 128. [ ] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).

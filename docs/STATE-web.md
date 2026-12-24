@@ -9,9 +9,9 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | #69 | merged |
 | D | design: DESIGN.md and CSS tokens (owner's order, design skills read-only) | web-design-tokens | #73 | merged |
 | 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | #72 | merged |
-| 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | in flight |
+| 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | #77 | merged |
 | 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | #75 | merged |
-| 125 | devices, status, history | web-pages | | in flight |
+| 125 | devices, status, history | web-pages | #76 | merged |
 | 126 | manifest and icon | web-install | | after 123 |
 | 127 | tests only: nothing received answers; full audit list | web-invariants | | after 123, 124 |
 | F | fonts and motion: Inter and Motion copied into static, licence check | web-fonts-motion | | after 123 and 125 |
