@@ -15,7 +15,7 @@ spacing:
 ---
 
 ## Overview
-Calm and trustworthy. A quiet cool-neutral surface with one blue accent; red only for refusal and danger. Follows the system light or dark setting (`color-scheme: light dark`). System font stacks only, no web fonts, no inline styles (CSP `style-src 'self'`). All tokens live in `src/agentos/web/static/agentos.css`.
+Calm and trustworthy. A quiet cool-neutral surface with one blue accent; red only for refusal and danger. Follows the system light or dark setting (`color-scheme: light dark`). Inter (variable, self-hosted from `static/vendor/`) first, then the system stack; no remote fonts, no inline styles (CSP `style-src 'self'`). All tokens live in `src/agentos/web/static/agentos.css`.
 
 ## Colors
 Ratios use the WCAG formula. Text pairs need 4.5:1; control borders and focus rings need 3:1.
@@ -38,7 +38,7 @@ Ratios use the WCAG formula. Text pairs need 4.5:1; control borders and focus ri
 | `--focus` | #1f5fa8 | #7db3ee | focus ring (6.1 / 8.1 on bg) |
 
 ## Typography
-`--font-sans` is the system UI stack; `--font-mono` the system monospace stack, used only for code and exact actions. Scale: `--text-sm` 0.875rem, `--text-base` 1rem, `--text-lg` 1.25rem, `--text-xl` 1.625rem. Body line height 1.55, headings 1.25 and balanced, paragraphs capped at 70ch.
+`--font-sans` is Inter Variable (latin and latin-extended files, `font-display: swap`) followed by the system UI stack, so text shows at once and never waits for the font; `--font-mono` the system monospace stack, used only for code and exact actions. Scale: `--text-sm` 0.875rem, `--text-base` 1rem, `--text-lg` 1.25rem, `--text-xl` 1.625rem. Body line height 1.55, headings 1.25 and balanced, paragraphs capped at 70ch.
 
 ## Layout
 Single column, max width `--measure` 48rem, centred. Spacing scale `--space-1` 0.25rem to `--space-8` 2rem. Touch targets at least `--tap` 2.75rem high. Tables scroll sideways on narrow screens. Long text wraps (`overflow-wrap: anywhere`).
@@ -59,4 +59,5 @@ One radius, `--radius` 6px. No shadows; separation comes from borders and surfac
 - Do show untrusted text as plain text in `pre` or `.entry`.
 - Do keep Refuse first and visibly distinct from Approve.
 - Don't use inline styles, remote fonts, `@import` or other hosts.
+- Don't animate longer than 200 ms or when `prefers-reduced-motion` is set; motion is never loaded on the approvals pages.
 - Don't signal state by colour alone.
