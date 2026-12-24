@@ -25,6 +25,11 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "show what was logged (newest last, 50 by default)",
     ),
     CliCommand("keys", "agentos keys", "add an API key", wizard=True),
+    CliCommand(
+        "folders",
+        "agentos folders [add PATH [--read] | remove PATH]",
+        "list, add or remove the folders AgentOS may use (add is read and write unless --read)",
+    ),
     CliCommand("help", "agentos help [TOPIC]", "show this text, or one topic from the catalogue"),
 )
 HELP_TOPICS = "commands, wizards, tools, features, setup, or a name"

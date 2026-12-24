@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
 from textual.app import App
@@ -154,3 +155,120 @@ class TerminalGrantAsker:
         finally:
             if self._app.is_running and self._app.screen is screen:
                 self._app.pop_screen()  # the task was cancelled while the dialog was up
+
+
+FOLDERS_USAGE = (
+    "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
+)
+_MODE_WORDS = {"read": "read only", "write": "read and write"}
+_CONFIG_NOTE = "is in [files] allowed in config.toml; edit that file to remove it"
+
+
+class FolderCommand:
+    """List, add and remove folders: the one set of functions behind `agentos folders` and /folders.
+
+    Typing the command is the user's own answer, so nothing is asked again. `live` is the running
+    chat's folders (None outside a chat); changes there take effect on the next call.
+    """
+
+    def __init__(
+        self,
+        store: GrantStore,
+        *,
+        user_home: Path,
+        cwd: Path,
+        configured: Sequence[str],
+        live: AllowedFolders | None,
+    ) -> None:
+        self._store = store
+        self._user_home = user_home
+        self._cwd = cwd
+        self._live = live
+        self._configured = tuple(os.path.realpath(self._absolute(name)) for name in configured)
+
+    def run(self, words: Sequence[str]) -> tuple[bool, list[str]]:
+        """Does what the words say; gives whether it worked and the lines to show."""
+        match list(words):
+            case []:
+                return True, self.lines()
+            case ["add", *rest] if (parsed := _add_arguments(rest)) is not None:
+                return self.add(self._absolute(parsed[0]), parsed[1])
+            case ["remove", path]:
+                return self.remove(self._absolute(path))
+            case _:
+                return False, [FOLDERS_USAGE]
+
+    def lines(self) -> list[str]:
+        """Each allowed folder with how far it is allowed and where that came from."""
+        found: dict[str, tuple[str, str]] = {
+            path: ("write", "config.toml [files] allowed") for path in self._configured
+        }
+        for grant in self._store.load()[0]:
+            found[grant.path] = (grant.mode, "saved")
+        if self._live is not None:
+            for path in self._live.paths:
+                if path not in found:
+                    mode = "write" if path in self._live.write_paths else "read"
+                    found[path] = (mode, "this session only")
+        if not found:
+            return ["No folder is allowed. Add one with /folders or `agentos folders add PATH`."]
+        return [
+            f"{escape_for_display(path)}  {_MODE_WORDS[mode]}  {source}"
+            for path, (mode, source) in found.items()
+        ]
+
+    def add(self, path: Path, mode: Mode) -> tuple[bool, list[str]]:
+        """Saves the folder as allowed, and widens the running chat's folders."""
+        try:
+            grant = self._store.add(path, mode, CHANNEL)
+            if self._live is not None:
+                self._live.add(Path(grant.path), mode)
+        except (GrantError, ToolError) as error:
+            return False, [str(error)]
+        return True, [f"Allowed {escape_for_display(grant.path)} ({_MODE_WORDS[mode]}, saved)."]
+
+    def remove(self, path: Path) -> tuple[bool, list[str]]:
+        """Deletes the saved grant, and stops the running chat using the folder at once."""
+        real = os.path.realpath(path)
+        shown = escape_for_display(real)
+        saved = self._store.remove(path, CHANNEL)
+        if real in self._configured and not saved:
+            return False, [f"{shown} {_CONFIG_NOTE}."]
+        stopped = False
+        if self._live is not None and real not in self._configured:
+            stopped = self._live.remove(Path(real))
+        if not saved and not stopped:
+            return False, [f"{shown} is not an allowed folder."]
+        return True, [f"Removed {shown}."]
+
+    def _absolute(self, text: str) -> Path:
+        if text == "~" or text.startswith("~/"):
+            return self._user_home / text[2:]
+        return self._cwd / text
+
+
+def _add_arguments(words: Sequence[str]) -> tuple[str, Mode] | None:
+    """The path and mode from what follows `add`, or None if it is not one path and maybe --read."""
+    paths = [word for word in words if word != "--read"]
+    if len(paths) != 1 or len(words) - len(paths) > 1:
+        return None
+    return paths[0], "read" if "--read" in words else "write"
+
+
+def suggested_places(
+    access: FolderAccess, *, cwd: Path, user_home: Path, agentos_home: Path
+) -> list[tuple[str, str]]:
+    """The (label, real path) of places worth offering: not already allowed, never a refused one."""
+    candidates = [(name, user_home / name) for name in ("Desktop", "Documents", "Downloads")]
+    candidates.append(("This folder", cwd))
+    offered: list[tuple[str, str]] = []
+    for label, path in candidates:
+        real = os.path.realpath(path)
+        if (
+            os.path.isdir(real)
+            and not access.covers(real)
+            and never_trusted(real, user_home=user_home, agentos_home=agentos_home) is None
+            and real not in [place for _, place in offered]
+        ):
+            offered.append((label, real))
+    return offered

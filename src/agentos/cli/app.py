@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import importlib.metadata
 import os
+import shlex
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
@@ -33,14 +34,17 @@ from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.drafted import drafted_names
 from agentos.cli.foldergrants import (
+    FOLDERS_USAGE,
     START_CHOICES,
     TRUST_QUESTION,
     FolderAccess,
+    FolderCommand,
     TerminalGrantAsker,
     never_trusted,
+    suggested_places,
 )
 from agentos.cli.format import audit_lines, log_lines, task_lines
-from agentos.cli.grantscreen import NO, GrantScreen
+from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.cli.history import History
 from agentos.cli.home import (
     CONFIG_NAME,
@@ -857,6 +861,59 @@ class ChatApp(App[None]):
     def _has_key(self, provider: Provider) -> bool:
         return self._find_key(provider) is not None
 
+    def _folder_command(self) -> FolderCommand:
+        return FolderCommand(
+            self._runtime.grant_store,
+            user_home=self._runtime.user_home,
+            cwd=self._cwd,
+            configured=self._config.files.allowed,
+            live=self._runtime.folders,
+        )
+
+    async def _folders_command(self, arguments: str) -> None:
+        try:
+            words = shlex.split(arguments)
+        except ValueError:
+            await self.notice(FOLDERS_USAGE)
+            return
+        command = self._folder_command()
+        _, lines = command.run(words)
+        await self.notice("\n".join(lines))
+        if words:
+            return
+        places = suggested_places(
+            self._access,
+            cwd=Path(os.path.realpath(self._cwd)),
+            user_home=self._runtime.user_home,
+            agentos_home=self._home,
+        )
+        if not places:
+            return
+
+        async def picked(choice: str | None) -> None:
+            if choice is None or choice in (NO, CANCEL):
+                return
+            place = places[int(choice)][1]
+            modes = [("read", "Read only"), ("write", "Read and write"), (NO, "No (esc)")]
+            question = f"Allow {escape_for_display(place)}?"
+
+            async def moded(mode: str | None) -> None:
+                match mode:
+                    case "read" | "write":
+                        _, done = command.add(Path(place), mode)
+                        await self.notice("\n".join(done))
+                    case _:
+                        pass
+
+            self.push_screen(GrantScreen("Folder access", question, modes), moded)
+
+        choices = [
+            (str(number), f"{label}: {place}") for number, (label, place) in enumerate(places)
+        ]
+        choices.append((NO, "No (esc)"))
+        question = "Allow one of these places?"
+        self.push_screen(GrantScreen("Suggested places", question, choices), picked)
+
     async def _model_command(self, arguments: str) -> None:
         if not arguments:
             self.push_screen(ModelScreen(self._config.model, self._has_key), self._switch_to)
@@ -1554,6 +1611,8 @@ class ChatApp(App[None]):
                 await self._logs()
             case "skills":
                 await self._skills_command(arguments)
+            case "folders":
+                await self._folders_command(arguments)
             case "agents":
                 await self.action_toggle_agents()
             case _:
