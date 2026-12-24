@@ -18,7 +18,7 @@ from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
 from agentos.core.secrets import Redactor
 from agentos.server.auth import address_of
 from agentos.store.devices import Device
-from agentos.web.app import framed, notice_tone
+from agentos.web.app import notice_tone
 from agentos.web.guard import check_post, log_refusal, read_form
 from agentos.web.render import Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
@@ -71,7 +71,9 @@ class WebApprovals:
             summary=self._shown(request.summary),
         )
 
-    def _listing(self, cookie: str, notice: str = "", status: int = 200) -> Response:
+    def _listing(
+        self, device: Device, cookie: str, notice: str = "", status: int = 200
+    ) -> Response:
         token = self._sessions.tokens.issue(cookie)
         entries = [
             render(
@@ -90,7 +92,7 @@ class WebApprovals:
             notice=notice,
             entries=join(entries) if entries else render("approval_none"),
         )
-        return framed("Approvals", "approvals", body, status)
+        return self._sessions.shell.page(device, "Approvals", "approvals", body, status)
 
     def _gone(self, request_id: UUID | None) -> tuple[str, int]:
         """What to tell a browser whose request is not waiting any more."""
@@ -117,10 +119,10 @@ class WebApprovals:
         return device, cookie, form
 
     async def _list(self, request: Request) -> Response:
-        if self._sessions.device(request) is None:
+        if (device := self._sessions.device(request)) is None:
             return RedirectResponse("/", 303)
         done = request.query_params.get("done", "")
-        return self._listing(request.cookies[COOKIE], _DONE.get(done, ""))
+        return self._listing(device, request.cookies[COOKIE], _DONE.get(done, ""))
 
     def _id(self, request: Request) -> UUID | None:
         try:
@@ -139,7 +141,7 @@ class WebApprovals:
         request_id = self._id(request)
         asked = self._asked(request_id)
         if asked is None:
-            return self._listing(cookie, *self._gone(request_id))
+            return self._listing(device, cookie, *self._gone(request_id))
         confirmation = secrets.token_urlsafe(32)
         live = {r.id for r in self._pending.pending()}
         self._confirmations = {k: v for k, v in self._confirmations.items() if k[0] in live}
@@ -151,7 +153,7 @@ class WebApprovals:
             form_token=self._sessions.tokens.issue(cookie),
             confirmation=confirmation,
         )
-        return framed("Approve", "approvals", body)
+        return self._sessions.shell.page(device, "Approve", "approvals", body)
 
     async def _answer(self, request: Request) -> Response:
         checked = await self._checked(request)
@@ -162,15 +164,15 @@ class WebApprovals:
         comment = form.get("comment", "")
         if choice not in _ANSWERS or strip_hiding(comment)[1]:
             return self._listing(
-                cookie, "That answer was not understood. Nothing was answered.", 400
+                device, cookie, "That answer was not understood. Nothing was answered.", 400
             )
         request_id = self._id(request)
         asked = self._asked(request_id)
         if asked is None:
-            return self._listing(cookie, *self._gone(request_id))
+            return self._listing(device, cookie, *self._gone(request_id))
         if choice == "approve" and not self._confirmed(asked.id, device.name, form):
             log_refusal(address_of(request), "confirmation")
-            return self._listing(cookie, _NO_CONFIRMATION, 403)
+            return self._listing(device, cookie, _NO_CONFIRMATION, 403)
         answerer = Answerer(self._user, UserChannel.WEB, device.name)
         self._pending.answer(asked.id, answerer, _ANSWERS[choice], comment or None)
         return RedirectResponse(f"/approve?done={choice}", 303, {"Cache-Control": "no-store"})

@@ -9,7 +9,7 @@ from starlette.responses import HTMLResponse
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from agentos.web.render import Fragment, render
+from agentos.web.render import Fragment
 
 if TYPE_CHECKING:
     from agentos.web.session import Sessions
@@ -18,27 +18,6 @@ if TYPE_CHECKING:
 def page(body: Fragment, status: int = 200) -> HTMLResponse:
     """A page for the browser; it is never kept by the browser or a proxy."""
     return HTMLResponse(body, status, {"Cache-Control": "no-store"})
-
-
-_NAV = {
-    "home": "/",
-    "pairing": "/",
-    "chat": "/chat",
-    "approvals": "/approve",
-    "devices": "/devices",
-    "status": "/status",
-    "history": "/history",
-}
-
-
-def framed(title: str, name: str, main: Fragment, status: int = 200) -> HTMLResponse:
-    """A page in the common frame: titled "<title> - AgentOS", its nav link marked as current."""
-    html = render("frame", title=f"{title} - AgentOS", page=name, main=main)
-    if (href := _NAV.get(name)) is not None:  # the nav comes first, so the first match is its link
-        html = Fragment(
-            html.replace(f'<a href="{href}">', f'<a href="{href}" aria-current="page">', 1)
-        )
-    return page(html, status)
 
 
 def notice_tone(status: int) -> str:
