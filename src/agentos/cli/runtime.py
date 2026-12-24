@@ -15,10 +15,11 @@ from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
-from agentos.core.approval import Approver
+from agentos.core.approval import Approver, GrantAsker
 from agentos.core.audit import AuditError, AuditEvent
 from agentos.core.config import Config, PolicyConfig, SkillsConfig, default_secret_name
 from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
+from agentos.core.grants import Grant
 from agentos.core.ids import UserId
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
@@ -56,6 +57,7 @@ from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
 from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import GrantStore
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
@@ -209,6 +211,8 @@ class Runtime:
     model: ModelSpec  # what the next task asks; /status and about_agentos show it
     allowed: tuple[str, ...]  # the allowed folders as configured
     key_set: bool
+    grant_store: GrantStore
+    user_home: Path
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
@@ -258,6 +262,7 @@ class Runtime:
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
         stream_text: bool = False,
+        grants: GrantAsker | None = None,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -278,6 +283,7 @@ class Runtime:
                 self.redactor,
                 reporter,
                 stream_text=stream_text,
+                grants=grants,
             )
             opened = loaded_skill_folders.set(set())
             try:
@@ -326,13 +332,15 @@ class Runtime:
         self.folders.close()
 
 
-def _allowed_folders(config: Config, home: Path, user_home: Path) -> AllowedFolders:
+def _allowed_folders(
+    config: Config, home: Path, user_home: Path, grants: Sequence[Grant]
+) -> AllowedFolders:
     paths = [
         user_home / name[2:] if name.startswith("~/") else Path(name)
         for name in config.files.allowed
     ]
     try:
-        return AllowedFolders(paths, user_home, home)
+        return AllowedFolders(paths, user_home, home, grants)
     except ToolError as error:
         raise StartupError(str(error)) from None
 
@@ -350,25 +358,41 @@ async def build_runtime(
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong."""
     redactor = Redactor([key] if key else [])
-    folders = _allowed_folders(config, home, user_home)
     notices: list[str] = []
+    try:
+        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
+        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
+    except (AuditError, TaskStoreError) as error:
+        raise StartupError(f"cannot open the records: {error}") from None
+    clock = SystemClock()
+    grant_store = GrantStore(
+        home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit
+    )
+    saved, warnings = grant_store.load()
+    notices.extend(warnings)
+    try:
+        folders = _allowed_folders(config, home, user_home, saved)
+    except StartupError:
+        audit.close()
+        tasks.close()
+        raise
     shell: ShellTool | None = None
     registry = ToolRegistry()
-    if config.files.allowed:
-        for tool in (
-            ListDirTool(folders),
-            ReadFileTool(folders, config.files.max_read_bytes),
-            WriteFileTool(folders),
-            EditFileTool(folders, config.files.max_read_bytes),
-            GlobTool(folders),
-            SearchTool(folders, config.files.max_read_bytes),
-            DeleteFileTool(folders, trash),
-        ):
-            registry.register(tool)
-    else:
+
+    for tool in (
+        ListDirTool(folders),
+        ReadFileTool(folders, config.files.max_read_bytes),
+        WriteFileTool(folders),
+        EditFileTool(folders, config.files.max_read_bytes),
+        GlobTool(folders),
+        SearchTool(folders, config.files.max_read_bytes),
+        DeleteFileTool(folders, trash),
+    ):
+        registry.register(tool)
+    if not folders.paths:
         notices.append(
-            "No folder is allowed yet, so the file tools are off. "
-            "Add one under [files] allowed in config.toml."
+            "No folder is allowed yet, so file and shell calls are refused. Allow one with "
+            "/folders, or under [files] allowed in config.toml."
         )
     if config.shell.enabled:
         try:
@@ -384,13 +408,6 @@ async def build_runtime(
         else:
             shell = started
             registry.register(shell)
-    try:
-        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
-        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
-    except (AuditError, TaskStoreError) as error:
-        folders.close()
-        raise StartupError(f"cannot open the records: {error}") from None
-    clock = SystemClock()
     logs, log_notice = open_logs(home / DATABASE_NAME, redactor, log_level, clock.now())
     if log_notice is not None:
         notices.append(log_notice)
@@ -413,7 +430,7 @@ async def build_runtime(
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
-        PermissionGate(config.policy),
+        PermissionGate(config.policy, folders),
         config.max_steps,
     )
     runtime = Runtime(
@@ -437,6 +454,8 @@ async def build_runtime(
         config.model,
         tuple(config.files.allowed),
         key is not None or key_name(config) is None,
+        grant_store,
+        user_home,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
     )
     return runtime

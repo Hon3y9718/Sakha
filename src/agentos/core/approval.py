@@ -63,3 +63,39 @@ class Approver(Protocol):
     async def request(self, request: ApprovalRequest) -> ApprovalDecision:
         """Asks the user. Never answers on its own."""
         ...
+
+
+class GrantAnswer(Enum):
+    """How the user answered a question about a folder outside every grant."""
+
+    READ_ONLY = "read_only"
+    READ_WRITE = "read_write"
+    ONCE = "once"
+    NO = "no"
+    CANCELLED = "cancelled"
+
+
+@dataclass(frozen=True, slots=True)
+class GrantRequest:
+    """The folder a call needs (resolved), and whether the call writes."""
+
+    task: TaskId
+    user: UserId
+    path: str
+    write: bool
+    agent: str = "main"
+
+
+class GrantAsker(Protocol):
+    """Whatever puts a folder question to the user. Only its answer can grant (invariant 8).
+
+    Without one, a folder outside every grant is a refusal.
+    """
+
+    async def ask(self, request: GrantRequest) -> GrantAnswer:
+        """Asks the user; a yes is applied (saved, or held for one call) before this returns."""
+        ...
+
+    def release(self, request: GrantRequest) -> None:
+        """Ends a grant given for one call only, whether the call worked or not."""
+        ...

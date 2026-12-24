@@ -70,21 +70,27 @@ class GrantStore:
         Raises `GrantError` if the folder may never be granted or the file cannot be written.
         """
         actor = Actor("user", channel)
-        if not channel.isprintable() or not 0 < len(channel) <= MAX_CHANNEL_CHARS:
-            raise GrantError("the channel must be short printable text")
-        if not path.is_absolute():
-            raise GrantError(f"{escape_for_display(str(path))} must be an absolute path")
-        real = os.path.realpath(path)
-        shown = escape_for_display(real)
-        if (why := self._refusal(real)) is not None:
-            self._record("grant_refused", "denied", actor, real, mode, channel)
-            raise GrantError(f"{shown} cannot be granted: {why}")
-        if not os.path.isdir(real):
-            raise GrantError(f"{shown} is not a folder")
+        real = self._checked(path, mode, channel, actor)
         grant = Grant(real, mode, self._clock.now(), channel)
         kept = [g for g in self._read()[0] if g.path != real]
         self._save([*kept, grant], actor, real, mode, channel)
         return grant
+
+    def hold(self, path: Path, mode: Mode, channel: str) -> Grant:
+        """Audits a grant that is kept in memory only (this session, or one call); saves nothing.
+
+        Raises `GrantError` under the same rules as `add`.
+        """
+        actor = Actor("user", channel)
+        real = self._checked(path, mode, channel, actor)
+        self._record("grant_added", "ok", actor, real, mode, channel, saved=False)
+        return Grant(real, mode, self._clock.now(), channel)
+
+    def deny(self, path: Path, mode: Mode, channel: str) -> None:
+        """Audits that the user said no to a folder; nothing is granted or remembered."""
+        self._record(
+            "grant_refused", "denied", Actor("user", channel), os.path.realpath(path), mode, channel
+        )
 
     def remove(self, path: Path, channel: str) -> bool:
         """Deletes a grant; False if the folder was not granted."""
@@ -96,6 +102,21 @@ class GrantStore:
         old = next(g for g in grants if g.path == real)
         self._save(kept, Actor("user", channel), real, old.mode, channel, removed=True)
         return True
+
+    def _checked(self, path: Path, mode: Mode, channel: str, actor: Actor) -> str:
+        """The resolved folder, if it may be granted; otherwise audits the refusal and raises."""
+        if not channel.isprintable() or not 0 < len(channel) <= MAX_CHANNEL_CHARS:
+            raise GrantError("the channel must be short printable text")
+        if not path.is_absolute():
+            raise GrantError(f"{escape_for_display(str(path))} must be an absolute path")
+        real = os.path.realpath(path)
+        shown = escape_for_display(real)
+        if (why := self._refusal(real)) is not None:
+            self._record("grant_refused", "denied", actor, real, mode, channel)
+            raise GrantError(f"{shown} cannot be granted: {why}")
+        if not os.path.isdir(real):
+            raise GrantError(f"{shown} is not a folder")
+        return real
 
     def _refusal(self, real: str) -> str | None:
         return refusal(_parts(real), home=self._user_home, agentos_home=self._agentos_home)
@@ -184,10 +205,14 @@ class GrantStore:
         path: str,
         mode: Mode | None,
         channel: str,
+        *,
+        saved: bool | None = None,
     ) -> None:
         detail: JsonObject = {"path": path, "channel": channel}
         if mode is not None:
             detail["mode"] = mode
+        if saved is not None:
+            detail["saved"] = saved
         self._audit.append(
             AuditEvent(
                 id=uuid.uuid7(),
