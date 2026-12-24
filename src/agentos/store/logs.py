@@ -6,6 +6,7 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
@@ -159,6 +160,18 @@ class SqliteLogHandler(logging.Handler):
             )
             for at, level_name, logger, event, task_id, user, agent, step, message, fields in rows
         ]
+
+    def spend_since(self, since: Timestamp) -> Decimal:
+        """The dollars spent on model calls logged since `since`; unknown costs add 0."""
+        try:
+            (total,) = self._db.execute(
+                "SELECT SUM(json_extract(fields, '$.cost')) FROM logs "
+                "WHERE event = 'model_call' AND at >= ?",
+                (since.millis,),
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return Decimal(0) if total is None else Decimal(str(total))
 
     def trim(self, now: Timestamp, max_age_days: int, keep_newest: int) -> int:
         """Deletes rows older than the age and all but the newest `keep_newest`; gives the count."""

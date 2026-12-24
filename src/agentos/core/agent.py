@@ -9,6 +9,7 @@ import time
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver, UserCancelled
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
@@ -30,6 +31,7 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
+from agentos.core.pricing import SpendMeter
 from agentos.core.reporter import (
     IGNORE,
     AgentEvent,
@@ -144,6 +146,7 @@ class ToolLoopAgent:
         max_steps: int,
         name: str = "tool-loop",
         system_prompt: str = SYSTEM_PROMPT,
+        meter: SpendMeter | None = None,
     ) -> None:
         self._model = model
         self._tools = tools
@@ -151,11 +154,18 @@ class ToolLoopAgent:
         self._max_steps = max_steps
         self._name = name
         self._system_prompt = system_prompt
+        self._meter = meter
 
     def with_model(self, model: ModelProvider) -> ToolLoopAgent:
-        """An agent with the same tools, gate and step limit that asks `model`."""
+        """An agent with the same tools, gate, step limit and spend meter that asks `model`."""
         return ToolLoopAgent(
-            model, self._tools, self._gate, self._max_steps, self._name, self._system_prompt
+            model,
+            self._tools,
+            self._gate,
+            self._max_steps,
+            self._name,
+            self._system_prompt,
+            self._meter,
         )
 
     async def run(self, task: Task, history: Sequence[Message], ctx: AgentContext) -> TaskStatus:
@@ -187,6 +197,8 @@ class ToolLoopAgent:
             progress.step = step
             bind_step(step)
             log_event(_events, "agent_step", step=step)
+            if self._meter is not None and (why := self._meter.check(self._model.spec)):
+                return self._finish(ctx, task, Failed(why), progress)
             request = ModelRequest(
                 ctx.redactor.redact(self._system_prompt), tuple(messages), self._tools.specs()
             )
@@ -198,11 +210,13 @@ class ToolLoopAgent:
                 )
             except ModelError as error:
                 # The end the stream redactor was keeping back is dropped: it may start a secret.
-                self._log_model_call(started, error.kind, None)
+                self._log_model_call(started, error.kind, None, None)
                 return self._finish(ctx, task, Failed(f"model call failed: {error.kind}"), progress)
             if streamer is not None and (tail := streamer.finish()):
                 self._report(ctx, ModelSaying(task.id, ctx.agent, step, tail))
-            self._log_model_call(started, "ok", response.usage)
+            spec = self._model.spec
+            cost = self._meter.record(spec, response.usage) if self._meter is not None else None
+            self._log_model_call(started, "ok", response.usage, cost)
             self._record(
                 ctx,
                 task,
@@ -253,7 +267,9 @@ class ToolLoopAgent:
             latency_ms=None if began is None else round((time.monotonic() - began) * 1000),
         )
 
-    def _log_model_call(self, started: float, result: str, usage: Usage | None) -> None:
+    def _log_model_call(
+        self, started: float, result: str, usage: Usage | None, cost: Decimal | None
+    ) -> None:
         spec = self._model.spec
         log_event(
             _events,
@@ -264,7 +280,7 @@ class ToolLoopAgent:
             tokens_out=usage.output_tokens if usage else None,
             latency_ms=round((time.monotonic() - started) * 1000),
             result=result,
-            cost=None,  # prices come in a later step
+            cost=None if cost is None else float(cost),  # null means unknown
         )
 
     def _say_piece(
