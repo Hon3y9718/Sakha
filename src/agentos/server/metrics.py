@@ -131,7 +131,7 @@ def monitor_lines(metrics: Metrics) -> list[str]:
     ]
 
 
-class _Observer:
+class Observer:
     def __init__(
         self,
         tasks: TaskStats,
@@ -192,7 +192,7 @@ def metrics_routes(
     sandbox_works: bool,
 ) -> list[Route]:
     """`/metrics` (devices only) and `/health` (any paired token)."""
-    observer = _Observer(tasks, logs, pending, clock, sandbox_works)
+    observer = Observer(tasks, logs, pending, clock, sandbox_works)
     return [
         Route("/metrics", auth.required(observer.metrics), methods=["GET"]),
         Route("/health", auth.required(observer.health), methods=["GET"]),

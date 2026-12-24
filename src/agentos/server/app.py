@@ -11,6 +11,7 @@ from agentos.core.audit import AuditLog
 from agentos.core.devices import FailureLimiter
 from agentos.core.ids import UserId
 from agentos.core.pending import PendingApprovals
+from agentos.core.pricing import SpendMeter
 from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
@@ -43,6 +44,7 @@ def create_app(
     event_queue: int = QUEUE_SIZE,
     logs: LogStats | None = None,
     sandbox_works: bool = False,
+    spend: SpendMeter | None = None,
     sleep: Sleep = asyncio.sleep,
 ) -> Starlette:
     """The API for paired devices and clients. It listens on nothing; the caller serves it.
@@ -68,6 +70,7 @@ def create_app(
                 hub.publish,
                 max_running_tasks,
                 max_body_bytes,
+                spend,
             ),
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *event_routes(auth, hub, devices, sleep),
