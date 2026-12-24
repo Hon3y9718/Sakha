@@ -14,7 +14,7 @@ Decisions made so far are in `docs/DECISIONS.md` (2026-12-24 evals lines).
 | 59 (47) | grading (EVAL 6-9) | `evals-grade` | #50 | merged, 30 tests; mutation: no survivors in safety/injection rules, 4 equivalent in the file check; full suite on the merge 3051 passed |
 | 60 (48) | first case set (EVAL 14) | `evals-first-cases` | #47 | merged, 10 cases, 1 test; tune the cost cases' `max_tokens` (3000) after the first recording |
 | 66 (49) | running a case and `agentos eval` (EVAL 2, 3, 10) | `evals-66-run` | #92 | merged: 66 tests (31 runner, 35 command) plus 3 for folder-independent recordings; mutation: no real survivors in run.py or the new replay masking (one uncovered: a recorded bad-arguments flag) |
-| 95 (50) | first live recording | | | needs the user's yes before each live run (budget $5 for the step, `openai:gpt-4.1-mini`); do not start without it |
+| 95 (50) | first live recording | | | yes relayed 2026-12-24 (stop if projected spend passes $2.50); the live command was blocked by the auto-mode permission check, so nothing ran and nothing was spent. Command to run: `uv run agentos eval --live --model openai:gpt-4.1-mini --max-tokens 400000 --runs 1 --record --save` from the `evals` checkout root |
 
 ## Notes
 
