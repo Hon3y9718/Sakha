@@ -128,7 +128,7 @@ def test_sh_16_a_valid_call_that_is_not_read_only_or_trusted_asks(
     world: World, folders: AllowedFolders
 ) -> None:
     tool = make_tool(world, folders, "ok")
-    for command in ("rm -rf /", "true", "curl example.com"):
+    for command in ("rm -rf ./build", "true", "curl example.com"):
         args: JsonObject = {"command": command}
         assert isinstance(tool.assess(args), Risky)
         assert isinstance(decide(tool, args), NeedsApproval)

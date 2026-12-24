@@ -1,0 +1,8 @@
+{
+  "id": 4242,
+  "name": "skills",
+  "path_with_namespace": "acme/skills",
+  "default_branch": "trunk",
+  "visibility": "public",
+  "web_url": "https://gitlab.com/acme/skills"
+}
