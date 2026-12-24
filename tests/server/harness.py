@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Mapping, MutableMapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,9 +17,11 @@ from agentos.core.approval import Approver
 from agentos.core.config import parse_config
 from agentos.core.devices import DeviceKind, FailureLimiter
 from agentos.core.models import ModelResponse
+from agentos.core.pending import PendingApprovals
 from agentos.core.secrets import Secret
 from agentos.core.time import Timestamp
 from agentos.server.app import create_app
+from agentos.server.events import KEEPALIVE_SECONDS
 from agentos.server.tasks import TaskRunner
 from agentos.store.devices import SqliteDeviceStore
 from tests.support.approval import ScriptedApprover
@@ -29,6 +32,91 @@ from tests.support.transport import FixtureTransport
 T0 = 1_766_000_000_000
 KEY = "sk-test-0123456789abcdef0123456789"
 HANG = Streamed(says("never sent"), (), hang=True)  # a model that never answers
+
+
+class EventStream:
+    """One open `GET /events` call, driven by hand because the HTTP client waits for the end."""
+
+    def __init__(self, app: object, token: str, last_event_id: str | None, address: str) -> None:
+        headers = [(b"authorization", f"Bearer {token}".encode())]
+        if last_event_id is not None:
+            headers.append((b"last-event-id", last_event_id.encode()))
+        self._scope: dict[str, object] = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "GET",
+            "path": "/events",
+            "raw_path": b"/events",
+            "query_string": b"",
+            "headers": headers,
+            "client": (address, 4000),
+            "server": ("server", 80),
+            "scheme": "http",
+        }
+        self.status = 0
+        self.headers: dict[str, str] = {}
+        self.frames: asyncio.Queue[str] = asyncio.Queue()
+        self._disconnect = asyncio.Event()
+        self.reading = asyncio.Event()  # cleared by a test to make this reader slow
+        self.reading.set()
+        self._app = app
+        self._run: asyncio.Task[None] | None = None
+
+    async def open(self) -> EventStream:
+        self._run = asyncio.create_task(self._serve())
+        while self.status == 0:
+            await asyncio.sleep(0)
+        return self
+
+    async def _serve(self) -> None:
+        async def receive() -> MutableMapping[str, object]:
+            await self._disconnect.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message: MutableMapping[str, object]) -> None:
+            if message["type"] == "http.response.start":
+                self.status = int(str(message["status"]))
+                raw = message["headers"]
+                assert isinstance(raw, list)
+                self.headers = {bytes(k).decode(): bytes(v).decode() for k, v in raw}  # type: ignore[misc]
+            elif message["type"] == "http.response.body":
+                await self.reading.wait()
+                body = message.get("body", b"")
+                assert isinstance(body, bytes)
+                if body:
+                    self.frames.put_nowait(body.decode())
+
+        await self._app(self._scope, receive, send)  # type: ignore[operator]
+
+    async def next(self) -> str:
+        """The next chunk the server sent."""
+        return await asyncio.wait_for(self.frames.get(), timeout=5)
+
+    async def next_event(self) -> dict[str, object]:
+        """The next real event as `{"id", "event", "data"}`, skipping keep-alive comments."""
+        while True:
+            frame = await self.next()
+            if frame.startswith(":"):
+                continue
+            fields = dict(line.split(": ", 1) for line in frame.strip().split("\n"))
+            return {
+                "id": fields.get("id"),
+                "event": fields["event"],
+                "data": json.loads(fields["data"]),
+            }
+
+    async def closed(self) -> bool:
+        """Whether the server ended the stream, waiting a moment for it to do so."""
+        assert self._run is not None
+        done, _ = await asyncio.wait({self._run}, timeout=5)
+        return bool(done)
+
+    async def close(self) -> None:
+        """The client goes away."""
+        self._disconnect.set()
+        if self._run is not None:
+            await asyncio.wait({self._run}, timeout=5)
 
 
 class Server:
@@ -42,6 +130,8 @@ class Server:
         max_body: int,
         wrap: Callable[[Runtime], TaskRunner] | None = None,
         approver: Approver | None = None,
+        pending: PendingApprovals | None = None,
+        options: Mapping[str, object] | None = None,
     ) -> None:
         self.runtime = runtime
         self.home = home
@@ -51,22 +141,34 @@ class Server:
         self.sleeps: list[float] = []
         self.seen: list[str] = []  # every response body except pairing's
         self.address = "10.0.0.5"
+        self.ticks: asyncio.Queue[None] = asyncio.Queue()  # lets a test fire one keep-alive wait
+        self.pending = pending
         self._app = create_app(
             devices=self.devices,
             runner=wrap(runtime) if wrap else runtime,
             tasks=runtime.tasks,
             audit=runtime.audit,
             user=runtime.user,
-            approver=approver or ScriptedApprover(),
+            redactor=runtime.redactor,
+            approver=approver or (None if pending else ScriptedApprover()),
+            pending=pending,
             clock=self.clock,
             limiter=self.limiter,
             max_running_tasks=max_running,
             max_body_bytes=max_body,
             sleep=self._sleep,
+            **(options or {}),  # type: ignore[arg-type]
         )
 
     async def _sleep(self, seconds: float) -> None:
+        if seconds == KEEPALIVE_SECONDS:
+            await self.ticks.get()
+            return
         self.sleeps.append(seconds)
+
+    async def stream(self, token: str, last_event_id: str | None = None) -> EventStream:
+        """Opens `GET /events` and returns once the response has started."""
+        return await EventStream(self._app, token, last_event_id, self.address).open()
 
     def pair_directly(self, name: str, kind: DeviceKind = DeviceKind.DEVICE) -> str:
         """Pairs through the store, as `agentos devices add` and the pairing call would."""
@@ -119,10 +221,17 @@ async def serving(
     max_body: int = 4096,
     wrap: Callable[[Runtime], TaskRunner] | None = None,
     approver: Approver | None = None,
+    approvals: bool = False,
+    allowed: Path | None = None,
+    options: Mapping[str, object] | None = None,
 ) -> AsyncGenerator[Server]:
     prepare_home(home)
     runtime = await build_runtime(
-        parse_config('model = "openai:gpt-test"\n[shell]\nenabled = false\n'),
+        parse_config(
+            'model = "openai:gpt-test"\n'
+            + (f'[files]\nallowed = ["{allowed}"]\n' if allowed else "")
+            + "[shell]\nenabled = false\n"
+        ),
         home=home,
         user_home=home,
         key=Secret(KEY),
@@ -131,7 +240,16 @@ async def serving(
         runner_command=[sys.executable, "-c", "pass"],
     )
     runtime.agent = runtime.agent.with_model(ScriptedModel(*replies))
-    server = Server(runtime, home, max_running, max_body, wrap, approver)
+    server = Server(
+        runtime,
+        home,
+        max_running,
+        max_body,
+        wrap,
+        approver,
+        PendingApprovals() if approvals else None,
+        options,
+    )
     try:
         yield server
     finally:
