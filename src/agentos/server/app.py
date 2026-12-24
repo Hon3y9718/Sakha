@@ -16,7 +16,8 @@ from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, event_routes
-from agentos.server.tasks import TaskReader, TaskRunner, task_routes
+from agentos.server.metrics import LogStats, TaskStats, metrics_routes
+from agentos.server.tasks import TaskRunner, task_routes
 from agentos.store.devices import SqliteDeviceStore
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
@@ -27,7 +28,7 @@ def create_app(
     *,
     devices: SqliteDeviceStore,
     runner: TaskRunner,
-    tasks: TaskReader,
+    tasks: TaskStats,
     audit: AuditLog,
     user: UserId,
     redactor: Redactor,
@@ -40,6 +41,8 @@ def create_app(
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     event_buffer: int = MAX_EVENTS,
     event_queue: int = QUEUE_SIZE,
+    logs: LogStats | None = None,
+    sandbox_works: bool = False,
     sleep: Sleep = asyncio.sleep,
 ) -> Starlette:
     """The API for paired devices and clients. It listens on nothing; the caller serves it.
@@ -68,5 +71,6 @@ def create_app(
             ),
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *event_routes(auth, hub, devices, sleep),
+            *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
         ]
     )

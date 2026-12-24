@@ -201,3 +201,34 @@ def test_srv_7_a_task_file_from_before_senders_existed_is_still_readable(tmp_pat
     store = SqliteTaskStore(path, NO_SECRETS)
     [old] = store.recent(ALICE, 5)
     assert (old.input, old.origin) == ("old", CLI)
+
+
+# SRV 22, 23: counts and a write check for /metrics and /health
+
+
+def test_srv_22_outcomes_since_counts_finished_tasks_by_outcome_and_running_ones_apart(
+    tmp_path: Path,
+) -> None:
+    clock = FixedClock(Timestamp(1000))
+    store = SqliteTaskStore(tmp_path / "t.db", NO_SECRETS)
+    for status, at in ((Succeeded("x"), 2000), (Succeeded("y"), 3000), (Failed("z"), 3000)):
+        task = new_task(clock)
+        store.insert(task)
+        clock.set(Timestamp(at))
+        store.finish(task.finish(status, clock))
+    clock.set(Timestamp(1000))
+    old = new_task(clock)
+    store.insert(old)
+    clock.set(Timestamp(500))
+    store.finish(old.finish(Cancelled(), clock))
+    clock.set(Timestamp(4000))
+    store.insert(new_task(clock))
+    assert store.outcomes_since(Timestamp(1500)) == {"succeeded": 2, "failed": 1}
+    assert store.running_count() == 1
+
+
+def test_srv_23_a_working_store_is_writable_and_a_closed_one_is_not(tmp_path: Path) -> None:
+    store = SqliteTaskStore(tmp_path / "t.db", NO_SECRETS)
+    assert store.writable()
+    store.close()
+    assert not store.writable()
