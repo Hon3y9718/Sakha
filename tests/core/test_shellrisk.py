@@ -623,3 +623,29 @@ def test_shellrisk_fix5_chmod_still_asks() -> None:
 @pytest.mark.parametrize("line", ["echo reboot", "git commit -m shutdown", "grep halt notes.txt"])
 def test_shellrisk_fix5_naming_a_command_is_not_running_it(line: str) -> None:
     assert classify(line).tier is not Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'sh -c "rm -rf /"',
+        "timeout 5s reboot",
+        "A=1 reboot",
+        "sudo -u root reboot",
+        "sudo --user=root reboot",
+    ],
+)
+def test_shellrisk_fix5_quoted_and_prefixed_forms_are_forbidden(line: str) -> None:
+    assert classify(line).tier is Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize("line", ["rm /", "sudo ls reboot", "sudo --user=root ls reboot"])
+def test_shellrisk_fix5_only_a_recursive_wipe_or_the_command_itself_is_forbidden(
+    line: str,
+) -> None:
+    assert classify(line).tier is not Tier.FORBIDDEN
+
+
+@pytest.mark.parametrize("line", ['rm -rf "/', "rm -rf '$HOME", 'rm -rf "~/'])
+def test_shellrisk_fix5_an_unbalanced_quote_does_not_hide_a_wipe(line: str) -> None:
+    assert classify(line).tier is Tier.FORBIDDEN

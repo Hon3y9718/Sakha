@@ -421,6 +421,9 @@ def _loose_words(segment: str) -> list[str]:
 
 
 def _forbidden_segment(words: Sequence[str]) -> _Verdict | None:
+    for word in words:
+        if " " in word and (found := _forbidden(word)):
+            return found  # a quoted command line, as in `sh -c "rm -rf /"`
     after_option = False
     for i, word in enumerate(words):
         name = _name(word)
@@ -431,8 +434,6 @@ def _forbidden_segment(words: Sequence[str]) -> _Verdict | None:
             recursive = any(a == "--recursive" or _RECURSIVE.fullmatch(a) for a in args)
             if recursive and any(_WIPE_TARGET.fullmatch(a) for a in args):
                 return _WIPE
-        if " " in word and (found := _forbidden(word)):
-            return found  # a quoted command line, as in `sh -c "rm -rf /"`
         skippable = (
             word in _PREFIX_WORDS
             or _ASSIGNMENT.match(word)
