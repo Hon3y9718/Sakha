@@ -7,11 +7,11 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
 | 121 | base: render, host check, origin and form token, headers, static, frame, script test, mount | web-base | #69 | merged |
-| D | design: DESIGN.md and CSS tokens (owner's order, design skills read-only) | web-design-tokens | | in flight |
+| D | design: DESIGN.md and CSS tokens (owner's order, design skills read-only) | web-design-tokens | #73 | merged |
 | 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | #72 | merged |
-| 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | after 122 |
-| 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | after 122 |
-| 125 | devices, status, history | web-pages | | after 122 |
+| 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | in flight |
+| 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | in flight |
+| 125 | devices, status, history | web-pages | | in flight |
 | 126 | manifest and icon | web-install | | after 123 |
 | 127 | tests only: nothing received answers; full audit list | web-invariants | | after 123, 124 |
 | 128 | live in Safari and Chrome | | | the user's yes only; never started by the PM alone |
