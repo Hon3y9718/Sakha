@@ -41,6 +41,7 @@ decision changes it.
 - `observability.md`: logging, metrics, dashboard, evals
 - `ci.md`: GitHub checks on every pull request
 - `mobile.md`: Flutter app, pairing, phone approvals
+- `web.md`: browser interface, cookie session, CSP, two-step approvals
 - `voice.md`: push-to-talk and wake word, on-device
 
 ## Code style
@@ -138,6 +139,7 @@ src/agentos/cli/        the `agentos` command
 src/agentos/skills/     skill files: parser, lock file, install, catalogue
 src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
 src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
+src/agentos/web/        browser interface: server-rendered pages, templates, one static script
 mobile/                 Flutter app (Dart)
 evals/                  eval cases and recorded replies
 srt-runner/             Node runner for srt (shell sandbox)
@@ -167,7 +169,7 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`. Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's small hand-written script (no npm packages, no build step). Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.

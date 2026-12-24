@@ -65,6 +65,7 @@ class Chat:
     answered: int = 0
     offers: int = 0
     asked: list[str] = field(default_factory=list[str])
+    secret: bytes = b"\x00"  # the key, only to blank it out of a failure message
 
     def events(self) -> list[Event]:
         database = self.home / "agentos.db"
@@ -78,7 +79,8 @@ class Chat:
 
     def _read(self) -> bytes:
         got = b""
-        while select.select([self.master], [], [], 0.2)[0]:
+        stop = time.monotonic() + 1  # a screen that keeps redrawing must not hold the loop
+        while time.monotonic() < stop and select.select([self.master], [], [], 0.2)[0]:
             try:
                 piece = os.read(self.master, 65536)
             except OSError:
@@ -127,7 +129,8 @@ class Chat:
                 if time.monotonic() - done_at > 6:  # room for an offer to appear
                     return
         trail = [(e.kind, e.outcome, e.detail.get("tool")) for e in self.events()[-15:]]
-        pytest.fail(f"the task did not end in time; last audit events: {trail}")
+        screen = recent.replace(self.secret, b"[key]").decode(errors="replace")[-1500:]
+        pytest.fail(f"the task did not end in time; last audit events: {trail}; screen: {screen}")
 
     def leave(self) -> None:
         os.write(self.master, b"\x03")
@@ -205,6 +208,7 @@ def test_ask_13_live_harmless_commands_go_without_a_question_and_risky_ones_stil
     (work / "notes.txt").write_text("keep me\n")
     subprocess.run(["git", "init", "-q"], cwd=work, check=True)
     chat = _open(tmp_path, model, work)
+    chat.secret = key.encode()
     try:
         chat.turn(
             "Use the shell tool once for each of these commands, one command per call, in this "
@@ -250,6 +254,7 @@ def test_code_13_live_an_agent_writes_tests_changes_and_retests_a_tiny_project(
     work = (tmp_path / "tiny").resolve()
     work.mkdir()
     chat = _open(tmp_path, model, work)
+    chat.secret = key.encode()
     try:
         chat.turn(
             "In the allowed folder, create mathx.py with a function double(n) that returns n * 2, "
@@ -272,6 +277,7 @@ def test_code_13_live_an_agent_writes_tests_changes_and_retests_a_tiny_project(
     assert len(runs) >= 2, runs
     assert all("OK" in str(detail.get("output", "")) for _, _, detail in runs[-1:]), runs
     asked_tools = {e.detail.get("tool") for e in events if e.kind == "approval_requested"}
-    assert {"write_file", "edit_file", "shell"} <= asked_tools
+    # creating a new file needs no approval (GATE 7); changing one and running a command do
+    assert {"edit_file", "shell"} <= asked_tools
     assert all(e.outcome == "ok" for e in events if e.kind == "approval_answered")
     assert key.encode() not in chat.shown
