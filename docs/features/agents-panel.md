@@ -1,5 +1,5 @@
 # Agents panel (arrives with the chat extras, PR #56)
-**What:** a list of agents on the left, with one approval queue for all.
+**What:** a short list of agents under the conversation, with one approval queue for all. Until delegation arrives (step 7) the main agent is the only row.
 
 **Use**
 - Ctrl+A or `/agents` shows or hides it. Up, Down, Enter switch the transcript.

@@ -91,6 +91,24 @@ class ShellConfig(BaseModel):
     trusted: tuple[ShellRule, ...] = ()
 
 
+# Agent Skills names: lowercase letters and digits joined by single hyphens, at most 64.
+SKILL_NAME_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+MAX_SKILL_NAME = 64
+SkillName = Annotated[str, StringConstraints(max_length=MAX_SKILL_NAME, pattern=SKILL_NAME_PATTERN)]
+
+
+class SkillsConfig(BaseModel):
+    """Where skills are found, which are offered, and how much of the catalogue they may fill."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    folders: tuple[Annotated[str, StringConstraints(pattern=r"^/[^\x00]*$")], ...] = ()
+    only: tuple[SkillName, ...] = ()
+    catalogue_chars: Annotated[int, Field(ge=500, le=20000, strict=True)] = 4000
+    description_chars: Annotated[int, Field(ge=50, le=1024, strict=True)] = 250
+    warn_above: Annotated[int, Field(ge=1, le=100, strict=True)] = 10
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -112,6 +130,7 @@ class Config(BaseModel):
     policy: PolicyConfig = PolicyConfig()
     files: FilesConfig = FilesConfig()
     shell: ShellConfig = ShellConfig()
+    skills: SkillsConfig = SkillsConfig()
 
     @field_validator("model", mode="before")
     @classmethod

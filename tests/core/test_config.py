@@ -373,3 +373,55 @@ def test_code_10_any_other_max_output_tokens_is_refused_and_named(value: str) ->
     parse_config(MODEL + "max_output_tokens = 4096")  # the key itself is known
     with pytest.raises(ConfigError, match="max_output_tokens"):
         parse_config(MODEL + f"max_output_tokens = {value}")
+
+
+# CHAT 11: the [skills] table
+
+
+def test_chat_11_skills_settings_have_defaults_and_accept_both_ends_of_their_ranges() -> None:
+    skills = parse_config(MODEL).skills
+    assert (skills.folders, skills.only) == ((), ())
+    assert (skills.catalogue_chars, skills.description_chars, skills.warn_above) == (4000, 250, 10)
+    text = (
+        MODEL
+        + '[skills]\nfolders = ["/srv/skills"]\nonly = ["report", "a-1"]\n'
+        + "catalogue_chars = 500\ndescription_chars = 50\nwarn_above = 1\n"
+    )
+    low = parse_config(text).skills
+    assert low.folders == ("/srv/skills",)
+    assert low.only == ("report", "a-1")
+    assert (low.catalogue_chars, low.description_chars, low.warn_above) == (500, 50, 1)
+    text = MODEL + "[skills]\ncatalogue_chars = 20000\ndescription_chars = 1024\nwarn_above = 100\n"
+    high = parse_config(text).skills
+    assert (high.catalogue_chars, high.description_chars, high.warn_above) == (20000, 1024, 100)
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ("catalogue_chars = 499", "catalogue_chars"),
+        ("catalogue_chars = 20001", "catalogue_chars"),
+        ('catalogue_chars = "4000"', "catalogue_chars"),
+        ("description_chars = 49", "description_chars"),
+        ("description_chars = 1025", "description_chars"),
+        ("description_chars = 250.5", "description_chars"),
+        ("warn_above = 0", "warn_above"),
+        ("warn_above = 101", "warn_above"),
+        ("warn_above = true", "warn_above"),
+        ('folders = ["relative/path"]', "folders"),
+        ('folders = ["~/skills"]', "folders"),
+        ('folders = [""]', "folders"),
+        ('folders = ["/a\\u0000b"]', "folders"),
+        ('folders = "/a"', "folders"),
+        ('only = ["Report"]', "only"),
+        ('only = ["-a"]', "only"),
+        ('only = ["a--b"]', "only"),
+        ('only = ["a"] \nonly2 = 1', "only2"),
+        ('only = ["' + "a" * 65 + '"]', "only"),
+        ("only = [1]", "only"),
+        ("colour = 1", "colour"),
+    ],
+)
+def test_chat_11_a_bad_skills_setting_is_a_config_error_naming_the_key(line: str, key: str) -> None:
+    with pytest.raises(ConfigError, match=rf"skills\.{key}"):
+        parse_config(MODEL + f"[skills]\n{line}\n")

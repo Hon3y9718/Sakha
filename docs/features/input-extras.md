@@ -3,7 +3,7 @@
 
 **Use**
 - `@` then part of a path, Tab: completes a file in an allowed folder (text only, nothing attached).
-- Enter while a task runs queues the message (up to 5). Esc puts them back unsent.
+- Enter while a task runs queues the message (up to 5). Esc or Ctrl+C on the running task puts them back unsent. `/` commands and `!` lines are not queued.
 - Ctrl+O: full transcript with every tool call's input and output. Esc closes.
 - `!command`: runs your own command in the sandbox. Then asks if the agent may see the output.
 - Ctrl+R: search your history. Enter puts the match in the box.
