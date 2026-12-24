@@ -2,16 +2,18 @@
 
 import os
 import stat
+import sys
 from pathlib import Path
 
 from agentos.cli.commands import USAGE
 from agentos.cli.home import DATABASE_NAME
 from agentos.cli.wizards import registry, run_wizard_command
+from agentos.core.config import parse_config
 from agentos.core.secrets import Redactor
 from agentos.core.wizard import Risk, Step, StepError, Wizard
 from agentos.store.audit import SqliteAuditLog
 from tests.support.keychain import FakeKeychain
-from tests.support.terminal import KEY, Terminal, configured
+from tests.support.terminal import FAKE_RUNNER, KEY, Terminal, configured
 
 
 class Machine:
@@ -191,3 +193,127 @@ def test_wiz_16_doctor_writes_out_control_characters_in_the_folder_name(tmp_path
     assert term.run("doctor") == 1
     assert "\x1b" not in term.printed
     assert "\\u{001B}" in term.printed
+
+
+# WIZ 5
+
+FRESH_ANSWERS = ["openai", "", "y", "y", KEY, "WORK", "", "y"]
+
+
+def fresh_setup(tmp_path: Path, *answers: str) -> Terminal:
+    """A machine with no setup, no key anywhere and an empty folder to allow."""
+    (tmp_path / "work").mkdir()
+    term = Terminal(tmp_path, *[a.replace("WORK", str(tmp_path / "work")) for a in answers])
+    term.environ = {}
+    return term
+
+
+def test_wiz_5_setup_on_a_fresh_home_saves_the_model_key_and_folder_and_checks_the_sandbox(
+    tmp_path: Path,
+) -> None:
+    term = fresh_setup(tmp_path, *FRESH_ANSWERS)
+    assert term.run("setup") == 0
+    config = parse_config((term.agentos / "config.toml").read_text())
+    assert str(config.model) == "openai:gpt-4.1-mini"
+    assert config.files.allowed == (str(tmp_path / "work"),)
+    assert KEY in term.keychain.items.values()
+    assert stat.S_IMODE(term.agentos.stat().st_mode) == 0o700
+    assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
+    assert "done: sandbox check" in term.out
+    assert events(term)[-1] == ("wizard_finished", "ok")
+
+
+def test_wiz_5_a_second_run_after_a_full_run_asks_nothing_and_changes_nothing(
+    tmp_path: Path,
+) -> None:
+    term = fresh_setup(tmp_path, *FRESH_ANSWERS)
+    term.run("setup")
+    config = (term.agentos / "config.toml").read_text()
+    saved = dict(term.keychain.items)
+    assert term.run("setup") == 0  # no answers left: any question would fail the test
+    assert (term.agentos / "config.toml").read_text() == config
+    assert term.keychain.items == saved
+
+
+def test_wiz_5_check_on_a_fresh_home_exits_1_and_creates_nothing(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    term.environ = {}
+    assert term.run("setup", "--check") == 1
+    assert not term.agentos.exists()
+
+
+def test_wiz_5_a_refusal_to_save_the_key_leaves_the_keychain_and_config_unchanged(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    before = (term.agentos / "config.toml").read_text()
+    term.answers = ["n"]
+    assert term.run("setup") == 1
+    assert term.keychain.items == {}
+    assert (term.agentos / "config.toml").read_text() == before
+
+
+def test_wiz_5_the_typed_key_never_reaches_the_screen_or_the_audit_log(tmp_path: Path) -> None:
+    term = fresh_setup(tmp_path, *FRESH_ANSWERS)
+    term.keychain = FakeKeychain(error=RuntimeError(f"keychain echoes {KEY}"))
+    term.run("setup")
+    assert KEY not in term.printed + repr(events(term))
+    assert KEY.encode() not in (term.agentos / DATABASE_NAME).read_bytes()
+
+
+def test_wiz_5_the_home_folder_and_root_are_refused_as_allowed_folders(tmp_path: Path) -> None:
+    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, str(tmp_path), "/", "WORK", "", "y")
+    assert term.run("setup") == 0
+    config = parse_config((term.agentos / "config.toml").read_text())
+    assert config.files.allowed == (str(tmp_path / "work"),)
+    assert "your home folder" in term.printed
+
+
+def test_wiz_5_a_folder_name_with_control_characters_is_written_out_when_shown(
+    tmp_path: Path,
+) -> None:
+    odd = tmp_path / "a\x1b[31mb"
+    odd.mkdir()
+    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, str(odd), "", "n")
+    term.run("setup")
+    assert "\x1b" not in term.printed
+
+
+def test_wiz_5_a_declined_folder_change_writes_nothing_to_the_config(tmp_path: Path) -> None:
+    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, "WORK", "", "n")
+    assert term.run("setup") == 1
+    config = parse_config((term.agentos / "config.toml").read_text())
+    assert config.files.allowed == ()
+
+
+def test_wiz_5_a_sandbox_that_does_not_work_fails_the_setup_with_the_reason(
+    tmp_path: Path,
+) -> None:
+    term = fresh_setup(tmp_path, *FRESH_ANSWERS)
+    term.runner = [sys.executable, FAKE_RUNNER, "check_bad"]
+    assert term.run("setup") == 1
+    assert "bwrap is missing" in term.printed
+    assert events(term)[-1] == ("wizard_finished", "error")
+
+
+def test_wiz_5_setup_with_no_terminal_changes_nothing_and_says_how_to_do_it_by_hand(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    term.environ = {}
+    assert term.run("setup") == 1
+    assert not (term.agentos / "config.toml").exists()
+    assert "config.toml" in term.printed
+
+
+def test_wiz_5_doctor_names_agentos_setup_for_what_setup_fixes(tmp_path: Path) -> None:
+    term = Terminal(tmp_path)
+    term.environ = {}
+    assert term.run("doctor") == 1
+    assert "agentos setup" in term.printed
+    assert term.printed.count("problem: key") == 1
+
+
+def test_wiz_5_setup_is_in_the_usage() -> None:
+    assert "agentos setup" in USAGE
