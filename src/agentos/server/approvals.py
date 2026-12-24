@@ -21,6 +21,7 @@ from agentos.core.devices import DeviceKind
 from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import UserId
 from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
+from agentos.core.secrets import Redactor
 from agentos.core.task import Sender
 from agentos.server.auth import Authenticator, bad_request, read_limited, too_large
 
@@ -46,14 +47,17 @@ class ServerApprover:
             return await self._pending.request(request)
 
 
-def _view(request: ApprovalRequest) -> dict[str, str]:
+def _view(request: ApprovalRequest, redactor: Redactor) -> dict[str, str]:
+    def shown(text: str) -> str:
+        return escape_for_display(redactor.redact(text))
+
     return {
         "id": str(request.id),
         "task": str(request.task),
-        "tool": escape_for_display(request.tool),
-        "summary": escape_for_display(request.summary),
-        "reason": escape_for_display(request.reason),
-        "agent": escape_for_display(request.agent),
+        "tool": shown(request.tool),
+        "summary": shown(request.summary),
+        "reason": shown(request.reason),
+        "agent": shown(request.agent),
     }
 
 
@@ -82,9 +86,15 @@ def _answer_fields(body: bytes) -> tuple[ApprovalAnswer, UserChannel, str | None
 
 class _Approvals:
     def __init__(
-        self, auth: Authenticator, pending: PendingApprovals, user: UserId, max_body: int
+        self,
+        auth: Authenticator,
+        pending: PendingApprovals,
+        user: UserId,
+        redactor: Redactor,
+        max_body: int,
     ) -> None:
         self._auth = auth
+        self._redactor = redactor
         self._pending = pending
         self._user = user
         self._max_body = max_body
@@ -99,7 +109,9 @@ class _Approvals:
     async def list(self, _request: Request, sender: Sender) -> Response:
         if sender.kind is not DeviceKind.DEVICE:
             return _forbidden()
-        return JSONResponse({"approvals": [_view(r) for r in self._pending.pending()]})
+        return JSONResponse(
+            {"approvals": [_view(r, self._redactor) for r in self._pending.pending()]}
+        )
 
     async def answer(self, request: Request, sender: Sender) -> Response:
         if sender.kind is not DeviceKind.DEVICE:
@@ -131,7 +143,7 @@ class _Approvals:
 
 
 def approval_routes(
-    auth: Authenticator, pending: PendingApprovals, user: UserId, max_body: int
+    auth: Authenticator, pending: PendingApprovals, user: UserId, redactor: Redactor, max_body: int
 ) -> list[Route]:
     """`GET /approvals` and `POST /approvals/{id}`, for device tokens only."""
-    return _Approvals(auth, pending, user, max_body).routes()
+    return _Approvals(auth, pending, user, redactor, max_body).routes()

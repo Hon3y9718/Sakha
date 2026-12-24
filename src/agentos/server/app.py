@@ -11,6 +11,7 @@ from agentos.core.audit import AuditLog
 from agentos.core.devices import FailureLimiter
 from agentos.core.ids import UserId
 from agentos.core.pending import PendingApprovals
+from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
@@ -29,6 +30,7 @@ def create_app(
     tasks: TaskReader,
     audit: AuditLog,
     user: UserId,
+    redactor: Redactor,
     clock: Clock,
     limiter: FailureLimiter,
     max_running_tasks: int,
@@ -64,7 +66,7 @@ def create_app(
                 max_running_tasks,
                 max_body_bytes,
             ),
-            *approval_routes(auth, pending, user, max_body_bytes),
+            *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *event_routes(auth, hub, devices, sleep),
         ]
     )

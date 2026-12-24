@@ -12,7 +12,7 @@ from agentos.core.audit import AuditEvent
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId
 from agentos.core.models import ModelResponse, ToolCall
-from tests.server.harness import Server, serving
+from tests.server.harness import KEY, Server, serving
 from tests.support.model import calls, says
 
 pytestmark = pytest.mark.anyio
@@ -293,3 +293,23 @@ async def test_srv_15_cancelling_a_task_ends_its_requests_and_audits_the_device(
         cancel = next(e for e in events if e.kind == "task_cancelled")
         assert (cancel.actor.kind, cancel.actor.name) == ("device", "my-phone")
         assert target.exists()
+
+
+async def test_srv_10_a_known_key_in_a_command_is_not_listed_but_the_rest_is(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "work" / f"{KEY}.txt"
+    target.parent.mkdir()
+    target.write_text("x")
+    async with serving(
+        tmp_path / "home", *delete_then_say(target), approvals=True, allowed=target.parent
+    ) as s:
+        token = s.pair_directly("laptop")
+        task_id = await s.send(token, "clean up")
+        await asked(s, token)
+        listed = (await s.request("GET", "/approvals", token)).text
+        assert KEY not in listed
+        assert ".txt" in listed
+        seen = await asked(s, token)
+        await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("deny"))
+        await s.ended(token, task_id)

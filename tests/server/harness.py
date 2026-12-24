@@ -149,6 +149,7 @@ class Server:
             tasks=runtime.tasks,
             audit=runtime.audit,
             user=runtime.user,
+            redactor=runtime.redactor,
             approver=approver or (None if pending else ScriptedApprover()),
             pending=pending,
             clock=self.clock,
