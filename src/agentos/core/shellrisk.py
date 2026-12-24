@@ -8,6 +8,7 @@ a security boundary (the sandbox is).
 from __future__ import annotations
 
 import re
+import shlex
 import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
@@ -395,7 +396,72 @@ def _runs(words: Sequence[_Word]) -> str:
     return _runs(inner) if inner else _name(words[0][0])
 
 
+# Wiping the disk or the home folder, or shutting the machine down, is refused outright. This
+# reads the raw line loosely (not through `_words`), so variables, wrappers and keywords that
+# make a line unclear cannot hide it. Core cannot read the environment, so `$HOME` and `~` are
+# matched by name and any `/Users/<name>` or `/home/<name>` counts as a home folder.
+_SEGMENT_BREAKS = re.compile(r"[;&|\n()`]")
+_WIPE_TARGET = re.compile(r"(/+|(~|\$HOME|\$\{HOME\}|/Users/[^/]+|/home/[^/]+)/*)\*?|/+\*")
+_RECURSIVE = re.compile(r"-[A-Za-z]*[rR][A-Za-z]*")
+_SHUTDOWN = frozenset(("shutdown", "reboot", "halt", "poweroff"))
+# Words that can stand before the command they run; options and their arguments are skipped too.
+_PREFIX_WORDS = frozenset(
+    (*_WRAPPERS, *_UNCLEAR_COMMANDS, *_RESERVED, "uv", "run", "{", "}", "exec")
+)
+_DURATION = re.compile(r"\d+[smhd]?")
+_WIPE: _Verdict = (Tier.FORBIDDEN, "forbidden: would wipe the disk or the home folder")
+_STOP: _Verdict = (Tier.FORBIDDEN, "forbidden: shuts the machine down")
+
+
+def _loose_words(segment: str) -> list[str]:
+    try:
+        return shlex.split(segment)
+    except ValueError:
+        return segment.replace('"', "").replace("'", "").split()
+
+
+def _forbidden_segment(words: Sequence[str]) -> _Verdict | None:
+    for word in words:
+        if " " in word and (found := _forbidden(word)):
+            return found  # a quoted command line, as in `sh -c "rm -rf /"`
+    after_option = False
+    for i, word in enumerate(words):
+        name = _name(word)
+        if name in _SHUTDOWN:
+            return _STOP
+        if name == "rm":
+            args = words[i + 1 :]
+            recursive = any(a == "--recursive" or _RECURSIVE.fullmatch(a) for a in args)
+            if recursive and any(_WIPE_TARGET.fullmatch(a) for a in args):
+                return _WIPE
+        skippable = (
+            word in _PREFIX_WORDS
+            or _ASSIGNMENT.match(word)
+            or _DURATION.fullmatch(word)
+            or word.startswith("-")
+            or after_option
+        )
+        if not skippable:
+            return None
+        after_option = word.startswith("-") and "=" not in word
+    return None
+
+
+def _forbidden(line: str) -> _Verdict | None:
+    for segment in _SEGMENT_BREAKS.split(line):
+        if found := _forbidden_segment(_loose_words(segment)):
+            return found
+    return None
+
+
 def _analyse(line: str) -> tuple[Risk, list[_Verdict]]:
+    risk, verdicts = _read(line)
+    if forbidden := _forbidden(line):
+        return Risk(forbidden[0], forbidden[1], risk.commands), verdicts
+    return risk, verdicts
+
+
+def _read(line: str) -> tuple[Risk, list[_Verdict]]:
     try:
         parts, joiners = _words(line)
     except _Unclear as e:
