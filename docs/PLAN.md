@@ -1645,7 +1645,7 @@ guard, with the criterion it covers and why the test, not the code, is wrong or 
 5. Say yes to the CLAUDE.md edit in E19, if wanted.
 6. Approve each test change or deletion as the guard asks.
 
-## 14. Setup wizards (WIZ), proposed 2026-12-24, waiting for approval
+## 14. Setup wizards (WIZ), approved 2026-12-24 (W-1 to W-4 as recommended)
 
 **Why.** Setup is scattered: the key prompt, `devices add`, `voice setup`, macOS permissions, the VPS, Google OAuth. Each is a list of steps the user must get right alone. A wizard walks the steps, checks each one, and fixes what it safely can. The user asked: wherever a wizard can simplify a setup, build one (`agentos connect google` is the model).
 
