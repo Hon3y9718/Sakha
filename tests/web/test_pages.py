@@ -337,8 +337,8 @@ async def test_web_21_history_lists_past_tasks_newest_first_paged_with_links(
         assert "job 24" in " ".join(rows[0])
         assert "job 5" in " ".join(rows[-1])
         assert "<b>x</b>" in first.shown  # shown as text; no element was made
-        assert f"/tasks/{tasks[24].id}" in first.links
-        assert not any(link.startswith("/tasks/") and "job" in link for link in first.links)
+        assert f"/task/{tasks[24].id}" in first.links
+        assert not any(link.startswith("/task/") and "job" in link for link in first.links)
         assert "/history?page=2" in first.links
         assert "/history?page=0" not in first.links
         second = Read((await get(server, "/history?page=2", cookie)).text)

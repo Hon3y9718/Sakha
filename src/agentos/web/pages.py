@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 from starlette.requests import Request
 from starlette.responses import Response
-from starlette.routing import BaseRoute, Route
+from starlette.routing import Route
 
 from agentos.cli.format import REQUEST_CHARS, clock_text, log_lines, short, status_word
 from agentos.cli.status import shown_folders, shown_trusted
@@ -26,9 +26,10 @@ from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.store.logs import LogRow
 from agentos.web.app import page
 from agentos.web.guard import check_post, read_form
-from agentos.web.render import EMPTY, Fragment, render, terminal_text
+from agentos.web.render import EMPTY, Fragment, join, render, terminal_text
 from agentos.web.session import COOKIE, Sessions
 
+TASK_PAGE = "/task/"  # the web page of one task; `/tasks` is the API
 PAGE_SIZE = 20
 LOG_PAGE_SIZE = 50
 MAX_PAGE = 1000
@@ -50,10 +51,6 @@ class StatusInfo:
 
 class FilterError(ValueError):
     """A log filter the user typed is not a task id or a time."""
-
-
-def _join(parts: list[Fragment]) -> Fragment:
-    return Fragment("".join(parts))
 
 
 def _shown(main: Fragment, title: str) -> Response:
@@ -118,7 +115,7 @@ class Pages:
         self._logs = logs
         self._user = user
 
-    def routes(self) -> list[BaseRoute]:
+    def routes(self) -> list[Route]:
         """`/devices`, `/devices/revoke` (confirm view and POST), `/status`, `/history`, `/logs`."""
         return [
             Route("/devices", self._devices_page),
@@ -136,7 +133,7 @@ class Pages:
             self._device_row(listed, listed.name == device.name)
             for listed in self._devices.list_devices()
         ]
-        return _shown(render("devices", rows=_join(rows)), "Devices")
+        return _shown(render("devices", rows=join(rows)), "Devices")
 
     def _device_row(self, device: Device, mine: bool) -> Fragment:
         name = render("this_browser", name=device.name) if mine else device.name
@@ -226,7 +223,7 @@ class Pages:
         rows = [
             render(
                 "history_row",
-                task=f"/tasks/{task.id}",
+                task=f"{TASK_PAGE}{task.id}",
                 logs=f"/logs?{urlencode({'task': str(task.id)})}",
                 id=str(task.id),
                 when=clock_text(task.created_at),
@@ -237,7 +234,7 @@ class Pages:
             for task in found[(number - 1) * PAGE_SIZE : number * PAGE_SIZE]
         ]
         pager = _pager("/history", {}, number, len(found) > number * PAGE_SIZE)
-        return _shown(render("history", rows=_join(rows), pager=pager), "History")
+        return _shown(render("history", rows=join(rows), pager=pager), "History")
 
     async def _logs_page(self, request: Request) -> Response:
         if self._sessions.device(request) is None:
@@ -288,7 +285,7 @@ class Pages:
         filters: Mapping[str, str],
         status: int,
     ) -> Response:
-        lines = _join([render("line", text=terminal_text(text)) for text in log_lines(rows)])
+        lines = join([render("line", text=terminal_text(text)) for text in log_lines(rows)])
         body = render(
             "logs",
             task=filters.get("task", ""),
@@ -312,6 +309,6 @@ def page_routes(
     tasks: TaskReader,
     logs: LogStats | None,
     user: UserId,
-) -> list[BaseRoute]:
+) -> list[Route]:
     """The routes of the devices, status and history views."""
     return Pages(sessions, devices, audit, observer, status, tasks, logs, user).routes()

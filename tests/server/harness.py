@@ -225,6 +225,7 @@ async def serving(
     wrap: Callable[[Runtime], TaskRunner] | None = None,
     approver: Approver | None = None,
     approvals: bool = False,
+    pending: PendingApprovals | None = None,
     allowed: Path | None = None,
     options: Mapping[str, object] | None = None,
     with_logs: bool = False,
@@ -251,7 +252,7 @@ async def serving(
         max_body,
         wrap,
         approver,
-        PendingApprovals() if approvals else None,
+        pending or (PendingApprovals() if approvals else None),
         options,
         with_logs,
     )

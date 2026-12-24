@@ -21,6 +21,7 @@ from agentos.server.metrics import LogStats, Observer, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, task_routes
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
+from agentos.web.approvals import WebApprovals
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
@@ -59,7 +60,7 @@ def create_app(
     address and port) the web interface is served too and every request is host-checked;
     `status` is what its status page shows besides the figures.
     """
-    pending = pending if pending is not None else PendingApprovals()
+    pending = pending if pending is not None else PendingApprovals(clock)
     approver = approver or ServerApprover(pending, approval_timeout_secs)
     hub = EventHub(clock, event_buffer, queue_size=event_queue)
     auth = Authenticator(devices, limiter, sleep)
@@ -86,7 +87,14 @@ def create_app(
             *(
                 web_routes(
                     sessions,
-                    page_routes(sessions, devices, api_audit, observer, status, tasks, logs, user),
+                    [
+                        *WebApprovals(
+                            sessions, pending, user, redactor, approval_timeout_secs
+                        ).routes(),
+                        *page_routes(
+                            sessions, devices, api_audit, observer, status, tasks, logs, user
+                        ),
+                    ],
                 )
                 if web
                 else []

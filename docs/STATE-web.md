@@ -10,11 +10,12 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | D | design: DESIGN.md and CSS tokens (owner's order, design skills read-only) | web-design-tokens | #73 | merged |
 | 122 | pairing, cookie session, sign out, revoke ends session, rate limit, audit | web-session | #72 | merged |
 | 123 | chat: send, follow live, cancel, transcript; owns the script | web-chat | | in flight |
-| 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | | in flight |
+| 124 | approvals: two steps, one-time confirmation, `web` channel | web-approvals | #75 | merged |
 | 125 | devices, status, history | web-pages | | in flight |
 | 126 | manifest and icon | web-install | | after 123 |
 | 127 | tests only: nothing received answers; full audit list | web-invariants | | after 123, 124 |
-| 128 | live in Safari and Chrome | | | the user's yes only; never started by the PM alone |
+| F | fonts and motion: Inter and Motion copied into static, licence check | web-fonts-motion | | after 123 and 125 |
+| 128 | live in Safari and Chrome | | | approved by the owner 2026-12-24; PM runs it after the page items |
 
 Notes:
 - The optional Safari test suite needs the user to run `safaridriver --enable` once; not set up without asking.

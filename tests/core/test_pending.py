@@ -299,3 +299,31 @@ def test_srv_15_property_the_first_end_decides_and_only_a_first_approval_approve
         assert pending.pending() == ()
 
     asyncio.run(scenario())
+
+
+def test_web_17_a_closed_request_remembers_which_channel_answered_it() -> None:
+    async def scenario() -> None:
+        pending = PendingApprovals(FixedClock(Timestamp(T0)))
+        run = Run(pending)
+        await waiting(pending)
+        (shown,) = pending.pending()
+        assert pending.asked_at(shown.id) == Timestamp(T0)
+        pending.answer(shown.id, PHONE, ApprovalAnswer.DENIED)
+        assert pending.how_ended(shown.id) == (AnswerResult.ALREADY_DECIDED, UserChannel.PHONE)
+        assert pending.how_ended(uuid.uuid4()) == (AnswerResult.UNKNOWN, None)
+        await run.work
+
+    asyncio.run(scenario())
+
+
+def test_web_17_a_cancelled_request_has_no_answering_channel() -> None:
+    async def scenario() -> None:
+        pending = PendingApprovals()
+        run = Run(pending)
+        await waiting(pending)
+        (shown,) = pending.pending()
+        pending.cancel_all()
+        assert pending.how_ended(shown.id) == (AnswerResult.ENDED, None)
+        await run.work
+
+    asyncio.run(scenario())

@@ -1,0 +1,11 @@
+<section class="entry">
+$details
+<form method="post" action="/approve/$id/answer">
+<input type="hidden" name="form_token" value="$form_token">
+<label>Comment, if you refuse <input name="comment" type="text" autocomplete="off"></label>
+<div class="actions">
+<button type="submit" name="choice" value="refuse" class="refuse" autofocus>Refuse</button>
+<button type="submit" formaction="/approve/$id/review" class="approve">Review to approve</button>
+</div>
+</form>
+</section>
