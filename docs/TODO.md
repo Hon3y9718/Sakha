@@ -41,19 +41,20 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20a2. [x] cli: the chat screen, the first thing you can run: layout, input, history, the `/` menu, tool lines, spinner, display safety, Ctrl+C/Esc/Ctrl+D, `agentos` opening it (APP 1-19; adds `strip_hiding` to core; supersedes CLI 4). Branch `cli`.
 20b. [x] models: streaming from the providers: stream transport, server-sent events, the three adapters, `on_text` (STM 1-12). Branch `cli`..
 20b2. [x] cli: streaming reaches the screen and secrets stay out: `StreamRedactor`, the agent's `ModelSaying`, the markdown stream, interrupt mid-reply (STR 1-10). The first release is items 19, 19b, 20, 20a, 20a2, 20b, 20b2.
-20c. [ ] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a).
-20d. [ ] skills: git and web install with network approval and commit pinning (phase 6b).
-20e. [ ] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c).
-20f. [ ] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important).
-20g. [ ] cli: agents panel and approval queue across agents (phase 7).
-20h. [ ] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8).
+20c. [x] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a; CHAT 1-11). Branch `chat`.
+20d. [x] skills: git and web install with network approval and commit pinning (phase 6b; CHAT 12-17). Branch `chat`.
+20e. [x] skills: the agent picks skills itself (catalogue and `use_skill`) (phase 6c; CHAT 18-22). Branch `chat`.
+20f. [x] skills: sandboxed `git clone` for other git hosts; the agent proposing skills (planned, important; CHAT 23-25). Branch `chat`.
+20g. [x] cli: agents panel and approval queue across agents (phase 7; CHAT 26-29). Branch `chat`.
+20h. [x] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8; CHAT 30-34). Branch `chat`.
 20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
 21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
 22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
-23. [ ] blind-test-review for gate, agent loop, file tools (with `edit_file`, `glob`, `search`, ranged reads), shell tool and the shell risk reader, the testers run through AgentOS on Gemini `gemini-2.5-flash` (approved by the user 2026-12-23).
+23. [x] blind-test-review, time-boxed 2026-12-24 (see DECISIONS): blind tests from Gemini `gemini-2.5-flash` for the shell risk reader and the file tools, and from OpenAI `gpt-4.1-mini` for the gate, shell tool and agent loop. Found one real bug (23b). No failing blind test showed a code defect; the open spec questions are in DECISIONS. The gate, shell tool and agent loop got no usable blind tests and are left for a later review with a stronger model.
+23b. [x] Gemini tool use: send Gemini's `thoughtSignature` back with each tool call (found by item 23; PR #52).
 24. [ ] Moved out of step 1 (user, 2026-12-23): the full `mutmut` sweep runs once at the very end of the whole project (CLAUDE.md testing rule 7); security-critical items are mutation tested as they are built.
 25. [x] Live smoke test marked `live`, one group at a time and only after your yes; the provider check comes first; re-record fixtures. Plan updated 2026-12-22 (see Wrap-up in PLAN). Groups A and B (provider check and real recordings, REC 1-6) done 2026-12-22; groups C, D and E (real sandbox domain, real Trash, real chat, LIVE 1-4) done 2026-12-22 and found one real bug (fast typing, fixed).
-26. [ ] Update PLAN, DECISIONS, `docs/design/`, CLAUDE.md commands/layout/current stage, and the license to Apache-2.0 everywhere (approved in advance by the user 2026-12-22; see Wrap-up in PLAN).
+26. [x] Final docs (2026-12-24): Readme, PLAN, DECISIONS, TODO and the shell, models and observability design notes match what step 1 built; the license is Apache-2.0 everywhere. The CLAUDE.md lines (Current stage, Commands, Layout) are proposed to the user, who edits that file.
 27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
 28. [x] Step 1b, tools: `glob` and `search` (CODE 4-6).
 29. [x] Step 1b, tools: `read_file` in line ranges (CODE 7).
@@ -68,6 +69,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 38. [x] Step 1b, review fix: shell reserved words and command wrappers never hide a command (FIX 2). PR #16, with item 40.
 39. [x] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3). PR #29.
 40. [x] Step 1b, review fix: git commands that name a protected file ask (FIX 4). PR #16, with item 38.
+40b. [x] Step 1b, fix: deleting `/` or the home folder and shutting the machine down are refused, never asked (FIX 5, approved by the user 2026-12-24). PR #62.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 42-43. Reserved for the CI work on branch `ci` (pull request #11).

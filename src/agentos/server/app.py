@@ -10,13 +10,18 @@ from agentos.core.approval import Approver
 from agentos.core.audit import AuditLog
 from agentos.core.devices import FailureLimiter
 from agentos.core.ids import UserId
+from agentos.core.pending import PendingApprovals
+from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
+from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
-from agentos.server.metrics import LogStats, PendingList, TaskStats, metrics_routes
+from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, event_routes
+from agentos.server.metrics import LogStats, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, task_routes
 from agentos.store.devices import SqliteDeviceStore
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
+DEFAULT_APPROVAL_TIMEOUT_SECS = 900
 
 
 def create_app(
@@ -26,25 +31,46 @@ def create_app(
     tasks: TaskStats,
     audit: AuditLog,
     user: UserId,
-    approver: Approver,
+    redactor: Redactor,
     clock: Clock,
     limiter: FailureLimiter,
     max_running_tasks: int,
-    pending: PendingList | None = None,
+    approver: Approver | None = None,
+    pending: PendingApprovals | None = None,
+    approval_timeout_secs: float = DEFAULT_APPROVAL_TIMEOUT_SECS,
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+    event_buffer: int = MAX_EVENTS,
+    event_queue: int = QUEUE_SIZE,
     logs: LogStats | None = None,
     sandbox_works: bool = False,
     sleep: Sleep = asyncio.sleep,
 ) -> Starlette:
-    """The API for paired devices and clients. It listens on nothing; the caller serves it."""
+    """The API for paired devices and clients. It listens on nothing; the caller serves it.
+
+    Tasks ask `approver`, which defaults to `pending` (a new list if none is given) with the
+    approval wait; devices answer what is on `pending` through the API.
+    """
+    pending = pending if pending is not None else PendingApprovals()
+    approver = approver or ServerApprover(pending, approval_timeout_secs)
+    hub = EventHub(clock, event_buffer, queue_size=event_queue)
     auth = Authenticator(devices, limiter, sleep)
     api_audit = ApiAudit(audit, user, clock)
     return Starlette(
         routes=[
             *auth.pairing_routes(api_audit),
             *task_routes(
-                auth, runner, tasks, api_audit, user, approver, max_running_tasks, max_body_bytes
+                auth,
+                runner,
+                tasks,
+                api_audit,
+                user,
+                approver,
+                hub.publish,
+                max_running_tasks,
+                max_body_bytes,
             ),
+            *approval_routes(auth, pending, user, redactor, max_body_bytes),
+            *event_routes(auth, hub, devices, sleep),
             *metrics_routes(auth, tasks, logs, pending, clock, sandbox_works),
         ]
     )

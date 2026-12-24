@@ -50,6 +50,7 @@ def build(
         tasks=runtime.tasks,
         audit=runtime.audit,
         user=runtime.user,
+        redactor=runtime.redactor,
         approver=ScriptedApprover(),
         clock=server.clock,
         limiter=server.limiter,

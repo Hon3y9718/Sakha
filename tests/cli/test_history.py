@@ -2,6 +2,7 @@
 
 import json
 import stat
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -211,3 +212,47 @@ def test_cht_4_missing_folders_above_the_history_folder_are_created_too(tmp_path
     history = History(tmp_path / "not" / "yet" / "history" / "h", NO_SECRETS)
     assert history.add("hello") is None
     assert History(tmp_path / "not" / "yet" / "history" / "h", NO_SECRETS).entries == ("hello",)
+
+
+# CHAT 34: searching backwards
+
+
+def filled(tmp_path: Path, *texts: str) -> History:
+    history = fresh(tmp_path)
+    for text in texts:
+        history.add(text)
+    return history
+
+
+def test_chat_34_a_search_finds_the_newest_match_ignoring_case_then_older_ones(
+    tmp_path: Path,
+) -> None:
+    history = filled(tmp_path, "Deploy one", "other", "deploy two", "nothing")
+    first = history.search("DEPLOY")
+    assert first == 2
+    second = history.search("DEPLOY", before=first)
+    assert second == 0
+    assert history.search("DEPLOY", before=second) is None
+
+
+def test_chat_34_no_match_gives_none(tmp_path: Path) -> None:
+    assert filled(tmp_path, "a", "b").search("zzz") is None
+    assert fresh(tmp_path / "empty").search("a") is None
+
+
+@given(
+    entries=st.lists(st.text(alphabet="abAB ", max_size=6), max_size=12),
+    text=st.text(alphabet="abAB", max_size=3),
+)
+def test_chat_34_every_match_contains_the_text_and_no_newer_match_is_skipped(
+    entries: list[str], text: str
+) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        history = filled(Path(folder), *entries)
+    found: list[int] = []
+    place = history.search(text)
+    while place is not None:
+        found.append(place)
+        place = history.search(text, before=place)
+    shown = history.entries
+    assert found == [i for i in reversed(range(len(shown))) if text.lower() in shown[i].lower()]

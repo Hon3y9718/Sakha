@@ -124,3 +124,11 @@ def test_srv_20_with_no_limit_a_priced_call_logs_its_cost_and_an_unpriced_model_
     with capturing() as capture:
         assert run(agent, ctx, task) == Succeeded("hi")
     assert data(capture.named("model_call")[0])["cost"] is None
+
+
+def test_srv_21_an_agent_given_its_own_instructions_is_held_to_the_same_limit() -> None:
+    model = ScriptedModel(says("never"))
+    agent, ctx, task, _ = make(model, "0")
+    status = run(agent.with_system_prompt("project notes and skills"), ctx, task)
+    assert isinstance(status, Failed)
+    assert model.requests == []

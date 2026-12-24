@@ -169,6 +169,18 @@ class ToolLoopAgent:
             self._meter,
         )
 
+    def with_system_prompt(self, system_prompt: str) -> ToolLoopAgent:
+        """An agent with the same model, tools, gate, step limit and meter told `system_prompt`."""
+        return ToolLoopAgent(
+            self._model,
+            self._tools,
+            self._gate,
+            self._max_steps,
+            self._name,
+            system_prompt,
+            self._meter,
+        )
+
     async def run(self, task: Task, history: Sequence[Message], ctx: AgentContext) -> TaskStatus:
         """Works on the task and returns how it ended."""
         progress = _Progress()

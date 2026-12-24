@@ -88,7 +88,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     `pytest` or `git add`). A trusted line runs without asking only if every part matches.
   - 2 network, 3 destructive or system (`rm`, `chmod`, `kill`, `sudo`, `git push`): always
     ask, never trusted, even in standing orders.
-  - 4 forbidden (`dd` to a disk, `curl | sh`): refused with no question.
+  - 4 forbidden (`dd` to a disk, `curl | sh`, `rm -r` of `/` or the home folder, `shutdown`, `reboot`, `halt`, `poweroff`, also behind `sudo`, `env`, `xargs` or keywords): refused with no question.
   - unclear: substitutions, redirects, here-documents, subshells, variable prefixes,
     `eval`, `source`, inline code (`sh -c`), shell keywords (`if`, `for`, `!`, `time`),
     commands that run another command (`nohup`, `caffeinate`, `env`, `xargs`), and git read
