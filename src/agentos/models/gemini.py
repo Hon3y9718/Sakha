@@ -44,6 +44,7 @@ class _FunctionCall(BaseModel):
 class _PartIn(BaseModel):
     text: str | None = None
     functionCall: _FunctionCall | None = None
+    thoughtSignature: str | None = None
 
 
 class _Content(BaseModel):
@@ -134,7 +135,10 @@ def _contents(messages: tuple[Message, ...]) -> list[JsonObject]:
                         wire.append({"text": part.text})
                     else:
                         names[part.id] = part.name
-                        wire.append({"functionCall": {"name": part.name, "args": part.args}})
+                        call: JsonObject = {"functionCall": {"name": part.name, "args": part.args}}
+                        if part.signature is not None:
+                            call["thoughtSignature"] = part.signature
+                        wire.append(call)
                 contents.append({"role": "model", "parts": list(wire)})
             case ToolResultsMessage(results):
                 answers: list[JsonObject] = [
@@ -165,7 +169,7 @@ def _parse(reply: str, turn: int, limit: int) -> ModelResponse:
         if part.functionCall and not cut_off:
             call = part.functionCall
             call_id = call.id or f"gemini-call-{turn}-{calls}"
-            parts.append(ToolCall(call_id, call.name, call.args))
+            parts.append(ToolCall(call_id, call.name, call.args, signature=part.thoughtSignature))
             calls += 1
     usage = parsed.usageMetadata
     output_tokens = usage.candidatesTokenCount + usage.thoughtsTokenCount  # thinking is billed
@@ -238,7 +242,9 @@ async def _stream(
                     if part.functionCall:
                         call = part.functionCall
                         call_id = call.id or f"gemini-call-{turn}-{calls}"
-                        parts.append(ToolCall(call_id, call.name, call.args))
+                        parts.append(
+                            ToolCall(call_id, call.name, call.args, signature=part.thoughtSignature)
+                        )
                         calls += 1
                 finished = finished or candidate.finishReason is not None
                 cut_off = cut_off or candidate.finishReason == _CUT_OFF

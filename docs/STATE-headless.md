@@ -5,11 +5,11 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | | running |
-| 56 | pending approvals for devices, desktop and phone channels | headless-pending | | running |
-| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | | running |
+| 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | #51 | merged |
+| 56 | pending approvals for devices, desktop and phone channels | headless-pending | | resumed after the usage limit |
+| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | #54 | merged |
 | 58 | Linux sandbox on the VPS | | | waits for the user's VPS |
-| 65 | HTTP API: auth, pairing, tasks | | | after 45 |
+| 65 | HTTP API: auth, pairing, tasks | headless-api | | running |
 | 68 | approvals and event stream routes | | | after 56, 65 |
 | 69 | metrics, health, `agentos monitor` | | | after 57, 65, 68 |
 | 70 | `agentos serve`, `agentos devices` | | | after 45, 65 |
@@ -20,3 +20,4 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 Notes:
 - Chat's agents panel (20g) did not change `core/approval.py`, so 56 starts now.
 - Voice (PR #41 on `voice`) already changes `core/config.py` and `core/task.py` ahead of the build order; 57 adds whole new sections at the end of `Config`, so the merge into `main` is an append.
+- `cli` merged in 2026-12-23 (web interface plan, WEB 1-24, items 121-128). When 65 (tasks API) and 68 (event stream) are both merged here, send the user a one-line note so the web PM can start. Keep `server/app.py` route mounting one line per module and `UserChannel` a plain enum, so web adds one line and one `web` value.
