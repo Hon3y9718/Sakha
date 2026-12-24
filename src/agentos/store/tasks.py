@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from uuid import UUID
 
 from agentos.core.ids import TaskId, UserId
 from agentos.core.secrets import Redactor
@@ -11,6 +12,8 @@ from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    FromOrder,
+    Origin,
     Running,
     Succeeded,
     Task,
@@ -54,7 +57,7 @@ class SqliteTaskStore:
         row = (
             str(task.id),
             task.user.value,
-            task.origin.channel.value,
+            _encode_origin(task.origin),
             self._redactor.redact(task.input),
             task.created_at.millis,
         )
@@ -100,7 +103,7 @@ class SqliteTaskStore:
             Task(
                 id=TaskId.parse(task_id),
                 user=user,
-                origin=UserCommand(Channel(origin)),
+                origin=_decode_origin(origin),
                 input=text,
                 status=_decode_status(status, outcome),
                 created_at=Timestamp(created_at),
@@ -135,3 +138,24 @@ def _decode_status(kind: str, outcome: str | None) -> TaskStatus:
             return Cancelled()
         case _:
             raise TaskStoreError(f"the task file has an unknown status {kind!r}")
+
+
+def _encode_origin(origin: Origin) -> str:
+    match origin:
+        case UserCommand(channel):
+            return channel.value
+        case FromOrder(order_id, name):
+            return f"order:{order_id}:{name}"
+
+
+def _decode_origin(text: str) -> Origin:
+    if text.startswith("order:"):
+        try:
+            _, order_id, name = text.split(":", 2)
+            return FromOrder(UUID(order_id), name)
+        except ValueError:
+            raise TaskStoreError("the task file has an unreadable order origin") from None
+    try:
+        return UserCommand(Channel(text))
+    except ValueError:
+        raise TaskStoreError(f"the task file has an unknown origin {text!r}") from None

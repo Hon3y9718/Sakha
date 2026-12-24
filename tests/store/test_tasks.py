@@ -13,6 +13,8 @@ from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    FromOrder,
+    Origin,
     Succeeded,
     Task,
     TaskStoreError,
@@ -159,3 +161,26 @@ def test_aud_11_a_registered_secret_never_reaches_the_database_file(tail: str, w
         store.close()
         assert secret.encode() not in path.read_bytes()
     assert "[REDACTED]" in repr(stored)
+
+
+# SCHED 6
+
+
+@given(
+    st.one_of(
+        st.just(UserCommand(Channel.CLI)),
+        st.builds(
+            FromOrder,
+            st.uuids(),
+            st.text(min_size=1, max_size=40).filter(str.isprintable),
+        ),
+    )
+)
+def test_sched_6_any_origin_comes_back_exactly(origin: Origin) -> None:
+    clock = FixedClock(Timestamp(T0))
+    with tempfile.TemporaryDirectory() as folder:
+        store = SqliteTaskStore(Path(folder) / "agentos.db", NO_SECRETS)
+        task = Task.new(ALICE, origin, "from somewhere", clock)
+        store.insert(task)
+        store.finish(task.finish(Succeeded("ok"), clock))
+        assert [t.origin for t in store.recent(ALICE, 5)] == [origin]
