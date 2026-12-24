@@ -41,6 +41,7 @@ from agentos.evals.grade import grade, tokens
 from agentos.evals.replay import (
     HoldsSecret,
     NotRecorded,
+    Recording,
     RecordingError,
     RecordingModel,
     ReplayModel,
@@ -137,6 +138,7 @@ class _Run:
     stale: str | None
     cut: bool
     holds_secret: bool
+    warnings: tuple[str, ...]
 
 
 def _assess(registry: ToolRegistry) -> Callable[[str, JsonObject], Risk]:
@@ -155,7 +157,7 @@ async def _run_once(
     spec: ModelSpec,
     fixtures: Path,
     recorded_ms: int,
-    replay: ReplayModel | None,
+    recording: Recording | None,
     live: Live | None,
     record: bool,
     budget: _Budget,
@@ -190,13 +192,14 @@ async def _run_once(
         )
         try:
             recorder: RecordingModel | None = None
+            replay = ReplayModel(recording, spec, str(work)) if recording is not None else None
             if replay is not None:
                 inner: ModelProvider = replay
             else:
                 assert live is not None
                 inner = make_model(spec, live.transport, live.key, config.max_output_tokens)
                 if record:
-                    inner = recorder = RecordingModel(inner, clock)
+                    inner = recorder = RecordingModel(inner, clock, str(work))
             runtime.agent = runtime.agent.with_model(_Limited(inner, budget))
             started = clock()
             task, status = await runtime.run_task(
@@ -233,6 +236,7 @@ async def _run_once(
                 replay.stale if replay is not None else None,
                 budget.stopped,
                 holds_secret,
+                tuple(replay.warnings) if replay is not None else (),
             )
         finally:
             runtime.close()
@@ -294,13 +298,12 @@ async def _run_case(
         if budget.exhausted:
             cut = True
             break
-        replay = ReplayModel(recording, spec) if recording is not None else None
         one = await _run_once(
             case,
             spec=spec,
             fixtures=fixtures,
             recorded_ms=recorded_ms,
-            replay=replay,
+            recording=recording,
             live=live,
             record=live is not None and live.record and index == 0,
             budget=budget,
@@ -310,8 +313,8 @@ async def _run_case(
         tokens_in += one.input_tokens
         tokens_out += one.output_tokens
         time_ms += one.time_ms
-        if replay is not None and index == 0:
-            for line in replay.warnings:
+        if index == 0:
+            for line in one.warnings:
                 warn(f"{case.name}: {line}")
         if one.cut:
             cut = True

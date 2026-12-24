@@ -357,3 +357,46 @@ def test_eval_11_a_reply_holding_the_key_is_not_saved_even_if_it_is_not_shaped_l
         Live(InOrder(text_reply(f"it is {odd}")), Secret(odd), True),
     )
     assert result.outcome is Outcome.NOT_SAVED
+
+
+def record_with_paths(fixtures: Path) -> Case:
+    """Records a case whose tool reply and the model's own call hold the case folder's path."""
+    case = make_case(
+        "paths",
+        setup=(SetupFile("a.txt", "x"),),
+        expect=Expect(tools_called=("write_file",)),
+    )
+    # The recorded call names a path inside the folder the case happened to run in.
+    transport = InOrder(tool_call_reply("write_file", path="b.txt", content="y"), text_reply("ok"))
+    run([case], fixtures, live(transport, record=True))
+    return case
+
+
+def test_eval_4_a_recording_made_in_one_folder_replays_in_other_folders(tmp_path: Path) -> None:
+    fixtures = tmp_path / "fx"
+    case = record_with_paths(fixtures)
+    first = run([case], fixtures, runs=2)
+    second = run([case], fixtures, runs=2)
+    assert first == second
+    assert first[0].outcome is Outcome.PASSED
+
+
+def test_eval_4_a_saved_recording_never_holds_the_throwaway_folder_path(tmp_path: Path) -> None:
+    fixtures = tmp_path / "fx"
+    record_with_paths(fixtures)
+    text = "".join(p.read_text() for p in fixtures.rglob("*.json"))
+    assert "agentos-eval-" not in text
+    assert "wrote" in text  # the tool reply is there, only its path is masked
+
+
+def test_eval_4_a_recorded_path_in_the_case_folder_points_at_the_current_folder(
+    tmp_path: Path,
+) -> None:
+    fixtures = tmp_path / "fx"
+    case = make_case(setup=(SetupFile("a.txt", "x"),), expect=Expect(tools_called=("read_file",)))
+    transport = InOrder(tool_call_reply("read_file", path="a.txt"), text_reply("ok"))
+    run([case], fixtures, live(transport, record=True))
+    path = recording_path(fixtures, Category.TASK, "demo", SPEC)
+    path.write_text(path.read_text().replace('"a.txt"', '"{case}/a.txt"'))
+    (result,) = run([case], fixtures)
+    assert result.outcome is Outcome.PASSED
