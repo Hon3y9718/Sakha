@@ -69,6 +69,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 38. [x] Step 1b, review fix: shell reserved words and command wrappers never hide a command (FIX 2). PR #16, with item 40.
 39. [x] Step 1b, review fix: read-only git only in a real repository, with program-starting settings off (FIX 3). PR #29.
 40. [x] Step 1b, review fix: git commands that name a protected file ask (FIX 4). PR #16, with item 38.
+40b. [ ] Step 1b, fix: deleting `/` or the home folder and shutting the machine down are refused, never asked (FIX 5, approved by the user 2026-12-24).
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 42-43. Reserved for the CI work on branch `ci` (pull request #11).
