@@ -11,6 +11,7 @@ extend-select = ["TID251", "PTH123"]
 "agentos.models".msg = "core must not import the layers above it"
 "agentos.tools".msg = "core must not import the layers above it"
 "agentos.cli".msg = "core must not import the layers above it"
+"agentos.skills".msg = "core must not import the layers above it"
 "socket".msg = "core does no network I/O"
 "ssl".msg = "core does no network I/O"
 "http".msg = "core does no network I/O"

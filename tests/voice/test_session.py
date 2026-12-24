@@ -194,7 +194,7 @@ def test_voice_3_the_microphone_is_closed_when_the_program_cancels_the_turn() ->
 
 
 def test_voice_5_only_the_cleaned_transcript_leaves_the_session() -> None:
-    heard = FixedRecogniser("open​  my   notes")
+    heard = FixedRecogniser("open\u200b  my   notes")
     result = asyncio.run(make(FakeAudioSource(PHRASE), heard).turn())
     assert isinstance(result, Cleaned)
     assert result.text == "open my notes"
