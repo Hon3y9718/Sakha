@@ -5,11 +5,11 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | | running |
-| 56 | pending approvals for devices, desktop and phone channels | headless-pending | | running |
-| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | | running |
+| 45 | devices, codes, hashed tokens, revoke, store, failure limiter | headless-devices | #51 | merged |
+| 56 | pending approvals for devices, desktop and phone channels | headless-pending | | resumed after the usage limit |
+| 57 | prices, cost in logs, spend limit, `[server]` and `[prices]` config | headless-prices | | resumed after the usage limit |
 | 58 | Linux sandbox on the VPS | | | waits for the user's VPS |
-| 65 | HTTP API: auth, pairing, tasks | | | after 45 |
+| 65 | HTTP API: auth, pairing, tasks | headless-api | | running |
 | 68 | approvals and event stream routes | | | after 56, 65 |
 | 69 | metrics, health, `agentos monitor` | | | after 57, 65, 68 |
 | 70 | `agentos serve`, `agentos devices` | | | after 45, 65 |

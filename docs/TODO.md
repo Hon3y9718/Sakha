@@ -112,7 +112,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 ## Items
 
 44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
-45. [ ] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6).
+45. [x] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6). PR #51.
 46. [ ] Step 5, evals: case files and their checks (EVAL 1).
 47. [ ] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
 48. [ ] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
