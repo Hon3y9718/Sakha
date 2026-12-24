@@ -342,7 +342,7 @@ def run_wizard_command(
 
 
 def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
-    """What the checks found, as lines (empty when nothing is wrong); `skip` names steps to leave out."""
+    """The problems found, as lines (none when all is well); `skip` names steps to leave out."""
     lines: list[str] = []
     reported = set(skip)
     for wizard in registry(env):
