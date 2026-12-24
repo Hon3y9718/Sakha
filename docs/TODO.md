@@ -133,7 +133,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
 63. [x] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55. PR #98.
-64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
+64. [x] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56. PR #114.
 65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
 66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
