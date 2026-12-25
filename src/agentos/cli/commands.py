@@ -40,6 +40,7 @@ from agentos.cli.usage import (
     USAGE,
     UsageError,
     command_usage,
+    normalise,
     number_reason,
     option_values,
     suggestion,
@@ -295,6 +296,7 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
+    argv = normalise(argv)
     try:
         if argv and argv[0] not in _DISPATCHED:
             env.err(f"unknown command: {escape_for_display(argv[0])}")
