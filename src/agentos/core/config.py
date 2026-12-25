@@ -2,20 +2,26 @@
 
 from __future__ import annotations
 
+import posixpath
 import tomllib
 from decimal import Decimal
 from ipaddress import IPv4Network, IPv6Network, ip_address
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     StringConstraints,
+    TypeAdapter,
     ValidationError,
     field_validator,
+    model_validator,
 )
+from pydantic_core import InitErrorDetails
 
+from agentos.core.connectors import ConnectorError, check_connector_name, check_launcher
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     MAX_OUTPUT_TOKENS_LIMIT,
@@ -161,6 +167,106 @@ class OrdersConfig(BaseModel):
     approval_wait_minutes: Annotated[int, Field(ge=1, le=1440, strict=True)] = 60
 
 
+MAX_CONNECTOR_TIMEOUT_SECS = 600
+# A header name as HTTP allows it.
+HeaderName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+ToolName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+HostName = Annotated[
+    str,
+    StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
+]
+FolderText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00-\x1f\x7f]+$")]
+
+
+class McpServerConfig(BaseModel):
+    """One outside tool server: what runs or where it is, and everything it may use."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    command: (
+        tuple[Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00]+$")], ...] | None
+    ) = None
+    url: str | None = None
+    enabled: Annotated[bool, Field(strict=True)] = False
+    hosts: tuple[HostName, ...] = ()
+    read: tuple[FolderText, ...] = ()
+    write: tuple[FolderText, ...] = ()
+    # Secret name to the environment variable (command) or HTTP header (url) it goes into.
+    secrets: dict[EnvVarName, str] = {}
+    timeout_secs: Annotated[int, Field(ge=1, le=MAX_CONNECTOR_TIMEOUT_SECS, strict=True)] = 60
+    trusted_tools: tuple[ToolName, ...] = ()
+    elicitation: Literal["refuse", "allow"] = "refuse"
+
+    @field_validator("command")
+    @classmethod
+    def _pinned_launcher(cls, value: tuple[str, ...] | None) -> tuple[str, ...] | None:
+        if value is not None:
+            if not value:
+                raise ValueError("must list the program and its arguments")
+            try:
+                check_launcher(value)
+            except ConnectorError as error:
+                raise ValueError(str(error)) from None
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def _https_only(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if (
+            not value.isprintable()
+            or " " in value
+            or parts.scheme != "https"
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+            or parts.fragment
+            or "#" in value
+        ):
+            raise ValueError("must be an https:// address with a host, no user name and no #")
+        return value
+
+    @model_validator(mode="after")
+    def _one_way_to_reach_it(self) -> McpServerConfig:
+        if (self.command is None) == (self.url is None):
+            raise ValueError("needs exactly one of command or url")
+        target = EnvVarName if self.command is not None else HeaderName
+        for name in self.secrets.values():
+            try:
+                TypeAdapter(target).validate_python(name)
+            except ValidationError:
+                kind = "an environment variable name" if self.command else "an HTTP header name"
+                raise ValueError(f"secrets must go into {kind}") from None
+        return self
+
+
+class ConnectorsConfig(BaseModel):
+    """Outside tool sources. None are configured by default."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mcp: dict[str, McpServerConfig] = {}
+
+    @field_validator("mcp")
+    @classmethod
+    def _names(cls, value: dict[str, McpServerConfig]) -> dict[str, McpServerConfig]:
+        for name in value:
+            try:
+                check_connector_name(name)
+            except ConnectorError as error:
+                raise ValueError(str(error)) from None
+        return value
+
+
+def _inside(folder: str, roots: tuple[str, ...]) -> bool:
+    path = posixpath.normpath(folder)
+    return any(
+        path == r or path.startswith(r.rstrip("/") + "/") for r in map(posixpath.normpath, roots)
+    )
+
+
 # Agent Skills names: lowercase letters and digits joined by single hyphens, at most 64.
 SKILL_NAME_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 MAX_SKILL_NAME = 64
@@ -212,7 +318,26 @@ class Config(BaseModel):
     grants: GrantsConfig = GrantsConfig()
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
+    connectors: ConnectorsConfig = ConnectorsConfig()
     prices: dict[ModelSpec, Price] = {}
+
+    @model_validator(mode="after")
+    def _connector_folders_are_allowed(self) -> Config:
+        outside: list[InitErrorDetails] = []
+        for name, one in self.connectors.mcp.items():
+            for key in ("read", "write"):
+                if not all(_inside(f, self.files.allowed) for f in getattr(one, key)):
+                    outside.append(
+                        InitErrorDetails(
+                            type="value_error",
+                            loc=("connectors", "mcp", name, key),
+                            input=getattr(one, key),
+                            ctx={"error": "every folder must be inside [files] allowed"},
+                        )
+                    )
+        if outside:
+            raise ValidationError.from_exception_data("Config", outside)
+        return self
 
     @field_validator("prices", mode="before")
     @classmethod
