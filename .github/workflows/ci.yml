@@ -40,15 +40,24 @@ jobs:
       - run: uv run pyright
       - run: uv run pytest -q
       - run: uv run python scripts/check_licenses.py
-      # The shell runner tests share the macOS machine.
-      - if: runner.os == 'macOS'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # Ubuntu 24.04 blocks unprivileged user namespaces; the sandbox needs them for bwrap only.
+      - if: runner.os == 'Linux'
+        name: Install the sandbox tools and let bwrap use user namespaces
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap socat ripgrep
+          sudo tee /etc/apparmor.d/bwrap >/dev/null <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - if: runner.os == 'macOS'
-        name: Shell runner tests
-        # Advisory until CI 9: one test fails only on GitHub's macOS machine (docs/PLAN.md, CI 10).
-        continue-on-error: true
+      - name: Shell runner tests
         working-directory: srt-runner
         run: npm ci --ignore-scripts && node --test
 
