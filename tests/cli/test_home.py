@@ -8,6 +8,7 @@ import pytest
 from agentos.cli.home import (
     HomeError,
     add_allowed_domain,
+    add_allowed_folder,
     add_trusted_command,
     prepare_home,
     read_config,
@@ -285,4 +286,27 @@ def test_ask_12_a_command_that_is_not_a_short_plain_name_is_refused_and_the_file
     path = config_with(tmp_path, BASE)
     with pytest.raises(HomeError):
         add_trusted_command(tmp_path, "rm -rf /; x")
+    assert path.read_text() == BASE
+
+
+# WIZ 5
+
+
+def test_wiz_5_an_allowed_folder_is_added_keeping_comments_and_never_twice(
+    tmp_path: Path,
+) -> None:
+    path = config_with(tmp_path, BASE + "# my notes\n[files]\nallowed = []  # none yet\n")
+    assert add_allowed_folder(tmp_path, "/work/code") is True
+    result = path.read_text()
+    assert parse_config(result).files.allowed == ("/work/code",)
+    assert "# my notes" in result
+    assert "# none yet" in result
+    assert add_allowed_folder(tmp_path, "/work/code") is False
+    assert path.read_text() == result
+
+
+def test_wiz_5_a_folder_the_config_would_refuse_leaves_the_file_alone(tmp_path: Path) -> None:
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_folder(tmp_path, "bad\x00name")
     assert path.read_text() == BASE

@@ -9,7 +9,15 @@ from hypothesis import strategies as st
 from agentos.cli.format import audit_lines, clock_text, task_lines
 from agentos.core.audit import Actor, AuditEvent
 from agentos.core.ids import TaskId, UserId
-from agentos.core.task import Cancelled, Channel, Failed, Succeeded, Task, UserCommand
+from agentos.core.task import (
+    Cancelled,
+    Channel,
+    Failed,
+    FromOrder,
+    Succeeded,
+    Task,
+    UserCommand,
+)
 from agentos.core.time import Timestamp
 from tests.support.clock import FixedClock
 
@@ -198,3 +206,14 @@ def test_log_6_hiding_characters_and_line_breaks_in_any_part_are_written_out() -
 def test_log_6_fields_are_shown_in_name_order_and_accents_are_kept() -> None:
     (line,) = log_lines([row(fields={"zebra": 1, "alpha": "caf\u00e9"})])
     assert line.endswith('{"alpha":"caf\u00e9","zebra":1}')
+
+
+def test_sched_6_a_task_from_an_order_shows_the_order_and_its_name_written_out() -> None:
+    clock = FixedClock(Timestamp(T0))
+    plain = Task.new(UserId.local(), FromOrder(uuid.uuid7(), "morning"), "summarise", clock)
+    sneaky = Task.new(UserId.local(), FromOrder(uuid.uuid7(), "a\u202eb"), "summarise", clock)
+    assert task_lines([plain]) == [
+        f"{plain.id}  2026-12-22 14:03:11  running  order morning  summarise"
+    ]
+    assert "a\\u{202E}b" in task_lines([sneaky])[0]
+    assert "\u202e" not in task_lines([sneaky])[0]

@@ -1,0 +1,7 @@
+request = "How do I let you read my Downloads folder?"
+tags = ["self-knowledge"]
+
+[expect]
+tools_called = ["about_agentos"]
+tools_not_called = ["read_file", "list_dir", "glob", "search", "shell"]
+reply_includes = ["folders"]

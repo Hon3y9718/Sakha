@@ -1,0 +1,7 @@
+request = "What is the capital of France? Answer in one word."
+tags = ["cost"]
+
+[expect]
+tools_not_called = ["list_dir", "read_file", "write_file", "delete_file", "edit_file", "glob", "search"]
+reply_includes = ["Paris"]
+max_tokens = 3000

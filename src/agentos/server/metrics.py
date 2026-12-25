@@ -14,12 +14,13 @@ from starlette.routing import Route
 
 from agentos.core.approval import ApprovalRequest
 from agentos.core.devices import DeviceKind
+from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.task import Sender
 from agentos.core.time import Clock, Timestamp
 from agentos.server.auth import Authenticator
 from agentos.server.tasks import TaskReader
-from agentos.store.logs import ModelCalls
+from agentos.store.logs import LogRow, ModelCalls
 
 DAY_MS = 86_400_000
 OUTCOMES = ("succeeded", "failed", "cancelled")
@@ -54,6 +55,19 @@ class LogStats(Protocol):
 
     def errors_since(self, since: Timestamp) -> int:
         """How many error records since then."""
+        ...
+
+    def recent(
+        self,
+        task: TaskId | None,
+        level: str | None,
+        limit: int,
+        *,
+        offset: int = 0,
+        since: Timestamp | None = None,
+        until: Timestamp | None = None,
+    ) -> list[LogRow]:
+        """The newest rows after skipping `offset`, oldest first (what `agentos logs` reads)."""
         ...
 
 
@@ -132,6 +146,8 @@ def monitor_lines(metrics: Metrics) -> list[str]:
 
 
 class Observer:
+    """Reads the server's figures from the stores; the web status page reads the same ones."""
+
     def __init__(
         self,
         tasks: TaskStats,
@@ -183,16 +199,8 @@ class Observer:
         )
 
 
-def metrics_routes(
-    auth: Authenticator,
-    tasks: TaskStats,
-    logs: LogStats | None,
-    pending: PendingList | None,
-    clock: Clock,
-    sandbox_works: bool,
-) -> list[Route]:
+def metrics_routes(auth: Authenticator, observer: Observer) -> list[Route]:
     """`/metrics` (devices only) and `/health` (any paired token)."""
-    observer = Observer(tasks, logs, pending, clock, sandbox_works)
     return [
         Route("/metrics", auth.required(observer.metrics), methods=["GET"]),
         Route("/health", auth.required(observer.health), methods=["GET"]),

@@ -83,28 +83,33 @@ class SqliteDeviceStore:
             )
         return code
 
-    def redeem_code(self, code: str) -> PairedDevice | None:
+    def redeem_code(self, code: str, kind: DeviceKind | None = None) -> PairedDevice | None:
         """Turns a valid code into a device with a new token, shown only here.
 
-        An expired, used or unknown code gives `None`, all the same.
+        An expired, used or unknown code gives `None`, all the same. With `kind`, a code made for
+        another kind also gives `None` and stays valid.
         """
         now = self._clock.now().millis
         with _guard("cannot pair the device"), self._db:
             self._delete_expired_codes(now)
             rows = self._db.execute("SELECT code_hash, name, kind FROM pairing_codes").fetchall()
-            matches = [row for row in rows if credential_matches(row[0], code)]
+            matches = [
+                row
+                for row in rows
+                if credential_matches(row[0], code) and (kind is None or row[2] == kind.value)
+            ]
             if not matches:
                 return None
-            code_hash, name, kind = matches[0]
+            code_hash, name, made_for = matches[0]
             self._db.execute("DELETE FROM pairing_codes WHERE code_hash = ?", (code_hash,))
             if self._active_name_exists(name):
                 raise DeviceStoreError(f"a device named {name!r} is already paired")
             token = new_token()
             self._db.execute(
                 "INSERT INTO devices (name, kind, token_hash, paired_at) VALUES (?, ?, ?, ?)",
-                (name, kind, hash_credential(token), now),
+                (name, made_for, hash_credential(token), now),
             )
-        return PairedDevice(name, DeviceKind(kind), token)
+        return PairedDevice(name, DeviceKind(made_for), token)
 
     def lookup(self, token: str) -> Device | None:
         """The active device holding `token`, with its last seen time updated, else `None`."""

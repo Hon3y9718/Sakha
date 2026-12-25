@@ -29,6 +29,8 @@ from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
 from agentos.core.task import Origin, Task, TaskStatus
 from agentos.server.app import create_app
 from agentos.store.devices import SqliteDeviceStore
+from agentos.web.guard import WebSettings
+from agentos.web.pages import StatusInfo
 
 GRACEFUL_SECS = 3  # open connections get this long to finish when the server stops
 TASK_STOP_SECS = 3  # cancelled tasks get this long to wind up; together well under 10 seconds
@@ -163,7 +165,7 @@ async def _serve(env: Env, started: Startup) -> None:
         stack.callback(devices.close)
         recover_crashed_tasks(runtime)
         sock = _listen_on(limits.listen, limits.port)
-        pending = PendingApprovals()
+        pending = PendingApprovals(runtime.clock)
         tracker = TaskTracker(runtime, pending)
         app = create_app(
             devices=devices,
@@ -180,6 +182,13 @@ async def _serve(env: Env, started: Startup) -> None:
             logs=runtime.logs.handler if runtime.logs else None,
             sandbox_works=runtime.shell is not None,
             spend=runtime.meter,
+            web=WebSettings(limits.listen, limits.port),
+            status=StatusInfo(
+                model=str(config.model),
+                folders=config.files.allowed,
+                trusted=tuple(config.shell.trusted),
+                daily_limit=limits.daily_spend_limit_usd,
+            ),
         )
         server = _Server(
             uvicorn.Config(

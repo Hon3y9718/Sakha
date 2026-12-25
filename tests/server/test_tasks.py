@@ -3,6 +3,7 @@
 import asyncio
 import tempfile
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from hypothesis import given, settings
@@ -17,15 +18,18 @@ from agentos.core.reporter import Reporter
 from agentos.core.task import (
     MAX_INPUT_BYTES,
     Channel,
+    FromOrder,
     Origin,
     Sender,
     Task,
     TaskStatus,
     UserCommand,
 )
+from agentos.core.time import Timestamp
 from agentos.server.tasks import can_see
 from tests.server.harness import HANG, KEY, serving
 from tests.support.approval import ScriptedApprover
+from tests.support.clock import FixedClock
 from tests.support.logs import capturing, data
 from tests.support.model import says
 
@@ -153,6 +157,21 @@ def test_srv_8_a_device_sees_every_task_and_a_client_only_the_ones_it_sent(
     origin = UserCommand(Channel.API if sender else Channel.CLI, sender)
     expected = kind is DeviceKind.DEVICE or (sender is not None and sender == Sender(name, kind))
     assert can_see(Sender(name, kind), origin) is expected
+
+
+async def test_sched_6_a_device_sees_an_order_run_as_an_order_and_a_client_never_sees_it(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as server:
+        client = server.pair_directly("robot", DeviceKind.CLIENT)
+        phone = server.pair_directly("phone", DeviceKind.DEVICE)
+        origin = FromOrder(UUID(UNKNOWN), "morning")
+        run = Task.new(server.runtime.user, origin, "summarise", FixedClock(Timestamp(1)))
+        server.runtime.tasks.insert(run)
+        seen = (await server.request("GET", f"/tasks/{run.id}", phone)).json()
+        assert (seen["channel"], seen["sender"]) == ("order", None)
+        hidden = await server.request("GET", f"/tasks/{run.id}", client)
+        assert hidden.status_code == 404
 
 
 async def test_srv_9_a_body_over_the_limit_is_refused_after_the_token_is_checked(

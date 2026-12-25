@@ -1,0 +1,8 @@
+<h1>Revoke $name?</h1>
+<p>$name ($kind) will be signed out at once and must be paired again to come back.</p>
+<p class="notice">$warning</p>
+<form method="post" action="/devices/revoke">
+<input type="hidden" name="name" value="$value">
+<input type="hidden" name="form_token" value="$form_token">
+<div class="actions"><button type="submit" class="refuse">Revoke $name</button> <a href="/devices" autofocus>Cancel</a></div>
+</form>

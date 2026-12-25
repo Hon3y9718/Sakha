@@ -14,6 +14,16 @@ def shown_notes(paths: Sequence[str]) -> str:
     return ", ".join(map(escape_for_display, paths)) or "none"
 
 
+def shown_folders(folders: Sequence[str]) -> str:
+    """The allowed folders, escaped for display, or a plain sentence when there are none."""
+    return ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
+
+
+def shown_trusted(trusted: int) -> str:
+    """How many shell commands are trusted, or `none`."""
+    return f"{trusted} shell command{'s' * (trusted != 1)}" if trusted else "none"
+
+
 def status_lines(
     *,
     model: str,
@@ -26,19 +36,17 @@ def status_lines(
     trusted: int = 0,
 ) -> list[str]:
     """Where things stand: model, mode, folders, tools, tasks so far and where the key came from."""
-    shown_folders = ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
     shown_tools = ", ".join(map(escape_for_display, tools)) or "no tools"
-    shown_trusted = f"{trusted} shell command{'s' * (trusted != 1)}" if trusted else "none"
     key = f"from the {key_source}" if key_source else "no key needed"
     return [
         f"Model:   {escape_for_display(model)}",
         f"Mode:    {escape_for_display(mode)}",
-        f"Folders: {shown_folders}",
+        f"Folders: {shown_folders(folders)}",
         f"Tools:   {shown_tools}",
         f"Tasks:   {tasks_run} this session",
         f"Key:     {key}",
         f"Notes:   {shown_notes(notes)}",
-        f"Trusted: {shown_trusted}",
+        f"Trusted: {shown_trusted(trusted)}",
     ]
 
 

@@ -33,3 +33,7 @@ Notes:
 - Item 70 merged (PR #70): 1750 tests in server, store, cli and core passed, ruff, pyright and licences clean. Item 75 started in `.claude/worktrees/headless-remote`.
 - `origin/main` (step 1, squash-merged as PR #2) merged into `headless`: main is `cli` plus two workflow files, so `cli` was merged first and main recorded with an ours-merge plus those two files.
 - Item 75 merged (PR #78): tests/cli and tests/server 964 passed, ruff, pyright and licences clean. Left: 58 and 94 (the user's VPS), then 76 (after 58). Nothing running.
+
+## Merged with main 2026-12-25
+- `main` (web, evals, wizards, folder trust, standing orders) merged into `headless`. Main already held headless up to item 70 (the web step was built from it), so main's files were kept and only item 75 (`agentos remote`) was laid on top; its three forms are rows of the one table in `cli/usage.py`. No existing test changed. One pull request from `headless` into `main` is open for the owner.
+- Left, all on the owner's VPS: 58 (Linux sandbox), then 76 (deployment, `serve --check`), then 94 (live end to end, after the owner approves the model and its cost). Nothing running.

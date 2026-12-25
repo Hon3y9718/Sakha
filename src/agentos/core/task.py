@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Protocol
+from uuid import UUID
 
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
@@ -39,7 +40,20 @@ class UserCommand:
     sender: Sender | None = None
 
 
-type Origin = UserCommand  # StandingOrder joins in step 3
+@dataclass(frozen=True, slots=True)
+class FromOrder:
+    """A run of one of the user's standing orders."""
+
+    order_id: UUID
+    name: str
+
+    @property
+    def sender(self) -> None:
+        """No paired device or client sent an order's run."""
+        return None
+
+
+type Origin = UserCommand | FromOrder
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +112,18 @@ class AlreadyFinishedError(TaskError):
     """The task is already finished."""
 
 
+def check_input(text: str) -> None:
+    """Raises a `TaskError` if `text` is empty, whitespace-only, oversized or not valid text."""
+    try:
+        size = len(text.encode())
+    except UnicodeEncodeError:
+        raise InvalidInputError("task input is not valid text") from None
+    if size > MAX_INPUT_BYTES:
+        raise InputTooLargeError(size, MAX_INPUT_BYTES)
+    if not text.strip():
+        raise EmptyInputError("task input is empty")
+
+
 @dataclass(frozen=True, slots=True)
 class Task:
     """One user request and its outcome."""
@@ -113,14 +139,7 @@ class Task:
     @classmethod
     def new(cls, user: UserId, origin: Origin, text: str, clock: Clock) -> Task:
         """Creates a running task. Rejects empty, whitespace-only and oversized input."""
-        try:
-            size = len(text.encode())
-        except UnicodeEncodeError:
-            raise InvalidInputError("task input is not valid text") from None
-        if size > MAX_INPUT_BYTES:
-            raise InputTooLargeError(size, MAX_INPUT_BYTES)
-        if not text.strip():
-            raise EmptyInputError("task input is empty")
+        check_input(text)
         return cls(
             id=TaskId.new(),
             user=user,
