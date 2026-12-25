@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\"temperature\": 22.5, \"conditions\": \"Partly cloudy\"}"}],"structuredContent":{"temperature":22.5,"conditions":"Partly cloudy"}}}

@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":"elicit-2","method":"elicitation/create","params":{"mode":"url","message":"Please sign in to your account to continue","url":"https://example.com/connect?elicitation=550e8400-e29b-41d4-a716-446655440000","elicitationId":"550e8400-e29b-41d4-a716-446655440000"}}
