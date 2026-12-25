@@ -47,6 +47,7 @@ from agentos.core.secrets import Redactor, Secret, SecretError
 from agentos.core.time import SystemClock
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
+from agentos.tools.mcpservers import connector_state_folder
 from agentos.tools.runner import RunnerClient, RunnerError, RunRequest
 from agentos.tools.shell import _RUNNER_SCRIPT  # pyright: ignore[reportPrivateUsage]
 
@@ -292,7 +293,7 @@ def _mcp_table(document: tomlkit.TOMLDocument) -> MutableMapping[str, object]:
 
 
 def _state_folder(home: Path, name: str) -> Path:
-    return home / "connectors" / name
+    return connector_state_folder(home, name)
 
 
 def _fetch_specs(server: McpServerConfig) -> tuple[str, ...]:

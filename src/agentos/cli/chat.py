@@ -33,27 +33,35 @@ async def _chat(env: Env, started: Startup) -> int:
     )
     # The chat's shell already started, so the sandbox check is left out of what it reports.
     runtime.findings = lambda: doctor_lines(env, frozenset({SANDBOX_STEP}))
-    # Warnings from the store were shown at startup; later ones must not draw over the screen.
-    store = LayeredSecretStore(
-        environ=env.environ,
-        dotenv=dotenv_path_for(started.config.mode, env.cwd),
-        keychain=env.keychain,
-        warn=lambda _text: None,
-    )
-    app = ChatApp(
-        runtime=runtime,
-        config=started.config,
-        history=History(history_path(started.home, env.cwd), runtime.redactor),
-        store=store,
-        key_source=started.key_source,
-        cwd=env.cwd,
-        stream_text=True,
-        home=started.home,
-        trust_cwd=True,
-    )
     try:
+        # A server's secrets come from the keychain only, never from the environment or `.env`.
+        await runtime.start_connectors(
+            started.config,
+            LayeredSecretStore(
+                environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
+            ),
+        )
+        # Warnings from the store were shown at startup; later ones must not draw over the screen.
+        store = LayeredSecretStore(
+            environ=env.environ,
+            dotenv=dotenv_path_for(started.config.mode, env.cwd),
+            keychain=env.keychain,
+            warn=lambda _text: None,
+        )
+        app = ChatApp(
+            runtime=runtime,
+            config=started.config,
+            history=History(history_path(started.home, env.cwd), runtime.redactor),
+            store=store,
+            key_source=started.key_source,
+            cwd=env.cwd,
+            stream_text=True,
+            home=started.home,
+            trust_cwd=True,
+        )
         await app.run_async()
     finally:
+        await runtime.stop_connectors()
         runtime.close()
     return app.tasks_run
 
