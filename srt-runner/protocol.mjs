@@ -3,6 +3,7 @@
 
 export const VERSION = 1;
 export const MAX_LINE_BYTES = 1024 * 1024;
+export const MAX_PROGRAM_LINE_BYTES = 1024 * 1024; // longest line a session program may write
 
 export class ProtocolError extends Error {}
 
@@ -38,6 +39,12 @@ function checkEnv(env) {
   if (!isAbsolute(env.TMPDIR)) throw new ProtocolError('env must give an absolute TMPDIR');
 }
 
+function checkSandbox(message) {
+  if (!isText(message.id) || !isAbsolute(message.cwd)) throw new ProtocolError(`${message.type} is malformed`);
+  checkEnv(message.env);
+  checkConfig(message.config);
+}
+
 /** Parses one line from AgentOS into a message, or throws a ProtocolError. */
 export function parseMessage(line) {
   let message;
@@ -60,11 +67,20 @@ export function parseMessage(line) {
       return message;
     case 'run':
       only(message, ['v', 'type', 'id', 'command', 'cwd', 'env', 'config'], 'run');
-      if (!isText(message.id) || !isText(message.command) || !isAbsolute(message.cwd)) {
-        throw new ProtocolError('run is malformed');
-      }
-      checkEnv(message.env);
-      checkConfig(message.config);
+      if (!isText(message.command)) throw new ProtocolError('run is malformed');
+      checkSandbox(message);
+      return message;
+    case 'session':
+      only(message, ['v', 'type', 'id', 'argv', 'cwd', 'env', 'config'], 'session');
+      if (!isTexts(message.argv) || message.argv.length === 0) throw new ProtocolError('session is malformed');
+      checkSandbox(message);
+      return message;
+    case 'input':
+      only(message, ['v', 'type', 'text'], 'input');
+      if (!isText(message.text) || message.text.includes('\n')) throw new ProtocolError('input is malformed');
+      return message;
+    case 'stop':
+      only(message, ['v', 'type'], 'stop');
       return message;
     default:
       throw new ProtocolError('unknown message type');

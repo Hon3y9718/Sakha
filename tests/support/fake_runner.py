@@ -192,6 +192,57 @@ def finish(scenario: str, request: dict[str, object], pidfile: str | None) -> No
     send(type="exit", code=code, signal=signal)
 
 
+def read_message() -> dict[str, object] | None:
+    line = sys.stdin.readline()
+    return json.loads(line) if line else None
+
+
+def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
+    """Session scenarios: the program is `sleep 300` in its own group, as the real runner has."""
+    say(pidfile, "argv", json.dumps(request["argv"]))
+    if scenario == "session_refuse":
+        send(type="error", message="the sandbox could not start")
+        sys.exit(1)
+    command = background_command(pidfile)
+    send(type="started", pid=command)
+    if scenario == "session_echo":  # echoes each input as a line, ends when told to stop
+        send(type="output", stream="stderr", text="warming up\n")
+        while (message := read_message()) is not None:
+            if message["type"] == "stop":
+                send(type="exit", code=0, signal=None)
+                return
+            send(type="line", text=f"echo:{message['text']}")
+    elif scenario == "session_deaf":  # ignores a stop and goes on until its group is killed
+        read_message()
+        time.sleep(300)
+    elif scenario == "session_lines_exit":
+        for text in ("a", "b", "c"):
+            send(type="line", text=text)
+        send(type="exit", code=3, signal=None)
+    elif scenario == "session_many":
+        for number in range(1000):
+            send(type="line", text=str(number))
+        send(type="exit", code=0, signal=None)
+    elif scenario == "session_oversize":
+        send(type="line", text="x" * (1024 * 1024 + 1))
+        time.sleep(300)
+    elif scenario == "session_ask":
+        send(type="ask_domain", request_id="q1", host="blocked.example", port=443)
+        answer = read_message()
+        text = f"answer={answer['allow'] if answer else None}"
+        send(type="line", text=text)
+        send(type="exit", code=0, signal=None)
+    elif scenario == "session_stray":  # a one-shot message that has no place in a session
+        send(type="output", stream="stdout", text="not a line")
+        time.sleep(300)
+    elif scenario == "session_crash":
+        sys.stderr.write("the runner broke\n")
+        os.killpg(command, signal.SIGKILL)
+        sys.exit(7)
+    read_message()  # nothing more to say: wait for the input to close, then kill the program
+    os.killpg(command, signal.SIGKILL)
+
+
 def main() -> None:
     args = [arg for arg in sys.argv[1:] if arg != "--check"]
     scenario = args[0]
@@ -211,7 +262,11 @@ def main() -> None:
     line = sys.stdin.readline()
     if not line:
         return
-    run(scenario, pidfile, json.loads(line))
+    request = json.loads(line)
+    if request["type"] == "session":
+        session(scenario, pidfile, request)
+    else:
+        run(scenario, pidfile, request)
 
 
 main()
