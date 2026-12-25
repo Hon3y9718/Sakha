@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from ipaddress import ip_address
 
 from agentos.cli.app import ChatApp
+from agentos.cli.daemon import DaemonError
+from agentos.cli.errors import StartupError
 from agentos.cli.history import History, history_path
+from agentos.cli.home import HomeError
 from agentos.cli.runtime import build_runtime
 from agentos.cli.secrets import LayeredSecretStore, dotenv_path_for
+from agentos.cli.serve import address_text, start_background
 from agentos.cli.startup import Env, Startup, start_up
 from agentos.cli.wizards import SANDBOX_STEP, doctor_lines
+from agentos.core.config import ConfigError, ServerConfig
 
 
 def farewell(tasks_run: int) -> str:
@@ -20,7 +26,27 @@ def farewell(tasks_run: int) -> str:
     return f"{tasks_run} {noun} ran this session. List them with: agentos tasks"
 
 
+def server_notice(env: Env, server: ServerConfig) -> str | None:
+    """Starts the background server for the chat if it should; returns the one notice to show."""
+    if not server.start_with_chat:
+        return None
+    if not ip_address(server.listen).is_loopback:
+        return f"The server was not started: it listens on {server.listen}. Run agentos serve."
+    try:
+        result = start_background(env)
+    except (DaemonError, StartupError, ConfigError, HomeError) as error:
+        return f"The server did not start: {error}"
+    where = address_text(result.info)
+    if result.already_running:
+        return f"The server is already running at {where}."
+    return (
+        f"The server was started on {where}. It keeps running after the chat closes; "
+        "stop it with: agentos stop"
+    )
+
+
 async def _chat(env: Env, started: Startup) -> int:
+    notice = server_notice(env, started.config.server)
     runtime = await build_runtime(
         started.config,
         home=started.home,
@@ -31,6 +57,8 @@ async def _chat(env: Env, started: Startup) -> int:
         runner_command=env.runner_command,
         log_level=started.log_level,
     )
+    if notice is not None:
+        runtime.notices = (*runtime.notices, notice)
     # The chat's shell already started, so the sandbox check is left out of what it reports.
     runtime.findings = lambda: doctor_lines(env, frozenset({SANDBOX_STEP}))
     try:
