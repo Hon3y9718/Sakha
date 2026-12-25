@@ -32,7 +32,7 @@ each list).
    changes one only after the user approves "change NAME from A to B". Clients may only read.
 2. **Secret** (API keys): write-only, entered in a hidden input (never in chat), with a second
    confirmation step; never returned, logged or sent to a model; the audit says only "key set
-   for provider X". Stored in the macOS keychain, or a 0600 file in the AgentOS home where no
+   for provider X". Stored in the macOS keychain, or `keys.env` (0600) in the AgentOS home where no
    keychain exists.
 3. **Widening** (allowed folders, trusted shell rules, allowed domains, connectors, new devices):
    from the web, phone or chat a change is an approval request showing the exact change.
@@ -44,3 +44,8 @@ when, result), secret values left out.
 
 Each registry entry says which. The model, keys, budgets and limits apply to the next task; the
 listen address, port and tool settings need `agentos stop` and `agentos serve`.
+
+## One code path
+
+`agentos.cli.settingsvc.SettingsService` does every read and change for the CLI, the server API,
+the web, `agentos remote config` and the chat tools; each call names its actor for the audit.
