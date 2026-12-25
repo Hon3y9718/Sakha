@@ -46,21 +46,24 @@ _YES = frozenset({"y", "yes"})
 _NO_ZONE = "this machine's time zone could not be found, so UTC is used"
 
 
-_ACTION_NEEDS = {
-    "list": "takes no arguments",
-    "add": "needs NAME SCHEDULE TEXT",
-    "pause": "needs NAME or --all",
-    "resume": "needs one NAME",
-    "delete": "needs one NAME",
+# each action: how many words follow it, and what it needs said in words
+_ACTIONS = {
+    "list": (0, "takes no arguments"),
+    "add": (3, "needs NAME SCHEDULE TEXT"),
+    "pause": (1, "needs NAME or --all"),
+    "resume": (1, "needs one NAME"),
+    "delete": (1, "needs one NAME"),
 }
 
 
-def usage_reason(words: Sequence[str]) -> str:
-    """The one line for words that are not an orders command."""
-    action = words[0]
-    if action in _ACTION_NEEDS:
-        return f"orders {action} {_ACTION_NEEDS[action]}"
-    return f"unknown action for orders: {action}"
+def usage_reason(words: Sequence[str]) -> str | None:
+    """The one line saying why the words are not an orders command; None if their shape is right."""
+    if not words:
+        return None
+    if words[0] not in _ACTIONS:
+        return f"unknown action for orders: {words[0]}"
+    count, need = _ACTIONS[words[0]]
+    return None if len(words) - 1 == count else f"orders {words[0]} {need}"
 
 
 class OrdersUsageError(Exception):
@@ -253,6 +256,10 @@ def run_orders(
     localtime: Path = LOCALTIME,
 ) -> int:
     """`agentos orders ...`: shows what it will do, asks if it must, then does it."""
+    if (reason := usage_reason(words)) is not None:
+        env.err(escape_for_display(reason))
+        env.err(USAGE)
+        return 2
     clock = clock or SystemClock()
     home = open_home(env)
     path = home / DATABASE_NAME
@@ -273,8 +280,6 @@ def run_orders(
                 config.orders.min_interval_minutes,
             )
         except OrdersUsageError as error:
-            if str(error) == USAGE:
-                env.err(escape_for_display(usage_reason(words)))
             env.err(str(error))
             return 2
         for line in found.lines:

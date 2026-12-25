@@ -7,55 +7,54 @@ import pytest
 from agentos.cli.usage import CLI_COMMANDS, USAGE
 from tests.support.terminal import Terminal
 
-# (arguments, whether the command may create the home before it notices the mistake)
-CASES: list[tuple[list[str], bool]] = [
-    (["run"], False),
-    (["run", "one", "two"], False),
-    (["tasks", "--limit", "0"], False),
-    (["tasks", "--limit"], False),
-    (["tasks", "--bogus"], False),
-    (["audit"], False),
-    (["audit", "a", "b"], False),
-    (["logs", "--bogus", "x"], False),
-    (["logs", "--limit", "many"], False),
-    (["logs", "--level", "loud"], False),
-    (["logs", "--task"], False),
-    (["keys", "extra"], False),
-    (["setup", "--bogus"], False),
-    (["doctor", "extra"], False),
-    (["serve", "extra"], False),
-    (["devices"], False),
-    (["devices", "add", "web"], False),
-    (["devices", "add", "web", "--kind", "robot"], False),
-    (["devices", "list", "extra"], False),
-    (["devices", "revoke"], False),
-    (["devices", "frobnicate"], False),
-    (["monitor", "extra"], False),
-    (["remote"], False),
-    (["remote", "add"], False),
-    (["remote", "run"], False),
-    (["remote", "approvals", "extra"], False),
-    (["orders", "frobnicate"], True),
-    (["orders", "pause"], True),
-    (["eval", "--bogus"], False),
-    (["eval", "--runs", "99"], False),
-    (["eval", "--live"], False),
-    (["folders", "frobnicate"], True),
-    (["folders", "add"], True),
-    (["config"], False),
-    (["config", "show", "extra"], False),
-    (["config", "set", "only_a_name"], False),
-    (["debug"], False),
-    (["debug", "export", "--bogus", "x"], False),
-    (["debug", "export", "--last", "0"], False),
-    (["debug", "export", "--last", "1", "--task", "x"], False),
-    (["help", "a", "b"], False),
+CASES: list[list[str]] = [
+    ["run"],
+    ["run", "one", "two"],
+    ["tasks", "--limit", "0"],
+    ["tasks", "--limit"],
+    ["tasks", "--bogus"],
+    ["audit"],
+    ["audit", "a", "b"],
+    ["logs", "--bogus", "x"],
+    ["logs", "--limit", "many"],
+    ["logs", "--level", "loud"],
+    ["logs", "--task"],
+    ["keys", "extra"],
+    ["setup", "--bogus"],
+    ["doctor", "extra"],
+    ["serve", "extra"],
+    ["devices"],
+    ["devices", "add", "web"],
+    ["devices", "add", "web", "--kind", "robot"],
+    ["devices", "list", "extra"],
+    ["devices", "revoke"],
+    ["devices", "frobnicate"],
+    ["monitor", "extra"],
+    ["remote"],
+    ["remote", "add"],
+    ["remote", "run"],
+    ["remote", "approvals", "extra"],
+    ["orders", "frobnicate"],
+    ["orders", "pause"],
+    ["eval", "--bogus"],
+    ["eval", "--runs", "99"],
+    ["eval", "--live"],
+    ["folders", "frobnicate"],
+    ["folders", "add"],
+    ["config"],
+    ["config", "show", "extra"],
+    ["config", "set", "only_a_name"],
+    ["debug"],
+    ["debug", "export", "--bogus", "x"],
+    ["debug", "export", "--last", "0"],
+    ["debug", "export", "--last", "1", "--task", "x"],
+    ["help", "a", "b"],
 ]
 
 
-@pytest.mark.parametrize(("argv", "may_create_home"), CASES, ids=[" ".join(c[0]) for c in CASES])
+@pytest.mark.parametrize("argv", CASES, ids=[" ".join(c) for c in CASES])
 def test_clh_5_wrong_arguments_say_what_is_wrong_then_show_only_that_commands_usage(
-    argv: list[str], may_create_home: bool, tmp_path: Path
+    argv: list[str], tmp_path: Path
 ) -> None:
     term = Terminal(tmp_path)
     assert term.run(*argv) == 2
@@ -73,8 +72,7 @@ def test_clh_5_wrong_arguments_say_what_is_wrong_then_show_only_that_commands_us
         if other.name != name:
             assert other.usage not in text
     assert USAGE not in text
-    if not may_create_home:
-        assert not term.agentos.exists()
+    assert not term.agentos.exists()
 
 
 def test_clh_5_the_owners_case_names_the_missing_kind(tmp_path: Path) -> None:

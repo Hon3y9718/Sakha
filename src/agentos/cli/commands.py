@@ -163,6 +163,10 @@ def _keys(env: Env) -> int:
 
 
 def _folders(env: Env, words: Sequence[str]) -> int:
+    if (reason := folders_reason(words)) is not None:
+        env.err(escape_for_display(reason))
+        env.err(FOLDERS_USAGE)
+        return 2
     home = open_home(env)
     config = load_config(home)
     log = SqliteAuditLog(home / DATABASE_NAME, Redactor([]))
@@ -180,8 +184,6 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         worked, lines = command.run(words)
     finally:
         log.close()
-    if not worked and lines == [FOLDERS_USAGE]:
-        env.err(escape_for_display(folders_reason(words)))
     for line in lines:
         (env.out if worked else env.err)(line)
     return 0 if worked else 2

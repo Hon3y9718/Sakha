@@ -160,15 +160,21 @@ class TerminalGrantAsker:
 FOLDERS_USAGE = (
     "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
 )
-_ACTION_NEEDS = {"add": "needs PATH (and --read, if given, after it)", "remove": "needs one PATH"}
 
 
-def usage_reason(words: Sequence[str]) -> str:
-    """The one line for words that are not a folders command."""
-    action = words[0]
-    if action in _ACTION_NEEDS:
-        return f"folders {action} {_ACTION_NEEDS[action]}"
-    return f"unknown action for folders: {action}"
+def usage_reason(words: Sequence[str]) -> str | None:
+    """The one line saying why the words are not a folders command; None if their shape is right."""
+    match list(words):
+        case [] | ["remove", _]:
+            return None
+        case ["add", *rest] if _add_arguments(rest) is not None:
+            return None
+        case ["add", *_]:
+            return "folders add needs PATH (and --read, if given, after it)"
+        case ["remove", *_]:
+            return "folders remove needs one PATH"
+        case _:
+            return f"unknown action for folders: {words[0]}"
 
 
 _MODE_WORDS = {"read": "read only", "write": "read and write"}
