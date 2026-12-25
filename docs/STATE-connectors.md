@@ -8,10 +8,10 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 |---|---|---|---|
 | 101 core rules, delete-class names | connectors-101-rules | #134 | merged 2026-12-25 (143 tests; no survivors in risk rule or delete-class check; wording survivors accepted) |
 | 102 core message reader | connectors-102-message-reader | #135 | merged 2026-12-25 (77 tests; 39 survivors accepted: wording, pyright-caught, no-op) |
-| 100 runner session | connectors-100-runner-session | | running |
-| 156 core question rules | connectors-156-question-rules | | running |
-| 103 store fingerprints | | | wave 3 |
-| 106 config | | | wave 3 |
+| 100 runner session | connectors-100-runner-session | #142 | merged 2026-12-25 (22 Python and 8 node session tests; survivors wording or equivalent) |
+| 156 core question rules | connectors-156-question-rules | #143 | merged 2026-12-25 (65 tests; accept/refuse logic no survivors) |
+| 103 store fingerprints | connectors-103-fingerprints | | running |
+| 106 config | connectors-106-config | | running |
 | 142 one client, stdio and HTTP | | | wave 4 |
 | 107 servers as tools | | | wave 5 |
 | 158 question screen | | | wave 6 |

@@ -179,7 +179,7 @@ Last (PM only, one at a time, each after the user's yes):
 Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be a connector: the MCP client first, Google on top, the MCP server last. Waiting for the user to read the plan and answer Q1-Q10. Waves are in the build order above.
 
 Part A, the MCP client: resumed 2026-12-25 on branch `connectors` (PLAN "Part A resumed"); order 101+102, 100+156, 103+106, 142, 107, 158+112, 113; notes in `docs/STATE-connectors.md`.
-100. [ ] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
+100. [x] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
 101. [x] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check, delete-class names (CONN 2, 4, 13, 14, 17, 18, DEL 1).
 102. [x] Step 2, core: one MCP message reader in core (CONN 6). The shared client part moved to 142 (2026-12-25).
 103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
@@ -227,7 +227,7 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
 142. [ ] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
-156. [ ] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
+156. [x] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
 158. [ ] The question screen in the chat, opening an address on a yes, audit of every question and answer (ELI 5, 7). After 107.
 143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
 144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129).
