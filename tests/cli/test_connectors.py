@@ -269,6 +269,20 @@ def test_conn_4_an_npm_launcher_is_fetched_with_only_the_npm_registry_allowed(
     assert request["config"]["network"]["allowedDomains"] == ["registry.npmjs.org"]
 
 
+def test_conn_4b_an_npm_launcher_fetches_its_whole_tree_with_scripts_off(
+    tmp_path: Path,
+) -> None:
+    term = term_in(tmp_path, "y", "n")
+    record = fake_runner(tmp_path, term)
+    assert connectors(term, "add", "notes", "--", "npx", "-y", "p@1.0.0") == 0
+    (request,) = [json.loads(line) for line in record.read_text().splitlines()]
+    assert "npm exec" in request["command"]
+    assert "--package=p@1.0.0" in request["command"]
+    assert "npm cache add" not in request["command"]
+    assert request["env"]["npm_config_ignore_scripts"] == "true"
+    assert request["env"]["npm_config_cache"] == f"{request['cwd']}/cache"
+
+
 def test_conn_4_the_fetch_can_write_only_the_connectors_own_folder(tmp_path: Path) -> None:
     term = term_in(tmp_path, "y", "n")
     record = fake_runner(tmp_path, term)

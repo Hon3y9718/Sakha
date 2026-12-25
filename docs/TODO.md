@@ -208,9 +208,9 @@ Part C, the MCP server:
 117. [ ] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 
 Live (PM only, one at a time, after the user's yes):
-118. [~] Step 2, live: one real MCP server through the chat (CONN 23). Run 2026-12-25 on `openai:gpt-4.1-mini`: the safety rules held, but the server could not start the way `connectors add` sets up an `npx` command (item 163). Passed when started with `node` directly; tick it after 163 and a rerun of the `npx` form.
+118. [x] Step 2, live: one real MCP server through the chat (CONN 23). Passed 2026-12-25 on `openai:gpt-4.1-mini` with the `npx` form, after 163 (first run found 163).
 119. [~] SUPERSEDED by 147 (2026-12-24): Step 2, live: the real Google account end to end (CONN 51).
-163. [ ] Step 2, bug: `connectors add` caches only the named package, not its dependencies, so an `npx` server fails at its offline start ("ENOTCACHED", found by live 118). Start with a failing test, then fetch the whole dependency tree inside the sandbox at add time.
+163. [x] Step 2, bug: `connectors add` caches only the named package, not its dependencies, so an `npx` server fails at its offline start ("ENOTCACHED", found by live 118). Start with a failing test, then fetch the whole dependency tree inside the sandbox at add time.
 120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.
 
 # TODO: web interface (draft, waiting for the user)

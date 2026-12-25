@@ -389,7 +389,7 @@ def _fetch(env: Env, state: Path, spec: str) -> None:
     if "==" in spec:
         command = f"uvx --from {shlex.quote(spec)} python -c pass"
     else:
-        command = f"npm cache add {shlex.quote(spec)}"
+        command = f"npm exec --yes --package={shlex.quote(spec)} -c true"
     real_home = os.path.realpath(env.user_home)
     scratch = tempfile.mkdtemp(prefix="agentos-fetch-")
     try:
@@ -406,6 +406,7 @@ def _fetch(env: Env, state: Path, spec: str) -> None:
                 "LANG": "C.UTF-8",
                 "TMPDIR": f"{scratch}/tmp",
                 "npm_config_cache": f"{state}/cache",
+                "npm_config_ignore_scripts": "true",
                 "UV_CACHE_DIR": f"{state}/cache",
             },
             config={
