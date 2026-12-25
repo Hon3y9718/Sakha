@@ -454,12 +454,13 @@ async def build_runtime(
     """
     redactor = Redactor([key] if key else [])
     notices: list[str] = []
+    clock = SystemClock()
     try:
         audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
-        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
+        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor, clock)
+        tasks.sweep(clock.now())  # data derived from Google is deleted once its 30 days are over
     except (AuditError, TaskStoreError) as error:
         raise StartupError(f"cannot open the records: {error}") from None
-    clock = SystemClock()
     grant_store = GrantStore(
         home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit
     )
