@@ -41,6 +41,7 @@ class Env:
     transport: HttpTransport
     trash: Trash
     runner_command: Sequence[str] | None = None
+    server_command: Sequence[str] | None = None  # what starts the background server; tests set it
     remote_transport: httpx.AsyncBaseTransport | None = None  # tests reach a server in-process
 
 

@@ -57,7 +57,16 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "check the setup and say what to run to fix each problem",
         "agentos doctor",
     ),
-    CliCommand("serve", "agentos serve", "run the headless server", "agentos serve"),
+    CliCommand(
+        "serve",
+        "agentos serve [--foreground | --logs]",
+        "start the server in the background, or run it here (--foreground), or show its log",
+        "agentos serve --logs",
+    ),
+    CliCommand("stop", "agentos stop", "stop the background server", "agentos stop"),
+    CliCommand(
+        "status", "agentos status", "say whether the server runs, and where", "agentos status"
+    ),
     CliCommand(
         "devices",
         "agentos devices add NAME --kind device|client | list | revoke NAME",
@@ -93,6 +102,7 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "connectors",
         "agentos connectors [list | add NAME ... | enable|disable|remove NAME | off --all | secret NAME]",  # noqa: E501
         "list, add (asks first), turn on or off, remove outside tool servers, or set their secrets",
+        "agentos connectors list",
     ),
     CliCommand(
         "eval",
