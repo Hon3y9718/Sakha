@@ -28,6 +28,7 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.orders import run_orders
+from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
@@ -279,6 +280,12 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return debug_export(env, options, USAGE)
             case ["eval", *options]:
                 return _eval(env, options)
+            case ["remote", "add", url]:
+                return asyncio.run(remote_add(env, url))
+            case ["remote", "run", text]:
+                return asyncio.run(remote_run(env, text))
+            case ["remote", "approvals"]:
+                return asyncio.run(remote_approvals(env))
             case _:
                 env.err(USAGE)
                 return 2
