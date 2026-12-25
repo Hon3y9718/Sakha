@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.commands import USAGE
+from agentos.cli.usage import command_usage
 from agentos.core.ids import UserId
 from agentos.core.logctx import log_event
 from agentos.core.secrets import Redactor
@@ -87,7 +88,8 @@ def test_srv_2_a_bad_name_or_kind_is_refused_and_no_code_is_printed(tmp_path: Pa
     term = configured(tmp_path)
     assert term.run("devices", "add", " padded", "--kind", "device") == 2
     assert term.run("devices", "add", "phone", "--kind", "robot") == 2
-    assert USAGE in term.err
+    assert command_usage("devices") in term.err
+    assert USAGE not in "\n".join(term.err)
     assert term.out == []
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 
@@ -145,3 +146,32 @@ def suggestion(word: str) -> str | None:
     """The command name closest to a mistyped `word`, if any is close."""
     close = difflib.get_close_matches(word, [c.name for c in CLI_COMMANDS], n=1, cutoff=0.8)
     return close[0] if close else None
+
+
+class UsageError(Exception):
+    """A known command got wrong arguments; `reason` says what, in plain words (not yet escaped)."""
+
+    def __init__(self, command: str, reason: str) -> None:
+        super().__init__(reason)
+        self.command = command
+        self.reason = reason
+
+
+def option_values(command: str, words: Sequence[str], allowed: Sequence[str]) -> dict[str, str]:
+    """The `--name value` pairs in `words`, each at most once; raises `UsageError` otherwise."""
+    given: dict[str, str] = {}
+    for index in range(0, len(words), 2):
+        name = words[index]
+        if name not in allowed:
+            raise UsageError(command, f"unknown option for {command}: {name}")
+        if name in given:
+            raise UsageError(command, f"{name} was given twice")
+        if index + 1 == len(words) or not words[index + 1]:
+            raise UsageError(command, f"{name} needs a value")
+        given[name] = words[index + 1]
+    return given
+
+
+def number_reason(option: str, most: int) -> str:
+    """The one line for a number option that is not a whole number from 1 to `most`."""
+    return f"{option} must be a whole number from 1 to {most}"
