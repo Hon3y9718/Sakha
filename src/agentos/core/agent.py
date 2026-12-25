@@ -55,7 +55,15 @@ from agentos.core.reporter import (
     ToolStarted,
 )
 from agentos.core.secrets import Redactor, StreamRedactor
-from agentos.core.task import Cancelled, Failed, Succeeded, Task, TaskStatus
+from agentos.core.task import (
+    Cancelled,
+    Failed,
+    FromOrder,
+    Succeeded,
+    Task,
+    TaskStatus,
+    UserCommand,
+)
 from agentos.core.time import Clock
 from agentos.core.tools import Tool, ToolError, ToolRegistry, network_asker
 
@@ -125,6 +133,13 @@ class AgentContext:
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
     grants: GrantAsker | None = None  # who to ask about a folder; None: such a call is refused
     approval_timeout_secs: float | None = None  # how long a question waits; None waits for ever
+
+
+def _asking(task: Task, ctx: AgentContext) -> str:
+    """Who the user is told is asking: the standing order, when the run is an order's."""
+    if isinstance(task.origin, FromOrder):
+        return f"order {escape_for_display(task.origin.name)}"
+    return ctx.agent
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,8 +236,13 @@ class ToolLoopAgent:
     async def _work(
         self, task: Task, history: Sequence[Message], ctx: AgentContext, progress: _Progress
     ) -> TaskStatus:
-        self._record(ctx, task, "task_started", "ok", {"input": task.input})
-        log_event(_events, "task", phase="start", origin=task.origin.channel.value)
+        begun: JsonObject = {"input": task.input}
+        if isinstance(task.origin, FromOrder):
+            begun["order"] = str(task.origin.order_id)
+            begun["order_name"] = task.origin.name
+        self._record(ctx, task, "task_started", "ok", begun)
+        origin = task.origin.channel.value if isinstance(task.origin, UserCommand) else "order"
+        log_event(_events, "task", phase="start", origin=origin)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))
         messages = [self._redact_message(m, ctx) for m in history]
         messages.append(UserMessage(ctx.redactor.redact(task.input)))
@@ -473,11 +493,12 @@ class ToolLoopAgent:
         self._record(ctx, task, "approval_requested", "ok", requested)
         if announce is not None:
             announce()
+        asking = _asking(task, ctx)
         self._report(
             ctx,
             ApprovalAsked(
                 task.id,
-                ctx.agent,
+                asking,
                 progress.step,
                 call.id,
                 call.name,
@@ -486,7 +507,7 @@ class ToolLoopAgent:
             ),
         )
         request = ApprovalRequest(
-            uuid.uuid7(), task.id, task.user, call.name, summary, reason, ctx.agent
+            uuid.uuid7(), task.id, task.user, call.name, summary, reason, asking
         )
         try:
             limit = ctx.approval_timeout_secs if timeout_secs is None else timeout_secs

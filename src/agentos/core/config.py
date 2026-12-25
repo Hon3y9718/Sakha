@@ -148,6 +148,19 @@ class ServerConfig(BaseModel):
         return value
 
 
+class OrdersConfig(BaseModel):
+    """Standing orders: whether they run, how late a run may start, and what they may use."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: Annotated[bool, Field(strict=True)] = True
+    catch_up_minutes: Annotated[int, Field(ge=0, le=1440, strict=True)] = 60
+    min_interval_minutes: Annotated[int, Field(ge=15, strict=True)] = 15
+    max_parallel: Annotated[int, Field(ge=1, le=4, strict=True)] = 2
+    daily_token_budget: Annotated[int, Field(ge=1, le=10_000_000, strict=True)] = 500_000
+    approval_wait_minutes: Annotated[int, Field(ge=1, le=1440, strict=True)] = 60
+
+
 # Agent Skills names: lowercase letters and digits joined by single hyphens, at most 64.
 SKILL_NAME_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 MAX_SKILL_NAME = 64
@@ -198,6 +211,7 @@ class Config(BaseModel):
     skills: SkillsConfig = SkillsConfig()
     grants: GrantsConfig = GrantsConfig()
     server: ServerConfig = ServerConfig()
+    orders: OrdersConfig = OrdersConfig()
     prices: dict[ModelSpec, Price] = {}
 
     @field_validator("prices", mode="before")

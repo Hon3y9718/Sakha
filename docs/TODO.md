@@ -115,7 +115,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 
 ## Items
 
-44. [ ] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4).
+44. [x] Step 3, core: the schedule language, next run times, daylight saving (SCHED 1-4). PR #44.
 45. [x] Step 4, headless: devices, pairing codes and tokens kept only as hashes, revoking, their store (SRV 2-6). PR #51.
 46. [x] Step 5, evals: case files and their checks (EVAL 1).
 47. [x] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
@@ -126,7 +126,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 52. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13). The connectors' MCP client builds on this module.
 53. [ ] Step 9, voice: microphone, speech-to-text and wake-word adapters behind small interfaces, with plain error lines (VOICE 5, 11). Engines as recommended: whisper.cpp and Vosk.
 54. [ ] Step 10, mobile: the `mobile/` Flutter project with strict analysis and the Apache-2.0 license field, and the license check reading Dart packages (MOB 15).
-55. [ ] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line.
+55. [x] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line. PR #82.
 56. [x] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse. PR #57.
 57. [x] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106. PR #54.
 58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
@@ -134,8 +134,8 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 60. [x] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
 62. [ ] Step 8, hands, tools: the seven hands tools over the contract, their audit fields, and the architecture test that only the adapter reaches the driver (HANDS 1, 4, 10). After 51.
-63. [ ] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55.
-64. [ ] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56.
+63. [x] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55. PR #98.
+64. [x] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56. PR #114.
 65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
 66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
@@ -148,11 +148,11 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
 75. [ ] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
 76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
-77. [ ] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74.
+77. [x] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74. PR #121.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
 80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
-81. [ ] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75.
+81. [x] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75. PR #111.
 82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
 83. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15). After 78.
 84. [ ] Step 10, mobile: send a task, follow it live, cancel it (MOB 4-6). After 80.

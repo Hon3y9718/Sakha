@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from uuid import UUID
 
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
@@ -12,6 +13,8 @@ from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    FromOrder,
+    Origin,
     Running,
     Sender,
     Succeeded,
@@ -60,11 +63,11 @@ class SqliteTaskStore:
         """Stores a new, unfinished task with secrets removed, or raises `TaskStoreError`."""
         if not isinstance(task.status, Running):
             raise TaskStoreError("only a new task can be inserted; use finish for its outcome")
-        sender = task.origin.sender
+        sender = task.origin.sender if isinstance(task.origin, UserCommand) else None
         row = (
             str(task.id),
             task.user.value,
-            task.origin.channel.value,
+            _encode_origin(task.origin),
             sender.name if sender else None,
             sender.kind.value if sender else None,
             self._redactor.redact(task.input),
@@ -168,8 +171,8 @@ class SqliteTaskStore:
             Task(
                 id=TaskId.parse(task_id),
                 user=user,
-                origin=UserCommand(
-                    Channel(origin),
+                origin=_decode_origin(
+                    origin,
                     None if sender_name is None else Sender(sender_name, DeviceKind(sender_kind)),
                 ),
                 input=text,
@@ -223,3 +226,24 @@ def _decode_status(kind: str, outcome: str | None) -> TaskStatus:
             return Cancelled()
         case _:
             raise TaskStoreError(f"the task file has an unknown status {kind!r}")
+
+
+def _encode_origin(origin: Origin) -> str:
+    match origin:
+        case UserCommand(channel):
+            return channel.value
+        case FromOrder(order_id, name):
+            return f"order:{order_id}:{name}"
+
+
+def _decode_origin(text: str, sender: Sender | None) -> Origin:
+    if text.startswith("order:"):
+        try:
+            _, order_id, name = text.split(":", 2)
+            return FromOrder(UUID(order_id), name)
+        except ValueError:
+            raise TaskStoreError("the task file has an unreadable order origin") from None
+    try:
+        return UserCommand(Channel(text), sender)
+    except ValueError:
+        raise TaskStoreError(f"the task file has an unknown origin {text!r}") from None

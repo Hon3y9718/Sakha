@@ -569,3 +569,58 @@ def test_chat_11_skills_settings_have_defaults_and_accept_both_ends_of_their_ran
 def test_chat_11_a_bad_skills_setting_is_a_config_error_naming_the_key(line: str, key: str) -> None:
     with pytest.raises(ConfigError, match=rf"skills\.{key}"):
         parse_config(MODEL + f"[skills]\n{line}\n")
+
+
+# SCHED 22: [orders]
+
+
+def test_sched_22_orders_settings_default_to_the_users_answers() -> None:
+    orders = parse_config(MODEL).orders
+    assert orders.enabled is True
+    assert orders.catch_up_minutes == 60
+    assert orders.min_interval_minutes == 15
+    assert orders.max_parallel == 2
+    assert orders.daily_token_budget == 500_000
+    assert orders.approval_wait_minutes == 60
+
+
+def test_sched_22_orders_settings_can_be_set_and_the_range_edges_are_allowed() -> None:
+    low = parse_config(
+        MODEL + "[orders]\nenabled = false\ncatch_up_minutes = 0\nmin_interval_minutes = 15\n"
+        "max_parallel = 1\ndaily_token_budget = 1\napproval_wait_minutes = 1\n"
+    ).orders
+    assert low.enabled is False
+    assert (low.catch_up_minutes, low.max_parallel, low.daily_token_budget) == (0, 1, 1)
+    high = parse_config(
+        MODEL + "[orders]\ncatch_up_minutes = 1440\nmin_interval_minutes = 60\nmax_parallel = 4\n"
+        "daily_token_budget = 10000000\napproval_wait_minutes = 1440\n"
+    ).orders
+    assert (high.catch_up_minutes, high.min_interval_minutes) == (1440, 60)
+    assert (high.max_parallel, high.daily_token_budget, high.approval_wait_minutes) == (
+        4,
+        10_000_000,
+        1440,
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ("catch_up_minutes = -1", "catch_up_minutes"),
+        ("catch_up_minutes = 1441", "catch_up_minutes"),
+        ("min_interval_minutes = 14", "min_interval_minutes"),
+        ("max_parallel = 0", "max_parallel"),
+        ("max_parallel = 5", "max_parallel"),
+        ("daily_token_budget = 0", "daily_token_budget"),
+        ("daily_token_budget = 10000001", "daily_token_budget"),
+        ("approval_wait_minutes = 0", "approval_wait_minutes"),
+        ("approval_wait_minutes = 1441", "approval_wait_minutes"),
+        ('enabled = "yes"', "enabled"),
+        ("max_parallell = 2", "max_parallell"),
+    ],
+)
+def test_sched_22_a_bad_orders_value_or_key_is_a_config_error_naming_the_key(
+    line: str, key: str
+) -> None:
+    with pytest.raises(ConfigError, match=rf"^orders\.{key}:"):
+        parse_config(MODEL + f"[orders]\n{line}\n")

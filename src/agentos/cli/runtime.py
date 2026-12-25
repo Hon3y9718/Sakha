@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
@@ -18,7 +18,13 @@ from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver, GrantAsker
 from agentos.core.audit import AuditError, AuditEvent
-from agentos.core.config import Config, PolicyConfig, SkillsConfig, default_secret_name
+from agentos.core.config import (
+    Config,
+    OrdersConfig,
+    PolicyConfig,
+    SkillsConfig,
+    default_secret_name,
+)
 from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
 from agentos.core.grants import Grant
 from agentos.core.ids import UserId
@@ -223,6 +229,7 @@ class Runtime:
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
     meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
+    orders: OrdersConfig = field(default_factory=OrdersConfig)
     findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
 
     def setup(self) -> str:
@@ -275,6 +282,7 @@ class Runtime:
         stream_text: bool = False,
         grants: GrantAsker | None = None,
         origin: Origin = FROM_CHAT,
+        approval_timeout_secs: float | None = None,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -295,6 +303,7 @@ class Runtime:
                 self.redactor,
                 reporter,
                 stream_text=stream_text,
+                approval_timeout_secs=approval_timeout_secs,
                 grants=grants,
             )
             opened = loaded_skill_folders.set(set())
@@ -487,5 +496,6 @@ async def build_runtime(
         registry,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
         meter=meter,
+        orders=config.orders,
     )
     return runtime

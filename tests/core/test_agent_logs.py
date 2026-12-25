@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import uuid
 
 import pytest
 
@@ -13,7 +14,16 @@ from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ModelError, ModelResponse, TextPart, ToolCall, Usage
 from agentos.core.secrets import Redactor
-from agentos.core.task import Cancelled, Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
+from agentos.core.task import (
+    Cancelled,
+    Channel,
+    Failed,
+    FromOrder,
+    Succeeded,
+    Task,
+    TaskStatus,
+    UserCommand,
+)
 from agentos.core.time import Timestamp
 from agentos.core.tools import Risky, ToolError, ToolOutput, ToolRegistry
 from tests.support.approval import ScriptedApprover
@@ -332,3 +342,15 @@ def test_log_1_a_tool_that_fails_after_approval_logs_the_approval_and_how_long_i
         fields = data(record)
         assert (fields["approval"], fields["result"]) == ("approved", "error")
         assert isinstance(fields["latency_ms"], int)
+
+
+def test_sched_6_a_task_started_by_an_order_logs_origin_order_not_its_name() -> None:
+    clock = FixedClock(Timestamp(T0))
+    task = Task.new(UserId.local(), FromOrder(uuid.uuid7(), "morning"), "do it", clock)
+    ctx = AgentContext(ScriptedApprover(), ListAuditLog(), clock, Redactor([]))
+    agent = ToolLoopAgent(
+        ScriptedModel(says("hi")), ToolRegistry(), PermissionGate(PolicyConfig()), 5
+    )
+    with capturing() as capture:
+        asyncio.run(agent.run(task, (), ctx))
+    assert data(capture.events()[0]) == {"phase": "start", "origin": "order"}

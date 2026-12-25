@@ -48,6 +48,7 @@ from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.cli.history import History
 from agentos.cli.home import (
     CONFIG_NAME,
+    DATABASE_NAME,
     HomeError,
     add_allowed_domain,
     add_trusted_command,
@@ -56,6 +57,7 @@ from agentos.cli.home import (
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
+from agentos.cli.orders import chat_orders
 from agentos.cli.render import (
     Block,
     Failure,
@@ -67,6 +69,7 @@ from agentos.cli.render import (
     transcript_lines,
 )
 from agentos.cli.runtime import Runtime, share_output, switch_model, typed_shell_result
+from agentos.cli.scheduler import OrderScheduler, Sleep
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.skillscreen import SkillReviewScreen, run_cancellable
 from agentos.cli.status import shown_notes, skills_hint, status_lines
@@ -79,6 +82,7 @@ from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
+from agentos.core.orders import OrderStoreError
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.secrets import Secret, SecretError
 from agentos.core.shellrisk import rules_to_offer
@@ -115,6 +119,7 @@ from agentos.skills.sources import (
     parse_source,
 )
 from agentos.store.logs import LogStoreError
+from agentos.store.orders import SqliteOrderStore
 
 LIST_TASKS = 20
 MAX_QUEUED = 5
@@ -330,6 +335,7 @@ class ChatApp(App[None]):
         clock: Callable[[], float] = time.monotonic,
         stream_text: bool = False,
         home: Path,
+        order_sleep: Sleep = asyncio.sleep,
         trust_cwd: bool = False,
     ) -> None:
         super().__init__(ansi_color=True)
@@ -342,6 +348,9 @@ class ChatApp(App[None]):
         self._clock = clock
         self._stream_text = stream_text
         self._home = home
+        self._order_sleep = order_sleep
+        self._order_store: SqliteOrderStore | None = None
+        self._scheduler: OrderScheduler | None = None
         self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
         self._offered_rules: set[tuple[str, ...]] = set()  # commands already offered, likewise
@@ -449,6 +458,30 @@ class ChatApp(App[None]):
             await self._ask_to_trust_cwd()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
+        await self._start_orders()
+
+    async def _start_orders(self) -> None:
+        """Starts running standing orders for as long as the chat is open."""
+        if not self._runtime.orders.enabled:
+            return
+        try:
+            self._order_store = SqliteOrderStore(self._home / DATABASE_NAME, self._runtime.redactor)
+        except OrderStoreError as error:
+            await self.notice(f"Standing orders are off: {escape_for_display(str(error))}")
+            return
+        self._scheduler = OrderScheduler(
+            self._runtime, self._order_store, self._approver, self.notice, self._order_sleep
+        )
+        self._scheduler.start()
+
+    async def _stop_orders(self) -> None:
+        """Cancels the order runs in progress and closes what the scheduler used."""
+        scheduler, store = self._scheduler, self._order_store
+        self._scheduler = self._order_store = None
+        if scheduler is not None:
+            await scheduler.close()
+        if store is not None:
+            store.close()
 
     async def _ask_to_trust_cwd(self) -> None:
         """Asks once about the current folder, unless it is already allowed or may never be."""
@@ -1615,6 +1648,13 @@ class ChatApp(App[None]):
                 await self._folders_command(arguments)
             case "agents":
                 await self.action_toggle_agents()
+            case "orders":
+                self.run_worker(
+                    chat_orders(
+                        self, arguments, self._runtime, self._home, self.notice, self._scheduler
+                    ),
+                    exit_on_error=False,
+                )
             case _:
                 await self._model_command(arguments)
 
@@ -1844,12 +1884,14 @@ class ChatApp(App[None]):
             with contextlib.suppress(asyncio.CancelledError, TimeoutError):
                 async with asyncio.timeout(SHUTDOWN_WAIT_SECS):
                     await asyncio.wait([work])
+        await self._stop_orders()
         self.exit()
 
-    def on_unmount(self) -> None:
-        """However the app closes, a task still running is stopped."""
+    async def on_unmount(self) -> None:
+        """However the app closes, a task still running is stopped, and so are order runs."""
         if self._work is not None:
             self._work.cancel()
+        await self._stop_orders()
 
 
 def _tail(path: str, width: int = 44) -> str:
