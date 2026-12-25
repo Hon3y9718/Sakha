@@ -56,8 +56,8 @@ jobs:
         with:
           node-version: 22
       - name: Shell runner tests
-        # Advisory: two RUN 5 tests fail on Ubuntu and one on macOS (docs/design/ci.md); the rest pass.
-        continue-on-error: true
+        # Required on Ubuntu; advisory on macOS, where one test fails only on GitHub's Mac (docs/design/ci.md).
+        continue-on-error: ${{ runner.os != 'Linux' }}
         shell: bash
         run: |
           # The sandbox hides the home folder, and with it its own helper if it lives there.

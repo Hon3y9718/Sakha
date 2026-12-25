@@ -11,7 +11,7 @@ demand. The workflow is
   - `python` (Ubuntu; also macOS except on pull requests): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told
     the platform is macOS), the whole test suite (live tests stay off, see `pyproject.toml`), the license
     check. Both systems also run the shell runner tests (`npm ci --ignore-scripts`, `node --test` in
-    `srt-runner/`) as an advisory step: one test fails only on GitHub's Mac, and two `RUN 5` tests fail on Ubuntu.
+    `srt-runner/`): required on Ubuntu, advisory on macOS, where one test fails only on GitHub's Mac.
   - `build` (after both): `uv build`, then `scripts/check_dist.py` checks the tag against the version and
     opens both archives (REL 2, 3), then `SHA256SUMS` is written and the three files are kept as an
     artifact for 14 days.
@@ -22,8 +22,9 @@ demand. The workflow is
   `/etc/apparmor.d/bwrap` (`abi <abi/4.0>, include <tunables/global>, profile bwrap /usr/bin/bwrap
   flags=(unconfined) { userns, }`) loaded with `apparmor_parser -r`; the machine-wide sysctl is not needed.
   The sandbox hides the home folder, so the runner must live outside it (CI copies it to `/tmp`; on the VPS
-  use `/opt`). With that, 29 of 31 runner tests pass; the 2 `RUN 5` read-denial tests still expect a
-  violation line, which srt on Linux does not give for a blocked read (the read is blocked, the file stays hidden).
+  use `/opt`). srt on Linux blocks a denied read without reporting it, so the runner reports it itself
+  (`srt-runner/denials.mjs`): a path in the command's own error lines that the read rules deny becomes a
+  `deny file-read` line. It is an audit aid; the sandbox does the blocking.
 - **Why no Mac on pull requests:** GitHub's hosted macOS machines are often busy. The runs of 2026-12-23
   and the first run of pull request #108 were not stuck on a test: their macOS jobs never got a machine
   ("not acquired by Runner of type hosted"), even with one Mac per run. So pull requests are checked on
