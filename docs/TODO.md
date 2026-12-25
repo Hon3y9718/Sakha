@@ -226,7 +226,7 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
-142. [ ] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
+142. [x] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
 156. [x] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
 158. [x] The question screen in the chat, opening an address on a yes, audit of every question and answer (ELI 5, 7). After 107.
 143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
