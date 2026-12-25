@@ -241,3 +241,17 @@ def test_set_4_a_new_meter_starts_with_no_tokens_counted() -> None:
     spend = SpendMeter(PRICES, None, FixedClock(Timestamp(DAY0)), token_budget=1)
     assert spend.tokens_today == 0
     assert spend.check(MODEL) is None
+
+
+def test_set_4_limit_reason_names_the_token_budget_then_the_dollar_limit_then_nothing() -> None:
+    clock = FixedClock(Timestamp(DAY0))
+    both = SpendMeter(PRICES, Decimal("1"), clock, Decimal("1"), token_budget=50, tokens_today=50)
+    assert both.limit_reason == "today's token budget of 50 tokens is reached"
+    dollars = SpendMeter(
+        PRICES, Decimal("1"), clock, Decimal("1"), token_budget=50, tokens_today=49
+    )
+    assert dollars.limit_reason == "today's spend limit is reached"
+    open_ = SpendMeter(
+        PRICES, Decimal("1"), clock, Decimal("0.5"), token_budget=50, tokens_today=49
+    )
+    assert open_.limit_reason is None

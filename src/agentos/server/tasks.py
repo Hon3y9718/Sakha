@@ -17,7 +17,6 @@ from agentos.core.escape import strip_hiding
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import log_event
-from agentos.core.models import ModelSpec, Provider
 from agentos.core.pricing import SpendMeter
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
 from agentos.core.task import (
@@ -48,8 +47,6 @@ _SCAN_LIMIT = 1000  # how far back to look for the tasks a client may see
 _CANCEL_WAIT_SECONDS = 5
 
 _events = logging.getLogger("agentos.events")
-_TOKEN_REASON = "today's token budget"
-_ANY_MODEL = ModelSpec(Provider.OLLAMA, "any")
 
 
 class TaskRunner(Protocol):
@@ -111,14 +108,6 @@ def _view(task: Task) -> JsonObject:
 
 def _not_found() -> Response:
     return JSONResponse({"error": "not found"}, status_code=404)
-
-
-def _limit_reason(spend: SpendMeter) -> str:
-    """Why a new task is refused: the meter's words for the token budget, else the dollar limit."""
-    why = spend.check(_ANY_MODEL)  # a reached cap is reported whatever the model
-    if why and why.startswith(_TOKEN_REASON):
-        return why
-    return "today's spend limit is reached"
 
 
 class TaskRefused(Exception):
@@ -219,8 +208,8 @@ class Tasks:
             raise TaskRefused(400, "send some text and no control characters")
         if len(text.encode()) > MAX_INPUT_BYTES:
             raise TaskRefused(413, "the request is too large")
-        if self._spend is not None and self._spend.limit_reached:
-            raise TaskRefused(429, _limit_reason(self._spend))
+        if self._spend is not None and (why := self._spend.limit_reason):
+            raise TaskRefused(429, why)
         if len(self._running) >= self._max_running:
             raise TaskRefused(503, "busy: too many tasks are running")
         submission = _Submission(sender, self._audit, self._publish, detail)
