@@ -118,10 +118,11 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "config",
-        "agentos config show | config path | config validate | config set NAME VALUE",
+        "agentos config show | config path | config validate | config diff | config set NAME VALUE "
+        "| config reset NAME",
         "list every setting with its source, print the file's path, check it line by line, "
-        "or change one plain setting",
-        "agentos config show",
+        "list what differs from the defaults, or change or reset one plain setting",
+        "agentos config diff",
     ),
     CliCommand(
         "debug",
@@ -129,6 +130,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "[--out FILE]",
         "write one zip that says how and why each step happened (never uploaded)",
         "agentos debug export --last 5 --out debug.zip",
+    ),
+    CliCommand(
+        "uninstall",
+        "agentos uninstall [--yes] [--keep-audit PATH]",
+        "list, then delete all AgentOS data, keychain entries and the uv tool install",
+        "agentos uninstall --keep-audit audit-copy.db",
     ),
     CliCommand(
         "help",
@@ -195,7 +202,7 @@ def number_reason(option: str, most: int) -> str:
 _SUBCOMMANDS = {
     "devices": ("add", "list", "revoke"),
     "remote": ("add", "run", "approvals"),
-    "config": ("show", "path", "validate", "set"),
+    "config": ("show", "path", "validate", "diff", "set", "reset"),
     "debug": ("export",),
     "folders": ("add", "remove"),
     "orders": ("list", "add", "pause", "resume", "delete"),
@@ -207,6 +214,7 @@ _OPTIONS: dict[tuple[str, str | None], tuple[tuple[str, ...], tuple[str, ...]]] 
     ("logs", None): (("--task", "--level", "--limit"), ()),
     ("setup", None): ((), ("--check",)),
     ("serve", None): ((), ("--foreground", "--logs")),
+    ("uninstall", None): (("--keep-audit",), ("--yes",)),
     ("eval", None): (("--model", "--max-tokens", "--runs"), ("--live", "--record", "--save")),
     ("debug", "export"): (("--task", "--last", "--device", "--since", "--out"), ("--full",)),
     ("devices", "add"): (("--kind",), ()),

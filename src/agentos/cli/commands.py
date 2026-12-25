@@ -16,7 +16,14 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
-from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
+from agentos.cli.configcmd import (
+    config_diff,
+    config_path,
+    config_reset,
+    config_set,
+    config_show,
+    config_validate,
+)
 from agentos.cli.connectors import run_connectors
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
@@ -34,7 +41,16 @@ from agentos.cli.orders import run_orders
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
-from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
+from agentos.cli.startup import (
+    Env,
+    Startup,
+    load_config,
+    open_home,
+    secret_store,
+    start_up,
+    write_first_config,
+)
+from agentos.cli.uninstall import run_uninstall
 from agentos.cli.usage import (
     CLI_COMMANDS,
     USAGE,
@@ -48,11 +64,11 @@ from agentos.cli.usage import (
 from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
-from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
 from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
-from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
+from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError, Provider
 from agentos.core.orders import OrderStoreError
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
@@ -161,6 +177,9 @@ def _keys(env: Env) -> int:
         say=env.out,
         interactive=env.interactive,
     )
+    if saved is not None and text is None:
+        provider = next(p for p in Provider if default_secret_name(p) == saved)
+        write_first_config(env, home, provider)
     return 0 if saved else 1
 
 
@@ -281,8 +300,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
         case "remote", _:
             return f"unknown action for remote: {first}"
         case "config", []:
-            return "config needs show, path, validate or set"
-        case "config", ["show" | "path" | "validate", *_]:
+            return "config needs show, path, validate, diff, set or reset"
+        case "config", ["reset", *_]:
+            return "config reset takes one NAME"
+        case "config", ["show" | "path" | "validate" | "diff", *_]:
             return f"config {first} takes no arguments"
         case "config", _:
             return f"unknown action for config: {first}"
@@ -344,6 +365,10 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return config_path(env)
             case ["config", "validate"]:
                 return config_validate(env)
+            case ["config", "diff"]:
+                return config_diff(env)
+            case ["config", "reset", name]:
+                return config_reset(env, name)
             case ["config", "set", *words]:
                 return config_set(env, words)
             case ["serve"]:
@@ -354,6 +379,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return serve_logs(env)
             case ["stop"]:
                 return stop_server(env)
+            case ["uninstall", *words]:
+                return run_uninstall(env, words)
             case ["status"]:
                 return server_status(env)
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:

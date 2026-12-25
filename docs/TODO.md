@@ -289,4 +289,6 @@ Step branch `cli-help`.
 184. [ ] Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [ ] Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
-187. [ ] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
+189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
