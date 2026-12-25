@@ -104,3 +104,8 @@ def test_cfgx_8_runtime_records_are_never_listed() -> None:
 def test_cfgx_2_an_invalid_file_is_not_listed() -> None:
     with pytest.raises(ConfigError):
         list_settings(MODEL + "max_steps = 0\n")
+
+
+def test_cfgx_2_a_false_setting_is_shown_as_false() -> None:
+    found = by_name(list_settings(MODEL + "[shell]\nenabled = false\n"))
+    assert found["shell.enabled"] == Setting("shell.enabled", "false", "file")
