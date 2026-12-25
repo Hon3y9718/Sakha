@@ -5,10 +5,11 @@ from hypothesis import strategies as st
 
 from agentos.core.approval import ApprovalAnswer
 from agentos.core.config import PolicyConfig
-from agentos.core.gate import GateDecision, GateRule, PermissionGate
+from agentos.core.gate import GateDecision, GateRule, NeedsGrant, PermissionGate
 from agentos.core.models import ToolCall
 from agentos.core.tools import External, Refused, Risk, Risky, Safe, ToolRegistry
 from tests.core.test_agent import call, run_task
+from tests.core.test_agent_grants import run
 from tests.support.approval import ScriptedApprover
 from tests.support.model import ScriptedModel, calls, says
 from tests.support.tools import FakeTool
@@ -93,3 +94,26 @@ def test_dbg_10_a_call_with_unreadable_arguments_is_rejected_with_its_rule() -> 
     (rejected,) = (e for e in log.events if e.kind == "tool_rejected")
     assert rejected.detail["rule"] == "bad_arguments"
     assert rejected.detail["reason"]
+
+
+def test_dbg_10_the_folder_checks_name_their_rules() -> None:
+    class Broken:
+        def outside(self, call: ToolCall) -> NeedsGrant | None:
+            raise OSError("disk gone")
+
+    class Outside:
+        def outside(self, call: ToolCall) -> NeedsGrant | None:
+            return NeedsGrant("/elsewhere", False)
+
+    registry = ToolRegistry()
+    registry.register(FakeTool("read_file"))
+    read = ToolCall("c1", "read_file", {"path": "/elsewhere/a"})
+    broken = PermissionGate(PolicyConfig(), Broken()).decide(registry, read)
+    assert broken.rule is GateRule.GRANT_CHECK_FAILED
+    _, log = run(
+        ScriptedModel(calls(read), says("done")),
+        registry,
+        PermissionGate(PolicyConfig(), Outside()),
+    )
+    (rejected,) = (e for e in log.events if e.kind == "tool_rejected")
+    assert rejected.detail["rule"] == "outside_grants"

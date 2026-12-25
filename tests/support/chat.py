@@ -125,6 +125,8 @@ async def open_chat(
     keychain: FakeKeychain | None = None,
     app_class: type[ChatApp] = ChatApp,
     stream: bool = False,
+    cwd: Path | None = None,
+    trust_cwd: bool = False,
 ) -> AsyncGenerator[Chat]:
     """Builds the runtime and the app the way startup does, and runs the app headless."""
     work = tmp_path / "work"
@@ -157,10 +159,11 @@ async def open_chat(
         history=history,
         store=store,
         key_source="environment",
-        cwd=tmp_path,
+        cwd=cwd or tmp_path,
         clock=clock,
         stream_text=stream,
         home=home,
+        trust_cwd=trust_cwd,
     )
     try:
         async with app.run_test(size=size) as pilot:

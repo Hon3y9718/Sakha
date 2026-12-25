@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import importlib.metadata
 import os
+import shlex
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
@@ -27,14 +28,27 @@ from agentos.cli import slash
 from agentos.cli.agents import MAIN, Agents
 from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
+from agentos.cli.catalogue import about_text
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.drafted import drafted_names
+from agentos.cli.foldergrants import (
+    FOLDERS_USAGE,
+    START_CHOICES,
+    TRUST_QUESTION,
+    FolderAccess,
+    FolderCommand,
+    TerminalGrantAsker,
+    never_trusted,
+    suggested_places,
+)
 from agentos.cli.format import audit_lines, log_lines, task_lines
+from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.cli.history import History
 from agentos.cli.home import (
     CONFIG_NAME,
+    DATABASE_NAME,
     HomeError,
     add_allowed_domain,
     add_trusted_command,
@@ -43,6 +57,7 @@ from agentos.cli.home import (
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
+from agentos.cli.orders import chat_orders
 from agentos.cli.render import (
     Block,
     Failure,
@@ -54,6 +69,7 @@ from agentos.cli.render import (
     transcript_lines,
 )
 from agentos.cli.runtime import Runtime, share_output, switch_model, typed_shell_result
+from agentos.cli.scheduler import OrderScheduler, Sleep
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.skillscreen import SkillReviewScreen, run_cancellable
 from agentos.cli.status import shown_notes, skills_hint, status_lines
@@ -66,6 +82,7 @@ from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import Message, ModelSpec, ModelSpecError, Provider
+from agentos.core.orders import OrderStoreError
 from agentos.core.reporter import AgentEvent, ModelSaid, ModelSaying
 from agentos.core.secrets import Secret, SecretError
 from agentos.core.shellrisk import rules_to_offer
@@ -102,6 +119,7 @@ from agentos.skills.sources import (
     parse_source,
 )
 from agentos.store.logs import LogStoreError
+from agentos.store.orders import SqliteOrderStore
 
 LIST_TASKS = 20
 MAX_QUEUED = 5
@@ -317,6 +335,8 @@ class ChatApp(App[None]):
         clock: Callable[[], float] = time.monotonic,
         stream_text: bool = False,
         home: Path,
+        order_sleep: Sleep = asyncio.sleep,
+        trust_cwd: bool = False,
     ) -> None:
         super().__init__(ansi_color=True)
         self._runtime = runtime
@@ -328,12 +348,18 @@ class ChatApp(App[None]):
         self._clock = clock
         self._stream_text = stream_text
         self._home = home
+        self._order_sleep = order_sleep
+        self._order_store: SqliteOrderStore | None = None
+        self._scheduler: OrderScheduler | None = None
         self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
         self._offered_rules: set[tuple[str, ...]] = set()  # commands already offered, likewise
         self._trusted = {tuple(rule.split()) for rule in config.shell.trusted}
         self._used = {config.model.provider}  # providers this session has already talked to
         self._approver = TerminalApprover(self)
+        self._access = FolderAccess(runtime.grant_store, runtime.folders)
+        self._grants = TerminalGrantAsker(self, self._access)
+        self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
         self._memory: tuple[Message, ...] = ()
@@ -428,8 +454,54 @@ class ChatApp(App[None]):
         self._refresh_hint()
         self._panel.show_rows(self._agents.rows())
         self._prompt.focus()
+        if self._trust_cwd:
+            await self._ask_to_trust_cwd()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
+        await self._start_orders()
+
+    async def _start_orders(self) -> None:
+        """Starts running standing orders for as long as the chat is open."""
+        if not self._runtime.orders.enabled:
+            return
+        try:
+            self._order_store = SqliteOrderStore(self._home / DATABASE_NAME, self._runtime.redactor)
+        except OrderStoreError as error:
+            await self.notice(f"Standing orders are off: {escape_for_display(str(error))}")
+            return
+        self._scheduler = OrderScheduler(
+            self._runtime, self._order_store, self._approver, self.notice, self._order_sleep
+        )
+        self._scheduler.start()
+
+    async def _stop_orders(self) -> None:
+        """Cancels the order runs in progress and closes what the scheduler used."""
+        scheduler, store = self._scheduler, self._order_store
+        self._scheduler = self._order_store = None
+        if scheduler is not None:
+            await scheduler.close()
+        if store is not None:
+            store.close()
+
+    async def _ask_to_trust_cwd(self) -> None:
+        """Asks once about the current folder, unless it is already allowed or may never be."""
+        real = os.path.realpath(self._cwd)
+        if self._access.covers(real):
+            return
+        shown = escape_for_display(real)
+        why = never_trusted(real, user_home=self._runtime.user_home, agentos_home=self._home)
+        if why is not None:
+            await self.notice(
+                f"{shown} is not trusted: {why}. Allow a folder inside it "
+                "with /folders or `agentos folders add`."
+            )
+            return
+
+        async def answered(choice: str | None) -> None:
+            await self.notice(self._access.answer_start(real, choice or NO))
+
+        question = f"{TRUST_QUESTION}\n{shown}"
+        self.push_screen(GrantScreen("Folder trust", question, START_CHOICES), answered)
 
     def _welcome(self) -> Static:
         try:
@@ -664,6 +736,7 @@ class ChatApp(App[None]):
                     reporter=self._reporter,
                     history=self._memory,
                     stream_text=self._stream_text,
+                    grants=self._grants,
                 )
             task_id = task.id
         except asyncio.CancelledError:
@@ -820,6 +893,59 @@ class ChatApp(App[None]):
 
     def _has_key(self, provider: Provider) -> bool:
         return self._find_key(provider) is not None
+
+    def _folder_command(self) -> FolderCommand:
+        return FolderCommand(
+            self._runtime.grant_store,
+            user_home=self._runtime.user_home,
+            cwd=self._cwd,
+            configured=self._config.files.allowed,
+            live=self._runtime.folders,
+        )
+
+    async def _folders_command(self, arguments: str) -> None:
+        try:
+            words = shlex.split(arguments)
+        except ValueError:
+            await self.notice(FOLDERS_USAGE)
+            return
+        command = self._folder_command()
+        _, lines = command.run(words)
+        await self.notice("\n".join(lines))
+        if words:
+            return
+        places = suggested_places(
+            self._access,
+            cwd=Path(os.path.realpath(self._cwd)),
+            user_home=self._runtime.user_home,
+            agentos_home=self._home,
+        )
+        if not places:
+            return
+
+        async def picked(choice: str | None) -> None:
+            if choice is None or choice in (NO, CANCEL):
+                return
+            place = places[int(choice)][1]
+            modes = [("read", "Read only"), ("write", "Read and write"), (NO, "No (esc)")]
+            question = f"Allow {escape_for_display(place)}?"
+
+            async def moded(mode: str | None) -> None:
+                match mode:
+                    case "read" | "write":
+                        _, done = command.add(Path(place), mode)
+                        await self.notice("\n".join(done))
+                    case _:
+                        pass
+
+            self.push_screen(GrantScreen("Folder access", question, modes), moded)
+
+        choices = [
+            (str(number), f"{label}: {place}") for number, (label, place) in enumerate(places)
+        ]
+        choices.append((NO, "No (esc)"))
+        question = "Allow one of these places?"
+        self.push_screen(GrantScreen("Suggested places", question, choices), picked)
 
     async def _model_command(self, arguments: str) -> None:
         if not arguments:
@@ -1501,7 +1627,7 @@ class ChatApp(App[None]):
     async def _command(self, name: str, arguments: str) -> None:
         match name:
             case "help":
-                await self.notice("\n".join(slash.help_text()))
+                await self.notice(self._help(arguments))
             case "exit" | "quit":
                 await self.leave()
             case "clear":
@@ -1518,16 +1644,30 @@ class ChatApp(App[None]):
                 await self._logs()
             case "skills":
                 await self._skills_command(arguments)
+            case "folders":
+                await self._folders_command(arguments)
             case "agents":
                 await self.action_toggle_agents()
+            case "orders":
+                self.run_worker(
+                    chat_orders(
+                        self, arguments, self._runtime, self._home, self.notice, self._scheduler
+                    ),
+                    exit_on_error=False,
+                )
             case _:
                 await self._model_command(arguments)
 
+    def _help(self, topic: str) -> str:
+        if not topic:
+            return "\n".join(slash.help_text())
+        return about_text(topic, self._runtime.setup())
+
     def _status(self) -> list[str]:
         return status_lines(
-            model=str(self._config.model),
+            model=str(self._runtime.model),
             mode=self._config.mode,
-            folders=self._config.files.allowed,
+            folders=self._runtime.allowed,
             tools=self._runtime.tool_names,
             tasks_run=self._tasks_run,
             key_source=self._key_source,
@@ -1744,12 +1884,14 @@ class ChatApp(App[None]):
             with contextlib.suppress(asyncio.CancelledError, TimeoutError):
                 async with asyncio.timeout(SHUTDOWN_WAIT_SECS):
                     await asyncio.wait([work])
+        await self._stop_orders()
         self.exit()
 
-    def on_unmount(self) -> None:
-        """However the app closes, a task still running is stopped."""
+    async def on_unmount(self) -> None:
+        """However the app closes, a task still running is stopped, and so are order runs."""
         if self._work is not None:
             self._work.cancel()
+        await self._stop_orders()
 
 
 def _tail(path: str, width: int = 44) -> str:

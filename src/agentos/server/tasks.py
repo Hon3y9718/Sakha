@@ -24,6 +24,7 @@ from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    FromOrder,
     Origin,
     Running,
     Sender,
@@ -75,13 +76,21 @@ def can_see(viewer: Sender, origin: Origin) -> bool:
     return viewer.kind is DeviceKind.DEVICE or origin.sender == viewer
 
 
+def _channel(origin: Origin) -> str:
+    match origin:
+        case UserCommand(channel):
+            return channel.value
+        case FromOrder():
+            return "order"
+
+
 def _view(task: Task) -> JsonObject:
     sender = task.origin.sender
     view: JsonObject = {
         "id": str(task.id),
         "input": task.input,
         "sender": {"name": sender.name, "kind": sender.kind.value} if sender else None,
-        "channel": task.origin.channel.value,
+        "channel": _channel(task.origin),
         "created_at": task.created_at.millis,
         "finished_at": task.finished_at.millis if task.finished_at else None,
     }

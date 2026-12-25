@@ -64,9 +64,11 @@ def sandbox_config(
     read_only: Sequence[str],
     allowed_domains: Sequence[str],
     skill_folders: Sequence[str] = (),
+    write_roots: Sequence[str] | None = None,
 ) -> JsonObject:
     """The srt rules for one run, from absolute paths.
 
+    Every root can be read; only `write_roots` (all of them if not given) can be written.
     `skill_folders` can be read, so their scripts run, but are never writable.
     """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
@@ -83,7 +85,7 @@ def sandbox_config(
         "filesystem": {
             "denyRead": [home, *protected],
             "allowRead": [*roots, scratch, *read_only, *skill_folders],
-            "allowWrite": [*roots, scratch],
+            "allowWrite": [*(roots if write_roots is None else write_roots), scratch],
             "denyWrite": [
                 *protected,
                 *plantable,
@@ -302,6 +304,13 @@ class ShellTool:
             raise ToolError("cwd must be text")
         with self._folders.resolve(cwd) as target:
             os.close(target.open(os.O_RDONLY | os.O_DIRECTORY))  # it must be a folder
+            if (
+                not self._folders.writable(target.path)
+                and classify(command).tier is not Tier.READ_ONLY
+            ):
+                raise ToolError(
+                    "that folder was only granted for reading: only read-only commands run there"
+                )
             return command, target.path
 
     def assess(self, args: JsonObject) -> Risk:
@@ -354,6 +363,7 @@ class ShellTool:
                 },
                 config=sandbox_config(
                     roots=self._folders.paths,
+                    write_roots=self._folders.write_paths,
                     scratch=scratch,
                     home=self._home,
                     agentos_home=self._agentos_home,

@@ -4,21 +4,29 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
 import httpx
 
+from agentos.cli.catalogue import about_text, setup_text
 from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
-from agentos.core.approval import Approver
+from agentos.core.approval import Approver, GrantAsker
 from agentos.core.audit import AuditError, AuditEvent
-from agentos.core.config import Config, PolicyConfig, SkillsConfig, default_secret_name
+from agentos.core.config import (
+    Config,
+    OrdersConfig,
+    PolicyConfig,
+    SkillsConfig,
+    default_secret_name,
+)
 from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
+from agentos.core.grants import Grant
 from agentos.core.ids import UserId
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
@@ -36,7 +44,7 @@ from agentos.core.models import (
     UserMessage,
 )
 from agentos.core.pricing import DAY_MS, SpendMeter
-from agentos.core.prompt import ProjectNote, system_prompt
+from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
@@ -58,8 +66,10 @@ from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
 from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import GrantStore
 from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
+from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
@@ -172,6 +182,8 @@ def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
     """Makes the next task use `spec`; the key is hidden from now on in everything recorded."""
     if key is not None:
         runtime.redactor.add(key)
+    runtime.model = spec
+    runtime.key_set = key is not None or spec.provider is Provider.OLLAMA
     runtime.agent = runtime.agent.with_model(
         make_model(spec, runtime.transport, key, runtime.max_output_tokens)
     )
@@ -207,11 +219,30 @@ class Runtime:
     trash: Trash
     home: Path
     skills: SkillsConfig
+    model: ModelSpec  # what the next task asks; /status and about_agentos show it
+    allowed: tuple[str, ...]  # the allowed folders as configured
+    key_set: bool
+    grant_store: GrantStore
+    user_home: Path
     registry: ToolRegistry
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
     meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
+    orders: OrdersConfig = field(default_factory=OrdersConfig)
+    findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
+
+    def setup(self) -> str:
+        """What `/status` and `about_agentos setup` say about the setup, as it is now."""
+        text = setup_text(
+            model=str(self.model),
+            key_set=self.key_set,
+            folders=self.allowed,
+            tools_on=self.tool_names,
+        )
+        if self.findings is None:
+            return text
+        return "\n".join([text, "Checks:", *(self.findings() or ["no problems found"])])
 
     def found_skills(self) -> tuple[FoundSkill, ...]:
         """Every skill, checked now; raises `LockError` if the lock file is damaged."""
@@ -249,7 +280,9 @@ class Runtime:
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
         stream_text: bool = False,
+        grants: GrantAsker | None = None,
         origin: Origin = FROM_CHAT,
+        approval_timeout_secs: float | None = None,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -259,7 +292,9 @@ class Runtime:
 
         async def work(task: Task) -> TaskStatus:
             agent = self.agent.with_system_prompt(
-                system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
+                system_prompt(
+                    f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}", self.notes, self.catalogue().text
+                )
             )
             ctx = AgentContext(
                 approver,
@@ -268,6 +303,8 @@ class Runtime:
                 self.redactor,
                 reporter,
                 stream_text=stream_text,
+                approval_timeout_secs=approval_timeout_secs,
+                grants=grants,
             )
             opened = loaded_skill_folders.set(set())
             try:
@@ -316,13 +353,15 @@ class Runtime:
         self.folders.close()
 
 
-def _allowed_folders(config: Config, home: Path, user_home: Path) -> AllowedFolders:
+def _allowed_folders(
+    config: Config, home: Path, user_home: Path, grants: Sequence[Grant]
+) -> AllowedFolders:
     paths = [
         user_home / name[2:] if name.startswith("~/") else Path(name)
         for name in config.files.allowed
     ]
     try:
-        return AllowedFolders(paths, user_home, home)
+        return AllowedFolders(paths, user_home, home, grants)
     except ToolError as error:
         raise StartupError(str(error)) from None
 
@@ -354,25 +393,41 @@ async def build_runtime(
     does not reset it) reaches it.
     """
     redactor = Redactor([key] if key else [])
-    folders = _allowed_folders(config, home, user_home)
     notices: list[str] = []
+    try:
+        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
+        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
+    except (AuditError, TaskStoreError) as error:
+        raise StartupError(f"cannot open the records: {error}") from None
+    clock = SystemClock()
+    grant_store = GrantStore(
+        home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit
+    )
+    saved, warnings = grant_store.load()
+    notices.extend(warnings)
+    try:
+        folders = _allowed_folders(config, home, user_home, saved)
+    except StartupError:
+        audit.close()
+        tasks.close()
+        raise
     shell: ShellTool | None = None
     registry = ToolRegistry()
-    if config.files.allowed:
-        for tool in (
-            ListDirTool(folders),
-            ReadFileTool(folders, config.files.max_read_bytes),
-            WriteFileTool(folders),
-            EditFileTool(folders, config.files.max_read_bytes),
-            GlobTool(folders),
-            SearchTool(folders, config.files.max_read_bytes),
-            DeleteFileTool(folders, trash),
-        ):
-            registry.register(tool)
-    else:
+
+    for tool in (
+        ListDirTool(folders),
+        ReadFileTool(folders, config.files.max_read_bytes),
+        WriteFileTool(folders),
+        EditFileTool(folders, config.files.max_read_bytes),
+        GlobTool(folders),
+        SearchTool(folders, config.files.max_read_bytes),
+        DeleteFileTool(folders, trash),
+    ):
+        registry.register(tool)
+    if not folders.paths:
         notices.append(
-            "No folder is allowed yet, so the file tools are off. "
-            "Add one under [files] allowed in config.toml."
+            "No folder is allowed yet, so file and shell calls are refused. Allow one with "
+            "/folders, or under [files] allowed in config.toml."
         )
     if config.shell.enabled:
         try:
@@ -388,13 +443,6 @@ async def build_runtime(
         else:
             shell = started
             registry.register(shell)
-    try:
-        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
-        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
-    except (AuditError, TaskStoreError) as error:
-        folders.close()
-        raise StartupError(f"cannot open the records: {error}") from None
-    clock = SystemClock()
     logs, log_notice = open_logs(home / DATABASE_NAME, redactor, log_level, clock.now())
     if log_notice is not None:
         notices.append(log_notice)
@@ -412,10 +460,13 @@ async def build_runtime(
         )
     )
     registry.register(ProposeSkillTool(home))
+    registry.register(
+        AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
+    )
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
-        PermissionGate(config.policy),
+        PermissionGate(config.policy, folders),
         config.max_steps,
         meter=meter,
     )
@@ -437,8 +488,14 @@ async def build_runtime(
         trash,
         home,
         config.skills,
+        config.model,
+        tuple(config.files.allowed),
+        key is not None or key_name(config) is None,
+        grant_store,
+        user_home,
         registry,
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
         meter=meter,
+        orders=config.orders,
     )
     return runtime
