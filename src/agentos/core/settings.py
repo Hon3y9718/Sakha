@@ -85,7 +85,7 @@ _WIDENS = frozenset(
     {
         "files.allowed", "shell.trusted", "shell.allowed_domains", "shell.read_only",
         "shell.path", "shell.enabled", "policy.always_risky", "policy.trusted_external",
-        "connectors", "grants", "orders.enabled",
+        "connectors", "grants", "orders.enabled", "skills.folders",
     }
 )  # fmt: skip
 _APPLIES_NOW = frozenset(

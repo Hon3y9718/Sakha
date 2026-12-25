@@ -91,7 +91,7 @@ def test_set_7_tiers_follow_the_design() -> None:
     widens = {
         "files.allowed", "shell.trusted", "shell.allowed_domains", "shell.read_only",
         "shell.path", "shell.enabled", "policy.always_risky", "policy.trusted_external",
-        "connectors", "grants", "orders.enabled",
+        "connectors", "grants", "orders.enabled", "skills.folders",
     }  # fmt: skip
     assert {e.name for e in REGISTRY if e.tier == "widens"} == widens
     assert {e.name for e in REGISTRY if e.tier == "secret"} == {"secrets"}
