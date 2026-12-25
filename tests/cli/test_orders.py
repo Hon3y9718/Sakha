@@ -15,14 +15,17 @@ from agentos.cli.orders import machine_zone, run_orders
 from agentos.cli.runtime import Runtime, build_runtime
 from agentos.core.config import parse_config
 from agentos.core.ids import UserId
-from agentos.core.orders import RunOutcome
+from agentos.core.orders import RunOutcome, StandingOrder
 from agentos.core.secrets import Redactor, Secret
+from agentos.core.task import Cancelled
 from agentos.core.time import Timestamp
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.orders import SqliteOrderStore
 from tests.cli.test_app_skills import answer, command
-from tests.support.chat import Chat, drive
+from tests.cli.test_scheduler import at, seed_and_fake
+from tests.support.chat import Chat, drive, until
 from tests.support.clock import FixedClock
+from tests.support.replies import Held, text_reply
 from tests.support.terminal import FAKE_RUNNER, KEY, Terminal, configured
 from tests.support.transport import FixtureTransport
 
@@ -394,3 +397,100 @@ def test_sched_25_the_chat_says_so_on_a_bad_name_or_schedule_and_changes_nothing
         assert not isinstance(chat.app.screen, ConfirmScreen)
 
     drive(tmp_path, scenario, config=CHAT_CONFIG)
+
+
+# SCHED 22: the configured shortest interval
+
+
+def test_sched_22_add_uses_the_shortest_interval_from_the_config(tmp_path: Path) -> None:
+    config = CHAT_CONFIG.format(work=tmp_path / "work") + "[orders]\nmin_interval_minutes = 30\n"
+    term = configured(tmp_path, config, TZ="Europe/Berlin")
+    term.answers = ["y", "y"]
+    assert orders(term, "add", "quick", "every 20 minutes", "x") == 2
+    assert "minutes" in "\n".join(term.err)
+    assert orders(term, "add", "slow", "every 30 minutes", "x") == 0
+    assert stored(term) == ["slow"]
+
+
+def test_sched_22_the_chat_add_uses_the_shortest_interval_from_the_config(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await command(chat, '/orders add "quick" "every 20 minutes" "x"')
+        await chat.pilot.pause(0.3)
+        assert not isinstance(chat.app.screen, ConfirmScreen)
+        assert "minutes" in chat.texts("notice")[-1]
+        assert chat_orders(chat) == []
+
+    drive(tmp_path, scenario, config=CHAT_CONFIG + "[orders]\nmin_interval_minutes = 30\n")
+
+
+# SCHED 23: the kill switch
+
+
+def audited_pauses(term: Terminal) -> list[tuple[str, str]]:
+    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    try:
+        return [
+            (e.actor.kind, e.actor.name) for e in log.without_task() if e.kind == "order_paused"
+        ]
+    finally:
+        log.close()
+
+
+def test_sched_23_pause_all_pauses_every_order_and_audits_each_as_the_users(
+    tmp_path: Path,
+) -> None:
+    term = term_in(tmp_path)
+    add_one(term, "morning")
+    add_one(term, "weekly")
+    assert orders(term, "pause", "--all") == 0
+    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    assert [o.enabled for o in store.list(UserId.local())] == [False, False]
+    store.close()
+    assert audited_pauses(term) == [("user", "cli"), ("user", "cli")]
+
+
+def test_sched_23_pause_all_with_no_orders_is_fine_and_changes_nothing(tmp_path: Path) -> None:
+    term = term_in(tmp_path)
+    assert orders(term, "pause", "--all") == 0
+    assert audited_pauses(term) == []
+
+
+def test_sched_23_pause_all_leaves_an_already_paused_order_alone(tmp_path: Path) -> None:
+    term = term_in(tmp_path)
+    add_one(term, "morning")
+    assert orders(term, "pause", "morning") == 0
+    assert orders(term, "pause", "--all") == 0
+    assert len(audited_pauses(term)) == 1
+
+
+def test_sched_23_the_chat_stop_pauses_every_order_and_cancels_runs_in_progress(
+    tmp_path: Path,
+) -> None:
+    async def scenario(chat: Chat) -> None:
+        await until(lambda: len(chat.runtime.tasks.recent(chat.runtime.user, 5)) == 2, chat)
+        await command(chat, "/orders stop")
+        await until(
+            lambda: all(
+                t.status == Cancelled() for t in chat.runtime.tasks.recent(chat.runtime.user, 5)
+            ),
+            chat,
+        )
+        assert [o.name for o in chat_orders_full(chat)] == ["first", "second"]
+        assert not any(o.enabled for o in chat_orders_full(chat))
+        pauses = [e for e in chat.runtime.audit.without_task() if e.kind == "order_paused"]
+        assert [(e.actor.kind, e.actor.name) for e in pauses] == [("user", "cli")] * 2
+
+    drive(
+        tmp_path,
+        scenario,
+        Held(text_reply("done")),
+        app_class=seed_and_fake([("first", "a"), ("second", "b")], at(24, 9, 0, 30)),
+    )
+
+
+def chat_orders_full(chat: Chat) -> list[StandingOrder]:
+    store = SqliteOrderStore(chat.home / "agentos.db", Redactor([]))
+    try:
+        return store.list(chat.runtime.user)
+    finally:
+        store.close()

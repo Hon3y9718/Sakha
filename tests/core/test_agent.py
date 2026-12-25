@@ -820,6 +820,21 @@ def run_from(
     return asyncio.run(agent.run(task, (), ctx)), task, log, reporter
 
 
+def test_sched_21_task_started_names_the_order_for_an_orders_run_and_only_then() -> None:
+    origin = order_origin("mail")
+    _, _, log, _ = run_from(origin, ScriptedModel(says("ok")), (), ScriptedApprover())
+    assert log.events[0].kind == "task_started"
+    assert log.events[0].detail == {
+        "input": USER_TEXT,
+        "order": str(origin.order_id),
+        "order_name": "mail",
+    }
+    _, _, typed, _ = run_from(
+        UserCommand(Channel.CLI), ScriptedModel(says("ok")), (), ScriptedApprover()
+    )
+    assert typed.events[0].detail == {"input": USER_TEXT}
+
+
 @given(
     risk=st.sampled_from(["safe", "risky", "refused"]),
     answer=st.sampled_from([ApprovalAnswer.APPROVED, ApprovalAnswer.DENIED]),

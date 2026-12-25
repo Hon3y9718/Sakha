@@ -216,7 +216,11 @@ class ToolLoopAgent:
     async def _work(
         self, task: Task, history: Sequence[Message], ctx: AgentContext, progress: _Progress
     ) -> TaskStatus:
-        self._record(ctx, task, "task_started", "ok", {"input": task.input})
+        begun: JsonObject = {"input": task.input}
+        if isinstance(task.origin, FromOrder):
+            begun["order"] = str(task.origin.order_id)
+            begun["order_name"] = task.origin.name
+        self._record(ctx, task, "task_started", "ok", begun)
         origin = task.origin.channel.value if isinstance(task.origin, UserCommand) else "order"
         log_event(_events, "task", phase="start", origin=origin)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))

@@ -84,6 +84,9 @@ USAGE = """usage: agentos                    open the chat
                                   add a standing order (asks first)
        agentos orders pause NAME | resume NAME | delete NAME
                                   stop, restart or remove one order
+       agentos orders pause --all
+                                  pause every order (/orders stop in the chat also
+                                  cancels runs in progress)
        agentos eval [--runs N] [--save]
                                   run the eval cases offline from their recorded replies
        agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
