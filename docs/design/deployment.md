@@ -4,8 +4,10 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
 - **Default: a dedicated VPS, no container**, so AgentOS can fully use the machine.
   - Run as a dedicated non-root user.
-  - Root only through a short sudo allowlist (for example `systemctl restart agentos-*`,
-    `apt install`). Every sudo command still needs approval.
+  - The agent never has root (SRV 33). A separate `agentos-ops` login, for the owner or the
+    coordinator, may only run `systemctl restart agentos` and `systemctl --no-pager status agentos`
+    through sudo (no pager, because a pager running as root can start a shell). Everything else
+    is done as `ubuntu`.
   - Shell commands use the same tiers and sandbox as on macOS.
   - Keep VPS snapshots or backups so a bad command can be rolled back.
 - **Shared server** (other apps or data on it): run AgentOS in a container, or use a
@@ -29,8 +31,50 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   actions, each approved, come later if wanted (Q6). The allowlist line above waits for that answer.
 - No keychain on the VPS: recommended keys in a root-only file handed over by systemd's credentials
   feature, not the environment (Q5).
-- Agents never get the VPS login, SSH access, the cloud console or the keys used on the VPS. Setup
-  and live checks (items 58, 76, 94) are a runbook: exact commands the owner pastes in their own
-  SSH session, the expected output, and what to paste back if a step fails (keys removed first).
+- Access (owner decision 2026-12-25, replaces "agents never get the VPS login"): the steps are a
+  runbook the owner can run alone (`docs/deploy/QUICKSTART.md`). On the owner's one EC2 instance,
+  the coordinator, and no other agent, may SSH in with its own key pair, made by the owner:
+  - During setup it logs in as a temporary `setup-admin` with sudo. The owner deletes that user when
+    setup is done (QUICKSTART step 12).
+  - After setup it may only log in as `agentos-ops`, never as the runtime user `agentos`: a login as
+    `agentos` could read the server's keys from its process.
+  - It never gets the AWS keys or console. The owner types every model key and the Google OAuth
+    secret on the box himself.
+  - Nothing it can run there approves anything (invariant 8): pairing a device needs the `agentos`
+    user, which `agentos-ops` cannot become.
+  - Every command it runs is listed in `docs/deploy/OPS-LOG.md`, commands only and no secrets.
 - On Ubuntu the sandbox may need bubblewrap allowed to create user namespaces; the narrowest change
   (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 58, after CI item 43).
+- Instance: Ubuntu 24.04 LTS, x86_64, 2 vCPU, 4 GB, 30 GB disk, no inbound ports. It is reached
+  only through Tailscale; SSH from the owner's IP is allowed only until Tailscale is up. Daily EBS
+  snapshots.
+- Google sign-in on the box: Google sends the browser back to a `127.0.0.1` address, which reaches
+  the box through an SSH port-forward over Tailscale. This is used instead of a Tailscale HTTPS name
+  because it publishes nothing and keeps the Google client a loopback one.
+
+## Continuous deployment (item 162, pull model, proposed 2026-12-25)
+The box updates itself from `main`. GitHub never reaches the box, and GitHub holds no deploy secret.
+- `agentos-update.timer` runs `agentos-update.service` every 10 minutes, as root.
+- The update script:
+  1. Fetches `main` over HTTPS as `agentos`. The repository is public, so no key is needed. If it
+     ever becomes private, a read-only deploy key that only the box holds is used.
+  2. Stops unless the new commit is a fast-forward of the running one.
+  3. Stops unless GitHub's checks on that commit (`Python checks (ubuntu-latest)` and
+     `Build and check the package`) are green. It asks GitHub's public API, without a token.
+  4. Saves the running commit in `/var/lib/agentos/deploy/previous`, checks out the new one and
+     runs `uv sync --frozen`.
+  5. Runs `agentos serve --check` (item 76) and restarts the service.
+  6. If the check fails, or the service is not active 30 seconds later, it checks out the previous
+     commit, syncs and restarts again.
+  7. Writes one journal line per run: old commit, new commit, and updated, skipped (and why) or
+     rolled back.
+- A restart stops running tasks, which are logged as "server stopping" (SRV 26). Nothing resumes on
+  its own. The database only gains tables and columns, so a rollback still reads it.
+- Push model, not used: a GitHub Actions job would SSH into the box with a stored private key.
+  Pull is safer:
+  - With push, anyone who can change a workflow or steal that GitHub secret gets a shell on the box
+    holding the keys.
+  - Push needs an inbound SSH path from GitHub's runners, so the box can no longer stay without
+    open ports.
+  - Push puts a deploy key in GitHub. With pull, GitHub holds nothing for the box, and the box
+    trusts only green, fast-forward commits on `main`, which only the owner merges.
