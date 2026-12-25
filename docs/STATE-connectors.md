@@ -15,7 +15,7 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 | 142 one client, stdio and HTTP | connectors-142-client | | running |
 | 107 servers as tools | | | wave 5 |
 | 158 question screen | connectors-158-question-screen | #147 | merged 2026-12-25 (11 core, 9 CLI tests; 4 equivalent survivors). 107 calls `server_question_asker.get().ask(server, question)` |
-| 112 cli connectors | connectors-112-commands | | first half running (add, list, enable, disable, remove, secret); review, kill switch, `/connectors`, `/status` after 107 |
+| 112 cli connectors | connectors-112-commands | #148 | first half merged 2026-12-25 (42 tests) (add, list, enable, disable, remove, secret); review, kill switch, `/connectors`, `/status` after 107 |
 | 113 invariant tests | | | wave 7 |
 
 Not in this step: Part B (Google, 143-147), Part C (116, 117, 120), live 118 (owner's yes).
@@ -23,3 +23,4 @@ Salvage: uncommitted files of the paused session sit in `.claude/worktrees/agent
 
 Notes: the session restarted 2026-12-25 mid wave 1; workers resumed from their worktrees. mutmut's whole-suite stats run can segfault in sqlite inside a chat test (`tests/support/chat.py` via `store/database.py`); workers narrow the test selection for their run only. Look at it before the final sweep (item 24).
 - `tests/cli/test_orders.py::test_sched_23_the_chat_stop_pauses_every_order_and_cancels_runs_in_progress` times out in some worktrees and passes in others on the same commit; look at it in the whole-suite run.
+- For 107: launcher starts must set `npm_config_cache` / `UV_CACHE_DIR` to the connector's state folder (where `add` fetched the package) and run offline. The fetch's sandbox config has only run against the fake runner; try it in the live check (118).
