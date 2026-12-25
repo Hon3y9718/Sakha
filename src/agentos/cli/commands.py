@@ -8,6 +8,7 @@ import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from importlib.metadata import version
 from pathlib import Path
 
 import keyring
@@ -32,7 +33,7 @@ from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
-from agentos.cli.usage import CLI_COMMANDS, USAGE
+from agentos.cli.usage import CLI_COMMANDS, USAGE, command_usage, suggestion
 from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
@@ -218,16 +219,25 @@ def _run(env: Env, text: str) -> int:
             return INTERRUPTED
 
 
-_DISPATCHED = frozenset({c.name for c in CLI_COMMANDS} | {"--help", "-h"})
+_COMMAND_NAMES = frozenset(c.name for c in CLI_COMMANDS)
+_DISPATCHED = _COMMAND_NAMES | frozenset({"--help", "-h", "--version", "-V"})
 
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
     try:
         if argv and argv[0] not in _DISPATCHED:
-            env.err(USAGE)
+            env.err(f"unknown command: {escape_for_display(argv[0])}")
+            close = suggestion(argv[0])
+            env.err(f"did you mean {close}?\n{command_usage(close)}" if close else USAGE)
             return 2
         match list(argv):
+            case ["--version" | "-V"]:
+                env.out(f"agentos {version('agentos')}")
+                return 0
+            case [name, "--help" | "-h"] if name in _COMMAND_NAMES:
+                env.out(command_usage(name))
+                return 0
             case ["help" | "--help" | "-h"]:
                 env.out(USAGE)
                 return 0
