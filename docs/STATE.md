@@ -7,7 +7,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `web-redesign` | pm | 1 (resumed 2026-12-24) | none | none | live 161 (Chrome and Safari) once the owner grants browser control | browser control permission for item 161; PR #120 into main |
+| `web-redesign` | pm | 1 (resumed 2026-12-24) | none | none | live 161 in Safari once Safari accepts automation; Chrome passed | Safari setup at the Mac; the task-page wording change (existing tests); PR #120 into main |
 | `cli` | pm | done | PR #2 ready for the user (2026-12-24) | none | the user reviews and merges PR #2 into main | PR #2; the CLAUDE.md lines for item 26 |
 | `orders` | pm | done | none | none | the owner reviews PR #128 into `main` | PR #128 (details in `docs/STATE-orders.md`) |
 | `ci-main` | pm | done | PR #108 for the user (2026-12-24): items 42 and 155 | none | a green Ubuntu run, then the user merges #108, creates the `release` environment and pushes `v0.0.0.1` | PR #108; the `release` environment; branch protection; item 43 still unapproved |
