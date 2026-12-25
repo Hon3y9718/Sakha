@@ -15,7 +15,7 @@ import uuid
 from collections.abc import Callable, MutableMapping, Sequence
 from contextlib import closing, suppress
 from pathlib import Path
-from typing import Literal, Protocol, cast, runtime_checkable
+from typing import Literal, cast
 from urllib.parse import urlsplit
 
 import tomlkit
@@ -74,11 +74,6 @@ class ConnectorsCommandError(Exception):
 
 class ConnectorsUsageError(ConnectorsCommandError):
     """The words are not a `connectors` command."""
-
-
-@runtime_checkable
-class _Deletable(Protocol):
-    def delete_password(self, service: str, username: str, /) -> None: ...
 
 
 def run_connectors(env: Env, words: Sequence[str]) -> int:
@@ -530,17 +525,10 @@ def _remove(env: Env, name: str) -> int:
 
 
 def _delete_secrets(env: Env, names: Sequence[str]) -> None:
-    keychain = env.keychain
-    if not names:
-        return
-    if not isinstance(keychain, _Deletable):
-        raise ConnectorsCommandError(
-            "this machine's keychain cannot delete, so nothing was removed"
-        )
     for name in names:
         # a value that is not in the keychain (it came from the environment) has nothing to delete
         with suppress(Exception):
-            keychain.delete_password("agentos", name)
+            env.keychain.delete_password("agentos", name)
 
 
 def _secret(env: Env, name: str, which: str | None) -> int:

@@ -36,14 +36,9 @@ send(type="exit", code=CODE, signal=None)
 """
 
 
-class DeletingKeychain(FakeKeychain):
-    def delete_password(self, service: str, username: str, /) -> None:
-        self.items.pop((service, username), None)
-
-
 def term_in(tmp_path: Path, *answers: str, interactive: bool = True) -> Terminal:
     term = configured(tmp_path)
-    term.keychain = DeletingKeychain()
+    term.keychain = FakeKeychain()
     term.answers = list(answers)
     term.interactive = interactive
     return term
