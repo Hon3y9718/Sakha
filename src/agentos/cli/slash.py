@@ -95,7 +95,7 @@ def unknown_notice(name: str) -> str:
 def help_text() -> list[str]:
     """The lines `/help` shows."""
     lines = ["Commands:"]
-    lines += [f"  /{name:<7} {description}" for name, description in COMMANDS]
+    lines += [f"  /{name:<10} {description}" for name, description in COMMANDS]
     lines += [
         "Keys:",
         "  Enter sends; \\ then Enter, Ctrl+J, Shift+Enter or Alt+Enter add a line",

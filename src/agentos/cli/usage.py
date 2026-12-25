@@ -55,7 +55,7 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "connectors",
-        "agentos connectors [list | add NAME ... | enable|disable|remove NAME | secret NAME]",
+        "agentos connectors [list | add NAME ... | enable|disable|remove NAME | off --all | secret NAME]",  # noqa: E501
         "list, add (asks first), turn on or off, remove outside tool servers, or set their secrets",
     ),
     CliCommand(
