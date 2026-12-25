@@ -1,0 +1,5 @@
+{
+  "initialize": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "stand-in-driver", "version": "1.2.3"}}}]},
+  "tools/list": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"tools": [{"name": "click", "description": "Click a point", "annotations": {"readOnlyHint": false}, "inputSchema": {"type": "object", "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}}}}, {"name": "screenshot", "inputSchema": {"type": "object"}}]}}]},
+  "tools/call": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"content": [{"type": "text", "text": "clicked"}], "isError": false}}]}
+}

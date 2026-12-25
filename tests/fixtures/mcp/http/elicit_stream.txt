@@ -1,0 +1,4 @@
+data: {"jsonrpc":"2.0","id":77,"method":"elicitation/create","params":{"mode":"form","message":"Continue?","requestedSchema":{"type":"object","properties":{}}}}
+
+data: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"asked"}]}}
+
