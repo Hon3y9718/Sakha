@@ -208,3 +208,53 @@ def test_conn_7_nothing_can_be_sent_once_the_session_has_ended(tmp_path: Path) -
             await session.send("too late")
 
     asyncio.run(scenario())
+
+
+def test_conn_7_the_runner_gets_the_sandbox_rules_and_the_named_environment(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        session = await open_session("session_echo", tmp_path / "pids")
+        await session.stop()
+
+    asyncio.run(scenario())
+    sent = next(
+        json.loads(line.split(" ", 1)[1])
+        for line in (tmp_path / "pids").read_text().splitlines()
+        if line.startswith("request")
+    )
+    assert sent == {
+        "v": 1,
+        "type": "session",
+        "id": "session-1",
+        "cwd": "/nonexistent/cwd",
+        "env": SCRATCH,
+        "config": CONFIG,
+    }
+
+
+def test_conn_7_a_program_killed_by_a_signal_is_reported_with_the_sandbox_violations(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> tuple[str | None, int | None, tuple[str, ...]]:
+        session = await open_session("session_killed", tmp_path / "pids")
+        await collect(session)
+        end = await session.wait()
+        return end.signal, end.code, end.violations
+
+    assert asyncio.run(scenario()) == ("SIGKILL", None, ("deny file-write-create /etc/x",))
+
+
+def test_conn_10_a_line_of_exactly_the_limit_is_accepted_both_ways(tmp_path: Path) -> None:
+    exact = "x" * (1024 * 1024)
+
+    async def scenario() -> tuple[list[str], str | None]:
+        session = await open_session("session_exact", tmp_path / "pids")
+        seen = await collect(session)
+        error = (await session.wait()).error
+        sender = await open_session("session_echo", tmp_path / "pids2")
+        await sender.send(exact)  # must not raise
+        await sender.stop()
+        return seen, error
+
+    assert asyncio.run(scenario()) == ([exact], None)

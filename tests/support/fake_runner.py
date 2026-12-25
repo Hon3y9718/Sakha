@@ -200,6 +200,7 @@ def read_message() -> dict[str, object] | None:
 def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
     """Session scenarios: the program is `sleep 300` in its own group, as the real runner has."""
     say(pidfile, "argv", json.dumps(request["argv"]))
+    say(pidfile, "request", json.dumps({k: v for k, v in request.items() if k != "argv"}))
     if scenario == "session_refuse":
         send(type="error", message="the sandbox could not start")
         sys.exit(1)
@@ -211,6 +212,9 @@ def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> N
             if message["type"] == "stop":
                 send(type="exit", code=0, signal=None)
                 return
+            if message["type"] != "input":
+                send(type="error", message="unexpected message")
+                sys.exit(1)
             send(type="line", text=f"echo:{message['text']}")
     elif scenario == "session_deaf":  # ignores a stop and goes on until its group is killed
         read_message()
@@ -219,9 +223,15 @@ def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> N
         for text in ("a", "b", "c"):
             send(type="line", text=text)
         send(type="exit", code=3, signal=None)
+    elif scenario == "session_killed":  # a violation, then the program dies of a signal
+        send(type="violation", line="deny file-write-create /etc/x")
+        send(type="exit", code=None, signal="SIGKILL")
     elif scenario == "session_many":
         for number in range(1000):
             send(type="line", text=str(number))
+        send(type="exit", code=0, signal=None)
+    elif scenario == "session_exact":  # a line of exactly the limit
+        send(type="line", text="x" * (1024 * 1024))
         send(type="exit", code=0, signal=None)
     elif scenario == "session_oversize":
         send(type="line", text="x" * (1024 * 1024 + 1))
