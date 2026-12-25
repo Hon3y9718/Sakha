@@ -361,9 +361,6 @@ def request_network(request: JsonObject) -> JsonValue:
 async def test_conn_7_a_server_runs_in_the_sandbox_with_only_its_folders_hosts_and_secrets(
     tmp_path: Path,
 ) -> None:
-    (tmp_path / "home" / "connectors").mkdir(parents=True, mode=0o700)
-    (tmp_path / "home" / "connectors" / "other").mkdir()
-    (tmp_path / "home" / "config.toml").write_text("x")
     read, write = tmp_path / "user" / "docs", tmp_path / "user" / "out"
     read.mkdir(parents=True)
     write.mkdir()
@@ -380,7 +377,7 @@ async def test_conn_7_a_server_runs_in_the_sandbox_with_only_its_folders_hosts_a
     )
     await started(r)
     request = request_of(tmp_path)
-    state = os.path.realpath(tmp_path / "home" / "connectors" / "notes")
+    state = os.path.realpath(tmp_path / ".agentos-connectors" / "notes")
     assert oct(os.stat(state).st_mode & 0o777) == "0o700"
     assert oct(os.stat(os.path.dirname(state)).st_mode & 0o777) == "0o700"
     env = cast("dict[str, str]", request["env"])
@@ -397,17 +394,12 @@ async def test_conn_7_a_server_runs_in_the_sandbox_with_only_its_folders_hosts_a
     assert os.path.realpath(read) in files["allowRead"]
     assert "/opt/toolchain" in files["allowRead"]
     assert os.path.realpath(tmp_path / "user") in files["denyRead"]
-    others = [
-        os.path.realpath(tmp_path / "home" / "config.toml"),
-        os.path.realpath(tmp_path / "home" / "connectors" / "other"),
-    ]
-    for other in others:
-        assert other in files["denyWrite"]
     assert state not in files["denyWrite"]
-    for rule in ("denyRead", "denyWrite"):
-        assert all(isinstance(path, str) for path in files[rule])
-        assert os.path.realpath(tmp_path / "home") not in files[rule]
-        assert os.path.realpath(tmp_path / "home" / "connectors") not in files[rule]
+    assert state not in files["denyRead"]
+    home = os.path.realpath(tmp_path / "home")
+    assert home in files["denyRead"]
+    assert home in files["denyWrite"]
+    assert not state.startswith(home)
     assert env["RUSTUP_HOME"] == f"{os.path.realpath(tmp_path / 'user')}/.rustup"
     assert isinstance(request["id"], str)
     assert len(request["id"]) > 8
@@ -423,7 +415,7 @@ async def test_conn_7_a_launcher_starts_offline_from_the_cache_in_its_state_fold
     await started(r)
     env = request_of(tmp_path)["env"]
     assert isinstance(env, dict)
-    state = os.path.realpath(tmp_path / "home" / "connectors" / "notes")
+    state = os.path.realpath(tmp_path / ".agentos-connectors" / "notes")
     assert env["npm_config_cache"] == f"{state}/cache"
     assert env["UV_CACHE_DIR"] == f"{state}/cache"
     assert env["npm_config_offline"] == "true"
@@ -1064,7 +1056,7 @@ def test_conn_7_the_servers_folder_and_the_folder_above_it_are_private(tmp_path:
 
     os.umask(0o022)
     asyncio.run(go())
-    for folder in (tmp_path / "home" / "connectors", tmp_path / "home" / "connectors" / "notes"):
+    for folder in (tmp_path / ".agentos-connectors", tmp_path / ".agentos-connectors" / "notes"):
         assert oct(os.stat(folder).st_mode & 0o777) == "0o700"
 
 

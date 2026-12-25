@@ -132,7 +132,7 @@ def test_conn_3_add_shows_what_it_means_then_adds_it_switched_off_on_yes(tmp_pat
     for part in (
         "server --flag",
         "sandbox",
-        str(term.agentos / "connectors" / "notes"),
+        str(term.agentos.parent / ".agentos-connectors" / "notes"),
         "~/work",
         "api.example.com",
         "NOTES_TOKEN",
@@ -145,7 +145,7 @@ def test_conn_3_add_shows_what_it_means_then_adds_it_switched_off_on_yes(tmp_pat
     assert block["enabled"] is False
     assert block["secrets"] == {"NOTES_TOKEN": "NOTES_API_TOKEN"}
     assert term.keychain.items[("agentos", "NOTES_TOKEN")] == VALUE
-    state = term.agentos / "connectors" / "notes"
+    state = term.agentos.parent / ".agentos-connectors" / "notes"
     assert stat.S_IMODE(state.stat().st_mode) == 0o700
     assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
 
@@ -274,7 +274,7 @@ def test_conn_4_the_fetch_can_write_only_the_connectors_own_folder(tmp_path: Pat
     record = fake_runner(tmp_path, term)
     assert connectors(term, "add", "notes", "--", "npx", "p@1.0.0") == 0
     request = json.loads(record.read_text().splitlines()[0])
-    state = str(term.agentos / "connectors" / "notes")
+    state = str(term.agentos.parent / ".agentos-connectors" / "notes")
     scratch = request["env"]["HOME"].rsplit("/", 1)[0]
     assert request["config"]["filesystem"]["allowWrite"] == [state, scratch]
 
@@ -348,7 +348,7 @@ def test_conn_21_if_the_audit_cannot_be_written_nothing_changes(tmp_path: Path) 
     assert connectors(term, "add", "more", "--secret", "A_TOKEN=T", "--", "server") != 0
     assert (term.agentos / "config.toml").read_text() == before
     assert term.keychain.items == {}
-    assert not (term.agentos / "connectors" / "more").exists()
+    assert not (term.agentos.parent / ".agentos-connectors" / "more").exists()
 
 
 # remove and secret
@@ -385,7 +385,7 @@ def test_conn_5_remove_deletes_its_secrets_and_fingerprints_but_keeps_audit_and_
     audit.close()
     assert "connector_added" in [e.kind for e in audited(term)]
     assert "connector_removed" in [e.kind for e in audited(term)]
-    assert (term.agentos / "connectors" / "notes").is_dir()
+    assert (term.agentos.parent / ".agentos-connectors" / "notes").is_dir()
     assert "left" in "\n".join(term.out)
 
 

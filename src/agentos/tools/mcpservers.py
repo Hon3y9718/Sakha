@@ -15,7 +15,6 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
 
 import httpx
 
@@ -76,6 +75,11 @@ class ServerStatus:
     offered: tuple[str, ...]  # joined names of the tools the model can call
     waiting: tuple[ReviewEntry, ...]  # tools that are new or changed and wait for the user
     problem: str  # why it is not running, or empty
+
+
+def connector_state_folder(agentos_home: Path | str, name: str) -> Path:
+    """A connector's own folder: beside the AgentOS home, never inside it."""
+    return Path(agentos_home).parent / ".agentos-connectors" / name
 
 
 def _expand(path: str, home: str) -> str:
@@ -455,9 +459,9 @@ class ServerManager:
 
     def state_folder(self, name: str) -> Path:
         """The server's own folder, made if needed, readable and writable by the user only."""
-        parent = Path(self.home, "connectors")
-        parent.mkdir(mode=0o700, exist_ok=True)
-        state = parent / name
+        state = connector_state_folder(self.home, name)
+        state.parent.mkdir(mode=0o700, exist_ok=True)
+        state.parent.chmod(0o700)
         state.mkdir(mode=0o700, exist_ok=True)
         state.chmod(0o700)
         return state
@@ -467,7 +471,7 @@ class ServerManager:
         state = str(self.state_folder(name))
         reads = [_expand(p, self.user_home) for p in config.read]
         writes = [_expand(p, self.user_home) for p in config.write]
-        rules = sandbox_config(
+        return sandbox_config(
             roots=[state, *reads, *writes],
             write_roots=[state, *writes],
             scratch=scratch,
@@ -476,18 +480,6 @@ class ServerManager:
             read_only=[_expand(p, self.user_home) for p in self.read_only],
             allowed_domains=config.hosts,
         )
-        # Everything else in the AgentOS home stays closed; only this server's own folder opens.
-        others = [
-            str(child)
-            for folder in (Path(self.home), Path(self.home, "connectors"))
-            for child in folder.iterdir()
-            if str(child) not in (state, str(Path(self.home, "connectors")))
-        ]
-        files = cast("JsonObject", rules["filesystem"])
-        for key in ("denyRead", "denyWrite"):
-            kept = [p for p in cast("list[str]", files[key]) if p != self.home]
-            files[key] = [*kept, *others]
-        return rules
 
     def record(self, kind: str, outcome: Outcome, detail: JsonObject) -> None:
         """Writes one audit record for a connector; raises `AuditError` if it cannot."""
