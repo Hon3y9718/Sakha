@@ -3,54 +3,92 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 
+import httpx
+
+from agentos.cli.catalogue import about_text, setup_text
+from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent
-from agentos.core.approval import Approver
-from agentos.core.audit import AuditError
-from agentos.core.config import Config, default_secret_name
-from agentos.core.gate import PermissionGate
+from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
+from agentos.core.approval import Approver, GrantAsker
+from agentos.core.audit import AuditError, AuditEvent
+from agentos.core.config import (
+    Config,
+    OrdersConfig,
+    PolicyConfig,
+    SkillsConfig,
+    default_secret_name,
+)
+from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
+from agentos.core.grants import Grant
 from agentos.core.ids import UserId
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
+    AssistantMessage,
     Message,
     ModelProvider,
+    ModelRequest,
+    ModelResponse,
     ModelSpec,
     Provider,
+    TextPart,
+    TextSink,
+    ToolCall,
+    Usage,
+    UserMessage,
 )
-from agentos.core.prompt import ProjectNote, system_prompt
+from agentos.core.pricing import DAY_MS, SpendMeter
+from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
 from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
 from agentos.core.task import (
     Channel,
     Failed,
+    Origin,
     Task,
     TaskStatus,
     TaskStoreError,
     UserCommand,
 )
-from agentos.core.time import Clock, SystemClock
-from agentos.core.tools import ToolError, ToolRegistry
+from agentos.core.time import Clock, SystemClock, Timestamp
+from agentos.core.tools import Refused, ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
 from agentos.models.openai_compatible import OpenAiCompatibleModel
+from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
+from agentos.skills.library import FoundSkill, find
+from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import GrantStore
+from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
+from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.notes import load_notes
-from agentos.tools.runner import RunnerError
+from agentos.tools.runner import RunnerClient, RunnerError
 from agentos.tools.search import GlobTool, SearchTool
-from agentos.tools.shell import ShellTool, start_shell
+from agentos.tools.shell import ShellTool, loaded_skill_folders, start_shell
+from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
 from agentos.tools.writes import DeleteFileTool, EditFileTool, Trash, WriteFileTool
 
 DATABASE_NAME = "agentos.db"
+FROM_CHAT = UserCommand(Channel.CLI)
+LOAD_COUNT_TASKS = 200  # how many recent tasks the skill load counts look back over
+
+
+def _note_skill_folder(folder: Path) -> None:
+    """Remembers a loaded skill's folder for the shell sandbox, for the rest of this task."""
+    opened = loaded_skill_folders.get()
+    if opened is not None:
+        opened.add(folder)
 
 
 def key_name(config: Config) -> str | None:
@@ -93,13 +131,71 @@ def make_model(
             return OpenAiCompatibleModel(spec, transport, key, max_output_tokens)
 
 
+class _TypedGate(PermissionGate):
+    """Lets a `!` line through unless the shell refuses it: typing the line was the approval."""
+
+    def __init__(self, shell: ShellTool) -> None:
+        super().__init__(PolicyConfig())
+        self._shell = shell
+
+    def decide(self, registry: ToolRegistry, call: ToolCall) -> GateDecision:
+        risk = self._shell.assess(call.args)
+        return Reject(risk.reason) if isinstance(risk, Refused) else Allow()
+
+
+class _TypedCommand:
+    """Stands in for the model on a `!` line: it asks for the typed command once, then stops."""
+
+    spec = ModelSpec(Provider.OLLAMA, "typed-by-user")
+
+    def __init__(self, command: str) -> None:
+        self._calls: tuple[ToolCall, ...] = (ToolCall("typed", "shell", {"command": command}),)
+
+    async def complete(
+        self, request: ModelRequest, on_text: TextSink | None = None
+    ) -> ModelResponse:
+        calls, self._calls = self._calls, ()
+        return ModelResponse(calls, Usage(0, 0))
+
+
+def typed_shell_result(events: Sequence[AuditEvent]) -> tuple[bool, str]:
+    """Whether a `!` task's command ran, and what it printed or why it was refused."""
+    for event in events:
+        detail = event.detail
+        if event.kind == "tool_returned":
+            return True, str(detail.get("output", detail.get("error", "")))
+        if event.kind == "tool_rejected":
+            return False, str(detail.get("reason", ""))
+    return False, ""
+
+
+def share_output(history: Sequence[Message], command: str, output: str) -> tuple[Message, ...]:
+    """`history` plus the output of a `!` command, as untrusted data, trimmed to the newest."""
+    note = f"I ran `!{command}` myself in the shell. Its output:\n{untrusted(output)}"
+    kept = (*history, UserMessage(note), AssistantMessage((TextPart("Noted."),)))
+    while len(kept) > MAX_MESSAGES:
+        kept = kept[2:]
+    return kept
+
+
 def switch_model(runtime: Runtime, spec: ModelSpec, key: Secret | None) -> None:
     """Makes the next task use `spec`; the key is hidden from now on in everything recorded."""
     if key is not None:
         runtime.redactor.add(key)
+    runtime.model = spec
+    runtime.key_set = key is not None or spec.provider is Provider.OLLAMA
     runtime.agent = runtime.agent.with_model(
         make_model(spec, runtime.transport, key, runtime.max_output_tokens)
     )
+
+
+@dataclass(frozen=True, slots=True)
+class GitSandbox:
+    """What a clone needs: the shell's runner, the PATH git is found on, the user's home."""
+
+    runner: RunnerClient
+    path: str
+    home: Path
 
 
 @dataclass(slots=True)
@@ -120,6 +216,61 @@ class Runtime:
     logs: LogTable | None
     max_output_tokens: int
     notes: tuple[ProjectNote, ...]
+    trash: Trash
+    home: Path
+    skills: SkillsConfig
+    model: ModelSpec  # what the next task asks; /status and about_agentos show it
+    allowed: tuple[str, ...]  # the allowed folders as configured
+    key_set: bool
+    grant_store: GrantStore
+    user_home: Path
+    registry: ToolRegistry
+    skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
+    skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
+    git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
+    meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
+    orders: OrdersConfig = field(default_factory=OrdersConfig)
+    findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
+
+    def setup(self) -> str:
+        """What `/status` and `about_agentos setup` say about the setup, as it is now."""
+        text = setup_text(
+            model=str(self.model),
+            key_set=self.key_set,
+            folders=self.allowed,
+            tools_on=self.tool_names,
+        )
+        if self.findings is None:
+            return text
+        return "\n".join([text, "Checks:", *(self.findings() or ["no problems found"])])
+
+    def found_skills(self) -> tuple[FoundSkill, ...]:
+        """Every skill, checked now; raises `LockError` if the lock file is damaged."""
+        return find(self.home, [Path(folder) for folder in self.skills.folders])
+
+    def skill_loads(self) -> dict[str, int]:
+        """How often the agent loaded each skill, counted from the audit log of recent tasks."""
+        events = (
+            event
+            for task in self.tasks.recent(self.user, LOAD_COUNT_TASKS)
+            for event in self.audit.for_task(task.id)
+        )
+        return count_loads(events)
+
+    def catalogue(self) -> Catalogue:
+        """The skills catalogue the agent's next task starts with (empty if none can be offered)."""
+        try:
+            found = self.found_skills()
+        except LockError:
+            return Catalogue("", 0)
+        return build_catalogue(
+            found,
+            only=self.skills.only,
+            session=self.skills_session,
+            loads=self.skill_loads(),
+            catalogue_chars=self.skills.catalogue_chars,
+            description_chars=self.skills.description_chars,
+        )
 
     async def run_task(
         self,
@@ -129,16 +280,22 @@ class Runtime:
         reporter: Reporter = IGNORE,
         history: Sequence[Message] = (),
         stream_text: bool = False,
+        grants: GrantAsker | None = None,
+        origin: Origin = FROM_CHAT,
+        approval_timeout_secs: float | None = None,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
         Raises `TaskError` for text that cannot be a task and `TaskStoreError` if it cannot be
         recorded; in both cases nothing has run.
         """
-        task = Task.new(self.user, UserCommand(Channel.CLI), text, self.clock)
-        self.tasks.insert(task)
-        status: TaskStatus = Failed("stopped unexpectedly")
-        try:
+
+        async def work(task: Task) -> TaskStatus:
+            agent = self.agent.with_system_prompt(
+                system_prompt(
+                    f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}", self.notes, self.catalogue().text
+                )
+            )
             ctx = AgentContext(
                 approver,
                 self.audit,
@@ -146,8 +303,43 @@ class Runtime:
                 self.redactor,
                 reporter,
                 stream_text=stream_text,
+                approval_timeout_secs=approval_timeout_secs,
+                grants=grants,
             )
-            status = await self.agent.run(task, history, ctx)
+            opened = loaded_skill_folders.set(set())
+            try:
+                return await agent.run(task, history, ctx)
+            finally:
+                loaded_skill_folders.reset(opened)
+
+        return await self._tracked(text, work, origin)
+
+    async def run_typed_shell(
+        self, command: str, *, approver: Approver, reporter: Reporter = IGNORE
+    ) -> tuple[Task, TaskStatus]:
+        """Runs a command the user typed after `!` as a task of its own, through the shell tool.
+
+        Typing it is the approval for everything the shell would ask about; what it refuses, and
+        a blocked address, are decided as for the agent. Needs the shell to be on.
+        """
+        shell = self.shell
+        assert shell is not None  # the caller says the shell is off before getting here
+        registry = ToolRegistry()
+        registry.register(shell)
+        agent = ToolLoopAgent(
+            _TypedCommand(command), registry, _TypedGate(shell), 2, "typed-by-user"
+        )
+        ctx = AgentContext(approver, self.audit, self.clock, self.redactor, reporter)
+        return await self._tracked(f"!{command}", lambda task: agent.run(task, (), ctx))
+
+    async def _tracked(
+        self, text: str, work: Callable[[Task], Awaitable[TaskStatus]], origin: Origin = FROM_CHAT
+    ) -> tuple[Task, TaskStatus]:
+        task = Task.new(self.user, origin, text, self.clock)
+        self.tasks.insert(task)
+        status: TaskStatus = Failed("stopped unexpectedly")
+        try:
+            status = await work(task)
         finally:
             self.tasks.finish(task.finish(status, self.clock))
         return task, status
@@ -161,15 +353,26 @@ class Runtime:
         self.folders.close()
 
 
-def _allowed_folders(config: Config, home: Path, user_home: Path) -> AllowedFolders:
+def _allowed_folders(
+    config: Config, home: Path, user_home: Path, grants: Sequence[Grant]
+) -> AllowedFolders:
     paths = [
         user_home / name[2:] if name.startswith("~/") else Path(name)
         for name in config.files.allowed
     ]
     try:
-        return AllowedFolders(paths, user_home, home)
+        return AllowedFolders(paths, user_home, home, grants)
     except ToolError as error:
         raise StartupError(str(error)) from None
+
+
+def _spent_today(logs: LogTable | None, now: Timestamp) -> Decimal:
+    if logs is None:
+        return Decimal(0)
+    try:
+        return logs.handler.spend_since(Timestamp(now.millis - now.millis % DAY_MS))
+    except LogStoreError as error:
+        raise StartupError(f"cannot read today's spend: {error}") from None
 
 
 async def build_runtime(
@@ -182,28 +385,49 @@ async def build_runtime(
     trash: Trash,
     runner_command: Sequence[str] | None = None,
     log_level: int = logging.INFO,
+    spend_limit: Decimal | None = None,
 ) -> Runtime:
-    """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong."""
+    """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
+
+    With a `spend_limit`, model calls stop once today's spend (counted from the log, so a restart
+    does not reset it) reaches it.
+    """
     redactor = Redactor([key] if key else [])
-    folders = _allowed_folders(config, home, user_home)
     notices: list[str] = []
+    try:
+        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
+        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
+    except (AuditError, TaskStoreError) as error:
+        raise StartupError(f"cannot open the records: {error}") from None
+    clock = SystemClock()
+    grant_store = GrantStore(
+        home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit
+    )
+    saved, warnings = grant_store.load()
+    notices.extend(warnings)
+    try:
+        folders = _allowed_folders(config, home, user_home, saved)
+    except StartupError:
+        audit.close()
+        tasks.close()
+        raise
     shell: ShellTool | None = None
     registry = ToolRegistry()
-    if config.files.allowed:
-        for tool in (
-            ListDirTool(folders),
-            ReadFileTool(folders, config.files.max_read_bytes),
-            WriteFileTool(folders),
-            EditFileTool(folders, config.files.max_read_bytes),
-            GlobTool(folders),
-            SearchTool(folders, config.files.max_read_bytes),
-            DeleteFileTool(folders, trash),
-        ):
-            registry.register(tool)
-    else:
+
+    for tool in (
+        ListDirTool(folders),
+        ReadFileTool(folders, config.files.max_read_bytes),
+        WriteFileTool(folders),
+        EditFileTool(folders, config.files.max_read_bytes),
+        GlobTool(folders),
+        SearchTool(folders, config.files.max_read_bytes),
+        DeleteFileTool(folders, trash),
+    ):
+        registry.register(tool)
+    if not folders.paths:
         notices.append(
-            "No folder is allowed yet, so the file tools are off. "
-            "Add one under [files] allowed in config.toml."
+            "No folder is allowed yet, so file and shell calls are refused. Allow one with "
+            "/folders, or under [files] allowed in config.toml."
         )
     if config.shell.enabled:
         try:
@@ -219,25 +443,34 @@ async def build_runtime(
         else:
             shell = started
             registry.register(shell)
-    try:
-        audit = SqliteAuditLog(home / DATABASE_NAME, redactor)
-        tasks = SqliteTaskStore(home / DATABASE_NAME, redactor)
-    except (AuditError, TaskStoreError) as error:
-        folders.close()
-        raise StartupError(f"cannot open the records: {error}") from None
-    clock = SystemClock()
     logs, log_notice = open_logs(home / DATABASE_NAME, redactor, log_level, clock.now())
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
+    meter = SpendMeter(config.prices, spend_limit, clock, _spent_today(logs, clock.now()))
+    runtime: Runtime | None = None
+    registry.register(
+        UseSkillTool(
+            home,
+            [Path(folder) for folder in config.skills.folders],
+            config.skills.only,
+            lambda: runtime.skills_session if runtime else None,
+            config.files.max_read_bytes,
+            _note_skill_folder,
+        )
+    )
+    registry.register(ProposeSkillTool(home))
+    registry.register(
+        AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
+    )
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
-        PermissionGate(config.policy),
+        PermissionGate(config.policy, folders),
         config.max_steps,
-        system_prompt=system_prompt(SYSTEM_PROMPT, notes),
+        meter=meter,
     )
-    return Runtime(
+    runtime = Runtime(
         agent,
         audit,
         tasks,
@@ -252,4 +485,17 @@ async def build_runtime(
         logs,
         config.max_output_tokens,
         notes,
+        trash,
+        home,
+        config.skills,
+        config.model,
+        tuple(config.files.allowed),
+        key is not None or key_name(config) is None,
+        grant_store,
+        user_home,
+        registry,
+        git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
+        meter=meter,
+        orders=config.orders,
     )
+    return runtime

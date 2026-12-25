@@ -241,7 +241,7 @@ def test_app_4_hostile_text_is_drawn_inert_and_markup_is_not_interpreted(tmp_pat
 # APP 5: working
 
 
-def test_app_5_while_a_task_runs_the_working_line_shows_and_another_message_is_refused(
+def test_app_5_while_a_task_runs_the_working_line_shows_and_another_message_is_queued(
     tmp_path: Path,
 ) -> None:
     async def scenario(chat: Chat) -> None:
@@ -256,13 +256,14 @@ def test_app_5_while_a_task_runs_the_working_line_shows_and_another_message_is_r
         assert "(7s" in chat.text_of("#activity")
         await chat.write("second")
         await chat.press("enter")
-        assert chat.prompt.text == "second"  # kept, not lost
-        assert any("running" in text for text in chat.texts("notice"))
+        assert chat.prompt.text == ""  # queued, not lost
+        assert len(chat.texts("queued")) == 1
         assert chat.texts("user") == ["> first"]
         held.release.set()
+        await until(lambda: chat.texts("user") == ["> first", "> second"], chat)
         await chat.settle()
         assert chat.text_of("#activity") == ""  # type: ignore[union-attr]
-        assert chat.texts("reply") == ["Hello!"]
+        assert chat.texts("reply") == ["Hello!", "Hello!"]
 
     held = Held(HELLO)
     drive(tmp_path, scenario, held)

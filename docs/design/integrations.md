@@ -2,63 +2,8 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)", approved 2026-12-23)
-- **A connector is a tool source.** Two kinds: any MCP server the user adds (the main way)
-  and the first-party Google connectors (Gmail, Drive, Calendar). All off until added and
-  enabled. Order: MCP client first, Google on top, the MCP server last.
-- **One MCP client.** The hands client (`agentos.tools.mcpclient`) gains a transport
-  interface; the message reader lives in `agentos.core.mcp` and is shared by the hands
-  driver, connectors and the MCP server. No MCP package: our own client on the standard
-  library, pydantic at the boundary and `httpx` for remote servers.
-- **Adding a server:** `[connectors.mcp.<name>]` with `command` (a program and its
-  arguments, never a shell line) or `url` (https only), `hosts`, `read`/`write` folders
-  (inside `[files] allowed`), `secrets` (names only), `timeout_secs`, `trusted_tools`.
-  `agentos connectors add` shows in plain words what will run, where, with which hosts and
-  secrets, and asks.
-- **Sandbox:** a stdio server runs only inside srt through the runner's long-running mode:
-  scrubbed env plus its own secrets, writes only to `<home>/connectors/<name>/` and its
-  listed folders, the shell's deny list unchanged, network only to its hosts (others asked
-  live as NET). Fails closed. A remote server: its own host only, no redirects.
-- **Launchers (`npx`, `uvx`, `docker run` ...):** exact version required, fetched once at
-  `add` with only the registry host allowed, then run offline; no self-update.
-- **Tools:** `External(<server>)`, named `<server>__<tool>`; names checked, descriptions and
-  schemas capped and escaped; reviewed and fingerprinted before first use; a new or changed
-  tool stays off until the user confirms it again.
-- **Risk:** unknown servers ask on every call (GATE 2). Annotations like `readOnlyHint` are
-  hints that can add a question, never remove one. A trusted server's tools run unasked only
-  when they claim read-only and not destructive, or are listed in `trusted_tools`; names that
-  read as send, delete, pay, share or credentials always ask.
-- **Output:** untrusted data, text only, 16 KiB cap, escaped, redacted, in the
-  untrusted-content tags; images and other content are named, never passed on.
-- **Never:** `sampling`, `elicitation` or `roots` from a server (refused and audited); a
-  server, a caller or the model approving anything, confirming a tool or editing trust.
-- **Secrets:** keychain only; read when that server starts; only in that server's process
-  env or its requests; in the `Redactor` at once; never in config, prompts, logs or audit.
-- **Limits:** per-call timeout, 1 MiB message cap, no retries, kill switch
-  (`/connectors stop`, `agentos connectors off --all`), Esc cancels a call.
-- **Audit:** every call, start, stop, tool review or change, refused request, host asked.
-
-#### Google connectors (first-party)
-- Tools inside the agent, package `agentos.connectors`, enabled in
-  `[connectors.google] enabled`. Their risk rules are AgentOS's own code, so their
-  approvals can show exact recipients, bodies, guests and sharing. A Google MCP server can
-  be added instead, as an ordinary outside server.
-- **Sign-in:** the user's own Google OAuth client ("Desktop app", project "In production").
-  PKCE `S256` and a random `state`, a one-shot listener on `127.0.0.1` or the final address
-  pasted by hand. No Google library: `httpx` and the standard library.
-- **Credentials:** client ID, client secret and refresh token in the keychain; the access
-  token in memory only; all in the `Redactor` at once; never in a URL, log, audit event,
-  prompt or screen.
-- **Hosts:** `accounts.google.com` (browser), `oauth2.googleapis.com`,
-  `gmail.googleapis.com`, `www.googleapis.com`. No redirects. Ids from the model are checked
-  and path-escaped.
-- **Scopes:** `gmail.modify`, `drive.readonly` + `drive.file`, `calendar.events`. Never
-  `https://mail.google.com/` (permanent delete).
-- **Risk:** asks every time for send, trash, share (public sharing marked), overwrite,
-  events with guests, and every event change or deletion, standing orders included. What is
-  approved is exactly what is sent. Approvals name items by what AgentOS fetched itself.
-- **Data:** email, file and event text is untrusted data, and is sent to the user's model
-  provider; `agentos connect google` says so before signing in.
+### Connectors and outside MCP servers
+- Moved to `docs/design/mcp.md` (the MCP client, Google through Google's MCP servers, elicitation, candidate servers).
 
 ### Other agents calling AgentOS (MCP server + HTTP API)
 - MCP server exposes high-level tools only: `run_task`, `task_status`, `list_tasks`,

@@ -2,6 +2,8 @@
 
 import contextlib
 import re
+from decimal import Decimal
+from ipaddress import IPv4Network, IPv6Network, ip_address
 
 import pytest
 from hypothesis import given
@@ -373,3 +375,252 @@ def test_code_10_any_other_max_output_tokens_is_refused_and_named(value: str) ->
     parse_config(MODEL + "max_output_tokens = 4096")  # the key itself is known
     with pytest.raises(ConfigError, match="max_output_tokens"):
         parse_config(MODEL + f"max_output_tokens = {value}")
+
+
+# SRV 20, 24: [prices] and [server]
+
+
+def test_srv_20_prices_are_read_per_model_in_dollars_per_million_tokens() -> None:
+    text = MODEL + '[prices]\n"openai:gpt-4.1-mini" = { input = 0.40, output = 1.60 }\n'
+    config = parse_config(text)
+    price = config.prices[ModelSpec(Provider.OPENAI, "gpt-4.1-mini")]
+    assert (price.input, price.output) == (Decimal("0.40"), Decimal("1.60"))
+    assert parse_config(MODEL).prices == {}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '"nonsense" = { input = 1, output = 1 }',
+        '"openai:gpt-4.1-mini" = { input = -1, output = 1 }',
+        '"openai:gpt-4.1-mini" = { input = 1 }',
+        '"openai:gpt-4.1-mini" = { input = "cheap", output = 1 }',
+        '"openai:gpt-4.1-mini" = { input = inf, output = 1 }',
+        '"openai:gpt-4.1-mini" = { input = nan, output = 1 }',
+        '"openai:gpt-4.1-mini" = 5',
+    ],
+)
+def test_srv_20_a_bad_price_is_refused_and_the_error_names_prices(line: str) -> None:
+    with pytest.raises(ConfigError, match="prices"):
+        parse_config(MODEL + f"[prices]\n{line}\n")
+
+
+def test_srv_20_a_bad_price_error_does_not_echo_the_key_or_value() -> None:
+    with pytest.raises(ConfigError) as caught:
+        parse_config(MODEL + '[prices]\n"zz-private-name" = { input = "zz-private-value" }\n')
+    assert "zz-private" not in str(caught.value)
+
+
+def test_srv_24_server_settings_have_safe_defaults() -> None:
+    server = parse_config(MODEL).server
+    assert server.listen == "127.0.0.1"
+    assert server.port == 8765
+    assert server.daily_spend_limit_usd == Decimal("1.00")
+    assert server.max_running_tasks == 2
+    assert server.approval_timeout_secs == 900
+
+
+def test_srv_24_server_settings_can_be_set() -> None:
+    text = MODEL + (
+        '[server]\nlisten = "100.64.1.2"\nport = 9000\ndaily_spend_limit_usd = 2.5\n'
+        "max_running_tasks = 4\napproval_timeout_secs = 60\n"
+    )
+    server = parse_config(text).server
+    assert (server.listen, server.port) == ("100.64.1.2", 9000)
+    assert server.daily_spend_limit_usd == Decimal("2.5")
+    assert (server.max_running_tasks, server.approval_timeout_secs) == (4, 60)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "port = 1023",
+        "port = 65536",
+        'port = "8765"',
+        "daily_spend_limit_usd = -0.01",
+        "daily_spend_limit_usd = inf",
+        "max_running_tasks = 0",
+        "max_running_tasks = 17",
+        "approval_timeout_secs = 0",
+        "approval_timeout_secs = 86401",
+    ],
+)
+def test_srv_24_server_numbers_outside_their_range_are_refused(line: str) -> None:
+    with pytest.raises(ConfigError, match=r"server\."):
+        parse_config(MODEL + f"[server]\n{line}\n")
+
+
+def test_srv_24_the_range_edges_are_allowed() -> None:
+    text = MODEL + (
+        "[server]\nport = 1024\ndaily_spend_limit_usd = 0\nmax_running_tasks = 16\n"
+        "approval_timeout_secs = 86400\n"
+    )
+    server = parse_config(text).server
+    assert (server.port, server.daily_spend_limit_usd) == (1024, 0)
+    assert (server.max_running_tasks, server.approval_timeout_secs) == (16, 86400)
+    assert parse_config(MODEL + "[server]\nport = 65535\nmax_running_tasks = 1\n").server.port == (
+        65535
+    )
+
+
+ALLOWED_NETWORKS = [
+    IPv4Network(n)
+    for n in ("127.0.0.0/8", "100.64.0.0/10", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+] + [IPv6Network("::1/128"), IPv6Network("fc00::/7")]
+
+
+def can_listen_on(address: str) -> bool:
+    try:
+        parse_config(MODEL + f'[server]\nlisten = "{address}"\n')
+    except ConfigError:
+        return False
+    return True
+
+
+@given(st.ip_addresses(v=4) | st.ip_addresses(v=6))
+def test_srv_24_only_loopback_tailscale_and_private_addresses_may_be_listened_on(
+    address: object,
+) -> None:
+    ip = ip_address(str(address))
+    expected = any(ip.version == n.version and ip in n for n in ALLOWED_NETWORKS)
+    assert can_listen_on(str(ip)) is expected
+
+
+@given(st.sampled_from(ALLOWED_NETWORKS).flatmap(lambda n: st.ip_addresses(network=n)))
+def test_srv_24_addresses_inside_the_allowed_ranges_are_accepted(address: object) -> None:
+    assert can_listen_on(str(address))
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "0.0.0.0",
+        "::",
+        "8.8.8.8",
+        "100.128.0.1",
+        "172.32.0.1",
+        "169.254.1.1",
+        "fe80::1",
+        "::ffff:8.8.8.8",
+        "localhost",
+        "example.com",
+        "",
+        "10.0.0.1%eth0",
+        " 10.0.0.1",
+    ],
+)
+def test_srv_24_a_public_address_a_wildcard_or_a_hostname_is_refused(address: str) -> None:
+    assert not can_listen_on(address)
+
+
+def test_srv_24_the_refusal_says_why_and_does_not_echo_the_address() -> None:
+    with pytest.raises(ConfigError, match=r"server\.listen: .*private") as caught:
+        parse_config(MODEL + '[server]\nlisten = "203.0.113.77"\n')
+    assert "203.0.113.77" not in str(caught.value)
+
+
+# CHAT 11: the [skills] table
+
+
+def test_chat_11_skills_settings_have_defaults_and_accept_both_ends_of_their_ranges() -> None:
+    skills = parse_config(MODEL).skills
+    assert (skills.folders, skills.only) == ((), ())
+    assert (skills.catalogue_chars, skills.description_chars, skills.warn_above) == (4000, 250, 10)
+    text = (
+        MODEL
+        + '[skills]\nfolders = ["/srv/skills"]\nonly = ["report", "a-1"]\n'
+        + "catalogue_chars = 500\ndescription_chars = 50\nwarn_above = 1\n"
+    )
+    low = parse_config(text).skills
+    assert low.folders == ("/srv/skills",)
+    assert low.only == ("report", "a-1")
+    assert (low.catalogue_chars, low.description_chars, low.warn_above) == (500, 50, 1)
+    text = MODEL + "[skills]\ncatalogue_chars = 20000\ndescription_chars = 1024\nwarn_above = 100\n"
+    high = parse_config(text).skills
+    assert (high.catalogue_chars, high.description_chars, high.warn_above) == (20000, 1024, 100)
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ("catalogue_chars = 499", "catalogue_chars"),
+        ("catalogue_chars = 20001", "catalogue_chars"),
+        ('catalogue_chars = "4000"', "catalogue_chars"),
+        ("description_chars = 49", "description_chars"),
+        ("description_chars = 1025", "description_chars"),
+        ("description_chars = 250.5", "description_chars"),
+        ("warn_above = 0", "warn_above"),
+        ("warn_above = 101", "warn_above"),
+        ("warn_above = true", "warn_above"),
+        ('folders = ["relative/path"]', "folders"),
+        ('folders = ["~/skills"]', "folders"),
+        ('folders = [""]', "folders"),
+        ('folders = ["/a\\u0000b"]', "folders"),
+        ('folders = "/a"', "folders"),
+        ('only = ["Report"]', "only"),
+        ('only = ["-a"]', "only"),
+        ('only = ["a--b"]', "only"),
+        ('only = ["a"] \nonly2 = 1', "only2"),
+        ('only = ["' + "a" * 65 + '"]', "only"),
+        ("only = [1]", "only"),
+        ("colour = 1", "colour"),
+    ],
+)
+def test_chat_11_a_bad_skills_setting_is_a_config_error_naming_the_key(line: str, key: str) -> None:
+    with pytest.raises(ConfigError, match=rf"skills\.{key}"):
+        parse_config(MODEL + f"[skills]\n{line}\n")
+
+
+# SCHED 22: [orders]
+
+
+def test_sched_22_orders_settings_default_to_the_users_answers() -> None:
+    orders = parse_config(MODEL).orders
+    assert orders.enabled is True
+    assert orders.catch_up_minutes == 60
+    assert orders.min_interval_minutes == 15
+    assert orders.max_parallel == 2
+    assert orders.daily_token_budget == 500_000
+    assert orders.approval_wait_minutes == 60
+
+
+def test_sched_22_orders_settings_can_be_set_and_the_range_edges_are_allowed() -> None:
+    low = parse_config(
+        MODEL + "[orders]\nenabled = false\ncatch_up_minutes = 0\nmin_interval_minutes = 15\n"
+        "max_parallel = 1\ndaily_token_budget = 1\napproval_wait_minutes = 1\n"
+    ).orders
+    assert low.enabled is False
+    assert (low.catch_up_minutes, low.max_parallel, low.daily_token_budget) == (0, 1, 1)
+    high = parse_config(
+        MODEL + "[orders]\ncatch_up_minutes = 1440\nmin_interval_minutes = 60\nmax_parallel = 4\n"
+        "daily_token_budget = 10000000\napproval_wait_minutes = 1440\n"
+    ).orders
+    assert (high.catch_up_minutes, high.min_interval_minutes) == (1440, 60)
+    assert (high.max_parallel, high.daily_token_budget, high.approval_wait_minutes) == (
+        4,
+        10_000_000,
+        1440,
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "key"),
+    [
+        ("catch_up_minutes = -1", "catch_up_minutes"),
+        ("catch_up_minutes = 1441", "catch_up_minutes"),
+        ("min_interval_minutes = 14", "min_interval_minutes"),
+        ("max_parallel = 0", "max_parallel"),
+        ("max_parallel = 5", "max_parallel"),
+        ("daily_token_budget = 0", "daily_token_budget"),
+        ("daily_token_budget = 10000001", "daily_token_budget"),
+        ("approval_wait_minutes = 0", "approval_wait_minutes"),
+        ("approval_wait_minutes = 1441", "approval_wait_minutes"),
+        ('enabled = "yes"', "enabled"),
+        ("max_parallell = 2", "max_parallell"),
+    ],
+)
+def test_sched_22_a_bad_orders_value_or_key_is_a_config_error_naming_the_key(
+    line: str, key: str
+) -> None:
+    with pytest.raises(ConfigError, match=rf"^orders\.{key}:"):
+        parse_config(MODEL + f"[orders]\n{line}\n")

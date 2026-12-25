@@ -10,6 +10,9 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import TracebackType
 
+from agentos.core.gate import NeedsGrant
+from agentos.core.grants import Grant, Mode, fold, refusal
+from agentos.core.models import ToolCall
 from agentos.core.tools import ToolError
 
 MAX_PATH_CHARS = 4096
@@ -29,6 +32,18 @@ SRT_PROTECTED = (
     ".claude/commands",
     ".claude/agents",
 )
+# The argument that names a path, and whether the tool writes, for the tools that take one.
+_PATH_ARGS = {
+    "list_dir": ("path", False),
+    "read_file": ("path", False),
+    "glob": ("path", False),
+    "search": ("path", False),
+    "write_file": ("path", True),
+    "edit_file": ("path", True),
+    "delete_file": ("path", True),
+    "shell": ("cwd", False),
+}
+_READ_ONLY = "that folder was only granted for reading, and the user must grant writing"
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 
@@ -91,27 +106,69 @@ class Target:
 
 
 class _Root:
-    def __init__(self, fd: int, configured: tuple[str, ...], real: tuple[str, ...]) -> None:
+    def __init__(
+        self, fd: int, configured: tuple[str, ...], real: tuple[str, ...], mode: Mode
+    ) -> None:
         self.fd = fd
+        self.mode = mode
         self.configured = configured
         self.real = real
 
 
 class AllowedFolders:
-    """The folders the file tools may use, each held open from the start."""
+    """The folders the file tools may use, each held open from the start.
 
-    def __init__(self, folders: Sequence[Path], home: Path, agentos_home: Path) -> None:
+    The configured `folders` can be read and written; each grant has its own mode.
+    """
+
+    def __init__(
+        self,
+        folders: Sequence[Path],
+        home: Path,
+        agentos_home: Path,
+        grants: Sequence[Grant] = (),
+    ) -> None:
         self._home = _parts(str(home))
-        self._agentos = _fold(_parts(os.path.realpath(agentos_home)))
+        self._real_home = _parts(os.path.realpath(home))
+        self._agentos = fold(_parts(os.path.realpath(agentos_home)))
         self._roots: list[_Root] = []
         try:
             for folder in folders:
-                self._roots.append(self._open_root(folder))
+                self._roots.append(self._open_root(folder, "write"))
+            for grant in grants:
+                if grant.path not in self.paths:
+                    self.add(Path(grant.path), grant.mode)
         except ToolError:
             self.close()
             raise
 
-    def _open_root(self, folder: Path) -> _Root:
+    def add(self, path: Path, mode: Mode) -> None:
+        """Allows a folder from the next call on, or changes its mode; raises `ToolError`.
+
+        A folder that may never be granted is refused, however the path is spelled.
+        """
+        if not path.is_absolute():
+            raise ToolError(f"allowed folder {str(path)!r} must be an absolute path")
+        real = _parts(os.path.realpath(path))
+        if (why := refusal(real, home=self._real_home, agentos_home=self._agentos)) is not None:
+            raise ToolError(f"{str(path)!r} cannot be granted: {why}")
+        for root in self._roots:
+            if root.real == real:
+                root.mode = mode
+                return
+        self._roots.append(self._open_root(path, mode))
+
+    def remove(self, path: Path) -> bool:
+        """Stops allowing a folder from the next call on; False if it was not allowed."""
+        real = _parts(os.path.realpath(path))
+        for root in self._roots:
+            if root.real == real:
+                os.close(root.fd)
+                self._roots.remove(root)
+                return True
+        return False
+
+    def _open_root(self, folder: Path, mode: Mode) -> _Root:
         if not folder.is_absolute():
             raise ToolError(f"allowed folder {str(folder)!r} must be an absolute path")
         real = _parts(os.path.realpath(folder))
@@ -121,29 +178,32 @@ class AllowedFolders:
             fd = os.open("/" + "/".join(real), DIR_FLAGS)
         except OSError:
             raise ToolError(f"allowed folder {str(folder)!r} is not a folder") from None
-        return _Root(fd, _parts(str(folder)), real)
+        return _Root(fd, _parts(str(folder)), real, mode)
 
     def _in_agentos(self, parts: tuple[str, ...]) -> bool:
-        folded = _fold(parts)
+        folded = fold(parts)
         return folded[: len(self._agentos)] == self._agentos
 
     def resolve(self, raw: str, *, write: bool = False) -> Target:
         """The `Target` for a path from the model; raises `ToolError` if it is not allowed.
 
-        With `write`, a path in or under `.git` or one of `SRT_PROTECTED` is also refused.
+        With `write`, a path in or under `.git` or one of `SRT_PROTECTED` is also refused, and so
+        is any folder that was only granted for reading.
         """
         _check_text(raw)
         names = _parts(raw)
         if ".." in names:
             raise ToolError("a path may not contain '..'")
         if raw.startswith("/"):
-            root, rest = self._locate(names)
+            root, rest = self._locate(names, write)
         elif raw == "~" or raw.startswith("~/"):
-            root, rest = self._locate(self._home + names[1:])
+            root, rest = self._locate(self._home + names[1:], write)
         elif self._roots:
             root, rest = self._roots[0], names
+            if write and root.mode == "read":
+                raise ToolError(_READ_ONLY)
         else:
-            raise ToolError("no folders are allowed")
+            raise ToolError("no folders are allowed; the user can allow one with /folders")
         if self._protected(root, rest):
             raise ToolError("that path is protected")
         if write and _write_denied(rest):
@@ -161,17 +221,71 @@ class AllowedFolders:
     def _protected(self, root: _Root, rest: tuple[str, ...]) -> bool:
         return _denied(rest) or self._in_agentos(root.real + rest)
 
-    def _locate(self, names: tuple[str, ...]) -> tuple[_Root, tuple[str, ...]]:
+    def _locate(self, names: tuple[str, ...], write: bool) -> tuple[_Root, tuple[str, ...]]:
+        read_only = False
         for root in self._roots:
             for prefix in (root.configured, root.real):
                 if names[: len(prefix)] == prefix:
+                    if write and root.mode == "read":
+                        read_only = True  # a folder inside it may still be writable
+                        continue
                     return root, names[len(prefix) :]
-        raise ToolError("that path is outside the allowed folders")
+        raise ToolError(_READ_ONLY if read_only else "that path is outside the allowed folders")
 
     @property
     def paths(self) -> tuple[str, ...]:
         """The real absolute path of each allowed folder."""
         return tuple("/" + "/".join(root.real) for root in self._roots)
+
+    @property
+    def write_paths(self) -> tuple[str, ...]:
+        """The real absolute path of each allowed folder that can be written."""
+        return tuple("/" + "/".join(root.real) for root in self._roots if root.mode == "write")
+
+    def writable(self, path: str) -> bool:
+        """Whether this resolved absolute path is inside a folder that can be written."""
+        names = _parts(path)
+        return any(
+            names[: len(root.real)] == root.real for root in self._roots if root.mode == "write"
+        )
+
+    def outside(self, call: ToolCall) -> NeedsGrant | None:
+        """The folder a grant would have to cover, if the call names a path outside every folder.
+
+        A write inside a folder that is only readable needs that folder granted for writing. None
+        if the path is allowed, cannot be a path, or is in a place that may never be granted;
+        then the tool's own check decides.
+        """
+        spec = _PATH_ARGS.get(call.name)
+        raw = call.args.get(spec[0], ".") if spec else None
+        if spec is None or not isinstance(raw, str):
+            return None
+        try:
+            _check_text(raw)
+        except ToolError:
+            return None
+        names = _parts(raw)
+        if raw.startswith("/"):
+            path = raw
+        elif raw == "~" or raw.startswith("~/"):
+            path = "/" + "/".join(self._home + names[1:])
+        elif self._roots:
+            path = os.path.join("/" + "/".join(self._roots[0].real), raw)
+        else:
+            return None
+        real = os.path.realpath(path)
+        inside = [root for root in self._roots if _parts(real)[: len(root.real)] == root.real]
+        if inside:
+            if not spec[1] or any(root.mode == "write" for root in inside):
+                return None
+            return NeedsGrant("/" + "/".join(inside[0].real), True)  # only read access so far
+        folder = real if os.path.isdir(real) else os.path.dirname(real)
+        if not os.path.isdir(folder):
+            return None
+        parts = _parts(folder)
+        if refusal(parts, home=self._real_home, agentos_home=self._agentos) is not None:
+            return None
+        return NeedsGrant(folder, spec[1])
 
     def close(self) -> None:
         """Closes every allowed folder handle."""
@@ -195,14 +309,9 @@ def _parts(path: str) -> tuple[str, ...]:
     return tuple(part for part in path.split("/") if part not in ("", "."))
 
 
-def _fold(parts: tuple[str, ...]) -> tuple[str, ...]:
-    """Names as a case-insensitive volume reads them (macOS ignores case by default)."""
-    return tuple(unicodedata.normalize("NFC", part).casefold() for part in parts)
-
-
 def _denied(parts: tuple[str, ...]) -> bool:
     """Whether a name in the path is one the file tools never touch."""
-    names = _fold(parts)
+    names = fold(parts)
     return any(
         name == ".ssh"
         or name == ".agentos-quarantine"
@@ -215,7 +324,7 @@ def _denied(parts: tuple[str, ...]) -> bool:
 
 def _write_denied(parts: tuple[str, ...]) -> bool:
     """Whether the path is in or under `.git` or a name srt protects (a write could plant code)."""
-    path = "/" + "/".join(_fold(parts)) + "/"
+    path = "/" + "/".join(fold(parts)) + "/"
     return any(f"/{name}/" in path for name in (".git", *SRT_PROTECTED))
 
 

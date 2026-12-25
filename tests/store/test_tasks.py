@@ -1,5 +1,6 @@
 """Acceptance tests for the SQLite task store (docs/PLAN.md, AUD 6, 10, 11)."""
 
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -7,12 +8,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from agentos.core.devices import DeviceKind
 from agentos.core.ids import UserId
 from agentos.core.secrets import Redactor, Secret
 from agentos.core.task import (
     Cancelled,
     Channel,
     Failed,
+    FromOrder,
+    Origin,
+    Sender,
     Succeeded,
     Task,
     TaskStoreError,
@@ -159,3 +164,96 @@ def test_aud_11_a_registered_secret_never_reaches_the_database_file(tail: str, w
         store.close()
         assert secret.encode() not in path.read_bytes()
     assert "[REDACTED]" in repr(stored)
+
+
+# SCHED 6
+
+
+@given(
+    st.one_of(
+        st.just(UserCommand(Channel.CLI)),
+        st.builds(
+            FromOrder,
+            st.uuids(),
+            st.text(min_size=1, max_size=40).filter(str.isprintable),
+        ),
+    )
+)
+def test_sched_6_any_origin_comes_back_exactly(origin: Origin) -> None:
+    clock = FixedClock(Timestamp(T0))
+    with tempfile.TemporaryDirectory() as folder:
+        store = SqliteTaskStore(Path(folder) / "agentos.db", NO_SECRETS)
+        task = Task.new(ALICE, origin, "from somewhere", clock)
+        store.insert(task)
+        store.finish(task.finish(Succeeded("ok"), clock))
+        assert [t.origin for t in store.recent(ALICE, 5)] == [origin]
+
+
+# SRV 7
+
+
+def test_srv_7_the_sender_of_an_api_task_is_stored_and_read_back_by_id(tmp_path: Path) -> None:
+    clock = FixedClock(Timestamp(T0))
+    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    sender = Sender("phone", DeviceKind.DEVICE)
+    sent = Task.new(ALICE, UserCommand(Channel.API, sender), "from the phone", clock)
+    typed = new_task(clock)
+    store.insert(sent)
+    store.insert(typed)
+    assert store.get(ALICE, sent.id) == sent
+    assert store.get(ALICE, typed.id) == typed
+    assert store.get(BOB, sent.id) is None
+    assert store.get(ALICE, Task.new(ALICE, CLI, "x", clock).id) is None
+    assert [t.origin for t in store.recent(ALICE, 5)] == [typed.origin, sent.origin]
+
+
+def test_srv_7_a_task_file_from_before_senders_existed_is_still_readable(tmp_path: Path) -> None:
+    path = tmp_path / "agentos.db"
+    db = sqlite3.connect(path)
+    db.executescript(
+        "CREATE TABLE tasks (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, "
+        "user TEXT NOT NULL, origin TEXT NOT NULL, input TEXT NOT NULL, status TEXT NOT NULL, "
+        "outcome TEXT, created_at INTEGER NOT NULL, finished_at INTEGER);"
+    )
+    task = new_task(FixedClock(Timestamp(T0)))
+    db.execute(
+        "INSERT INTO tasks (id, user, origin, input, status, created_at) "
+        "VALUES (?, 'alice', 'cli', 'old', 'running', 1)",
+        (str(task.id),),
+    )
+    db.commit()
+    db.close()
+    store = SqliteTaskStore(path, NO_SECRETS)
+    [old] = store.recent(ALICE, 5)
+    assert (old.input, old.origin) == ("old", CLI)
+
+
+# SRV 22, 23: counts and a write check for /metrics and /health
+
+
+def test_srv_22_outcomes_since_counts_finished_tasks_by_outcome_and_running_ones_apart(
+    tmp_path: Path,
+) -> None:
+    clock = FixedClock(Timestamp(1000))
+    store = SqliteTaskStore(tmp_path / "t.db", NO_SECRETS)
+    for status, at in ((Succeeded("x"), 2000), (Succeeded("y"), 3000), (Failed("z"), 3000)):
+        task = new_task(clock)
+        store.insert(task)
+        clock.set(Timestamp(at))
+        store.finish(task.finish(status, clock))
+    clock.set(Timestamp(1000))
+    old = new_task(clock)
+    store.insert(old)
+    clock.set(Timestamp(500))
+    store.finish(old.finish(Cancelled(), clock))
+    clock.set(Timestamp(4000))
+    store.insert(new_task(clock))
+    assert store.outcomes_since(Timestamp(1500)) == {"succeeded": 2, "failed": 1}
+    assert store.running_count() == 1
+
+
+def test_srv_23_a_working_store_is_writable_and_a_closed_one_is_not(tmp_path: Path) -> None:
+    store = SqliteTaskStore(tmp_path / "t.db", NO_SECRETS)
+    assert store.writable()
+    store.close()
+    assert not store.writable()

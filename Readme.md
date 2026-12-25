@@ -4,9 +4,10 @@ An agent-first personal assistant runtime, written in Python. It has its own int
 and tools, and does tasks on your behalf by text, chat or (later) voice, without you opening
 a specific app.
 
-**Status: early development (build step 1 of 10).** Nothing is usable yet. The core task and
-id types, the model-spec parser, secrets with redaction, and the dependency license checker are built; the permission gate, audit log, model
-adapters, tools and chat CLI are next. See [docs/TODO.md](docs/TODO.md).
+**Status: early development.** Build step 1 is done: a chat in your terminal with an agent
+that reads, searches, writes and edits files in the folders you allow and runs commands in a
+sandbox, behind a permission gate, with an audit log, logging and bring-your-own model keys.
+Connectors, standing orders, the server mode and the rest come next. See [docs/TODO.md](docs/TODO.md).
 
 ## What it will do
 
@@ -17,6 +18,22 @@ adapters, tools and chat CLI are next. See [docs/TODO.md](docs/TODO.md).
 - Control your Mac through a driver (later), and run headless on a Linux server.
 - Bring your own model keys: Anthropic, Gemini, or any OpenAI-compatible provider.
 - Offer a mobile chat app and an MCP server so other agents can use it.
+
+## Google (Gmail, Drive, Calendar)
+
+AgentOS reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
+APIs. You bring your own Google OAuth client: run `agentos connect google` and it walks you
+through the setup (planned; see docs/design/mcp.md).
+
+- Tokens and the client secret live in your keychain only.
+- Email text, files and events are untrusted data. Nothing they say can approve anything.
+- Anything AgentOS keeps that came from Google data is deleted after 30 days.
+
+Known limitations:
+- AgentOS creates Gmail drafts only; you send them yourself (it will not send, reply or forward).
+- No Gmail attachment download.
+- Drive: AgentOS reads, creates, copies and uploads revisions; it does not share or trash in v1.
+- It depends on Google's hosted servers being up.
 
 ## Safety rules
 
@@ -43,7 +60,7 @@ uv run agentos logs [--task ID] [--level LEVEL] [--limit N]   # what was logged 
 uv run agentos keys                                      # add an API key
 ```
 
-In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/keys`, `/clear`, `/model`, `/exit`. `/model` opens a picker for the provider and model, or take `/model provider:name`; a new provider asks first (its host is named), asks for its key if it has none, and then asks whether to keep it as the default. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
+In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/logs`, `/keys`, `/clear`, `/model`, `/exit`. `/model` opens a picker for the provider and model, or take `/model provider:name`; a new provider asks first (its host is named), asks for its key if it has none, and then asks whether to keep it as the default. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
 
 `run` cannot ask you anything, so a step that needs your approval is refused and the reply says
 so; the chat (coming next) is where you approve things. The exit code is 0 for success, 1 for a
@@ -67,10 +84,10 @@ only by you. AgentOS warns at startup if they are not.
 AgentOS reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
 secrets**: a value that looks like an API key (`sk-...`, `gsk_...`, `AIza...`) is rejected.
 Unknown or misspelled keys are errors, so a typo can never silently turn a safety setting
-off. The first time you run `agentos` with no file, it asks which provider, which model and
-which folder the agent may use, and writes the file for you (readable only by you).
+off. With no file, AgentOS starts on `openai:gpt-4.1-mini` with no questions and writes nothing;
+the welcome box says how to allow a folder.
 
-Only `model` is required. Everything else has a safe default.
+Every setting has a safe default.
 
 ```toml
 model = "anthropic:claude-sonnet-5-5"   # provider:model (required)
@@ -91,6 +108,7 @@ timeout_secs = 60                       # a command is killed after this long, 1
 domain_approval_timeout_secs = 120      # how long to wait for you to answer about a blocked address, 1 to 600
 output_cap_bytes = 16384                # most command output shown to the model, 1 to 1048576
 allowed_domains = []                    # network is off; add "example.com", "*.example.com" or "host:443"
+trusted = []                            # commands that run without asking, e.g. "pytest", "git add"
 path = "~/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"   # PATH inside the sandbox
 read_only = ["~/.cargo/bin", "~/.rustup"]   # extra folders commands may read but not change
 
@@ -101,7 +119,7 @@ trusted_external = []                   # outside (MCP) servers whose own risk c
 
 | Setting | What it does | Default |
 |---|---|---|
-| `model` | The model to use, as `provider:model`. Providers: `anthropic`, `gemini`, `openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`. | required |
+| `model` | The model to use, as `provider:model`. Providers: `anthropic`, `gemini`, `openai`, `together`, `groq`, `deepseek`, `qwen`, `deepinfra`, `ollama`. | `openai:gpt-4.1-mini` |
 | `mode` | `production` or `development`. Only `development` reads a `.env` file for API keys; production never opens one. | production |
 | `max_steps` | Stops a task that keeps calling the model or tools without finishing. | 20 |
 | `max_output_tokens` | The longest reply one model call may give. A larger value lets the agent write a long file in one go but can cost more per call. A reply cut off at this length ends the task with a note saying so. | 4096 |
@@ -112,6 +130,7 @@ trusted_external = []                   # outside (MCP) servers whose own risk c
 | `[shell] timeout_secs` | How long one shell command may run. | 60 |
 | `[shell] output_cap_bytes` | How much of a command's output the model sees (the audit log keeps up to 1 MiB). | 16384 |
 | `[shell] allowed_domains` | Hosts a shell command may reach without asking. Anything else asks you (see below), and with no one to ask, is refused. | none |
+| `[shell] trusted` | Commands (a name and its subcommand, such as `pytest` or `git add`) that run without asking once you have trusted them. Never covers network, destructive or unclear commands. | none |
 | `[shell] domain_approval_timeout_secs` | How long a question about a blocked address waits for your answer before it counts as no. | 120 |
 | `[shell] path` | The `PATH` commands get; the rest of your environment is never passed. | see above |
 | `[shell] read_only` | Folders outside your allowed folders that commands may read. | see above |
@@ -135,9 +154,23 @@ server) it uses the key for that run only and shows how to set the environment v
 it. You can run that prompt on its own with `uv run agentos keys`. A key you type
 is never printed, logged or saved in a plain file by AgentOS.
 
-The shell tool asks for your approval before every command whatever these settings say, and
-the file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.agentos`,
-whatever `allowed` says.
+The file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.agentos`,
+whatever `allowed` says, and never write where a file could later run outside the sandbox
+(`.git`, `.vscode`, `.idea`, `.claude/commands`, shell startup files and the like).
+
+### What the agent can do
+
+- `read_file` (whole, or in line ranges for a big file), `glob` and `search` (literal text) need
+  no approval. They stay inside the allowed folders and never follow a link out of them.
+- `write_file` creates a new file without asking; overwriting, `edit_file` and `delete_file`
+  (to the Trash) always ask and show you the change.
+- `shell` runs a command in the sandbox. Read-only commands (`ls`, `grep`, `git status`) run
+  without asking. Commands that change files or run project code (`pytest`) ask once, and the
+  chat then offers to trust them (`[shell] trusted`). Network, destructive (`rm`, `sudo`) and
+  anything it cannot read for certain always ask; forbidden ones are refused. The sandbox, not
+  this check, is the boundary.
+- A file called `AGENTOS.md` at the top of an allowed folder is given to the model as notes
+  about the project. Notes never change what the agent may do.
 
 ### Blocked network addresses
 
@@ -153,7 +186,7 @@ keyboard, your comments in the file are kept, and the change is recorded in the 
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.14 (uv installs it from `.python-version`).
-Node.js is needed later, only for the shell sandbox runner (`srt-runner/`).
+Node.js is needed for the shell sandbox runner (`srt-runner/`): `cd srt-runner && npm ci --ignore-scripts`.
 
 ```
 uv sync                                    # install
@@ -164,6 +197,7 @@ uv run pyright                             # strict type check
 uv run python scripts/check_licenses.py    # dependency licenses
 uv run python scripts/check_keys.py        # are the API keys in .env accepted? (status only)
 uv run mutmut run                          # mutation tests (delete mutants/ afterwards)
+uv run pytest -m live                      # real sandbox, Trash and model checks (uses your keys)
 ```
 
 A change is done when tests, ruff, pyright and the license check all pass.

@@ -37,10 +37,13 @@ decision changes it.
 - `shell.md`: shell tool, risk tiers, `srt` sandbox via `srt-runner/` (never unsandboxed)
 - `os-control.md`: hands contract, cua-driver in `bounded` mode, macOS-first
 - `integrations.md`: MCP server/API, coding-agent delegation (approval every time)
+  Google Workspace only through Google's MCP servers. Never call Workspace REST APIs.
+- `mcp.md`: MCP client, connectors, Google through Google's MCP servers, elicitation
 - `deployment.md`: headless VPS setup, sudo allowlist, credentials
 - `observability.md`: logging, metrics, dashboard, evals
 - `ci.md`: GitHub checks on every pull request
 - `mobile.md`: Flutter app, pairing, phone approvals
+- `web.md`: browser interface, cookie session, CSP, two-step approvals
 - `voice.md`: push-to-talk and wake word, on-device
 
 ## Code style
@@ -138,6 +141,7 @@ src/agentos/cli/        the `agentos` command
 src/agentos/skills/     skill files: parser, lock file, install, catalogue
 src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
 src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
+src/agentos/web/        browser interface: server-rendered pages, templates, one static script
 mobile/                 Flutter app (Dart)
 evals/                  eval cases and recorded replies
 srt-runner/             Node runner for srt (shell sandbox)
@@ -167,7 +171,7 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`, plus the web interface's small hand-written script (no npm packages, no build step). Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/agentos/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
@@ -176,7 +180,7 @@ Update this when the layout changes.
     the same SPDX ID.
 13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0
     (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
-    domain/Unlicense/CC0, and MPL-2.0 for unmodified third-party packages only (never
+    domain/Unlicense/CC0, OFL-1.1 for font files only, and MPL-2.0 for unmodified third-party packages only (never
     copy, vendor or patch MPL-licensed files without asking). Ask about anything else
     (GPL, AGPL, LGPL, SSPL, unknown).
 14. Explain every question to me in plain language first, say why it matters and what you
@@ -201,6 +205,10 @@ Update this when the layout changes.
 - **Scale:** up to 15 agents at once across all PMs, in waves of 4 to 6 items per step. Items that share a file run one after the other. `docs/STATE.md` says
   where each step is, so a new session can resume. On a usage limit the PM stops starting
   work, writes `STATE.md` and resumes later.
+- **Testing cadence:** workers run their item's tests plus ruff and pyright, not the whole
+  suite. A PM runs the whole suite once per step branch before opening its pull request, and
+  the final test pass (`docs/PLAN.md`, TEST) runs everything once at the end. A failure is
+  fixed at its cause, then only the affected area and one whole-suite run repeat.
 - **Decisions:** the PM answers worker questions with its recommendation and records it in
   `docs/DECISIONS.md`. These always come to me: a new package, a new network host or
   credential, deleting data, anything touching `main`, hooks, settings or this file, a

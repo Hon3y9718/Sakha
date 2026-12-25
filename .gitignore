@@ -13,3 +13,6 @@ mutants/
 
 # Node runner dependencies (installed with npm ci --ignore-scripts)
 srt-runner/node_modules/
+
+# Blind review stage folders (briefs, generated tests); not part of the suite
+target/

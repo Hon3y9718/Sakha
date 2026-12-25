@@ -13,7 +13,7 @@ from agentos.core.time import Timestamp
 
 _KIND = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
-type ActorKind = Literal["user", "agent", "system"]
+type ActorKind = Literal["user", "agent", "system", "device", "client"]
 type Outcome = Literal["ok", "denied", "error"]
 
 

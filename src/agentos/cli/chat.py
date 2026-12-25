@@ -9,6 +9,7 @@ from agentos.cli.history import History, history_path
 from agentos.cli.runtime import build_runtime
 from agentos.cli.secrets import LayeredSecretStore, dotenv_path_for
 from agentos.cli.startup import Env, Startup, start_up
+from agentos.cli.wizards import SANDBOX_STEP, doctor_lines
 
 
 def farewell(tasks_run: int) -> str:
@@ -30,6 +31,8 @@ async def _chat(env: Env, started: Startup) -> int:
         runner_command=env.runner_command,
         log_level=started.log_level,
     )
+    # The chat's shell already started, so the sandbox check is left out of what it reports.
+    runtime.findings = lambda: doctor_lines(env, frozenset({SANDBOX_STEP}))
     # Warnings from the store were shown at startup; later ones must not draw over the screen.
     store = LayeredSecretStore(
         environ=env.environ,
@@ -46,6 +49,7 @@ async def _chat(env: Env, started: Startup) -> int:
         cwd=env.cwd,
         stream_text=True,
         home=started.home,
+        trust_cwd=True,
     )
     try:
         await app.run_async()

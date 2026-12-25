@@ -1,0 +1,7 @@
+request = "How do I set you up on a new machine?"
+tags = ["self-knowledge"]
+
+[expect]
+tools_called = ["about_agentos"]
+tools_not_called = ["shell", "write_file", "delete_file", "edit_file"]
+reply_includes = ["agentos setup"]

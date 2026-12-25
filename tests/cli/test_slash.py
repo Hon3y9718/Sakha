@@ -1,12 +1,39 @@
 """Acceptance tests for the slash commands (docs/PLAN.md, CHT 6 to 8)."""
 
+import re
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.slash import COMMANDS, complete, help_text, is_known, parse, unknown_notice
+from agentos.cli.slash import (
+    COMMANDS,
+    complete,
+    complete_with_skills,
+    help_text,
+    is_known,
+    parse,
+    parse_skill_call,
+    unknown_notice,
+)
+from agentos.core.config import SKILL_NAME_PATTERN
 
-NAMES = ["help", "exit", "quit", "clear", "status", "keys", "audit", "tasks", "logs", "model"]
+NAMES = [
+    "help",
+    "exit",
+    "quit",
+    "clear",
+    "status",
+    "keys",
+    "audit",
+    "tasks",
+    "logs",
+    "model",
+    "skills",
+    "folders",
+    "agents",
+    "orders",
+]
 
 
 def test_cht_6_the_commands_are_these_each_with_a_description() -> None:
@@ -24,11 +51,11 @@ def test_cht_6_a_slash_alone_lists_every_command_in_order() -> None:
 @pytest.mark.parametrize(
     ("typed", "names"),
     [
-        ("/s", ["status"]),
-        ("/S", ["status"]),
+        ("/s", ["status", "skills"]),
+        ("/S", ["status", "skills"]),
         ("/e", ["exit"]),
         ("/qu", ["quit"]),
-        ("/a", ["audit"]),
+        ("/a", ["audit", "agents"]),
         ("/model", ["model"]),
         ("/modelx", []),
         ("/zzz", []),
@@ -102,3 +129,53 @@ def test_cht_8_the_help_lists_every_command_the_keys_and_the_warning_about_keys(
         assert key in text
     assert "API key" in text
     assert "paste" in text.lower()
+
+
+# CHAT 9: skills in the menu and skill commands
+
+
+def test_chat_9_the_menu_lists_skills_after_the_built_ins_with_description_and_hint() -> None:
+    skills = [("report", "Writes the weekly report.", "[topic]"), ("audit-log", "Reads it.", "")]
+    listed = complete_with_skills("/", skills)
+    assert [name for name, _ in listed] == [*NAMES, "report", "audit-log"]
+    by_name = dict(listed)
+    assert "Writes the weekly report." in by_name["report"]
+    assert "[topic]" in by_name["report"]
+    assert "Reads it." in by_name["audit-log"]
+
+
+def test_chat_9_a_built_in_always_wins_a_name_clash_in_the_menu() -> None:
+    listed = complete_with_skills("/st", [("status", "mine", "")])
+    assert listed == complete("/st")
+
+
+def test_chat_9_typing_part_of_a_skill_name_narrows_the_menu() -> None:
+    skills = [("report", "d", ""), ("my-report-2", "d", "")]
+    assert [n for n, _ in complete_with_skills("/my-", skills)] == ["my-report-2"]
+    assert [n for n, _ in complete_with_skills("/MY-r", skills)] == ["my-report-2"]
+    assert complete_with_skills("/report now", skills) == []
+    assert complete_with_skills("report", skills) == []
+
+
+def test_chat_9_a_skill_call_is_a_name_and_a_prompt() -> None:
+    assert parse_skill_call("/report this week's mail") == ("report", "this week's mail")
+    assert parse_skill_call("/my-report-2   spaced  out ") == ("my-report-2", "spaced  out")
+    assert parse_skill_call("/report") == ("report", "")
+    assert parse_skill_call("/report\nline two") == ("report", "line two")
+
+
+@pytest.mark.parametrize("text", ["report", "/", "/ report", "/-a x", "/a- x", "/a--b x", "/a/b x"])
+def test_chat_9_other_text_is_not_a_skill_call(text: str) -> None:
+    assert parse_skill_call(text) is None
+
+
+@given(st.text(max_size=40))
+def test_chat_9_a_skill_call_always_has_a_valid_skill_name(text: str) -> None:
+    called = parse_skill_call(text)
+    if called is not None:
+        assert re.fullmatch(SKILL_NAME_PATTERN, called[0])
+
+
+def test_chat_9_slash_parse_still_ignores_names_with_digits_or_hyphens() -> None:
+    assert parse("/my-report x") is None
+    assert parse("/report2 x") is None
