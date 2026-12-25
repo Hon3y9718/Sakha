@@ -131,6 +131,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos debug export --last 5 --out debug.zip",
     ),
     CliCommand(
+        "uninstall",
+        "agentos uninstall [--yes] [--keep-audit PATH]",
+        "list, then delete all AgentOS data, keychain entries and the uv tool install",
+        "agentos uninstall --keep-audit audit-copy.db",
+    ),
+    CliCommand(
         "help",
         "agentos help [TOPIC]",
         "show this text, or one topic from the catalogue",
@@ -207,6 +213,7 @@ _OPTIONS: dict[tuple[str, str | None], tuple[tuple[str, ...], tuple[str, ...]]] 
     ("logs", None): (("--task", "--level", "--limit"), ()),
     ("setup", None): ((), ("--check",)),
     ("serve", None): ((), ("--foreground", "--logs")),
+    ("uninstall", None): (("--keep-audit",), ("--yes",)),
     ("eval", None): (("--model", "--max-tokens", "--runs"), ("--live", "--record", "--save")),
     ("debug", "export"): (("--task", "--last", "--device", "--since", "--out"), ("--full",)),
     ("devices", "add"): (("--kind",), ()),

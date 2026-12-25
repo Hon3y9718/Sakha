@@ -35,6 +35,7 @@ from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
+from agentos.cli.uninstall import run_uninstall
 from agentos.cli.usage import (
     CLI_COMMANDS,
     USAGE,
@@ -354,6 +355,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return serve_logs(env)
             case ["stop"]:
                 return stop_server(env)
+            case ["uninstall", *words]:
+                return run_uninstall(env, words)
             case ["status"]:
                 return server_status(env)
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
