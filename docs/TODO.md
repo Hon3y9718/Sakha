@@ -233,7 +233,7 @@ Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`
 158. [x] Web redesign: the approval sheet, steps one and two (WRD 9). After 155.
 159. [x] Web redesign: devices, status, history search, logs, sign-in, sign-out, error pages (WRD 10). After 157.
 160. [x] Web redesign: docs (`docs/design/web.md`, `DESIGN.md`), PM.
-161. [ ] Web redesign, live (PM): Chrome and Safari, five themes (WRD 11). Last.
+161. [x] Web redesign, live (PM): Chrome and Safari, five themes (WRD 11). Last.
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
