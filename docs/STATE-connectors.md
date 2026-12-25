@@ -6,9 +6,9 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 
 | Item | Branch | PR | State |
 |---|---|---|---|
-| 101 core rules, delete-class names | connectors-101-rules | | wave 1 |
-| 102 core message reader | connectors-102-message-reader | | wave 1 |
-| 100 runner session | connectors-100-runner-session | | wave 2 |
+| 101 core rules, delete-class names | connectors-101-rules | #134 | in review: ruff fix and mutation run asked |
+| 102 core message reader | connectors-102-message-reader | #135 | merged 2026-12-25 (77 tests; 39 survivors accepted: wording, pyright-caught, no-op) |
+| 100 runner session | connectors-100-runner-session | | running |
 | 156 core question rules | connectors-156-question-rules | | wave 2 |
 | 103 store fingerprints | | | wave 3 |
 | 106 config | | | wave 3 |
@@ -20,3 +20,5 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 
 Not in this step: Part B (Google, 143-147), Part C (116, 117, 120), live 118 (owner's yes).
 Salvage: uncommitted files of the paused session sit in `.claude/worktrees/agent-ab630ed0431296da2` (101), `agent-aa3f620ed29d87821` (102), `agent-af0b5d842b28e6163` (100) and `agent-ad13568a49e721381` (hands client, for 142).
+
+Notes: the session restarted 2026-12-25 mid wave 1; workers resumed from their worktrees. mutmut's whole-suite stats run can segfault in sqlite inside a chat test (`tests/support/chat.py` via `store/database.py`); workers narrow the test selection for their run only. Look at it before the final sweep (item 24).
