@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
+from agentos.cli.configcmd import price_problem
 from agentos.cli.home import (
     CONFIG_NAME,
     DATABASE_NAME,
@@ -21,6 +22,7 @@ from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.runtime import StartupError, find_key
 from agentos.cli.startup import Env, load_config, open_home, secret_store
 from agentos.core.audit import Actor, AuditEvent, Outcome
+from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
@@ -354,7 +356,17 @@ def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
             lines.append(f"  fix: {escape_for_display(step.fix)}")
             if wizard.command:
                 lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    lines.extend(_price_lines(env))
     return lines
+
+
+def _price_lines(env: Env) -> list[str]:
+    text = read_config(resolve_home(env.environ, env.user_home))
+    try:
+        problem = price_problem(parse_config(text)) if text is not None else None
+    except ConfigError:
+        return []  # `agentos config validate` reports a broken file
+    return [] if problem is None else [f"problem: {escape_for_display(problem)}"]
 
 
 def doctor(env: Env) -> int:

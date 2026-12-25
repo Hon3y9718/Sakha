@@ -164,6 +164,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         runner_command=env.runner_command,
         log_level=started.log_level,
         spend_limit=limits.daily_spend_limit_usd,
+        token_budget=limits.daily_token_budget,
     )
     with ExitStack() as stack:
         stack.callback(runtime.close)
@@ -197,6 +198,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
                 folders=config.files.allowed,
                 trusted=tuple(config.shell.trusted),
                 daily_limit=limits.daily_spend_limit_usd,
+                token_budget=limits.daily_token_budget,
             ),
         )
         server = _Server(
