@@ -1,12 +1,14 @@
 """Acceptance tests for the approval sheet and its answered states (WRD 9, 12 and 16)."""
 
+import uuid
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 
-from agentos.core.approval import ApprovalAnswer
+from agentos.core.approval import ApprovalAnswer, ApprovalRequest
+from agentos.core.ids import TaskId, UserId
 from tests.server.harness import Server, serving
 from tests.web.test_approvals import (
     OPTIONS,
@@ -19,7 +21,7 @@ from tests.web.test_approvals import (
     pending_list,
     review,
 )
-from tests.web.test_session import paired_browser
+from tests.web.test_session import paired_browser, with_cookie
 
 pytestmark = pytest.mark.anyio
 
@@ -238,3 +240,94 @@ async def test_wrd_16_an_answer_given_elsewhere_first_is_the_same_kind_of_card(
         [card] = [n for n in Dom(late.text).nodes if "answered" in n.classes]
         assert "already answered" in card.text
         assert "phone" in card.text
+
+
+async def test_wrd_9_a_lone_request_has_a_sheet_and_no_empty_state_or_waiting_entries(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        await asked(server)
+        dom = Dom((await listing(server, cookie)).text)
+        assert dom.dialog
+        assert not [n for n in dom.nodes if "empty" in n.classes]
+        assert not [n for n in dom.nodes if "entry" in n.classes]
+
+
+async def test_wrd_9_each_waiting_entry_is_labelled_by_its_own_request(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        await asked(server, "delete /work/one.txt", agent="first")
+        second, _ = await asked(server, "delete /work/two.txt", agent="second")
+        dom = Dom((await listing(server, cookie)).text)
+        [entry] = [n for n in dom.nodes if "entry" in n.classes]
+        assert entry.attrs["aria-labelledby"] == f"ask-{second.id}"
+        [heading] = [h for h in dom.all("h2") if h.inside(entry)]
+        assert heading.attrs["id"] == f"ask-{second.id}"
+
+
+async def test_wrd_9_the_review_step_lists_only_the_other_waiting_requests_behind_it(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        await asked(server, "delete /work/one.txt", agent="first")
+        second, _ = await asked(server, "delete /work/two.txt", agent="second")
+        await asked(server, "delete /work/three.txt", agent="third")
+        dom = Dom((await review(server, cookie, second)).text)
+        assert [n.text for n in dom.within("pre")] == ["delete /work/two.txt"]
+        behind = [h.text for h in dom.all("h2") if not h.inside(dom.dialog)]
+        assert len(behind) == 2
+        assert "first" in behind[0]
+        assert "third" in behind[1]
+
+
+async def test_wrd_16_the_card_shows_only_after_an_answer_and_the_notice_is_not_doubled(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        for word in ("", "approved", "<b>Refused.</b>"):
+            plain = (
+                await server.request("GET", f"/approve?done={word}", headers=with_cookie(cookie))
+            ).text
+            assert not [n for n in Dom(plain).nodes if "answered" in n.classes]
+        assert not [
+            n for n in Dom((await listing(server, cookie)).text).nodes if "answered" in n.classes
+        ]
+        request, _ = await asked(server)
+        done = await answer(server, cookie, request, "refuse")
+        shown = (await followed(server, cookie, done)).text
+        assert len([n for n in Dom(shown).nodes if "answered" in n.classes]) == 1
+        assert shown.count("Refused.") == 1
+
+
+@pytest.mark.parametrize("known", [False, True])
+async def test_wrd_16_a_request_that_is_gone_shows_a_notice_and_not_the_answered_card(
+    tmp_path: Path, known: bool
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        request, decision = await asked(server)
+        if known:
+            server.pending.cancel_all()  # type: ignore[union-attr]
+            await decision
+        else:
+            request = ApprovalRequest(
+                uuid.uuid7(), TaskId.new(), UserId.local(), "delete_file", "x", "y"
+            )
+        response = await answer(server, cookie, request, "refuse")
+        assert response.status_code == (409 if known else 404)
+        dom = Dom(response.text)
+        assert not [n for n in dom.nodes if "answered" in n.classes]
+        [notice] = [n for n in dom.nodes if "notice" in n.classes]
+        assert notice.text.strip()
+
+
+async def test_wrd_16_the_answer_is_never_cached(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        request, _ = await asked(server)
+        done = await answer(server, cookie, request, "refuse")
+        assert done.status_code == 303
+        assert done.headers["cache-control"] == "no-store"
