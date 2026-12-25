@@ -14,6 +14,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 | `connectors` | pm | Part A merged (#155) | none | none | bug 163 (`npx` start offline), then rerun live 118 | Parts B and C; see `docs/STATE-connectors.md` for live 118 |
 | `evals-95-recordings` | pm | done | the first recordings and saved result, PR for the user (2026-12-24) | none | the user merges it into main | that PR; the CLAUDE.md Layout and Commands lines for evals |
 | `cli-help` | pm | done | none | none | the owner reviews and merges PR #156 into main | 170 (#152) and 171 (#154) merged; item 172 open |
+| `delegation` | pm | wave 1 (2026-12-25) | none | 67, 50 | 71, 72, 73, then 88 | Codex install, Claude login check, hosts, item 96 budget; see `docs/STATE-delegation.md` |
 | `headless` | pm | done in code | none | none | the owner reviews the `headless` pull request into `main`; then 58, 76, 94 on the owner's VPS | that PR; the VPS (details in `docs/STATE-headless.md`) |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
