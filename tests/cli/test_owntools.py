@@ -205,7 +205,8 @@ def test_self_1_revoke_removes_the_device_like_the_command_and_is_audited(tmp_pa
     assert approver.requests[0].summary == "revoke the paired device phone"
     with closing(SqliteDeviceStore(chat.home / "devices.db", SystemClock())) as devices:
         assert devices.list_devices() == []
-    assert "device_revoked" in [e.kind for e in chat.audit.without_task()]
+    (revoked,) = [e for e in chat.audit.without_task() if e.kind == "device_revoked"]
+    assert (revoked.actor.kind, revoked.actor.name) == ("user", "chat")
     assert {"tool_called", "tool_returned"} <= set(chat.kinds(task))
 
 
@@ -219,7 +220,8 @@ def test_self_1_the_server_is_started_checked_and_stopped_from_chat(tmp_path: Pa
     assert "running at http://127.0.0.1:8123" in text
     chat.ask("agentos_server", {"action": "stop"}, CLI, ApprovalAnswer.APPROVED)
     assert daemon.running(chat.home) is None
-    assert "server_stopped" in [e.kind for e in chat.audit.without_task()]
+    (stopped,) = [e for e in chat.audit.without_task() if e.kind == "server_stopped"]
+    assert (stopped.actor.kind, stopped.actor.name) == ("user", "chat")
 
 
 def test_self_5_a_task_that_came_through_the_server_cannot_stop_it(tmp_path: Path) -> None:

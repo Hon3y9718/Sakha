@@ -84,8 +84,10 @@ class Fakes:
 def make() -> tuple[tuple[Tool, ...], Fakes]:
     f = Fakes()
     return (
-        AgentosServerTool(lambda: "running", lambda: f.say("start"), lambda: f.say("stop")),
-        AgentosDevicesTool(lambda: "phone", lambda name: f.say("revoke", name)),
+        AgentosServerTool(
+            lambda: "running", lambda: f.say("start"), lambda actor: f.say("stop", actor)
+        ),
+        AgentosDevicesTool(lambda: "phone", lambda actor, name: f.say("revoke", actor, name)),
         AgentosConfigTool(
             lambda name: f"show {name}",
             lambda name: "10",
@@ -316,7 +318,7 @@ def kinds(log: ListAuditLog) -> list[str]:
 def test_self_1_an_approved_change_runs_once_asked_and_is_audited() -> None:
     call = ToolCall("c1", "agentos_devices", {"action": "revoke", "name": "phone"})
     _, f, log, approver = loop(call, CLI, ApprovalAnswer.APPROVED)
-    assert f.done == [("revoke", "phone")]
+    assert f.done == [("revoke", Actor("user", "chat"), "phone")]
     assert approver.requests[0].summary == "revoke the paired device phone"
     assert {"approval_requested", "tool_called", "tool_returned"} <= set(kinds(log))
 

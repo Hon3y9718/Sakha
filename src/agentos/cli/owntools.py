@@ -126,11 +126,13 @@ def own_tools(env: Env, home: Path, store: LayeredSecretStore) -> OwnTools:
         service = SettingsService(home, audit, store, clock)
         return (
             AgentosServerTool(
-                lambda: _status(env), lambda: _start(env), lambda: _ran(env, stop_server)
+                lambda: _status(env),
+                lambda: _start(env),
+                lambda actor: _ran(env, lambda e: stop_server(e, actor)),
             ),
             AgentosDevicesTool(
                 lambda: _ran(env, devices_list),
-                lambda name: _ran(env, lambda e: devices_revoke(e, name)),
+                lambda actor, name: _ran(env, lambda e: devices_revoke(e, name, actor)),
             ),
             AgentosConfigTool(
                 lambda name: _settings_text(service, name),

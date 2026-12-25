@@ -311,7 +311,7 @@ def serve_logs(env: Env) -> int:
     return 0
 
 
-def stop_server(env: Env) -> int:
+def stop_server(env: Env, actor: Actor = CONSOLE) -> int:
     """`agentos stop`: stops the server that holds the lock and records that the console did."""
     home = open_home(env)
     try:
@@ -330,7 +330,7 @@ def stop_server(env: Env) -> int:
             clock.now(),
             UserId.local(),
             None,
-            CONSOLE,
+            actor,
             "server_stopped",
             "ok",
             {"pid": info.pid},

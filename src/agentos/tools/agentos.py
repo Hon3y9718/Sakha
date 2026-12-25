@@ -89,9 +89,9 @@ class AgentosServerTool(_BuiltInTool):
     )
 
     def __init__(
-        self, status: Callable[[], str], start: Callable[[], str], stop: Callable[[], str]
+        self, status: Callable[[], str], start: Callable[[], str], stop: Callable[[Actor], str]
     ) -> None:
-        self._do = {"status": status, "start": start, "stop": stop}
+        self._status, self._start, self._stop = status, start, stop
         self.input_schema: JsonObject = {
             "type": "object",
             "properties": {"action": {"type": "string", "enum": ["status", "start", "stop"]}},
@@ -116,10 +116,14 @@ class AgentosServerTool(_BuiltInTool):
 
     async def run(self, args: JsonObject) -> ToolOutput:
         _checked(self, args)
-        action = str(args["action"])
+        action = args["action"]
         if action == "status":
-            return _output(self._do[action]())
-        return _output(await asyncio.to_thread(self._do[action]))  # waits for the server
+            return _output(self._status())
+        if action == "start":
+            return _output(await asyncio.to_thread(self._start))  # waits for the server
+        who = _who("stop the server")
+        assert isinstance(who, Actor)  # `_checked` refused anything else
+        return _output(await asyncio.to_thread(self._stop, who))
 
 
 class AgentosDevicesTool(_BuiltInTool):
@@ -131,7 +135,9 @@ class AgentosDevicesTool(_BuiltInTool):
         "action is list or revoke."
     )
 
-    def __init__(self, list_devices: Callable[[], str], revoke: Callable[[str], str]) -> None:
+    def __init__(
+        self, list_devices: Callable[[], str], revoke: Callable[[Actor, str], str]
+    ) -> None:
         self._list = list_devices
         self._revoke = revoke
         self.input_schema: JsonObject = {
@@ -163,7 +169,9 @@ class AgentosDevicesTool(_BuiltInTool):
         _checked(self, args)
         if args["action"] == "list":
             return _output(self._list())
-        return _output(self._revoke(str(args["name"])))
+        who = _who("revoke a device")
+        assert isinstance(who, Actor)  # `_checked` refused anything else
+        return _output(self._revoke(who, str(args["name"])))
 
 
 class AgentosConfigTool(_BuiltInTool):
