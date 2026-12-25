@@ -72,7 +72,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 40b. [x] Step 1b, fix: deleting `/` or the home folder and shutting the machine down are refused, never asked (FIX 5, approved by the user 2026-12-24). PR #62.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
-42-43. Reserved for the CI work on branch `ci` (pull request #11).
+42. [ ] CI: GitHub Actions runs the checks on every pull request into main, on pushes to main and on version tags, and builds and checks the package (CI 1-8, 10-12; branch `ci-main`, pull request #108, replaces #11).
+43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Proposed, waiting for approval.
+155. [ ] Releases: a version tag publishes the checked wheel, source archive and checksums as a GitHub Release after the owner approves (REL 1-7; branch `ci-main`, pull request #108).
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
@@ -166,7 +168,7 @@ Last (PM only, one at a time, each after the user's yes):
 92. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand (HANDS 15).
 93. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
 94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39).
-95. [ ] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result.
+95. [x] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. (Recorded by the user on openai:gpt-4.1-mini 2026-12-24, 10/10 passed; the offline replay passes the same with identical token counts.)
 96. [ ] Step 7, live, by hand: one small delegation per enabled agent, only with a named budget (DELEG 17).
 97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
 98. [ ] Step 10, mobile and server: approval notifications that reveal nothing (MOB 10). Waits for the push-notification decision (D2: Firebase, later).

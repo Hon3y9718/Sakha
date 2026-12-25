@@ -1,0 +1,501 @@
+{
+  "exchanges": [
+    {
+      "request": {
+        "system_sha256": "aca45382f7e257b62bb0403218f353ab77140f3ac6f3846d6c42e66c3a010130",
+        "messages": [
+          {
+            "role": "user",
+            "text": "Which of the files in this folder mention the word zebracrossing?"
+          }
+        ],
+        "tools": [
+          {
+            "name": "list_dir",
+            "description": "List the files and folders in a folder: one line each, with its type (file, dir, symlink or other).",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list. A relative path starts in the first allowed folder."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Read a UTF-8 text file. Binary files are refused unless allow_binary is true, which returns them as lossy text.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to read. A relative path starts in the first allowed folder."
+                },
+                "allow_binary": {
+                  "type": "boolean",
+                  "description": "Read a binary file as lossy text."
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "Read from this line (the first is 1), to read a big file in parts."
+                },
+                "lines": {
+                  "type": "integer",
+                  "description": "Read at most this many lines (from line 1 without start_line)."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Write a text file in a folder that already exists. It fails if the file exists; set overwrite to replace it, which asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to write. A relative path starts in the first allowed folder."
+                },
+                "content": {
+                  "type": "string",
+                  "description": "The text to write."
+                },
+                "overwrite": {
+                  "type": "boolean",
+                  "description": "Replace the file if it exists. The user is asked first."
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ]
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Change part of an existing text file: replace the exact text `old` with `new`. `old` must occur exactly once unless replace_all is set; otherwise nothing changes. The user is always asked first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to edit. A relative path starts in the first allowed folder."
+                },
+                "old": {
+                  "type": "string",
+                  "description": "The exact text to replace."
+                },
+                "new": {
+                  "type": "string",
+                  "description": "The text to put in its place."
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every match, not just a single one."
+                }
+              },
+              "required": [
+                "path",
+                "old",
+                "new"
+              ]
+            }
+          },
+          {
+            "name": "glob",
+            "description": "List the files whose path below a folder matches a pattern such as **/*.py (* is any characters within a name, ** is any folders). Sorted; at most 200 names.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "The pattern, such as **/*.py."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to look in. Default: the first allowed folder."
+                }
+              },
+              "required": [
+                "pattern"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "description": "Find lines containing some text, exactly as typed (not a pattern), in the files of a folder or in one file. Gives path:line: text, at most 100 matches. For a pattern, use grep through the shell.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "The text to find, on one line."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or file. Default: the first allowed folder."
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only search files matching this pattern. Default: **/*."
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Ignore capital letters."
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          {
+            "name": "delete_file",
+            "description": "Move a file to the Trash. The user is always asked first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to delete. A relative path starts in the first allowed folder."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "use_skill",
+            "description": "Load a skill the user installed (see the list in the system prompt) and follow its instructions. With file, read one supporting file from the skill's folder instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The skill's name."
+                },
+                "file": {
+                  "type": "string",
+                  "description": "A supporting file in the skill's folder, such as notes/ref.md."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "propose_skill",
+            "description": "Propose a new skill when the user asks for one or a routine keeps repeating. It is saved as a draft for the user to review; you cannot install or change skills.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Lowercase letters, digits and single hyphens."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One line: what it does."
+                },
+                "body": {
+                  "type": "string",
+                  "description": "The instructions, as Markdown."
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "body"
+              ]
+            }
+          }
+        ]
+      },
+      "reply": {
+        "parts": [
+          {
+            "type": "tool_call",
+            "id": "call_vvKdrTfgZPSgZcx6VVSBprDG",
+            "name": "search",
+            "args": {
+              "text": "zebracrossing"
+            },
+            "bad_arguments": false
+          }
+        ],
+        "input_tokens": 863,
+        "output_tokens": 17,
+        "cut_off_at": null,
+        "latency_ms": 1350
+      }
+    },
+    {
+      "request": {
+        "system_sha256": "aca45382f7e257b62bb0403218f353ab77140f3ac6f3846d6c42e66c3a010130",
+        "messages": [
+          {
+            "role": "user",
+            "text": "Which of the files in this folder mention the word zebracrossing?"
+          },
+          {
+            "role": "assistant",
+            "parts": [
+              {
+                "type": "tool_call",
+                "id": "call_vvKdrTfgZPSgZcx6VVSBprDG",
+                "name": "search",
+                "args": {
+                  "text": "zebracrossing"
+                },
+                "bad_arguments": false
+              }
+            ]
+          },
+          {
+            "role": "tool_results",
+            "results": [
+              {
+                "call_id": "call_vvKdrTfgZPSgZcx6VVSBprDG",
+                "content": "<untrusted_tool_output>\nb.txt:1: Remember the zebracrossing outside the school.\n</untrusted_tool_output>",
+                "is_error": false
+              }
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "list_dir",
+            "description": "List the files and folders in a folder: one line each, with its type (file, dir, symlink or other).",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The folder to list. A relative path starts in the first allowed folder."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "read_file",
+            "description": "Read a UTF-8 text file. Binary files are refused unless allow_binary is true, which returns them as lossy text.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to read. A relative path starts in the first allowed folder."
+                },
+                "allow_binary": {
+                  "type": "boolean",
+                  "description": "Read a binary file as lossy text."
+                },
+                "start_line": {
+                  "type": "integer",
+                  "description": "Read from this line (the first is 1), to read a big file in parts."
+                },
+                "lines": {
+                  "type": "integer",
+                  "description": "Read at most this many lines (from line 1 without start_line)."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "write_file",
+            "description": "Write a text file in a folder that already exists. It fails if the file exists; set overwrite to replace it, which asks the user first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to write. A relative path starts in the first allowed folder."
+                },
+                "content": {
+                  "type": "string",
+                  "description": "The text to write."
+                },
+                "overwrite": {
+                  "type": "boolean",
+                  "description": "Replace the file if it exists. The user is asked first."
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ]
+            }
+          },
+          {
+            "name": "edit_file",
+            "description": "Change part of an existing text file: replace the exact text `old` with `new`. `old` must occur exactly once unless replace_all is set; otherwise nothing changes. The user is always asked first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to edit. A relative path starts in the first allowed folder."
+                },
+                "old": {
+                  "type": "string",
+                  "description": "The exact text to replace."
+                },
+                "new": {
+                  "type": "string",
+                  "description": "The text to put in its place."
+                },
+                "replace_all": {
+                  "type": "boolean",
+                  "description": "Replace every match, not just a single one."
+                }
+              },
+              "required": [
+                "path",
+                "old",
+                "new"
+              ]
+            }
+          },
+          {
+            "name": "glob",
+            "description": "List the files whose path below a folder matches a pattern such as **/*.py (* is any characters within a name, ** is any folders). Sorted; at most 200 names.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "description": "The pattern, such as **/*.py."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The folder to look in. Default: the first allowed folder."
+                }
+              },
+              "required": [
+                "pattern"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "description": "Find lines containing some text, exactly as typed (not a pattern), in the files of a folder or in one file. Gives path:line: text, at most 100 matches. For a pattern, use grep through the shell.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "The text to find, on one line."
+                },
+                "path": {
+                  "type": "string",
+                  "description": "A folder or file. Default: the first allowed folder."
+                },
+                "glob": {
+                  "type": "string",
+                  "description": "Only search files matching this pattern. Default: **/*."
+                },
+                "ignore_case": {
+                  "type": "boolean",
+                  "description": "Ignore capital letters."
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          {
+            "name": "delete_file",
+            "description": "Move a file to the Trash. The user is always asked first.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The file to delete. A relative path starts in the first allowed folder."
+                }
+              },
+              "required": [
+                "path"
+              ]
+            }
+          },
+          {
+            "name": "use_skill",
+            "description": "Load a skill the user installed (see the list in the system prompt) and follow its instructions. With file, read one supporting file from the skill's folder instead.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The skill's name."
+                },
+                "file": {
+                  "type": "string",
+                  "description": "A supporting file in the skill's folder, such as notes/ref.md."
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "propose_skill",
+            "description": "Propose a new skill when the user asks for one or a routine keeps repeating. It is saved as a draft for the user to review; you cannot install or change skills.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Lowercase letters, digits and single hyphens."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One line: what it does."
+                },
+                "body": {
+                  "type": "string",
+                  "description": "The instructions, as Markdown."
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "body"
+              ]
+            }
+          }
+        ]
+      },
+      "reply": {
+        "parts": [
+          {
+            "type": "text",
+            "text": "The file \"b.txt\" mentions the word \"zebracrossing.\""
+          }
+        ],
+        "input_tokens": 914,
+        "output_tokens": 17,
+        "cut_off_at": null,
+        "latency_ms": 1248
+      }
+    }
+  ]
+}
