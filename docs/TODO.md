@@ -197,7 +197,7 @@ Part B, Google on top:
 Part A, finishing:
 111. [~] SUPERSEDED by 142 (2026-12-24): Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
 112. [ ] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status`, the question allowlist answer at add (CONN 1, 3-5, 11, 14, 15, 21, ELI 1).
-113. [ ] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text and questions never approve, delete-class tools never offered, secrets never leak (CONN 9, 16-18, 20, ELI 6, DEL 2).
+113. [x] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text and questions never approve, delete-class tools never offered, secrets never leak (CONN 9, 16-18, 20, ELI 6, DEL 2).
 
 Part B, finishing:
 114. [~] SUPERSEDED by 144 (2026-12-24): Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).

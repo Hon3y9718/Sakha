@@ -16,7 +16,7 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 | 107 servers as tools | connectors-107-servers-as-tools | #150 | merged 2026-12-25 (81 tests; ~37 survivors accepted, none in risk, approval, delete-class or review) |
 | 158 question screen | connectors-158-question-screen | #147 | merged 2026-12-25 (11 core, 9 CLI tests; 4 equivalent survivors). 107 calls `server_question_asker.get().ask(server, question)` |
 | 112 cli connectors | connectors-112-commands | #148 | first half merged 2026-12-25 (42 tests); second half (review, kill switch, `/connectors`, `/status`) running as connectors-112-chat (add, list, enable, disable, remove, secret); review, kill switch, `/connectors`, `/status` after 107 |
-| 113 invariant tests | connectors-113-invariants | | running |
+| 113 invariant tests | connectors-113-invariants | #151 | merged 2026-12-25 (12 tests, 5 property; no bug found) |
 
 Not in this step: Part B (Google, 143-147), Part C (116, 117, 120), live 118 (owner's yes).
 Salvage: uncommitted files of the paused session sit in `.claude/worktrees/agent-ab630ed0431296da2` (101), `agent-aa3f620ed29d87821` (102), `agent-af0b5d842b28e6163` (100) and `agent-ad13568a49e721381` (hands client, for 142).
