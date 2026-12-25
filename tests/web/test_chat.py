@@ -328,7 +328,7 @@ async def test_web_14_a_refused_approval_shows_who_refused_and_what_they_said(
         text = Transcript((await task_page(server, cookie, task_id)).text).text()
         assert "desk on desktop" in text
         assert "keep it please" in text
-        assert "denied" in text.lower()
+        assert "refused" in text.lower()
         assert target.exists()
 
 
