@@ -182,10 +182,10 @@ Part A, the MCP client: resumed 2026-12-25 on branch `connectors` (PLAN "Part A 
 100. [x] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
 101. [x] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check, delete-class names (CONN 2, 4, 13, 14, 17, 18, DEL 1).
 102. [x] Step 2, core: one MCP message reader in core (CONN 6). The shared client part moved to 142 (2026-12-25).
-103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
+103. [x] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
 104. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
 105. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
-106. [ ] Step 2, config: `[connectors.mcp.<name>]` with `elicitation` (CONN 1, 2, ELI 1). `[connectors.google]` (CONN 24) moved to Part B.
+106. [x] Step 2, config: `[connectors.mcp.<name>]` with `elicitation` (CONN 1, 2, ELI 1). `[connectors.google]` (CONN 24) moved to Part B.
 107. [ ] Step 2, tools: outside MCP servers (stdio and HTTP) as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, questions, no delete-class tool, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21, ELI 2, 5-7, DEL 2, 3). After 100-103, 106, 142 and 156.
 
 Part B, Google on top:
