@@ -58,6 +58,7 @@ from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.orders import chat_orders
+from agentos.cli.questionscreen import TerminalQuestionAsker
 from agentos.cli.render import (
     Block,
     Failure,
@@ -359,6 +360,7 @@ class ChatApp(App[None]):
         self._approver = TerminalApprover(self)
         self._access = FolderAccess(runtime.grant_store, runtime.folders)
         self._grants = TerminalGrantAsker(self, self._access)
+        self._questions = TerminalQuestionAsker(self)
         self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
@@ -737,6 +739,7 @@ class ChatApp(App[None]):
                     history=self._memory,
                     stream_text=self._stream_text,
                     grants=self._grants,
+                    questions=self._questions,
                 )
             task_id = task.id
         except asyncio.CancelledError:

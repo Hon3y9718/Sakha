@@ -8,7 +8,7 @@ import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from agentos.core.approval import (
@@ -18,9 +18,19 @@ from agentos.core.approval import (
     GrantAnswer,
     GrantAsker,
     GrantRequest,
+    QuestionAsker,
+    QuestionReply,
     UserCancelled,
 )
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
+from agentos.core.elicitation import (
+    Action,
+    FormQuestion,
+    Question,
+    UrlQuestion,
+    answer_result,
+    question_key,
+)
 from agentos.core.escape import escape_for_display
 from agentos.core.gate import Allow, NeedsApproval, NeedsGrant, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
@@ -65,7 +75,13 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock
-from agentos.core.tools import Tool, ToolError, ToolRegistry, network_asker
+from agentos.core.tools import (
+    Tool,
+    ToolError,
+    ToolRegistry,
+    network_asker,
+    server_question_asker,
+)
 
 SYSTEM_PROMPT = (
     "You are AgentOS, a personal assistant acting for one user. Use the tools you are given "
@@ -133,6 +149,10 @@ class AgentContext:
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
     grants: GrantAsker | None = None  # who to ask about a folder; None: such a call is refused
     approval_timeout_secs: float | None = None  # how long a question waits; None waits for ever
+    questions: QuestionAsker | None = None  # who to ask a server's question; None: it is cancelled
+    always_yes: dict[str, str | None] = field(
+        default_factory=dict[str, str | None]
+    )  # kept for the session
 
 
 def _asking(task: Task, ctx: AgentContext) -> str:
@@ -169,6 +189,91 @@ class _DomainAsker:
             timeout_secs=timeout_secs,
         )
         return answer is ApprovalAnswer.APPROVED
+
+
+_ACTIONS: dict[QuestionReply, Action] = {
+    QuestionReply.YES: "accept",
+    QuestionReply.ALWAYS: "accept",
+    QuestionReply.NO: "decline",
+    QuestionReply.CANCEL: "cancel",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _ServerQuestions:
+    """Puts an outside server's question to the user, audits it and gives the server's result.
+
+    It reaches only the question asker, never the approver or the gate (invariant 8).
+    """
+
+    record: Callable[[AgentContext, Task, str, Outcome, JsonObject], None]
+    ctx: AgentContext
+    task: Task
+
+    async def ask(self, server: str, question: Question) -> JsonObject:
+        key = question_key(server, question)
+        self._record("question_asked", "ok", self._asked(server, question))
+        asker = self.ctx.questions
+        if asker is None:
+            return self._answered(server, question, "cancel", None, reason="no one to ask")
+        if key in self.ctx.always_yes:
+            if isinstance(question, UrlQuestion):
+                asker.open_address(question.url)
+            return self._answered(
+                server, question, "accept", self.ctx.always_yes[key], channel="remembered"
+            )
+        try:
+            async with asyncio.timeout(self.ctx.approval_timeout_secs):
+                answer = await asker.ask(server, question)
+        except TimeoutError:
+            return self._answered(server, question, "cancel", None, reason="no answer in time")
+        if answer.reply is QuestionReply.ALWAYS:
+            self.ctx.always_yes[key] = answer.choice
+        action = _ACTIONS[answer.reply]
+        return self._answered(server, question, action, answer.choice, channel=answer.channel.value)
+
+    def _shown(self, text: str) -> str:
+        return escape_for_display(self.ctx.redactor.redact(text))
+
+    def _asked(self, server: str, question: Question) -> JsonObject:
+        detail: JsonObject = {"server": self._shown(server), "text": self._shown(question.message)}
+        if isinstance(question, FormQuestion):
+            detail["mode"] = "form"
+            if question.field is not None:
+                detail["field"] = self._shown(question.field)
+                detail["choices"] = [self._shown(c) for c in question.choices]
+        else:
+            detail["mode"] = "url"
+            detail["address"] = self._shown(question.url)
+            detail["host"] = self._shown(question.host)
+        return detail
+
+    def _answered(
+        self,
+        server: str,
+        question: Question,
+        action: Action,
+        choice: str | None,
+        *,
+        channel: str | None = None,
+        reason: str | None = None,
+    ) -> JsonObject:
+        detail: JsonObject = {
+            "server": self._shown(server),
+            "answer": action,
+            "user": self.task.user.value,
+        }
+        if choice is not None:
+            detail["choice"] = self._shown(choice)
+        if channel is not None:
+            detail["channel"] = channel
+        if reason is not None:
+            detail["reason"] = reason
+        self._record("question_answered", "ok" if action == "accept" else "denied", detail)
+        return answer_result(question, action, choice)
+
+    def _record(self, kind: str, outcome: Outcome, detail: JsonObject) -> None:
+        self.record(self.ctx, self.task, kind, outcome, detail)
 
 
 class ToolLoopAgent:
@@ -407,6 +512,7 @@ class ToolLoopAgent:
         if not isinstance(decision, NeedsApproval):
             self._started(ctx, task, progress, call, tool)
         token = network_asker.set(_DomainAsker(self, ctx, task, call, progress))
+        question_token = server_question_asker.set(_ServerQuestions(self._record, ctx, task))
         began = time.monotonic()
         try:
             output = await tool.run(call.args)
@@ -430,6 +536,7 @@ class ToolLoopAgent:
             self._log_tool_call(call.name, approval, "error", began)
             return ToolResult(call.id, "the tool failed unexpectedly", is_error=True)
         finally:
+            server_question_asker.reset(question_token)
             network_asker.reset(token)
         detail: JsonObject = {**dict(output.audit_fields), "tool": call.name}
         detail["output"] = output.for_audit
