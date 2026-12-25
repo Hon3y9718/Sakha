@@ -269,6 +269,11 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
 135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
 136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
+## Plain answers from every command (CLH, asked for by the owner 2026-12-25, see PLAN 19)
+Step branch `cli-help`.
+170. [x] `--help`, `-h`, `COMMAND --help`, `--version`, `-V`, and the closest-command suggestion for a typo (CLH 1-4, 6).
+171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
+172. [~] Handled by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 ## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
 173. [ ] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
 174. [ ] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
@@ -277,7 +282,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 177. [ ] Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
 178. [ ] Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
 179. [ ] `agentos remote config` (SET 16). After 177 and PR #156.
-180. [ ] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
+180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [ ] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
 182. [ ] The chat starts the background server (BGS 7, 8). After 180.
 183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.

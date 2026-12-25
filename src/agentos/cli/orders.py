@@ -46,6 +46,26 @@ _YES = frozenset({"y", "yes"})
 _NO_ZONE = "this machine's time zone could not be found, so UTC is used"
 
 
+# each action: how many words follow it, and what it needs said in words
+_ACTIONS = {
+    "list": (0, "takes no arguments"),
+    "add": (3, "needs NAME SCHEDULE TEXT"),
+    "pause": (1, "needs NAME or --all"),
+    "resume": (1, "needs one NAME"),
+    "delete": (1, "needs one NAME"),
+}
+
+
+def usage_reason(words: Sequence[str]) -> str | None:
+    """The one line saying why the words are not an orders command; None if their shape is right."""
+    if not words:
+        return None
+    if words[0] not in _ACTIONS:
+        return f"unknown action for orders: {words[0]}"
+    count, need = _ACTIONS[words[0]]
+    return None if len(words) - 1 == count else f"orders {words[0]} {need}"
+
+
 class OrdersUsageError(Exception):
     """The words are not an orders command, or name no order. The message is safe to print."""
 
@@ -236,6 +256,10 @@ def run_orders(
     localtime: Path = LOCALTIME,
 ) -> int:
     """`agentos orders ...`: shows what it will do, asks if it must, then does it."""
+    if (reason := usage_reason(words)) is not None:
+        env.err(escape_for_display(reason))
+        env.err(USAGE)
+        return 2
     clock = clock or SystemClock()
     home = open_home(env)
     path = home / DATABASE_NAME
