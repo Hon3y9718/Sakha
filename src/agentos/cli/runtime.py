@@ -17,7 +17,7 @@ from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver, GrantAsker, QuestionAsker
-from agentos.core.audit import AuditError, AuditEvent
+from agentos.core.audit import AuditError, AuditEvent, AuditLog
 from agentos.core.config import (
     Config,
     OrdersConfig,
@@ -57,7 +57,7 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock, Timestamp
-from agentos.core.tools import Refused, ToolError, ToolRegistry
+from agentos.core.tools import Refused, Tool, ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
@@ -435,6 +435,10 @@ def _spent_today(logs: LogTable | None, now: Timestamp) -> Decimal:
         raise StartupError(f"cannot read today's spend: {error}") from None
 
 
+# Makes the chat tools for AgentOS's own jobs once the audit log and clock exist (see owntools).
+type OwnTools = Callable[[AuditLog, Clock], tuple[Tool, ...]]
+
+
 async def build_runtime(
     config: Config,
     *,
@@ -446,6 +450,7 @@ async def build_runtime(
     runner_command: Sequence[str] | None = None,
     log_level: int = logging.INFO,
     spend_limit: Decimal | None = None,
+    own_tools: OwnTools | None = None,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
 
@@ -523,6 +528,8 @@ async def build_runtime(
     registry.register(
         AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
     )
+    for own in own_tools(audit, clock) if own_tools else ():
+        registry.register(own)
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,
