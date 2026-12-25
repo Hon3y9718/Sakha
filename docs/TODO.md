@@ -187,7 +187,7 @@ Part A, the MCP client: resumed 2026-12-25 on branch `connectors` (PLAN "Part A 
 104. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
 105. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
 106. [x] Step 2, config: `[connectors.mcp.<name>]` with `elicitation` (CONN 1, 2, ELI 1). `[connectors.google]` (CONN 24) moved to Part B.
-107. [ ] Step 2, tools: outside MCP servers (stdio and HTTP) as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, questions, no delete-class tool, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21, ELI 2, 5-7, DEL 2, 3). After 100-103, 106, 142 and 156.
+107. [x] Step 2, tools: outside MCP servers (stdio and HTTP) as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, questions, no delete-class tool, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21, ELI 2, 5-7, DEL 2, 3). After 100-103, 106, 142 and 156.
 
 Part B, Google on top:
 108. [~] SUPERSEDED by 143 (2026-12-24): Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 35-38, 45-47).
