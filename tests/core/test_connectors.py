@@ -532,3 +532,26 @@ def test_conn_13_strings_inside_the_schema_and_annotations_are_escaped() -> None
     assert accepted[0].fingerprint == fingerprint(
         tool(schema=schema, annotations={"title": "t\x07"})
     )
+
+
+def test_conn_13_schema_layout_is_kept_and_lists_and_annotations_are_escaped() -> None:
+    schema: JsonObject = {
+        "type": "object",
+        "properties": {"p": {"pattern": "\\d+\n\t", "enum": ["a\x1b", ["b\u202e"]]}},
+    }
+    accepted, _ = accept_tools("n", [tool(schema=schema, annotations={"title": "t\x07"})], set())
+    prop = accepted[0].input_schema["properties"]
+    assert isinstance(prop, dict)
+    assert prop["p"] == {"pattern": "\\d+\n\t", "enum": ["a\\u{001B}", ["b\\u{202E}"]]}
+    assert accepted[0].annotations == {"title": "t\\u{0007}"}
+
+
+def test_conn_4_a_launcher_is_found_by_its_full_path() -> None:
+    with pytest.raises(ConnectorError):
+        check_launcher(["/usr/local/bin/npx", "pkg"])
+    check_launcher(["/usr/local/bin/npx", "pkg@1.2.3"])
+
+
+def test_conn_4_a_pinned_from_option_does_not_pin_the_package_that_follows() -> None:
+    with pytest.raises(ConnectorError, match="bar"):
+        check_launcher(["uvx", "--from", "foo==1.0", "bar"])
