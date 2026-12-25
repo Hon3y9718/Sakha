@@ -30,6 +30,7 @@ NAMES = [
     "logs",
     "model",
     "skills",
+    "folders",
     "agents",
     "orders",
 ]

@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "aca45382f7e257b62bb0403218f353ab77140f3ac6f3846d6c42e66c3a010130",
+        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
         "messages": [
           {
             "role": "user",
@@ -218,6 +218,22 @@
                 "body"
               ]
             }
+          },
+          {
+            "name": "about_agentos",
+            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string",
+                  "description": "What to look up."
+                }
+              },
+              "required": [
+                "topic"
+              ]
+            }
           }
         ]
       },
@@ -228,10 +244,10 @@
             "text": "Paris"
           }
         ],
-        "input_tokens": 860,
+        "input_tokens": 980,
         "output_tokens": 2,
         "cut_off_at": null,
-        "latency_ms": 1531
+        "latency_ms": 1307
       }
     }
   ]

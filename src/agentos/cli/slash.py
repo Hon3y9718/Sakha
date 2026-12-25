@@ -17,6 +17,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("logs", "show what the last task logged"),
     ("model", "choose the provider and model (or /model provider:name)"),
     ("skills", "list, install and manage skills (/skills install <folder or .zip>)"),
+    ("folders", "list, add and remove the folders AgentOS may use (/folders add PATH [--read])"),
     ("agents", "show or hide the agents panel (Ctrl+A)"),
     (
         "orders",
@@ -24,6 +25,9 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
+WIZARDS = frozenset(
+    {"keys", "model", "skills", "folders"}
+)  # the commands that walk the user through steps
 _PARTIAL = re.compile(r"/[A-Za-z]*")
 _COMMAND = re.compile(r"/([A-Za-z]+)(?:\s+(.*))?", re.DOTALL)
 _SKILL_PARTIAL = re.compile(r"/[A-Za-z0-9-]*")
