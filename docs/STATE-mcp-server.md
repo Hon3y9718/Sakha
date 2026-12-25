@@ -6,7 +6,7 @@ At most 2 workers at once; one mutation run at a time, per function.
 
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
-| 79 | late approval answers name the channel or say expired; `remote approvals` shows it | mcp-server-79-late-answers | | wave 1 |
+| 79 | late approval answers name the channel or say expired; `remote approvals` shows it | mcp-server-79-late-answers | #169 | merged |
 | 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | | wave 1 |
 | 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | after 116 |
 | 153 | debug zip over the API and the web button | mcp-server-153-debug-route | | after 116 (`server/app.py`) |
