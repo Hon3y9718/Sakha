@@ -63,6 +63,18 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos folders [add PATH [--read] | remove PATH]",
         "list, add or remove the folders AgentOS may use (add is read and write unless --read)",
     ),
+    CliCommand(
+        "config",
+        "agentos config show | config path | config validate | config set NAME VALUE",
+        "list every setting with its source, print the file's path, check it line by line, "
+        "or change one plain setting",
+    ),
+    CliCommand(
+        "debug",
+        "agentos debug export [--task ID | --last N | --device NAME | --since TIME] [--full] "
+        "[--out FILE]",
+        "write one zip that says how and why each step happened (never uploaded)",
+    ),
     CliCommand("help", "agentos help [TOPIC]", "show this text, or one topic from the catalogue"),
 )
 HELP_TOPICS = "commands, wizards, tools, features, setup, or a name"

@@ -240,13 +240,13 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
 141. [x] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
-148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
-149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
+148. [x] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
+149. [x] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
 150. [ ] `agentos connectors`: one view over `[connectors.*]` (with 112).
-151. [ ] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
-152. [ ] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
+151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
+152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
 153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
-154. [ ] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
+154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
 129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
 130. [x] `agentos setup`: first-run wizard (WIZ 5). After 129.
