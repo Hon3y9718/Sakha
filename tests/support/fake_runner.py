@@ -10,6 +10,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from typing import cast
 
@@ -197,6 +198,48 @@ def read_message() -> dict[str, object] | None:
     return json.loads(line) if line else None
 
 
+def session_exec(pidfile: str | None, request: dict[str, object]) -> None:
+    """Runs the requested argv for real in its own group and bridges its lines."""
+    argv = cast("list[str]", request["argv"])
+    child = subprocess.Popen(
+        argv,
+        start_new_session=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    say(pidfile, "command", child.pid)
+    send(type="started", pid=child.pid)
+    assert child.stdin is not None
+    assert child.stdout is not None
+    done = threading.Event()
+
+    def forward() -> None:
+        for text in child.stdout or []:
+            send(type="line", text=text.rstrip("\n"))
+        child.wait()
+        done.set()
+
+    threading.Thread(target=forward, daemon=True).start()
+    while not done.is_set():
+        message = read_message()
+        if message is None or message["type"] == "stop":
+            break
+        try:
+            child.stdin.write(str(message["text"]) + "\n")
+            child.stdin.flush()
+        except OSError:
+            break
+    child.stdin.close()
+    done.wait(1.5)
+    if done.is_set():
+        send(type="exit", code=child.returncode, signal=None)
+        return
+    read_message()  # the program ignored its closing input: wait to be killed as a group
+    os.killpg(child.pid, signal.SIGKILL)
+
+
 def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
     """Session scenarios: the program is `sleep 300` in its own group, as the real runner has."""
     say(pidfile, "argv", json.dumps(request["argv"]))
@@ -204,6 +247,9 @@ def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> N
     if scenario == "session_refuse":
         send(type="error", message="the sandbox could not start")
         sys.exit(1)
+    if scenario == "session_exec":
+        session_exec(pidfile, request)
+        return
     command = background_command(pidfile)
     send(type="started", pid=command)
     if scenario == "session_echo":  # echoes each input as a line, ends when told to stop
