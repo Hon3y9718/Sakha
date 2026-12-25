@@ -4,10 +4,15 @@ import asyncio
 import json
 import logging
 import os
+import platform
 import re
 import stat
 import tempfile
+import time
 import zipfile
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from uuid import uuid7
 
@@ -88,6 +93,7 @@ def seed(
         record.created = (at + 50) / 1000
         record.task_id = str(task.id)
         record.event = "model_call"
+        record.step = 2
         record.data = {"tokens_in": 5, "cost": 0.25, "stop_reason": "end_turn", **(detail or {})}
         logs.emit(record)
     finally:
@@ -95,6 +101,12 @@ def seed(
         audit.close()
         logs.close()
     return task.id
+
+
+CONFIG_WITH_CONNECTORS = (
+    'model = "openai:gpt-test"\n[files]\nallowed = ["~/work", "~/notes"]\n'
+    "[connectors.gmail]\nenabled = true\n[connectors.calendar]\nenabled = true\n"
+)
 
 
 def export(term: Terminal, *argv: str) -> int:
@@ -213,6 +225,8 @@ def test_dbg_1_since_also_takes_how_long_ago(tmp_path: Path) -> None:
         ["--device", "phone", "--since", "1d"],
         ["--last", "0"],
         ["--last", "many"],
+        ["--last", "1001"],
+        ["--full", "--full"],
         ["--since", "yesterday"],
         ["--device", ""],
         ["--out"],
@@ -502,3 +516,177 @@ def test_dbg_6_live_the_agents_shell_cannot_read_the_database_or_a_debug_file(
     assert output.for_model.count("deny") >= 1
     assert SECRET_TEXT not in output.for_model
     assert "zip-canary" not in output.for_model
+
+
+@pytest.fixture
+def new_york() -> Iterator[None]:
+    """A machine that is not on UTC, so a time taken as local time would be wrong."""
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "America/New_York"
+    time.tzset()
+    yield
+    if old is None:
+        del os.environ["TZ"]
+    else:
+        os.environ["TZ"] = old
+    time.tzset()
+
+
+MIDNIGHT = int(datetime(2025, 12, 20, tzinfo=UTC).timestamp() * 1000)
+
+
+@pytest.mark.usefixtures("new_york")
+def test_dbg_1_a_since_date_means_midnight_utc_and_includes_that_moment(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    before, exact = seed(term, at=MIDNIGHT - 1000), seed(term, at=MIDNIGHT)
+    assert export(term, "--since", "2025-12-20", "--out", "out.zip") == 0
+    timeline = read_zip(tmp_path / "out.zip")["timeline.md"]
+    assert str(exact) in timeline
+    assert str(before) not in timeline
+
+
+def test_dbg_1_a_since_time_with_an_offset_is_taken_as_given(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    early, late = seed(term, at=MIDNIGHT - 1000), seed(term, at=MIDNIGHT + 1000)
+    assert export(term, "--since", "2025-12-20T02:00+02:00", "--out", "out.zip") == 0
+    timeline = read_zip(tmp_path / "out.zip")["timeline.md"]
+    assert str(late) in timeline
+    assert str(early) not in timeline
+
+
+def test_dbg_1_the_last_1000_is_the_most_that_can_be_asked_for(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    seed(term)
+    assert export(term, "--last", "1000", "--out", "out.zip") == 0
+
+
+def test_dbg_1_only_the_chosen_tasks_log_lines_are_in_the_zip_with_their_task_and_step(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path)
+    mine = seed(term, at=BASE)
+    seed(term, "the other task", at=BASE + DAY)
+    term.answers = ["yes"]
+    assert export(term, "--task", str(mine), "--full", "--out", "out.zip") == 0
+    records = [
+        json.loads(line) for line in read_zip(tmp_path / "out.zip")["events.jsonl"].splitlines()
+    ]
+    logs = [r for r in records if r["source"] == "log"]
+    assert [(r["task"], r["step"]) for r in logs] == [(str(mine), 2)]
+
+
+def test_dbg_4_a_key_named_in_the_config_is_removed_wherever_it_is_found(tmp_path: Path) -> None:
+    config = 'model = "openai:gpt-test"\n[secrets]\nopenai = "PROVIDER_LOGIN_VALUE"\n'
+    term = configured(tmp_path, config, PROVIDER_LOGIN_VALUE="custom-0123456789abcdef-key")
+    task = seed(term)
+    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit.append(
+        AuditEvent(
+            uuid7(), Timestamp(BASE + 1), UserId.local(), task, Actor("agent", "a"), "note", "ok",
+            {"tool": "custom-0123456789abcdef-key"},
+        )
+    )  # fmt: skip
+    audit.close()
+    assert export(term, "--out", "out.zip") == 0
+    assert all(
+        "custom-0123456789abcdef-key" not in t for t in read_zip(tmp_path / "out.zip").values()
+    )
+
+
+def test_dbg_4_a_key_kept_in_dot_env_in_development_mode_is_removed(tmp_path: Path) -> None:
+    config = 'mode = "development"\nmodel = "openai:gpt-test"\n'
+    term = configured(tmp_path, config)
+    del term.environ["OPENAI_API_KEY"]
+    (tmp_path / ".env").write_text("OPENAI_API_KEY=dotenv-0123456789abcdef-key\n")
+    task = seed(term)
+    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit.append(
+        AuditEvent(
+            uuid7(), Timestamp(BASE + 1), UserId.local(), task, Actor("agent", "a"), "note", "ok",
+            {"tool": "dotenv-0123456789abcdef-key"},
+        )
+    )  # fmt: skip
+    audit.close()
+    assert export(term, "--out", "out.zip") == 0
+    assert all(
+        "dotenv-0123456789abcdef-key" not in t for t in read_zip(tmp_path / "out.zip").values()
+    )
+
+
+def test_dbg_4_environment_json_lists_connectors_folders_and_versions(tmp_path: Path) -> None:
+    config = CONFIG_WITH_CONNECTORS
+    term = configured(tmp_path, config)
+    seed(term)
+    assert export(term, "--out", "out.zip") == 0
+    data = json.loads(read_zip(tmp_path / "out.zip")["environment.json"])
+    assert data["connectors"] == ["calendar", "gmail"]
+    assert data["folders"] == ["~/work", "~/notes"]
+    assert data["agentos_version"] == version("agentos")
+    assert data["python_version"] == platform.python_version()
+    assert data["platform"] == platform.platform()
+
+
+def test_dbg_1_without_a_config_file_the_export_still_works_and_names_nothing_on(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path)
+    term.agentos.mkdir(mode=0o700)
+    seed(term)
+    assert export(term, "--out", "out.zip") == 0
+    files = read_zip(tmp_path / "out.zip")
+    data = json.loads(files["environment.json"])
+    assert (data["connectors"], data["folders"]) == ([], [])
+    assert "could not be read" not in files["config.redacted.toml"]
+
+
+def test_dbg_1_a_config_that_is_not_toml_is_left_out_but_the_export_still_works(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, "this is = = not toml")
+    seed(term)
+    assert export(term, "--out", "out.zip") == 0
+    files = read_zip(tmp_path / "out.zip")
+    assert "could not be read" in files["config.redacted.toml"]
+    assert json.loads(files["environment.json"])["folders"] == []
+
+
+def test_dbg_1_the_readme_names_the_level_and_the_files(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    seed(term)
+    export(term, "--out", "out.zip")
+    readme = read_zip(tmp_path / "out.zip")["README.txt"]
+    assert "Level: summary" in readme
+    assert all(name in readme for name in FILES - {"README.txt"})
+
+
+def test_dbg_5_each_file_in_the_zip_is_compressed_private_and_dated_now(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    seed(term)
+    export(term, "--out", "out.zip")
+    with zipfile.ZipFile(tmp_path / "out.zip") as archive:
+        infos = archive.infolist()
+    assert {i.filename for i in infos} == FILES
+    for info in infos:
+        assert info.compress_type == zipfile.ZIP_DEFLATED
+        assert stat.S_IMODE(info.external_attr >> 16) == 0o600
+        assert info.date_time[0] >= datetime.now(UTC).year
+
+
+@pytest.mark.usefixtures("new_york")
+def test_dbg_5_the_default_file_name_is_the_current_time_in_utc(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    seed(term)
+    export(term)
+    (zip_path,) = written(term)
+    stamp = datetime.strptime(zip_path.stem, "agentos-debug-%Y%m%d-%H%M%S").replace(tzinfo=UTC)
+    assert abs((datetime.now(UTC) - stamp).total_seconds()) < 60
+
+
+def test_dbg_5_the_refusals_name_the_file(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    seed(term)
+    (tmp_path / "out.zip").write_text("x")
+    export(term, "--out", "out.zip")
+    export(term, "--out", "nowhere/new.zip")
+    assert "out.zip" in term.err[0]
+    assert "nowhere" in term.err[1]

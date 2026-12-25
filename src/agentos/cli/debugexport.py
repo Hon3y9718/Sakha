@@ -215,7 +215,6 @@ def _zip(files: dict[str, str], moment: datetime) -> bytes:
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, text in files.items():
             info = zipfile.ZipInfo(name, moment.timetuple()[:6])
-            info.external_attr = 0o600 << 16
             archive.writestr(info, text, zipfile.ZIP_DEFLATED)
     return buffer.getvalue()
 
