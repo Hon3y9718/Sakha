@@ -438,7 +438,7 @@ def _scenario(browser: Browser, served: Served) -> None:
     browser.open(f"{base}/")
     browser.fill('input[name="code"]', served.pairing_code("browser"))
     browser.click('form[action="/session"] button[type="submit"]')
-    assert "Signed in as browser" in browser.text()
+    assert "browser\nThis device" in browser.text()
     assert browser.run("document.cookie") == ""
 
     # A second device, kind device, for the API (its channel is desktop).

@@ -38,6 +38,9 @@ def _badge(tone: str, word: str) -> Fragment:
     return render("badge", tone=tone, word=word)
 
 
+_ANSWER_WORDS = {"approved": "Approved", "denied": "Refused"}
+
+
 def _entry(
     who: str, body: Fragment, badge: Fragment = EMPTY, *, kind: str = "", after: Fragment = EMPTY
 ) -> Fragment:
@@ -82,8 +85,11 @@ def _answer(event: AuditEvent) -> Fragment:
     who = " on ".join(p for p in (_text(event, "device"), _text(event, "channel")) if p)
     answer = _text(event, "answer")
     tone = "ok" if answer == "approved" else "danger"
-    note = "\n".join(p for p in (_text(event, "comment"), _text(event, "reason")) if p)
-    return _said(f"Answered by {who}" if who else "Answered", note, _badge(tone, answer))
+    badge = _badge(tone, _ANSWER_WORDS.get(answer, answer))
+    title = f"Answered by {who}" if who else "Answered"
+    if note := "\n".join(p for p in (_text(event, "comment"), _text(event, "reason")) if p):
+        return _said(title, note, badge)
+    return _entry(title, EMPTY, badge)
 
 
 def _outcome(task: Task) -> Fragment | None:
@@ -100,8 +106,11 @@ def _outcome(task: Task) -> Fragment | None:
             return None
 
 
-def _record(event: AuditEvent, task: Task) -> Fragment | None:
-    """How one audit record reads in the transcript; `None` for records it does not show."""
+def _record(event: AuditEvent, task: Task, waiting: AuditEvent | None) -> Fragment | None:
+    """How one audit record reads in the transcript; `None` for records it does not show.
+
+    `waiting` is the request the task is still waiting on: only it is badged "Waiting".
+    """
     tool = _text(event, "tool")
     match event.kind:
         case "task_started":
@@ -128,9 +137,8 @@ def _record(event: AuditEvent, task: Task) -> Fragment | None:
             asked = f"{_text(event, 'summary')}\n{_text(event, 'reason')}"
             review = render("link", href="/approve", label="Review in Approvals")
             after = review if isinstance(task.status, Running) else EMPTY
-            return _said(
-                f"Approval needed for {tool}", asked, _badge("warn", "Waiting"), after=after
-            )
+            badge = _badge("warn", "Waiting") if event is waiting else EMPTY
+            return _said(f"Approval needed for {tool}", asked, badge, after=after)
         case "approval_answered":
             return _answer(event)
         case "task_cancelled":
@@ -235,8 +243,8 @@ class Chat:
             return self._not_found(device)
         running = isinstance(task.status, Running)
         events = self._audit.for_task(task.id)
-        records = (_record(e, task) for e in events)
         asked = _waiting(events) if running else None
+        records = (_record(e, task, asked) for e in events)
         word, dot, pose = _state(task, asked)
         look = Look.of(device)
         body = render(
