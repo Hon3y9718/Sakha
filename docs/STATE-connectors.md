@@ -2,7 +2,7 @@
 
 PM notes for `connectors`, so a new session can resume. TODO (items 100-113, 142, 156, 158) is the list of record; scope in PLAN "Part A resumed".
 
-All Part A items merged 2026-12-25; the step pull request into `main` waits for the owner. Live 118 waits for the owner's yes.
+All Part A items merged 2026-12-25; PR #155 into `main` waits for the owner. Live 118 waits for the owner's yes.
 
 Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole. Max 2 workers at once; mutation runs one at a time (lock folder `/private/tmp/agentos-mutmut.lock`).
 
