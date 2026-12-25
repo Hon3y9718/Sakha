@@ -11,10 +11,18 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from agentos.core.approval import ApprovalAnswer, ApprovalRequest, Approver, UserCancelled
+from agentos.core.approval import (
+    ApprovalAnswer,
+    ApprovalRequest,
+    Approver,
+    GrantAnswer,
+    GrantAsker,
+    GrantRequest,
+    UserCancelled,
+)
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
-from agentos.core.gate import NeedsApproval, PermissionGate, Reject
+from agentos.core.gate import Allow, NeedsApproval, NeedsGrant, PermissionGate, Reject
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import bind_step, bind_task, log_event, unbind
 from agentos.core.models import (
@@ -67,6 +75,17 @@ BRIEF_CHARS = 100
 
 MAX_COMMENT_CHARS = 500
 
+type Settled = Allow | NeedsApproval | Reject  # a gate decision once any folder question is over
+
+
+def _needs_grant_text(need: NeedsGrant) -> str:
+    access = "read and write access" if need.write else "access"
+    return (
+        f"{escape_for_display(need.path)} is outside the folders the user has allowed, "
+        f"and {access} to it was not given. Only the user can grant it, "
+        "with /folders or `agentos folders add`."
+    )
+
 
 def _clean_comment(comment: str | None, redactor: Redactor) -> str:
     """A denial comment as the model and the log may see it: redacted, cut, escaped."""
@@ -104,6 +123,7 @@ class AgentContext:
     reporter: Reporter = IGNORE
     agent: str = "main"
     stream_text: bool = False  # ask the model for its reply piece by piece, and report the pieces
+    grants: GrantAsker | None = None  # who to ask about a folder; None: such a call is refused
     approval_timeout_secs: float | None = None  # how long a question waits; None waits for ever
 
 
@@ -313,6 +333,41 @@ class ToolLoopAgent:
         decision = (
             Reject(_BAD_ARGUMENTS) if call.bad_arguments else self._gate.decide(self._tools, call)
         )
+        once: GrantRequest | None = None
+        if isinstance(decision, NeedsGrant):
+            decision, once = await self._grant(decision, call, task, ctx)
+        try:
+            return await self._decided(call, decision, task, ctx, progress)
+        finally:
+            if once is not None and ctx.grants is not None:
+                ctx.grants.release(once)
+
+    async def _grant(
+        self, need: NeedsGrant, call: ToolCall, task: Task, ctx: AgentContext
+    ) -> tuple[Settled, GrantRequest | None]:
+        """Asks the user about the folder, then decides again; gives a one-call grant to release."""
+        if ctx.grants is None:
+            return Reject(_needs_grant_text(need)), None
+        request = GrantRequest(task.id, task.user, need.path, need.write, ctx.agent)
+        answer = await ctx.grants.ask(request)
+        if answer is GrantAnswer.CANCELLED:
+            raise UserCancelled
+        if answer is GrantAnswer.NO:
+            return Reject(f"the user did not allow {escape_for_display(need.path)}"), None
+        once = request if answer is GrantAnswer.ONCE else None
+        decision = self._gate.decide(self._tools, call)
+        if isinstance(decision, NeedsGrant):  # the answer did not cover it: no second question
+            decision = Reject(_needs_grant_text(decision))
+        return decision, once
+
+    async def _decided(
+        self,
+        call: ToolCall,
+        decision: Settled,
+        task: Task,
+        ctx: AgentContext,
+        progress: _Progress,
+    ) -> ToolResult:
         if isinstance(decision, Reject):
             detail: JsonObject = {"tool": call.name, "reason": decision.reason}
             self._record(ctx, task, "tool_rejected", "denied", detail)
