@@ -23,7 +23,7 @@ def cost_of(prices: Mapping[ModelSpec, Price], spec: ModelSpec, usage: Usage) ->
 
 
 class SpendMeter:
-    """Counts today's spend (the UTC day); with a limit, says if a call may go on."""
+    """Counts today's spend and tokens (the UTC day); with a cap set, says if a call may go on."""
 
     def __init__(
         self,
@@ -31,12 +31,16 @@ class SpendMeter:
         limit: Decimal | None,
         clock: Clock,
         spent_today: Decimal = Decimal(0),
+        token_budget: int | None = None,
+        tokens_today: int = 0,
     ) -> None:
         self._prices = prices
         self._limit = limit
         self._clock = clock
         self._day = self._today()
         self._spent = spent_today
+        self._token_budget = token_budget
+        self._tokens = tokens_today
 
     def _today(self) -> int:
         return self._clock.now().millis // DAY_MS
@@ -45,6 +49,7 @@ class SpendMeter:
         if (today := self._today()) != self._day:
             self._day = today
             self._spent = Decimal(0)
+            self._tokens = 0
 
     @property
     def spent_today(self) -> Decimal:
@@ -52,22 +57,35 @@ class SpendMeter:
         return self._spent
 
     @property
+    def tokens_today(self) -> int:
+        self._roll_over()
+        return self._tokens
+
+    @property
     def limit_reached(self) -> bool:
-        """True when today's spend has reached the limit, so no new task may start."""
-        return self._limit is not None and self.spent_today >= self._limit
+        """True when today's tokens or spend have reached their cap, so no new task may start."""
+        return (self._token_budget is not None and self.tokens_today >= self._token_budget) or (
+            self._limit is not None and self.spent_today >= self._limit
+        )
 
     def check(self, spec: ModelSpec) -> str | None:
         """Why a call to `spec` must not go ahead, or None when it may."""
-        if self.limit_reached:
+        if self._token_budget is not None and self.tokens_today >= self._token_budget:
+            return f"today's token budget of {self._token_budget} tokens is reached"
+        if self._limit is not None and self.spent_today >= self._limit:
             return f"today's spend limit of ${self._limit} is reached"
         if self._limit is not None and spec not in self._prices:
-            return f"no price for {spec} while a spend limit is set"
+            return (
+                f"no price for {spec} while a spend limit is set: add its input and output "
+                "prices under [prices] or remove server.daily_spend_limit_usd"
+            )
         return None
 
     def record(self, spec: ModelSpec, usage: Usage) -> Decimal | None:
-        """Adds one finished call to today's spend and gives its cost (None if unknown)."""
+        """Adds one finished call to today's tokens and spend; gives its cost (None if unknown)."""
         cost = cost_of(self._prices, spec, usage)
+        self._roll_over()
+        self._tokens += usage.input_tokens + usage.output_tokens
         if cost is not None:
-            self._roll_over()
             self._spent += cost
         return cost

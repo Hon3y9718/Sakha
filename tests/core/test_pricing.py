@@ -153,3 +153,85 @@ def test_srv_20_with_no_limit_every_call_is_allowed_even_without_a_price() -> No
     assert spend.check(MODEL) is None
     assert not spend.limit_reached
     assert spend.spent_today == Decimal("0.70")
+
+
+# SET 3, 4, 5: token budget, optional dollar limit
+
+
+def tokens_meter(
+    budget: int | None, used: int = 0, at: int = DAY0 + 1000, limit: str | None = None
+) -> tuple[SpendMeter, FixedClock]:
+    clock = FixedClock(Timestamp(at))
+    dollars = None if limit is None else Decimal(limit)
+    meter = SpendMeter(PRICES, dollars, clock, token_budget=budget, tokens_today=used)
+    return meter, clock
+
+
+def test_set_4_every_call_counts_its_tokens_priced_or_not() -> None:
+    spend, _ = tokens_meter(None)
+    spend.record(MODEL, ONE_CALL)
+    spend.record(OTHER, ONE_CALL)
+    assert spend.tokens_today == 300_000
+
+
+def test_set_4_calls_stop_once_the_token_budget_is_reached() -> None:
+    spend, _ = tokens_meter(250_000)
+    spend.record(MODEL, ONE_CALL)
+    assert spend.check(MODEL) is None
+    assert not spend.limit_reached
+    spend.record(OTHER, ONE_CALL)
+    assert spend.check(OTHER) == "today's token budget of 250000 tokens is reached"
+    assert spend.limit_reached
+
+
+def test_set_4_tokens_exactly_at_the_budget_refuse_the_next_call() -> None:
+    spend, _ = tokens_meter(1000, used=1000)
+    assert spend.check(MODEL) is not None
+    spend, _ = tokens_meter(1000, used=999)
+    assert spend.check(MODEL) is None
+
+
+def test_set_4_the_starting_count_comes_from_the_log() -> None:
+    spend, _ = tokens_meter(1000, used=1000)
+    assert spend.tokens_today == 1000
+    assert spend.limit_reached
+
+
+def test_set_4_tokens_start_again_at_the_utc_day_boundary() -> None:
+    spend, clock = tokens_meter(1000, used=5000, at=DAY0 + DAY_MS - 1)
+    assert spend.check(MODEL) is not None
+    clock.advance(1)
+    assert spend.check(MODEL) is None
+    assert spend.tokens_today == 0
+    spend.record(MODEL, Usage(3, 4))
+    assert spend.tokens_today == 7
+
+
+def test_set_4_no_budget_never_refuses_on_tokens() -> None:
+    spend, _ = tokens_meter(None, used=10**12)
+    assert spend.check(MODEL) is None
+    assert not spend.limit_reached
+
+
+def test_set_5_with_a_limit_a_model_without_a_price_is_refused_and_told_what_to_do() -> None:
+    spend, _ = tokens_meter(None, limit="1")
+    reason = spend.check(OTHER)
+    assert reason is not None
+    assert "ollama:llama3:8b" in reason
+    assert "[prices]" in reason
+    assert "input and output" in reason
+    assert "server.daily_spend_limit_usd" in reason
+
+
+def test_set_5_without_a_limit_a_model_without_a_price_runs_and_its_cost_is_unknown() -> None:
+    spend, _ = tokens_meter(500_000)
+    assert spend.check(OTHER) is None
+    assert spend.record(OTHER, ONE_CALL) is None
+    assert spend.spent_today == 0
+
+
+def test_set_5_both_caps_apply_whichever_is_reached_first() -> None:
+    spend, _ = tokens_meter(10**9, limit="0.70")
+    spend.record(MODEL, ONE_CALL)
+    assert spend.limit_reached
+    assert "spend limit" in str(spend.check(MODEL))

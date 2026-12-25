@@ -415,7 +415,7 @@ def test_srv_24_server_settings_have_safe_defaults() -> None:
     server = parse_config(MODEL).server
     assert server.listen == "127.0.0.1"
     assert server.port == 8765
-    assert server.daily_spend_limit_usd == Decimal("1.00")
+    assert server.daily_spend_limit_usd is None
     assert server.max_running_tasks == 2
     assert server.approval_timeout_secs == 900
 
@@ -624,3 +624,51 @@ def test_sched_22_a_bad_orders_value_or_key_is_a_config_error_naming_the_key(
 ) -> None:
     with pytest.raises(ConfigError, match=rf"^orders\.{key}:"):
         parse_config(MODEL + f"[orders]\n{line}\n")
+
+
+def test_set_5_there_is_no_dollar_limit_unless_the_user_sets_one() -> None:
+    assert parse_config(MODEL).server.daily_spend_limit_usd is None
+    server = parse_config(MODEL + "[server]\ndaily_spend_limit_usd = 0.5\n").server
+    assert server.daily_spend_limit_usd == Decimal("0.5")
+
+
+def test_set_4_the_token_budget_defaults_to_half_a_million() -> None:
+    assert parse_config(MODEL).server.daily_token_budget == 500_000
+
+
+@pytest.mark.parametrize("value", [1000, 100_000_000])
+def test_set_4_token_budget_bounds_are_accepted(value: int) -> None:
+    server = parse_config(MODEL + f"[server]\ndaily_token_budget = {value}\n").server
+    assert server.daily_token_budget == value
+
+
+@pytest.mark.parametrize("value", ["999", "100000001", "0", "-5", "1000.0", '"1000"', "true"])
+def test_set_4_token_budget_outside_the_bounds_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match=r"^server\.daily_token_budget:"):
+        parse_config(MODEL + f"[server]\ndaily_token_budget = {value}\n")
+
+
+def test_set_4_the_chat_starts_the_server_by_default_and_the_flag_is_strict() -> None:
+    assert parse_config(MODEL).server.start_with_chat is True
+    assert (
+        parse_config(MODEL + "[server]\nstart_with_chat = false\n").server.start_with_chat is False
+    )
+    with pytest.raises(ConfigError, match=r"^server\.start_with_chat:"):
+        parse_config(MODEL + '[server]\nstart_with_chat = "yes"\n')
+
+
+def test_set_8_a_file_without_a_version_is_version_one() -> None:
+    assert parse_config(MODEL).config_version == 1
+    assert parse_config("config_version = 1\n" + MODEL).config_version == 1
+
+
+def test_set_8_a_newer_version_is_refused() -> None:
+    with pytest.raises(ConfigError, match="written by a newer AgentOS") as caught:
+        parse_config("config_version = 2\n" + MODEL)
+    assert str(caught.value).startswith("config_version:")
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "1.0", '"1"', "true"])
+def test_set_8_a_bad_version_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match=r"^config_version:"):
+        parse_config(f"config_version = {value}\n" + MODEL)
