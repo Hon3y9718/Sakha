@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.commands import USAGE
+from agentos.cli.usage import command_usage
 from tests.support.replies import InOrder, text_reply
 from tests.support.terminal import KEY, Terminal
 
@@ -48,7 +49,8 @@ def test_eval_10_a_bad_option_is_a_usage_error_and_nothing_runs(
 ) -> None:
     term = terminal(tmp_path)
     assert term.run("eval", *argv) == 2
-    assert USAGE in term.err
+    assert command_usage("eval") in term.err
+    assert USAGE not in "\n".join(term.err)
     assert not term.transport.sent  # type: ignore[attr-defined]
 
 

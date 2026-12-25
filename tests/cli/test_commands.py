@@ -15,6 +15,7 @@ import pytest
 
 from agentos.cli.commands import USAGE
 from agentos.cli.home import prepare_home
+from agentos.cli.usage import CLI_COMMANDS, command_usage
 from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.secrets import Redactor
@@ -54,7 +55,11 @@ def test_sta_1_anything_else_prints_the_usage_to_standard_error_and_exits_2(
 ) -> None:
     term = Terminal(tmp_path)
     assert term.run(*argv) == 2
-    assert USAGE in term.err
+    if argv[0] in {c.name for c in CLI_COMMANDS}:
+        assert command_usage(argv[0]) in term.err
+        assert USAGE not in "\n".join(term.err)
+    else:
+        assert USAGE in term.err
     assert term.out == []
     assert not term.agentos.exists()  # a typo leaves nothing behind
 
@@ -486,7 +491,8 @@ def test_log_6_a_bad_option_is_a_usage_error_and_prints_nothing_else(
 ) -> None:
     term = Terminal(tmp_path)
     assert term.run(*argv) == 2
-    assert USAGE in term.err
+    assert command_usage("logs") in term.err
+    assert USAGE not in "\n".join(term.err)
     assert term.out == []
 
 

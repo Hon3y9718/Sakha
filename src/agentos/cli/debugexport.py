@@ -25,6 +25,7 @@ from typing import cast
 from agentos.cli.format import clock_text
 from agentos.cli.home import DATABASE_NAME, read_config
 from agentos.cli.startup import Env, open_home, secret_store
+from agentos.cli.usage import UsageError, number_reason, option_values
 from agentos.core.audit import Actor, AuditEvent
 from agentos.core.config import ConfigError, default_secret_name, parse_config
 from agentos.core.debug import (
@@ -86,27 +87,25 @@ class _Options:
     out: str | None
 
 
-def _parse(options: Sequence[str]) -> _Options | None:
-    """The options, each at most once with at most one selector; None if anything is wrong."""
+def _parse(options: Sequence[str]) -> _Options:
+    """The options, each at most once with at most one selector; raises `UsageError` if wrong."""
     full = "--full" in options
     rest = [o for o in options if o != "--full"]
-    if len(options) - len(rest) > 1 or len(rest) % 2:
-        return None
-    given: dict[str, str] = {}
-    for name, value in zip(rest[::2], rest[1::2], strict=True):
-        if name in given or name not in (*_SELECTORS, "--out") or not value:
-            return None
-        given[name] = value
+    if len(options) - len(rest) > 1:
+        raise UsageError("debug", "--full was given twice")
+    given = option_values("debug", rest, (*_SELECTORS, "--out"))
     chosen = [name for name in _SELECTORS if name in given]
     if len(chosen) > 1:
-        return None
+        raise UsageError("debug", f"use only one of {', '.join(_SELECTORS)}")
     selector, value = (chosen[0], given[chosen[0]]) if chosen else ("--last", "1")
     if selector == "--last" and not (
         value.isascii() and value.isdecimal() and 0 < int(value) <= MAX_TASKS
     ):
-        return None
+        raise UsageError("debug", number_reason("--last", MAX_TASKS))
     if selector == "--since" and _since(value, 0) is None:
-        return None
+        raise UsageError(
+            "debug", f"bad value for --since: {value} (like 30m, 2h, 7d or 2026-01-31)"
+        )
     return _Options(selector, value, full, given.get("--out"))
 
 
@@ -219,12 +218,9 @@ def _zip(files: dict[str, str], moment: datetime) -> bytes:
     return buffer.getvalue()
 
 
-def debug_export(env: Env, options: Sequence[str], usage: str) -> int:
+def debug_export(env: Env, options: Sequence[str]) -> int:
     """Writes the debug zip; returns the exit code (2 for a wrong command, 1 for no export)."""
     parsed = _parse(options)
-    if parsed is None:
-        env.err(usage)
-        return 2
     if parsed.full and not env.interactive:
         env.err("--full needs a terminal to confirm on, and there is none: nothing was written")
         return 2
