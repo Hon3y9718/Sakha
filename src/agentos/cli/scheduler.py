@@ -59,6 +59,7 @@ class OrderScheduler:
         self._closed = False
         self._budget_told = False
         self._last_trouble: str | None = None
+        self._troubled = False  # whether this round had a record that could not be written
 
     @property
     def running(self) -> frozenset[uuid.UUID]:
@@ -89,11 +90,12 @@ class OrderScheduler:
         """Starts what is due now and records what was skipped."""
         if self._closed or not self._runtime.orders.enabled:
             return
+        self._troubled = False
         try:
             await self._decide()
         except (OrderStoreError, AuditError) as error:
             await self._trouble(error)
-        else:
+        if not self._troubled:
             self._last_trouble = None
 
     async def _wake_loop(self) -> None:
@@ -235,6 +237,7 @@ class OrderScheduler:
 
     async def _trouble(self, error: Exception) -> None:
         """Tells the user once that a record could not be written."""
+        self._troubled = True
         message = f"orders: {escape_for_display(str(error))}"
         if message != self._last_trouble:
             self._last_trouble = message

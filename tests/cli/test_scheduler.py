@@ -225,7 +225,7 @@ def test_sched_20_the_scheduler_never_sleeps_long_so_new_orders_are_noticed(
 
 def test_sched_20_a_disabled_orders_section_starts_nothing(tmp_path: Path) -> None:
     async def scenario(path: Path) -> None:
-        async with rig(path, orders="enabled = false", now=at(24, 9, 0, 30), sleeps=0) as r:
+        async with rig(path, orders="enabled = false", now=at(24, 9, 0, 30), sleeps=3) as r:
             order = r.add()
             r.scheduler.start()
             await asyncio.sleep(0.05)
@@ -299,7 +299,7 @@ def test_sched_21_a_missed_time_is_audited_with_no_task_and_never_run(tmp_path: 
             assert r.transport.sent == []
             (event,) = r.events("order_run_skipped")
             assert event.task is None
-            assert (event.actor.kind, event.user) == ("system", USER)
+            assert (event.actor.kind, event.user, event.outcome) == ("system", USER, "ok")
             assert event.detail == {
                 "order": str(order.id),
                 "scheduled": NINE.millis,
@@ -307,6 +307,7 @@ def test_sched_21_a_missed_time_is_audited_with_no_task_and_never_run(tmp_path: 
             }
             state = r.store.state(order.id)
             assert (state.last_outcome, state.last_scheduled) == (RunOutcome.MISSED, NINE)
+            assert r.store.tokens_since(USER, Timestamp(0)) == 0
             await r.scheduler.tick()
             assert len(r.events("order_run_skipped")) == 1
 
@@ -343,6 +344,8 @@ def test_sched_21_a_due_order_beyond_the_parallel_limit_is_skipped_and_audited(
             await r.scheduler.tick()
             (event,) = r.events("order_run_skipped")
             assert event.detail["reason"] == "too many runs"
+            outcomes = {o.name: r.store.state(o.id).last_outcome for o in r.store.list(USER)}
+            assert outcomes == {"first": None, "second": RunOutcome.SKIPPED}
             assert len(r.scheduler.running) == 1
             transport.release.set()
             await r.idle()
@@ -365,6 +368,11 @@ def test_sched_21_the_next_time_of_an_order_still_running_is_skipped(tmp_path: P
             await r.scheduler.tick()
             assert len(r.events("order_run_skipped")) == 1
             assert len(r.runtime.tasks.recent(USER, 5)) == 1
+            state = r.store.state(r.store.list(USER)[0].id)
+            assert (state.last_outcome, state.last_scheduled) == (
+                RunOutcome.SUCCEEDED,
+                at(24, 9, 15),
+            )
 
     run(scenario, tmp_path)
 
@@ -419,6 +427,7 @@ def test_sched_21_an_order_with_three_failures_in_a_row_is_paused_audited_and_th
             assert event.actor.kind == "system"
             assert event.task is None
             assert event.detail["order"] == str(order.id)
+            assert event.detail["name"] == "morning"
             assert "3" in str(event.detail["reason"])
             assert r.store.find(USER, "morning") is not None
             assert not r.store.list(USER)[0].enabled
@@ -440,6 +449,71 @@ def test_sched_21_a_failed_run_is_recorded_as_failed(tmp_path: Path) -> None:
     run(scenario, tmp_path)
 
 
+def test_sched_21_a_paused_order_does_not_hide_the_next_order_from_the_wake_up_time(
+    tmp_path: Path,
+) -> None:
+    async def scenario(path: Path) -> None:
+        async with rig(path, now=at(24, 8, 59, 30), sleeps=1) as r:
+            r.add("off")
+            r.store.set_enabled(USER, "off", False)
+            r.add("on")
+            r.scheduler.start()
+            async with asyncio.timeout(10):
+                while not r.sleep.requested:
+                    await asyncio.sleep(0.01)
+            assert r.sleep.requested == [30.0]
+
+    run(scenario, tmp_path)
+
+
+def test_sched_21_a_record_that_cannot_be_written_is_told_once_and_nothing_is_recorded(
+    tmp_path: Path,
+) -> None:
+    async def scenario(path: Path) -> None:
+        async with rig(path, now=at(24, 10, 30)) as r:
+            order = r.add()
+            r.runtime.audit.close()
+            await r.scheduler.tick()
+            await r.scheduler.tick()
+            assert len([line for line in r.said if line.startswith("orders:")]) == 1
+            assert r.store.state(order.id).last_scheduled is None
+
+    run(scenario, tmp_path)
+
+
+def test_sched_21_the_budget_notice_comes_again_after_orders_ran_again(tmp_path: Path) -> None:
+    async def scenario(path: Path) -> None:
+        async with rig(path, orders="daily_token_budget = 10", now=at(24, 9, 0, 30)) as r:
+            order = r.add("daily")
+            r.store.record_run(order.id, at(24, 1), RunOutcome.SUCCEEDED, 50, at(24, 9))
+            await r.scheduler.tick()
+            r.clock.set(at(26, 9, 0, 30))  # a day later the tokens no longer count
+            await r.scheduler.tick()
+            await r.idle()
+            assert r.store.state(order.id).last_outcome is RunOutcome.SUCCEEDED
+            r.store.record_run(order.id, at(26, 9), RunOutcome.SUCCEEDED, 50, at(27, 8))
+            r.clock.set(at(27, 9, 0, 30))
+            await r.scheduler.tick()
+            assert len([line for line in r.said if "budget" in line]) == 2
+
+    run(scenario, tmp_path)
+
+
+def test_sched_20_the_wake_up_time_of_an_interval_order_counts_from_its_creation(
+    tmp_path: Path,
+) -> None:
+    async def scenario(path: Path) -> None:
+        async with rig(path, now=at(24, 9, 14, 30), sleeps=1) as r:
+            r.add("often", "every 15 minutes", created=at(24, 9))
+            r.scheduler.start()
+            async with asyncio.timeout(10):
+                while not r.sleep.requested:
+                    await asyncio.sleep(0.01)
+            assert r.sleep.requested == [30.0]
+
+    run(scenario, tmp_path)
+
+
 # SCHED 23: the kill switch
 
 
@@ -454,6 +528,7 @@ def test_sched_23_cancelling_all_runs_stops_them_at_once_and_records_them_cancel
             assert len(r.scheduler.running) == 2
             await r.scheduler.cancel_all()
             assert r.scheduler.running == frozenset()
+            assert r.store.tokens_since(USER, Timestamp(0)) == 0
             for order in (first, second):
                 assert r.store.state(order.id).last_outcome is RunOutcome.CANCELLED
             for task in r.runtime.tasks.recent(USER, 5):
