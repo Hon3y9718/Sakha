@@ -144,7 +144,7 @@ class OrderScheduler:
         if decision.start:
             self._budget_told = False
         for start in decision.start:
-            run = asyncio.Task(self._run(start), eager_start=True)
+            run = asyncio.Task(self._run(start), loop=asyncio.get_running_loop(), eager_start=True)
             if not run.done():  # a run that ended while starting has nothing to track
                 self._runs[start.order.id] = (start.scheduled, run)
 
