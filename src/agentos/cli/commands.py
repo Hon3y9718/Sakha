@@ -15,7 +15,7 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
-from agentos.cli.configcmd import config_path, config_show, config_validate
+from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.foldergrants import FolderCommand
@@ -261,6 +261,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return config_path(env)
             case ["config", "validate"]:
                 return config_validate(env)
+            case ["config", "set", *words]:
+                return config_set(env, words, USAGE)
             case ["serve"]:
                 return serve(env, os.geteuid())
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
