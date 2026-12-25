@@ -487,3 +487,11 @@ one phase at a time, each with its own criteria, tests first, and one commit.
   Together, Gemini and OpenAI really send, and that OpenAI-style providers report usage when
   streaming.
 
+
+## Help, version and wrong arguments (items 170-171, PLAN 19)
+
+- `agentos --help`, `-h` or `help`: the full command list on standard output, exit 0. `agentos COMMAND --help`: that command's usage, one line on what it does and an example, exit 0. Neither needs a config file, a key, the database or the network.
+- `agentos --version` or `-V`: `agentos <version>` from the installed package.
+- A typo in the command name names it and suggests the closest command with its usage; with nothing close, the full list.
+- A known command typed wrong says what is wrong in one line, then shows only its own usage, exit 2.
+- Everything is built from the one table in `cli/usage.py`; each row has its usage, its description and one example.
