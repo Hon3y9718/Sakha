@@ -221,6 +221,8 @@ class Shell:
             main=main,
             panel=EMPTY if panel is None else render("shell_panel", panel=panel),
             sheet=sheet,
+            # A dialog is open: keyboard and screen readers stay inside it.
+            inert=Fragment(" inert") if sheet else EMPTY,
         )
 
     def _top(self, look: Look, title: str, details: bool) -> Fragment:

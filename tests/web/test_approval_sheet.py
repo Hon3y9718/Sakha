@@ -331,3 +331,15 @@ async def test_wrd_16_the_answer_is_never_cached(tmp_path: Path) -> None:
         done = await answer(server, cookie, request, "refuse")
         assert done.status_code == 303
         assert done.headers["cache-control"] == "no-store"
+
+
+async def test_wrd_9_while_the_sheet_is_open_the_page_behind_it_cannot_be_reached(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS, pending=pending_list()) as server:
+        cookie = await paired_browser(server)
+        assert " inert" not in (await listing(server, cookie)).text
+        await asked(server)
+        behind, sheet = (await listing(server, cookie)).text.split('<section class="sheet"', 1)
+        assert '<div class="app" inert>' in behind
+        assert "inert" not in sheet
