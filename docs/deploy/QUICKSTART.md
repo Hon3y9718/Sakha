@@ -137,6 +137,12 @@ stand-in shown in that step.
 This is better than a Tailscale HTTPS name because nothing new is published and the Google client
 stays a loopback one. You type the Google OAuth secret on the box yourself.
 
-**Hosts the box talks to:** Ubuntu's mirrors, Tailscale, nodejs.org, astral.sh and github.com (uv
-and Python), registry.npmjs.org, github.com and api.github.com (code and CI status), and your model
-providers.
+**Outbound hosts (the full list the owner approved on 2026-12-25; any other host needs the owner first):**
+- Ubuntu's package mirrors (the EC2 regional mirror and `security.ubuntu.com`): system packages.
+- Tailscale's control and download hosts (`*.tailscale.com`, `pkgs.tailscale.com`, `login.tailscale.com`): the private network.
+- `nodejs.org`: Node 22 for the shell sandbox's runner.
+- `astral.sh`: the uv installer.
+- `github.com`: the AgentOS code, and the Python builds that uv downloads.
+- `registry.npmjs.org`: the runner's one npm package (srt).
+- `api.github.com`: whether CI passed on a commit, for the updater (item 162).
+- The model providers you configured, for example `api.openai.com` or `generativelanguage.googleapis.com`.
