@@ -30,6 +30,7 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.mcp import run_mcp
 from agentos.cli.orders import run_orders
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
@@ -358,6 +359,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return debug_export(env, options)
             case ["eval", *options]:
                 return _eval(env, options)
+            case ["mcp"]:
+                return asyncio.run(run_mcp(env, sys.stdin))
             case ["remote", "add", url]:
                 return asyncio.run(remote_add(env, url))
             case ["remote", "run", text]:
