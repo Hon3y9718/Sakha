@@ -54,7 +54,7 @@ from agentos.tools.shell import _RUNNER_SCRIPT  # pyright: ignore[reportPrivateU
 USAGE = (
     "usage: connectors [list | add NAME [--host H] [--read DIR] [--write DIR] [--secret NAME=VAR]"
     " [--timeout SECS] (--url HTTPS_ADDRESS | -- PROGRAM ARGS...) | enable NAME | disable NAME"
-    " | remove NAME | secret NAME [SECRET_NAME]]"
+    " | remove NAME | off --all | secret NAME [SECRET_NAME]]"
 )
 ACTOR = Actor("user", "cli")
 FETCH_SECS = 300.0
@@ -91,6 +91,8 @@ def run_connectors(env: Env, words: Sequence[str]) -> int:
                 return _switch(env, name, on=False)
             case ["remove", name]:
                 return _remove(env, name)
+            case ["off", "--all"]:
+                return _off_all(env)
             case ["secret", name, *which] if len(which) <= 1:
                 return _secret(env, name, which[0] if which else None)
             case _:
@@ -489,6 +491,26 @@ def _switch(env: Env, name: str, *, on: bool) -> int:
     with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
         _audited(audit, kind, {"connector": name}, lambda: _save(home, name, text))
     env.out(f"{name} is now {'on' if on else 'off'}")
+    return 0
+
+
+def _off_all(env: Env) -> int:
+    """The kill switch for the config: every connector that is on is turned off."""
+    home = open_home(env)
+    names = [n for n, server in _config(home).connectors.mcp.items() if server.enabled]
+    if not names:
+        env.out("no connector is on")
+        return 0
+
+    def change() -> None:
+        for name in names:
+            _save(home, name, _edit(home, name, "off"))
+
+    with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
+        _audited(audit, "connector_all_off", {"connectors": list[JsonValue](names)}, change)
+    env.out(
+        f"turned off: {', '.join(names)} (a chat that is open keeps them until /connectors stop)"
+    )
     return 0
 
 

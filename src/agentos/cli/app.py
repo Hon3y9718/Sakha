@@ -30,6 +30,8 @@ from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
 from agentos.cli.catalogue import about_text
 from agentos.cli.confirm import ConfirmScreen
+from agentos.cli.connectorscreen import chat_connectors
+from agentos.cli.connectorscreen import status_line as connectors_status_line
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.drafted import drafted_names
@@ -1658,6 +1660,11 @@ class ChatApp(App[None]):
                     ),
                     exit_on_error=False,
                 )
+            case "connectors":
+                self.run_worker(
+                    chat_connectors(self, arguments, self._runtime, self._config, self.notice),
+                    exit_on_error=False,
+                )
             case _:
                 await self._model_command(arguments)
 
@@ -1676,6 +1683,10 @@ class ChatApp(App[None]):
             key_source=self._key_source,
             notes=self._note_paths(),
             trusted=len(self._trusted),
+            connectors=connectors_status_line(
+                self._config,
+                self._runtime.servers.status() if self._runtime.servers else (),
+            ),
         )
 
     def _note_paths(self) -> list[str]:

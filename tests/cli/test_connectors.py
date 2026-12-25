@@ -319,6 +319,37 @@ def test_conn_5_enable_and_disable_switch_one_connector_and_each_is_audited(
     ]
 
 
+def test_conn_11_off_all_turns_every_connector_off_and_audits_it_as_the_user(
+    tmp_path: Path,
+) -> None:
+    term = term_in(tmp_path)
+    for name in ("notes", "other", "idle"):
+        add_one(term, name)
+    assert connectors(term, "enable", "notes") == 0
+    assert connectors(term, "enable", "other") == 0
+    assert connectors(term, "off", "--all") == 0
+    assert {name: block["enabled"] for name, block in servers(term).items()} == {
+        "notes": False,
+        "other": False,
+        "idle": False,
+    }
+    last = audited(term)[-1]
+    assert last.kind == "connector_all_off"
+    assert last.actor.kind == "user"
+    assert last.outcome == "ok"
+    assert last.detail["connectors"] == ["notes", "other"]
+
+
+def test_conn_11_off_all_with_nothing_on_says_so_and_changes_nothing(tmp_path: Path) -> None:
+    term = term_in(tmp_path)
+    add_one(term)
+    before = (term.agentos / "config.toml").read_text()
+    assert connectors(term, "off", "--all") == 0
+    assert (term.agentos / "config.toml").read_text() == before
+    assert "no connector is on" in "\n".join(term.out)
+    assert "connector_all_off" not in [e.kind for e in audited(term)]
+
+
 def test_conn_5_a_name_that_is_not_there_is_refused(tmp_path: Path) -> None:
     term = term_in(tmp_path)
     assert connectors(term, "enable", "nope") == 1

@@ -23,6 +23,7 @@ COMMANDS: tuple[tuple[str, str], ...] = (
         "orders",
         "list, add, pause, resume, delete; stop pauses all and cancels runs",
     ),
+    ("connectors", "show outside tool servers; review tools; stop stops them all"),
 )
 _NAMES = frozenset(name for name, _ in COMMANDS)
 WIZARDS = frozenset(
