@@ -288,5 +288,5 @@ Step branch `cli-help`.
 183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
 184. [ ] Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [ ] Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
-186. [ ] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
+186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
 187. [ ] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
