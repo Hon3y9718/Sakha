@@ -274,3 +274,24 @@ def test_set_2_the_file_lists_every_plain_setting_with_a_comment() -> None:
     assert "config_version = 1" in lines
     assert "start_with_chat = true" in lines
     assert "daily_token_budget = 500000" in lines
+
+
+def test_set_7_a_list_is_typed_as_comma_separated_names() -> None:
+    assert parse_value("skills.only", "a-b, c") == ("a-b", "c")
+    assert parse_value("skills.only", "") == ()
+    assert parse_value("shell.trusted", "pytest,git add") == ("pytest", "git add")
+
+
+def test_set_7_a_flag_is_not_a_number_and_a_number_is_not_a_flag() -> None:
+    with pytest.raises(SettingError, match="whole number"):
+        parse_value("max_steps", "true")
+    with pytest.raises(SettingError, match="true or false"):
+        parse_value("shell.enabled", "1")
+    with pytest.raises(SettingError, match="number like"):
+        parse_value("server.daily_spend_limit_usd", "true")
+
+
+def test_set_7_a_message_from_the_config_check_is_shown_plainly() -> None:
+    with pytest.raises(SettingError) as caught:
+        parse_value("server.listen", "0.0.0.0")
+    assert str(caught.value).startswith("server.listen: must be a loopback")

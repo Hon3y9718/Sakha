@@ -235,3 +235,9 @@ def test_set_5_both_caps_apply_whichever_is_reached_first() -> None:
     spend.record(MODEL, ONE_CALL)
     assert spend.limit_reached
     assert "spend limit" in str(spend.check(MODEL))
+
+
+def test_set_4_a_new_meter_starts_with_no_tokens_counted() -> None:
+    spend = SpendMeter(PRICES, None, FixedClock(Timestamp(DAY0)), token_budget=1)
+    assert spend.tokens_today == 0
+    assert spend.check(MODEL) is None
