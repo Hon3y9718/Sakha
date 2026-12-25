@@ -118,4 +118,9 @@ def setup_text(
     shown = ", ".join(map(escape_for_display, folders)) or "no folder is allowed"
     on = ", ".join(map(escape_for_display, tools_on)) or "no tools"
     key = "a key is set" if key_set else "no key is set"
-    return f"Model: {escape_for_display(model)}\nKey: {key}\nFolders: {shown}\nTools on: {on}"
+    return (
+        f"Model: {escape_for_display(model)}\nKey: {key}\nFolders: {shown} (allow another with "
+        "`agentos folders add PATH` or /folders)\n"
+        f"Tools on: {on}\n"
+        "To set up AgentOS from the start, on this or a new machine: agentos setup"
+    )

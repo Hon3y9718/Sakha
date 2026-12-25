@@ -9,9 +9,8 @@ from agentos.core.agent import untrusted
 from agentos.core.escape import escape_for_display
 
 ABOUT_AGENTOS = (
-    "The about_agentos tool tells you what AgentOS can do: its commands, wizards, tools and "
-    "features. Use it when asked what you can do or how to set something up. Wizards and "
-    "commands are run by the user, never by you: tell the user the exact command to type."
+    "When the user asks what AgentOS can do or how to set something up, call about_agentos and "
+    "tell them the exact command to type."
 )
 
 

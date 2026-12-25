@@ -15,7 +15,8 @@ class AboutTool:
     description = (
         "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup "
         "(model, key set or not, folders, tools on) or the name of one command, wizard, tool or "
-        "feature. Use it to tell the user the exact command to type. Read-only."
+        "feature. The user types these commands and wizards, never you: tell the user the exact "
+        "command to type. Read-only."
     )
     source: ToolSource = BuiltIn()
 

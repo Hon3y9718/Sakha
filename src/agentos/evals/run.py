@@ -190,6 +190,7 @@ async def _run_once(
             trash=lambda _path: None,
             runner_command=runner_command,
         )
+        runtime.model = spec  # what `about_agentos setup` names, the same offline as when recorded
         try:
             recorder: RecordingModel | None = None
             replay = ReplayModel(recording, spec, str(work)) if recording is not None else None
