@@ -23,6 +23,7 @@ from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
 from agentos.core.config import McpServerConfig, PolicyConfig
 from agentos.core.connectors import (
     McpTool,
+    OfferedTool,
     ReviewEntry,
     ReviewStatus,
     accept_tools,
@@ -75,6 +76,7 @@ class ServerStatus:
     offered: tuple[str, ...]  # joined names of the tools the model can call
     waiting: tuple[ReviewEntry, ...]  # tools that are new or changed and wait for the user
     problem: str  # why it is not running, or empty
+    waiting_tools: tuple[OfferedTool, ...] = ()  # the same tools as `waiting`, as shown to the user
 
 
 def connector_state_folder(agentos_home: Path | str, name: str) -> Path:
@@ -104,6 +106,7 @@ class _Connection:
     scratch: str | None = None
     tools: dict[str, ConnectorTool] = field(default_factory=dict[str, ConnectorTool])
     waiting: tuple[ReviewEntry, ...] = ()
+    waiting_tools: tuple[OfferedTool, ...] = ()
     deleted: tuple[str, ...] = ()
     problem: str = ""
     stale: bool = False
@@ -269,6 +272,7 @@ class _Connection:
         )
         for notice in notices:
             self._record("connector_tool_skipped", "ok", {"notice": notice})
+        self.waiting_tools = tuple(t for t in offered if t.name in {e.tool for e in self.waiting})
         for entry in self.waiting:
             self._record(
                 "connector_tool_waiting",
@@ -536,6 +540,7 @@ class ServerManager:
                 tuple(sorted(t.name for t in c.tools.values())),
                 c.waiting,
                 c.problem,
+                c.waiting_tools,
             )
             for c in self._connections.values()
         )

@@ -456,8 +456,8 @@ def test_chat_9_the_menu_offers_enabled_skills_after_the_built_ins_and_enter_fil
         await install_it(chat, folder)
         await chat.write("/")
         menu = chat.app.query_one("#menu", OptionList)
-        assert menu.option_count == 15
-        last = str(menu.get_option_at_index(14).prompt)
+        assert menu.option_count == 16
+        last = str(menu.get_option_at_index(15).prompt)
         assert "/report" in last
         assert "Does a job." in last
         assert "[topic]" in last
