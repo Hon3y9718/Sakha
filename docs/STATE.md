@@ -13,6 +13,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 | `ci-main` | pm | done | PR #108 for the user (2026-12-24): items 42 and 155 | none | a green Ubuntu run, then the user merges #108, creates the `release` environment and pushes `v0.0.0.1` | PR #108; the `release` environment; branch protection; item 43 still unapproved |
 | `connectors` | pm | Part A done | PR #155 into `main` for the owner | none | the owner merges it; live check 118 after a yes | the step PR; live 118 (one real MCP server); Parts B and C |
 | `evals-95-recordings` | pm | done | the first recordings and saved result, PR for the user (2026-12-24) | none | the user merges it into main | that PR; the CLAUDE.md Layout and Commands lines for evals |
+| `setup-ux` | setup-ux PM | wave 1 | none | 173, 180 | 174, 175, 182 | PR #156 merged into `main` for items 176, 179, 181 |
 | `headless` | pm | done in code | none | none | the owner reviews the `headless` pull request into `main`; then 58, 76, 94 on the owner's VPS | that PR; the VPS (details in `docs/STATE-headless.md`) |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
