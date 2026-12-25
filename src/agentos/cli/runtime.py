@@ -16,7 +16,7 @@ from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
-from agentos.core.approval import Approver, GrantAsker
+from agentos.core.approval import Approver, GrantAsker, QuestionAsker
 from agentos.core.audit import AuditError, AuditEvent
 from agentos.core.config import (
     Config,
@@ -231,6 +231,7 @@ class Runtime:
     meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
     orders: OrdersConfig = field(default_factory=OrdersConfig)
     findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
+    always_yes: dict[str, str | None] = field(default_factory=dict[str, str | None])  # this session
 
     def setup(self) -> str:
         """What `/status` and `about_agentos setup` say about the setup, as it is now."""
@@ -281,6 +282,7 @@ class Runtime:
         history: Sequence[Message] = (),
         stream_text: bool = False,
         grants: GrantAsker | None = None,
+        questions: QuestionAsker | None = None,
         origin: Origin = FROM_CHAT,
         approval_timeout_secs: float | None = None,
     ) -> tuple[Task, TaskStatus]:
@@ -305,6 +307,8 @@ class Runtime:
                 stream_text=stream_text,
                 approval_timeout_secs=approval_timeout_secs,
                 grants=grants,
+                questions=questions,
+                always_yes=self.always_yes,
             )
             opened = loaded_skill_folders.set(set())
             try:

@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
 
+from agentos.core.elicitation import Question
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolSpec
 
@@ -112,6 +113,24 @@ class NetworkAsker(Protocol):
 
 # Set by the agent for the call now running, so a tool can ask without being handed the user.
 network_asker: ContextVar[NetworkAsker | None] = ContextVar("network_asker", default=None)
+
+
+class ServerQuestionAsker(Protocol):
+    """Lets a tool put an outside server's question to the user, mid-run.
+
+    It only gives back the JSON result for the server; it cannot answer an approval or confirm a
+    tool (invariant 8).
+    """
+
+    async def ask(self, server: str, question: Question) -> JsonObject:
+        """The result to send the server: accept (with the choice), decline or cancel."""
+        ...
+
+
+# Set by the agent for the call now running, like `network_asker`.
+server_question_asker: ContextVar[ServerQuestionAsker | None] = ContextVar(
+    "server_question_asker", default=None
+)
 
 
 class ToolRegistry:
