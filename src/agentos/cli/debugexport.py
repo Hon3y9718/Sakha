@@ -28,6 +28,7 @@ from agentos.cli.startup import Env, open_home, secret_store
 from agentos.core.audit import Actor, AuditEvent
 from agentos.core.config import ConfigError, default_secret_name, parse_config
 from agentos.core.debug import (
+    SECRET_NAME,
     DebugLevel,
     LogLine,
     TaskTrace,
@@ -51,7 +52,6 @@ _MINUTE_MS = 60_000
 _UNIT_MS = {"m": _MINUTE_MS, "h": 60 * _MINUTE_MS, "d": 24 * 60 * _MINUTE_MS}
 _AGO = re.compile(r"([0-9]{1,6})([mhd])")
 _SELECTORS = ("--task", "--last", "--device", "--since")
-_SECRET_NAME = re.compile(r"key|token|secret|password|passwd|cookie|credential|auth", re.IGNORECASE)
 _ACTOR = Actor("user", "console")
 _WARNING = (
     "The full file holds the text of your requests, tool output and replies. It may contain "
@@ -102,7 +102,7 @@ def _parse(options: Sequence[str]) -> _Options | None:
         return None
     selector, value = (chosen[0], given[chosen[0]]) if chosen else ("--last", "1")
     if selector == "--last" and not (
-        value.isascii() and value.isdecimal() and 0 < int(value) <= 1000
+        value.isascii() and value.isdecimal() and 0 < int(value) <= MAX_TASKS
     ):
         return None
     if selector == "--since" and _since(value, 0) is None:
@@ -160,7 +160,7 @@ def _redactor(env: Env, config_text: str | None) -> Redactor:
         config = None
     store = secret_store(env, config)
     found: list[Secret | None] = [
-        _secret(value) for name, value in env.environ.items() if _SECRET_NAME.search(name)
+        _secret(value) for name, value in env.environ.items() if SECRET_NAME.search(name)
     ]
     for provider in Provider:
         name = (config.secrets.get(provider) if config else None) or default_secret_name(provider)
