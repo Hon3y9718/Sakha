@@ -453,4 +453,7 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-25: A rate-limited read waits and tries again, at most 3 tries, honouring the server's Retry-After up to 30 seconds, then says plainly that Google is limiting requests. A write is never tried again (GMCP 9).
 - 2026-12-25: The config switch that would let the owner allow a blocked Google tool later is not built until someone asks for it (no speculative features).
 - 2026-12-25: Item 144 is split: 144a the sign-in and token handling, 144b the commands. `connect calendar-ical` waits for the owner: a calendar's iCal address is on `calendar.google.com`, which is not on the list of Google hosts.
+- 2026-12-25: Google's servers are named `google-gmail`, `google-drive` and `google-calendar`, because a connector name cannot hold "_". A Google table read runs without asking only when the user trusts that server (`trusted_external`); `connect google` (144b) adds the servers the user chose. The table never makes a write or an unknown tool safe.
+- 2026-12-25: 145 tags and expires the outcome of a task. Marking a task that used a Google tool, and a daily sweep while `serve` runs, follow as 145b; today the sweep runs at every start, and reads hide expired text at once.
+- 2026-12-25: mutmut's copy list gains the three command modules it missed (config, connectors, debug export), so a per-function run can collect the tests.
 
