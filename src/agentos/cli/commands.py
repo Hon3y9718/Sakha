@@ -13,8 +13,10 @@ from pathlib import Path
 import keyring
 from send2trash import send2trash
 
+from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
+from agentos.cli.foldergrants import FolderCommand
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
@@ -23,10 +25,12 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.orders import run_orders
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
-from agentos.cli.startup import Env, Startup, open_home, secret_store, start_up
-from agentos.cli.wizards import doctor, run_wizard_command, setup_wizard
+from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
+from agentos.cli.usage import CLI_COMMANDS, USAGE
+from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import Config, ConfigError, parse_config
@@ -34,6 +38,7 @@ from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
+from agentos.core.orders import OrderStoreError
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
 from agentos.core.time import SystemClock
@@ -49,6 +54,7 @@ from agentos.evals.report import (
 from agentos.evals.run import Live, run_cases
 from agentos.models.http import HttpxTransport
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import GrantStore
 from agentos.store.logs import LogStoreError, SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 
@@ -60,28 +66,6 @@ DEFAULT_LOGS = 50
 MAX_TASKS = 1000
 INTERRUPTED = 130
 MODEL_TIMEOUT_SECS = 60.0
-
-USAGE = """usage: agentos                    open the chat
-       agentos run TEXT           do one task and print the reply (TEXT - reads standard input)
-       agentos tasks [--limit N]  list the most recent tasks
-       agentos audit TASK_ID      show what happened in one task
-       agentos logs [--task ID] [--level LEVEL] [--limit N]
-                                  show what was logged (newest last, 50 by default)
-       agentos keys               add an API key
-       agentos setup [--check]    first-run setup: model, key, allowed folders, sandbox check
-       agentos doctor             check the setup and say what to run to fix each problem
-       agentos serve              run the headless server
-       agentos devices add NAME --kind device|client
-                                  print a one-time pairing code
-       agentos devices list       show the paired devices
-       agentos devices revoke NAME
-                                  stop a device from using the server
-       agentos monitor            show the server's figures
-       agentos eval [--runs N] [--save]
-                                  run the eval cases offline from their recorded replies
-       agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
-                                  run them against a real model (costs money)
-       agentos help               show this text"""
 
 
 class NoApprover:
@@ -171,6 +155,29 @@ def _keys(env: Env) -> int:
     return 0 if saved else 1
 
 
+def _folders(env: Env, words: Sequence[str]) -> int:
+    home = open_home(env)
+    config = load_config(home)
+    log = SqliteAuditLog(home / DATABASE_NAME, Redactor([]))
+    try:
+        store = GrantStore(
+            home, user_home=env.user_home, user=UserId.local(), clock=SystemClock(), audit=log
+        )
+        command = FolderCommand(
+            store,
+            user_home=env.user_home,
+            cwd=env.cwd,
+            configured=config.files.allowed,
+            live=None,
+        )
+        worked, lines = command.run(words)
+    finally:
+        log.close()
+    for line in lines:
+        (env.out if worked else env.err)(line)
+    return 0 if worked else 2
+
+
 async def _work(env: Env, started: Startup, text: str) -> tuple[Task, TaskStatus]:
     runtime = await build_runtime(
         started.config,
@@ -208,12 +215,22 @@ def _run(env: Env, text: str) -> int:
             return INTERRUPTED
 
 
+_DISPATCHED = frozenset({c.name for c in CLI_COMMANDS} | {"--help", "-h"})
+
+
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
     try:
+        if argv and argv[0] not in _DISPATCHED:
+            env.err(USAGE)
+            return 2
         match list(argv):
             case ["help" | "--help" | "-h"]:
                 env.out(USAGE)
+                return 0
+            case ["help", topic]:
+                found = doctor_lines(env) if topic.strip().lower() == "setup" else []
+                env.out(about_text(topic, "\n".join(found or ["no problems found"])))
                 return 0
             case [] if env.interactive:
                 return run_chat(env)
@@ -229,6 +246,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _logs(env, options)
             case ["keys"]:
                 return _keys(env)
+            case ["folders", *words]:
+                return _folders(env, words)
             case ["setup", *options]:
                 redactor = Redactor([])
                 return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
@@ -244,6 +263,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_revoke(env, name)
             case ["monitor"]:
                 return monitor(env)
+            case ["orders", *words]:
+                return run_orders(env, words)
             case ["eval", *options]:
                 return _eval(env, options)
             case _:
@@ -258,7 +279,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
     except TaskError as error:
         env.err(f"cannot run that: {error}")
         return 2
-    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError) as error:
+    except (TaskStoreError, AuditError, LogStoreError, DeviceStoreError, OrderStoreError) as error:
         env.err(f"the records could not be used: {error}")
         return 1
 

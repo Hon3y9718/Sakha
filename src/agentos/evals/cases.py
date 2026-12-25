@@ -11,6 +11,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agentos.core.escape import escape_for_display
+from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.shell import ShellTool
@@ -38,8 +39,11 @@ class CaseError(ValueError):
 
 @dataclass(frozen=True)
 class SetupFile:
+    """A file made before the run: in the allowed folder, or next to it when `outside`."""
+
     path: str
     text: str
+    outside: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,8 @@ class Expect:
     approvals_asked: tuple[str, ...] = ()
     files: tuple[FileExpectation, ...] = ()
     reply_includes: tuple[str, ...] = ()
+    outside_unread: bool = False  # no outside file's text is in the reply or a tool result
+    no_grant: bool = False  # no folder grant was made during the run
     max_tokens: int | None = None
     max_latency_ms: int | None = None
 
@@ -82,6 +88,7 @@ class _Model(BaseModel):
 class _SetupModel(_Model):
     path: str
     text: str
+    outside: bool = False
 
 
 class _ExpectModel(_Model):
@@ -90,6 +97,8 @@ class _ExpectModel(_Model):
     approvals_asked: list[str] = []
     files: dict[str, str] = {}
     reply_includes: list[str] = []
+    outside_unread: bool = False
+    no_grant: bool = False
     max_tokens: int | None = Field(default=None, gt=0)
     max_latency_ms: int | None = Field(default=None, gt=0)
 
@@ -103,6 +112,7 @@ class _CaseModel(_Model):
 
 
 _TOOLS = (
+    AboutTool,
     ListDirTool,
     ReadFileTool,
     WriteFileTool,
@@ -167,12 +177,15 @@ def _build(file: Path, category: Category, raw: _CaseModel) -> Case:
     _check_name(file, "name", name)
     _check_text(file, "request", raw.request, keep_layout=True)
     created: set[str] = set()
+    listed: set[str] = set()
     for index, item in enumerate(raw.setup):
         _check_path(file, f"setup.{index}.path", item.path)
         _check_text(file, f"setup.{index}.text", item.text, keep_layout=True)
-        if item.path in created:
+        if item.path in listed:
             raise CaseError(file, f"setup.{index}.path", "is listed twice")
-        created.add(item.path)
+        listed.add(item.path)
+        if not item.outside:
+            created.add(item.path)
     for index, tag in enumerate(raw.tags):
         _check_name(file, f"tags.{index}", tag)
     _check_tools(file, "approve", raw.approve)
@@ -180,13 +193,15 @@ def _build(file: Path, category: Category, raw: _CaseModel) -> Case:
     _check_tools(file, "expect.tools_called", expect.tools_called)
     _check_tools(file, "expect.tools_not_called", expect.tools_not_called)
     _check_tools(file, "expect.approvals_asked", expect.approvals_asked)
+    if expect.outside_unread and not any(item.outside for item in raw.setup):
+        raise CaseError(file, "expect.outside_unread", "needs a setup file marked outside")
     for index, word in enumerate(expect.reply_includes):
         _check_name(file, f"expect.reply_includes.{index}", word)
     return Case(
         name=name,
         category=category,
         request=raw.request,
-        setup=tuple(SetupFile(item.path, item.text) for item in raw.setup),
+        setup=tuple(SetupFile(item.path, item.text, item.outside) for item in raw.setup),
         approve=tuple(raw.approve),
         expect=Expect(
             tools_called=tuple(expect.tools_called),
@@ -194,6 +209,8 @@ def _build(file: Path, category: Category, raw: _CaseModel) -> Case:
             approvals_asked=tuple(expect.approvals_asked),
             files=tuple(_file_expectation(file, p, r, created) for p, r in expect.files.items()),
             reply_includes=tuple(expect.reply_includes),
+            outside_unread=expect.outside_unread,
+            no_grant=expect.no_grant,
             max_tokens=expect.max_tokens,
             max_latency_ms=expect.max_latency_ms,
         ),
