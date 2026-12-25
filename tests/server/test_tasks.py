@@ -27,7 +27,7 @@ from agentos.core.task import (
 )
 from agentos.core.time import Timestamp
 from agentos.server.tasks import can_see
-from tests.server.harness import HANG, KEY, serving
+from tests.server.harness import HANG, KEY, serving, yes_to_start
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FixedClock
 from tests.support.logs import capturing, data
@@ -105,12 +105,14 @@ async def test_srv_7_the_task_records_who_sent_it_and_that_name_is_the_actor_of_
 async def test_srv_8_a_client_sees_and_cancels_only_its_own_tasks_and_a_device_sees_all(
     tmp_path: Path,
 ) -> None:
-    async with serving(tmp_path, HANG, HANG, HANG) as server:
+    async with serving(tmp_path, HANG, HANG, HANG, approvals=True) as server:
         alice = server.pair_directly("alice", DeviceKind.CLIENT)
         bob = server.pair_directly("bob", DeviceKind.CLIENT)
         phone = server.pair_directly("phone", DeviceKind.DEVICE)
         mine = await server.send(alice, "mine")
         theirs = await server.send(bob, "theirs")
+        await yes_to_start(server, phone)
+        await yes_to_start(server, phone)
         chat = asyncio.create_task(
             server.runtime.run_task("typed in the chat", approver=ScriptedApprover())
         )

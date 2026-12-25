@@ -12,7 +12,7 @@ from agentos.core.audit import AuditEvent
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId
 from agentos.core.models import ModelResponse, ToolCall
-from tests.server.harness import KEY, Server, serving
+from tests.server.harness import KEY, Server, serving, yes_to_start
 from tests.support.model import calls, says
 
 pytestmark = pytest.mark.anyio
@@ -47,7 +47,7 @@ async def asked(server: Server, token: str) -> dict[str, object]:
 
 def answered(server: Server, task_id: str) -> AuditEvent:
     events = server.runtime.audit.for_task(TaskId.parse(task_id))
-    return next(e for e in events if e.kind == "approval_answered")
+    return [e for e in events if e.kind == "approval_answered"][-1]
 
 
 def reply(answer: str, **more: object) -> dict[str, object]:
@@ -173,6 +173,8 @@ def test_srv_12_only_a_devices_approve_ever_approves(
                 other = s.pair_directly("other", answerer)
                 watcher = s.pair_directly("watcher")
                 task_id = await s.send(owner_token, "clean up")
+                if owner is DeviceKind.CLIENT:
+                    await yes_to_start(s, watcher)
                 seen = await asked(s, watcher)
                 await s.request("POST", f"/approvals/{seen['id']}", other, json=reply(answer))
                 if answerer is DeviceKind.CLIENT:
