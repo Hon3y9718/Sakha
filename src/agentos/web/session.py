@@ -78,7 +78,7 @@ class Sessions:
             text=request.query_params.get("text", ""),
             form_token=self.tokens.issue(request.cookies[COOKIE]),
         )
-        return self.shell.page(device, "New task", name, body)
+        return self.shell.page(device, "Home", name, body)
 
     def device_names(self) -> list[str]:
         """The names of the paired devices, oldest first."""

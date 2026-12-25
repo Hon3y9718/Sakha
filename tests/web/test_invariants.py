@@ -168,6 +168,9 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
             f"/task/{task}/cancel",
             f"/approve/{request.id}/answer",
             f"/approve/{request.id}/review",
+            "/settings/theme",
+            "/settings/assistant",
+            "/history",
         }
         for path, page in crawled.items():
             # the task page alone also loads the copied animation library (owner-approved)

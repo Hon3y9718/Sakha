@@ -643,7 +643,7 @@ async def test_web_12_the_task_page_says_whether_the_task_is_running(tmp_path: P
         await server.request("POST", f"/tasks/{task_id}/cancel", api)
         text = (await task_page(server, cookie, task_id)).text
         assert "Running" not in text
-        assert "Finished" in text
+        assert "Cancelled" in text
 
 
 async def test_web_14_the_whole_transcript_of_an_approved_action_reads_in_order(
