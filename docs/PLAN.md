@@ -1969,3 +1969,18 @@ Items (numbers 180-185): 180 the background server module: lock, start detached,
 5. (CASE-5) In the chat, a slash command's word matches in any casing (`/HELP`, `/Model`); its arguments keep their case.
 
 Item 186 (CASE 1-5), early in step `setup-ux`, before 176.
+
+## 23. `agentos uninstall` (UNIN), asked for by the owner 2026-12-25
+
+**Why.** The owner wants to start over as a first-time user, and to remove AgentOS completely, without hunting for its files and keys.
+
+**Criteria.**
+1. (UNIN-1) It first lists exactly what it will delete, with sizes, deleting nothing yet: the AgentOS home (`$AGENTOS_HOME` or `~/.agentos`: databases, history, config, logs), the connectors' state folder beside it, the keychain entries AgentOS can name (services `agentos` and `agentos-remote`; names only, never values), a running background server, and the installed program (`uv tool uninstall agentos` when it was installed that way). It says that the git clone and its `.venv` are the user's own and are not touched.
+2. (UNIN-2) It goes on only after the user types the word `uninstall`; a plain y is not enough. `--yes` is for scripts and still prints the list. With no terminal and no `--yes` it refuses and deletes nothing.
+3. (UNIN-3) It offers to keep a copy of the audit log first (`--keep-audit PATH`, or a question), written 0600, never replacing a file.
+4. (UNIN-4) Order: stop the server, delete the data, delete the keychain entries, remove the program last. Each step is reported plainly; at the first failure it stops and deletes nothing more.
+5. (UNIN-5) Safety: it deletes only the exact paths it listed; it never follows a symlink out of the home; it refuses when the home is `/`, the user's home folder, or not named like an AgentOS folder (`.agentos`, or a folder holding AgentOS's own files); it never touches `.env` or anything it did not list.
+6. (UNIN-6) It can never run from chat, MCP, the API or any tool; it is in the cannot-run-from-chat tests (SELF-5).
+7. (UNIN-7) It follows the CLI rules: a row with an example in the command table, specific argument errors, `--help`, any casing for the command and flags.
+
+Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.md`.
