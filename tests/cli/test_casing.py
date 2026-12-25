@@ -78,8 +78,8 @@ def test_case_2_a_device_is_paired_with_every_word_in_any_casing(tmp_path: Path)
 @settings(deadline=None, max_examples=20)
 @given(text=st.text(alphabet="AbC dEf-HELP", min_size=1, max_size=20).filter(str.strip))
 def test_case_3_run_text_reaches_the_task_exactly_as_typed(text: str) -> None:
-    if text.strip().lower() in ("-h", "--help"):
-        return
+    if text.strip().lower() in ("-h", "--help") or text == "-":
+        return  # help flags show help, and a lone - means "read the text from stdin"
     with tempfile.TemporaryDirectory() as directory:
         term = configured(Path(directory))
         assert term.run("RUN", text) == 0

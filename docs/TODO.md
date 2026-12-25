@@ -275,16 +275,16 @@ Step branch `cli-help`.
 171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
 172. [~] Handled by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 ## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
-173. [ ] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
+173. [x] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
 174. [ ] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
-175. [ ] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
+175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
 176. [ ] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
 177. [ ] Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
 178. [ ] Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
 179. [ ] `agentos remote config` (SET 16). After 177 and PR #156.
 180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
-182. [ ] The chat starts the background server (BGS 7, 8). After 180.
+182. [x] The chat starts the background server (BGS 7, 8). After 180.
 183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
 184. [ ] Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [ ] Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
