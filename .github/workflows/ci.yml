@@ -52,25 +52,22 @@ jobs:
           }
           PROFILE
           sudo apparmor_parser -r /etc/apparmor.d/bwrap
-      - if: runner.os == 'Linux'
-        name: DEBUG
-        continue-on-error: true
-        run: |
-          sysctl kernel.apparmor_restrict_unprivileged_userns || true
-          bwrap --ro-bind / / --unshare-user --unshare-net true; echo "bwrap exit $?"
-          aa-status 2>&1 | grep -i bwrap || true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: DEBUG2
-        continue-on-error: true
-        working-directory: srt-runner
-        run: npm ci --ignore-scripts && node dbg.mjs
       - name: Shell runner tests
         # Advisory on macOS only: one test fails on GitHub's Mac (docs/PLAN.md, CI 10).
         continue-on-error: ${{ runner.os == 'macOS' }}
-        working-directory: srt-runner
-        run: npm ci --ignore-scripts && node --test
+        shell: bash
+        run: |
+          # The sandbox hides the home folder, and with it its own helper if it lives there.
+          if [ "$RUNNER_OS" = Linux ]; then
+            cp -r srt-runner /tmp/srt-runner
+            cd /tmp/srt-runner
+          else
+            cd srt-runner
+          fi
+          npm ci --ignore-scripts && node --test
       - run: uv run pytest -q
       - run: uv run python scripts/check_licenses.py
 
