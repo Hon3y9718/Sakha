@@ -19,11 +19,13 @@ _NAME = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 
 
 class Keychain(Protocol):
-    """The two calls of the `keyring` package that AgentOS uses."""
+    """The three calls of the `keyring` package that AgentOS uses."""
 
     def get_password(self, service: str, username: str, /) -> str | None: ...
 
     def set_password(self, service: str, username: str, password: str, /) -> None: ...
+
+    def delete_password(self, service: str, username: str, /) -> None: ...
 
 
 def dotenv_path_for(mode: Literal["production", "development"], folder: Path) -> Path | None:

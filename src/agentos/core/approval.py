@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Protocol
 from uuid import UUID
 
+from agentos.core.elicitation import Question
 from agentos.core.ids import TaskId, UserId
 
 
@@ -105,4 +106,34 @@ class GrantAsker(Protocol):
 
     def release(self, request: GrantRequest) -> None:
         """Ends a grant given for one call only, whether the call worked or not."""
+        ...
+
+
+class QuestionReply(Enum):
+    """How the user answered a server's question."""
+
+    YES = "yes"
+    ALWAYS = "always"  # yes, and skip this exact question from this server for the session
+    NO = "no"
+    CANCEL = "cancel"
+
+
+@dataclass(frozen=True, slots=True)
+class QuestionAnswer:
+    """The user's reply, the choice if one was asked, and where they answered."""
+
+    reply: QuestionReply
+    channel: UserChannel
+    choice: str | None = None
+
+
+class QuestionAsker(Protocol):
+    """Whatever puts a server's question to the user. Its answer is only data for the server."""
+
+    async def ask(self, server: str, question: Question) -> QuestionAnswer:
+        """Asks the user; a yes to an address has opened it before this returns."""
+        ...
+
+    def open_address(self, url: str) -> None:
+        """Opens an address for a remembered yes; nothing is filled in."""
         ...

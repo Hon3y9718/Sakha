@@ -179,15 +179,15 @@ Last (PM only, one at a time, each after the user's yes):
 
 Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be a connector: the MCP client first, Google on top, the MCP server last. Waiting for the user to read the plan and answer Q1-Q10. Waves are in the build order above.
 
-Part A, the MCP client:
-100. [ ] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
-101. [ ] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check (CONN 2, 4, 13, 14, 17, 18).
-102. [ ] Step 2, core and tools: one MCP message reader in core, and the hands MCP client given a transport interface so every MCP connection uses one client (CONN 6, 10, 12). After 52.
-103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
+Part A, the MCP client: resumed 2026-12-25 on branch `connectors` (PLAN "Part A resumed"); order 101+102, 100+156, 103+106, 142, 107, 158+112, 113; notes in `docs/STATE-connectors.md`.
+100. [x] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
+101. [x] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check, delete-class names (CONN 2, 4, 13, 14, 17, 18, DEL 1).
+102. [x] Step 2, core: one MCP message reader in core (CONN 6). The shared client part moved to 142 (2026-12-25).
+103. [x] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
 104. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
 105. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: the Google transport: fixed hosts, safe ids, the bearer token in memory and refreshed, short error reasons (CONN 29-31, 46).
-106. [ ] Step 2, config: `[connectors.mcp.<name>]` and `[connectors.google]` (CONN 1, 2, 24).
-107. [ ] Step 2, tools: outside MCP servers over stdio as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21). After 100-103 and 106.
+106. [x] Step 2, config: `[connectors.mcp.<name>]` with `elicitation` (CONN 1, 2, ELI 1). `[connectors.google]` (CONN 24) moved to Part B.
+107. [x] Step 2, tools: outside MCP servers (stdio and HTTP) as tools: sandbox, hosts, folders, secrets, review gate, risk, untrusted output, refused server requests, questions, no delete-class tool, time limits, audit (CONN 7-10, 12, 13, 15, 16, 19, 21, ELI 2, 5-7, DEL 2, 3). After 100-103, 106, 142 and 156.
 
 Part B, Google on top:
 108. [~] SUPERSEDED by 143 (2026-12-24): Step 2, connectors: Gmail search, read, draft, send with approval, trash with approval (CONN 35-38, 45-47).
@@ -196,8 +196,8 @@ Part B, Google on top:
 
 Part A, finishing:
 111. [~] SUPERSEDED by 142 (2026-12-24): Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
-112. [ ] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status` (CONN 1, 3-5, 11, 14, 15, 21).
-113. [ ] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text never approves, secrets never leak (CONN 9, 16-18, 20).
+112. [x] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status`, the question allowlist answer at add (CONN 1, 3-5, 11, 14, 15, 21, ELI 1).
+113. [x] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text and questions never approve, delete-class tools never offered, secrets never leak (CONN 9, 16-18, 20, ELI 6, DEL 2).
 
 Part B, finishing:
 114. [~] SUPERSEDED by 144 (2026-12-24): Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
@@ -238,7 +238,9 @@ Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
-142. [ ] Generic MCP client: streamable HTTP with OAuth next to stdio; one client for every server (GMCP 2, 4, 14-18). After 102.
+142. [x] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
+156. [x] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
+158. [x] The question screen in the chat, opening an address on a yes, audit of every question and answer (ELI 5, 7). After 107.
 143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
 144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129).
 145. [ ] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
@@ -253,7 +255,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
 148. [x] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
 149. [x] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
-150. [ ] `agentos connectors`: one view over `[connectors.*]` (with 112).
+150. [x] `agentos connectors`: one view over `[connectors.*]` (with 112).
 151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
 152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
 153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.

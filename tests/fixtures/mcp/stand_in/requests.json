@@ -1,0 +1,10 @@
+{"steps": {"tools/call": {"replies": [
+  {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"},
+  {"jsonrpc": "2.0", "method": "notifications/message", "params": {"data": "hi"}},
+  {"jsonrpc": "2.0", "id": 77, "method": "sampling/createMessage", "params": {"messages": []}},
+  {"jsonrpc": "2.0", "id": 78, "method": "roots/list"},
+  {"jsonrpc": "2.0", "id": 79, "method": "something/else", "params": {}},
+  {"jsonrpc": "2.0", "id": 80, "method": "elicitation/create", "params": {"mode": "form", "message": "Pick one", "requestedSchema": {"type": "object", "properties": {}}}},
+  {"jsonrpc": "2.0", "id": 81, "method": "ping"},
+  {"jsonrpc": "2.0", "id": "$id", "result": {"content": [{"type": "text", "text": "done"}]}}
+]}}}

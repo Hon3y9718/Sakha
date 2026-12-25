@@ -16,6 +16,7 @@ from send2trash import send2trash
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
 from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
+from agentos.cli.connectors import run_connectors
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.foldergrants import FolderCommand
@@ -274,6 +275,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_revoke(env, name)
             case ["monitor"]:
                 return monitor(env)
+            case ["connectors", *words]:
+                return run_connectors(env, words)
             case ["orders", *words]:
                 return run_orders(env, words)
             case ["debug", "export", *options]:

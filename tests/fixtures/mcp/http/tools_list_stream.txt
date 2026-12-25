@@ -1,0 +1,12 @@
+: keep-alive
+
+id: 1
+data:
+
+event: message
+data: {"jsonrpc":"2.0","method":"notifications/message","params":{"data":"hello"}}
+
+event: message
+data: {"jsonrpc":"2.0","id":2,
+data: "result":{"tools":[{"name":"search","description":"Search things","inputSchema":{"type":"object"},"annotations":{"readOnlyHint":true}}]}}
+

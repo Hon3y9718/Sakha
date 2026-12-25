@@ -1,0 +1,1 @@
+{"steps": {"initialize": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"protocolVersion": "2025-11-25", "capabilities": {}, "serverInfo": {"name": "stand-in", "version": "2"}}}]}}}
