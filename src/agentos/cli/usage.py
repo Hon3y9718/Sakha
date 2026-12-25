@@ -41,6 +41,13 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "pair a device (prints a one-time code), list paired devices, or stop one",
     ),
     CliCommand("monitor", "agentos monitor", "show the server's figures"),
+    CliCommand("remote", "agentos remote add URL", "pair this computer with a server"),
+    CliCommand(
+        "remote", "agentos remote run TEXT", "send a task to the paired server and follow it"
+    ),
+    CliCommand(
+        "remote", "agentos remote approvals", "answer the requests waiting on the paired server"
+    ),
     CliCommand(
         "orders",
         "agentos orders [list | add NAME SCHEDULE TEXT | pause NAME|--all | resume|delete NAME]",
