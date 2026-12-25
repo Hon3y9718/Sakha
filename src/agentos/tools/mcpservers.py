@@ -12,7 +12,7 @@ import contextlib
 import os
 import shutil
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +32,7 @@ from agentos.core.connectors import (
 )
 from agentos.core.elicitation import QuestionRefused, read_question
 from agentos.core.escape import escape_for_display
+from agentos.core.google import MAX_TRIES, google_host, retry_wait
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.secrets import Redactor, SecretError, SecretNotFoundError, SecretStore
@@ -46,7 +47,13 @@ from agentos.core.tools import (
 from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
 from agentos.tools.mcp import ConnectorTool
 from agentos.tools.mcp_http import HttpTransport
-from agentos.tools.mcpclient import McpClient, McpClientError, StdioTransport, Transport
+from agentos.tools.mcpclient import (
+    McpClient,
+    McpClientError,
+    McpRateLimited,
+    StdioTransport,
+    Transport,
+)
 from agentos.tools.runner import RunnerClient, RunnerError, SessionRequest
 from agentos.tools.shell import (
     _make_scratch,  # pyright: ignore[reportPrivateUsage]
@@ -261,7 +268,10 @@ class _Connection:
         """Offers exactly the listed tools the user confirmed as they are; says what is left out."""
         manager = self.manager
         own = {tool.name for tool in self.tools.values()}
-        offered, notices = accept_tools(self.name, listed, set(manager.registry.names()) - own)
+        host = google_host(self.config.url)
+        offered, notices = accept_tools(
+            self.name, listed, set(manager.registry.names()) - own, google_host=host
+        )
         self.deleted = tuple(
             f"{self.name}__{t.name}" for t in listed if is_delete_class(t.name, t.annotations)
         )
@@ -300,6 +310,7 @@ class _Connection:
                     trusted=self.name in manager.policy.trusted_external,
                     trusted_tools=self.config.trusted_tools,
                     always_risky=manager.policy.always_risky,
+                    google_host=host,
                 )
                 manager.registry.register(tool)
                 self.tools[name] = tool
@@ -371,7 +382,11 @@ class _Connection:
         if self.tools.get(tool.tool_name) is not tool:
             raise ToolError(f"{tool.name} is not confirmed as it is now, so it was not called")
         try:
-            result = await client.call_tool(tool.tool_name, args)
+            result = await self._call_tool(client, tool, args)
+        except McpRateLimited:
+            raise self._failure(
+                "the server is limiting requests; wait a little before asking again"
+            ) from None
         except McpClientError as error:
             await self._drop(_plain(error))
             raise self._failure(_plain(error)) from None
@@ -383,6 +398,18 @@ class _Connection:
         if self.question.stopped:
             raise self._failure("")
         return result
+
+    async def _call_tool(
+        self, client: McpClient, tool: ConnectorTool, args: JsonObject
+    ) -> JsonObject:
+        """One try, or for a Google read up to MAX_TRIES while the server limits requests."""
+        tries = MAX_TRIES if tool.may_retry() else 1
+        for attempt in range(1, tries):
+            try:
+                return await client.call_tool(tool.tool_name, args)
+            except McpRateLimited as limited:
+                await self.manager.sleep(retry_wait(attempt, limited.retry_after))
+        return await client.call_tool(tool.tool_name, args)
 
     def _live(self) -> McpClient | None:
         return self.client
@@ -427,7 +454,9 @@ class ServerManager:
         redactor: Redactor,
         registry: ServerRegistry,
         http: httpx.AsyncBaseTransport | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
+        self.sleep = sleep
         self.home = os.path.realpath(home)
         self.user_home = os.path.realpath(user_home)
         self.runner = runner
