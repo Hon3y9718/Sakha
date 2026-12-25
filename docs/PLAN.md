@@ -1956,3 +1956,16 @@ Items (numbers 173-179): 173 core: registry, token budget, optional dollar limit
 5. (SELF-5) What must not run from chat, each a test so none slips in later: approving anything; typing a secret (`agentos keys`, the key step of `setup`); the listen address; interactive or never-ending commands (`agentos` itself, a live `monitor`, `serve --foreground`); `stop` from a task that came through that same server (console only); `eval` (no tool; any future one needs an approval showing model and budget); `remote add`, `remote run`, `remote approvals`; `debug export` and deleting history (no tool; any future one needs approval and its file is never shown to the model); installing or updating AgentOS (not an AgentOS command: the sandboxed shell with its normal approvals). The test holds the exact list of AgentOS tools and actions.
 
 Items (numbers 180-185): 180 the background server module: lock, start detached, stop, status, log tail (BGS 1-5 logic); 181 the commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status` and the deploy docs (BGS 1-6; after PR #156 and 180); 182 the chat starts the server (BGS 7, 8; after 180); 183 the AgentOS tools and their risks (SELF 1, 2, 4; after 175 and 180); 184 pairing codes from chat shown to the user only (SELF 3; after 183); 185 the cannot-run tests (SELF 5; after 183 and 184).
+
+## 22. Casing never matters for commands and flags (CASE), asked for by the owner 2026-12-25
+
+**Why.** `agentos --version` worked but `agentos -v` did not, and `agentos Devices` was refused. Command words and option names should match in any casing; values must never change.
+
+**Criteria.**
+1. (CASE-1) `agentos -v` prints exactly what `--version` and `-V` print, and exits 0.
+2. (CASE-2) Command words and option names match in any casing (`agentos Devices ADD web --KIND device`, `--Version`, `--HELP`, `-H`, `agentos LOGS`), in one place in the command parsing path, not per command. Property test: any casing of a command word or flag behaves like its lowercase form.
+3. (CASE-3) Every value keeps its case exactly: device names, task ids, paths, URLs, run TEXT, config names and values, secret names, connector and order names. Property test: values pass through unchanged.
+4. (CASE-4) Typo suggestions and wrong-argument messages still work and show the user's own input, escaped. Two options that differ only by case are never both defined (a test fails if the table gains such a pair).
+5. (CASE-5) In the chat, a slash command's word matches in any casing (`/HELP`, `/Model`); its arguments keep their case.
+
+Item 186 (CASE 1-5), early in step `setup-ux`, before 176.
