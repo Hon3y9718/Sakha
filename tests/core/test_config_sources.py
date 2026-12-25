@@ -109,3 +109,24 @@ def test_cfgx_2_an_invalid_file_is_not_listed() -> None:
 def test_cfgx_2_a_false_setting_is_shown_as_false() -> None:
     found = by_name(list_settings(MODEL + "[shell]\nenabled = false\n"))
     assert found["shell.enabled"] == Setting("shell.enabled", "false", "file")
+
+
+def test_cfgx_2_text_values_are_shown_as_written_not_as_escapes() -> None:
+    found = by_name(list_settings(MODEL + '[files]\nallowed = ["/caf\u00e9"]\n'))
+    assert found["files.allowed"].value == '["/caf\u00e9"]'
+
+
+def test_cfgx_1_a_secret_inside_a_table_entry_names_the_entry_line() -> None:
+    text = MODEL + '[prices]\n"openai:gpt" = { input = "sk-abcdefghijklmnop", output = 1 }\n'
+    with pytest.raises(ConfigError, match=r"\(line 3\)"):
+        parse_config(text)
+
+
+def test_cfgx_1_a_secret_under_a_key_starting_with_x_is_named_in_full() -> None:
+    with pytest.raises(ConfigError, match=r"^Xray: .*\(line 2\)"):
+        parse_config(MODEL + 'Xray = "sk-abcdefghijklmnop"\n')
+
+
+def test_cfgx_8_a_runtime_record_nested_in_a_section_is_refused() -> None:
+    with pytest.raises(ConfigError, match=r"server\.devices: .*database.*\(line 3\)"):
+        parse_config(MODEL + "[server]\n[server.devices]\nphone = 1\n")
