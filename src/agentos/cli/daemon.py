@@ -75,9 +75,8 @@ def _parse(raw: bytes) -> ServerInfo | None:
 class ServerLock:
     """The OS lock on the pid file; held until `release` or the process ends."""
 
-    def __init__(self, fd: int, home: Path) -> None:
+    def __init__(self, fd: int) -> None:
         self._fd = fd
-        self._home = home
 
     @classmethod
     def acquire(cls, home: Path) -> ServerLock:
@@ -92,7 +91,7 @@ class ServerLock:
             who = f"process {info.pid} on {info.address}:{info.port}" if info else "another process"
             raise DaemonError(f"a server is already running: {who}") from None
         os.ftruncate(fd, 0)  # whatever a dead server left is stale
-        return cls(fd, home)
+        return cls(fd)
 
     def record(self, address: str, port: int, started: float, version: str) -> None:
         """Says who holds the lock; call once the server listens."""
