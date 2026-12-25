@@ -960,3 +960,50 @@ async def test_srv_38_approvals_without_a_pairing_says_to_run_add_first(tmp_path
     term = desktop(tmp_path, httpx.MockTransport(lambda r: httpx.Response(500)))
     assert await remote_approvals(env_of(term)) == 1
     assert "agentos remote add" in "".join(term.err)
+
+
+def decided_late(body: dict[str, str]) -> httpx.MockTransport:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"approvals": [approval_item()]})
+        return httpx.Response(409, json=body)
+
+    return httpx.MockTransport(handle)
+
+
+@pytest.mark.parametrize(
+    ("body", "note"),
+    [
+        ({"result": "already_decided", "answered_on": "phone"}, "already answered on the phone"),
+        ({"result": "already_decided", "answered_on": "cli"}, "already answered in the terminal"),
+        ({"result": "already_decided", "answered_on": "web"}, "already answered in the browser"),
+        (
+            {"result": "already_decided", "answered_on": "desktop"},
+            "already answered on the desktop",
+        ),
+        ({"result": "ended"}, "expired"),
+    ],
+)
+async def test_mob_8_a_late_answer_says_where_it_was_answered_or_that_it_expired(
+    tmp_path: Path, body: dict[str, str], note: str
+) -> None:
+    app = ApprovalsApp(open_client(env_of(logged_in(tmp_path, decided_late(body)))))
+    async with app.run_test(size=(100, 40)) as pilot:
+        await dialog_up(app, pilot)
+        await pilot.press("y")
+        await pilot.pause(0.5)
+    assert app.notes == [f"{note}: nothing was changed"]
+
+
+async def test_mob_8_text_the_server_sends_as_the_channel_is_not_shown_raw(
+    tmp_path: Path,
+) -> None:
+    body = {"result": "already_decided", "answered_on": f"{ESC}[2J{RLO}phone"}
+    app = ApprovalsApp(open_client(env_of(logged_in(tmp_path, decided_late(body)))))
+    async with app.run_test(size=(100, 40)) as pilot:
+        await dialog_up(app, pilot)
+        await pilot.press("y")
+        await pilot.pause(0.5)
+    (note,) = app.notes
+    assert no_hiding_characters(note)
+    assert "nothing was changed" in note

@@ -71,7 +71,10 @@ async def test_srv_11_a_device_sees_the_full_request_and_the_first_answer_decide
         first = await s.request("POST", f"/approvals/{seen['id']}", phone, json=reply("approve"))
         second = await s.request("POST", f"/approvals/{seen['id']}", laptop, json=reply("deny"))
         assert (first.status_code, first.json()) == (200, {"result": "accepted"})
-        assert (second.status_code, second.json()) == (409, {"result": "already_decided"})
+        assert (second.status_code, second.json()) == (
+            409,
+            {"result": "already_decided", "answered_on": "desktop"},
+        )
         assert (await s.ended(laptop, task_id))["reply"] == "all done"
 
 
@@ -204,7 +207,10 @@ async def test_srv_13_answers_that_are_unknown_or_too_late_change_nothing_and_sa
         await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("deny"))
         await s.ended(token, task_id)
         late = await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("approve"))
-        assert (late.status_code, late.json()) == (409, {"result": "already_decided"})
+        assert (late.status_code, late.json()) == (
+            409,
+            {"result": "already_decided", "answered_on": "desktop"},
+        )
         assert answered(s, task_id).detail["answer"] == "denied"
 
 
