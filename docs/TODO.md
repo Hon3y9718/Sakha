@@ -238,15 +238,16 @@ Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`
 161. [x] Web redesign, live (PM): Chrome and Safari, five themes (WRD 11). Last.
 
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
-Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
+Started 2026-12-25 on `connectors-b`, offline only (no Google contact, no OAuth app, no real tokens). Order: 143 and 145, then 144a and 146, then 144b and 174. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
 142. [x] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
 156. [x] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
 158. [x] The question screen in the chat, opening an address on a yes, audit of every question and answer (ELI 5, 7). After 107.
 143. [ ] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
-144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129).
+144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129). Split 2026-12-25: 144a the Google sign-in (PKCE, state, token exchange, refresh into the HTTP transport, revoke; recorded fixtures only; GMCP 2, 15), 144b the commands (GMCP 10-13). `calendar-ical` waits for the owner (it would fetch from a host not on the list).
 145. [ ] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
 146. [ ] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
 147. [ ] Live: the user's own Google account end to end, after the user's yes (needs the OAuth app).
+174. [ ] "Keep this host for this connector": when a running server asks for a host, the user may answer Always for this connector, which writes the host into its `hosts` (Part A leftover). After 143.
 ## Folder trust, grants and self-knowledge (ACC, approved 2026-12-24, see PLAN 15)
 137. [x] Grants core: rules, store, deny list, unsafe roots refused, audit (ACC 3-6, 9, 10). Security-critical.
 138. [x] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.

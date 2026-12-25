@@ -57,3 +57,15 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
   - the malformed reply stopped it cleanly
 - Every call is in the audit log. The key appears nowhere in the database, logs or transcript.
 - Spend: 8 model calls, 26,092 input and 252 output tokens, $0.0108.
+
+## Part B on `connectors-b` (started 2026-12-25, offline only)
+
+| Item | Branch | PR | State |
+|---|---|---|---|
+| 143 Google table, drafts only, rate limits | connectors-b-143-google-table | | running |
+| 145 30-day store for Google-derived data | connectors-b-145-derived-ttl | | running |
+| 144a sign-in and tokens | | | next |
+| 146 invariant tests | | | after 143 |
+| 144b commands | | | after 144a |
+| 174 keep a host for a connector | | | after 143 |
+| 147 live | | | the owner's OAuth app and yes; runbook only |
