@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
 from agentos.cli.home import (
+    CONFIG_NAME,
+    DATABASE_NAME,
+    HomeError,
     prepare_home,
     read_config,
     resolve_home,
@@ -17,10 +21,13 @@ from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.logs import log_level
 from agentos.cli.runtime import StartupError, find_key, key_name
 from agentos.cli.secrets import Keychain, LayeredSecretStore, dotenv_path_for
+from agentos.cli.settingsvc import SettingsService
 from agentos.core.config import Config, parse_config
 from agentos.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
-from agentos.core.secrets import Secret
+from agentos.core.secrets import Redactor, Secret
+from agentos.core.time import SystemClock
 from agentos.models.http import HttpTransport
+from agentos.store.audit import SqliteAuditLog
 from agentos.tools.writes import Trash
 
 
@@ -78,6 +85,26 @@ def secret_store(env: Env, config: Config | None) -> LayeredSecretStore:
     )
 
 
+@contextmanager
+def settings_service(env: Env, home: Path) -> Generator[SettingsService]:
+    """The shared settings service for this home, with its audit log open."""
+    with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
+        yield SettingsService(home, audit, secret_store(env, None), SystemClock())
+
+
+def write_first_config(env: Env, home: Path, provider: Provider) -> None:
+    """After a first key is saved with no config file, writes the default file for its provider."""
+    if read_config(home) is not None:
+        return
+    try:
+        with settings_service(env, home) as service:
+            service.write_first_config(provider)
+    except HomeError as error:
+        env.err(f"The config file was not written: {error}")
+    else:
+        env.err(f"Wrote {home / CONFIG_NAME} with the default settings.")
+
+
 def other_provider(env: Env, config: Config) -> Config:
     """Asks which provider to use instead; its suggested model replaces the config's model."""
     provider = choose_provider(
@@ -110,7 +137,7 @@ def start_up(env: Env) -> Startup:
         except StartupError:
             if not env.interactive:
                 raise
-        add_key(
+        saved = add_key(
             store,
             config.secrets,
             ask=env.ask,
@@ -120,6 +147,8 @@ def start_up(env: Env) -> Startup:
             provider=config.model.provider,
             may_skip=True,
         )
+        if saved is not None:
+            write_first_config(env, home, config.model.provider)
         try:
             found = find_key(config, store)
             break

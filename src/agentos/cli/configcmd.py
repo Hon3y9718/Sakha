@@ -8,7 +8,8 @@ from contextlib import closing
 
 from agentos.cli.home import CONFIG_NAME, DATABASE_NAME, read_config, resolve_home
 from agentos.cli.logs import LEVEL_VARIABLE, log_level
-from agentos.cli.startup import Env, open_home
+from agentos.cli.settingsvc import SettingsError
+from agentos.cli.startup import Env, open_home, settings_service
 from agentos.cli.usage import UsageError
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import ConfigError, list_settings, parse_config
@@ -16,6 +17,7 @@ from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.secrets import Redactor
+from agentos.core.settings import SettingError, entry
 from agentos.core.time import SystemClock
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.configfile import replace_config, with_value
@@ -189,3 +191,49 @@ def _parse_value(name: str, text: str) -> object:
     if len(found) != 1 or isinstance(value, bool) or not isinstance(value, int | float):
         raise ValueError
     return value
+
+
+_CONSOLE = Actor("user", "cli")
+
+
+def config_diff(env: Env) -> int:
+    """Prints each setting that is not at its default; nothing when none differs."""
+    home = resolve_home(env.environ, env.user_home)
+    if read_config(home) is None:
+        return 0
+    try:
+        with settings_service(env, home) as service:
+            rows = service.diff(_CONSOLE)
+    except SettingsError as error:
+        env.err(escape_for_display(str(error)))
+        return 1
+    for name, value, default in rows:
+        env.out(escape_for_display(f"{name} = {value}  (default {default})"))
+    return 0
+
+
+def config_reset(env: Env, name: str) -> int:
+    """Puts one plain setting back to its default after a [y/N] question (needs a terminal)."""
+    shown = escape_for_display(name)
+    if not env.interactive:
+        env.err(f"config reset asks first and there is no terminal, so {shown} was not changed")
+        return 2
+    home = open_home(env)
+    try:
+        with settings_service(env, home) as service:
+            try:
+                entry(name)
+            except SettingError:
+                raise UsageError("config", f"{name} is not a setting") from None
+            if env.ask(f"Put {shown} back to its default? [y/N]: ").strip().lower() not in (
+                "y",
+                "yes",
+            ):
+                env.err(f"{shown} was not changed")
+                return 1
+            applies_now = service.reset(_CONSOLE, name)
+    except SettingsError as error:
+        env.err(escape_for_display(str(error)))
+        return 2
+    env.out(f"{shown} is back to its default" + ("" if applies_now else " (after a restart)"))
+    return 0
