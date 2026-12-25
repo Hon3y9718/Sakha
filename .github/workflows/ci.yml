@@ -52,6 +52,13 @@ jobs:
           }
           PROFILE
           sudo apparmor_parser -r /etc/apparmor.d/bwrap
+      - if: runner.os == 'Linux'
+        name: DEBUG
+        continue-on-error: true
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          bwrap --ro-bind / / --unshare-user --unshare-net true; echo "bwrap exit $?"
+          aa-status 2>&1 | grep -i bwrap || true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
