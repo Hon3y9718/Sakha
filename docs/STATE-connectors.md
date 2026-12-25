@@ -2,6 +2,8 @@
 
 PM notes for `connectors`, so a new session can resume. TODO (items 100-113, 142, 156, 158) is the list of record; scope in PLAN "Part A resumed".
 
+All Part A items merged 2026-12-25; the step pull request into `main` waits for the owner. Live 118 waits for the owner's yes.
+
 Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole. Max 2 workers at once; mutation runs one at a time (lock folder `/private/tmp/agentos-mutmut.lock`).
 
 | Item | Branch | PR | State |
@@ -15,7 +17,7 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 | 142 one client, stdio and HTTP | connectors-142-client | #149 | merged 2026-12-25 (66 tests; 59 survivors accepted: wording, equivalent) |
 | 107 servers as tools | connectors-107-servers-as-tools | #150 | merged 2026-12-25 (81 tests; ~37 survivors accepted, none in risk, approval, delete-class or review) |
 | 158 question screen | connectors-158-question-screen | #147 | merged 2026-12-25 (11 core, 9 CLI tests; 4 equivalent survivors). 107 calls `server_question_asker.get().ask(server, question)` |
-| 112 cli connectors | connectors-112-commands | #148 | first half merged 2026-12-25 (42 tests); second half (review, kill switch, `/connectors`, `/status`) running as connectors-112-chat (add, list, enable, disable, remove, secret); review, kill switch, `/connectors`, `/status` after 107 |
+| 112 cli connectors | connectors-112-commands, connectors-112-chat | #148, #153 | merged 2026-12-25 (42 + 11 tests) |
 | 113 invariant tests | connectors-113-invariants | #151 | merged 2026-12-25 (12 tests, 5 property; no bug found) |
 
 Not in this step: Part B (Google, 143-147), Part C (116, 117, 120), live 118 (owner's yes).
