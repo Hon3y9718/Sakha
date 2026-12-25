@@ -24,3 +24,15 @@ The live checks are `tests/cli/test_coding_live.py` on `cli` (run with `-m live`
 2. `gh pr list --base <step branch>` for open item pull requests.
 3. `git worktree list` for item worktrees still in use.
 4. Read the table above, then `docs/TODO.md` for the next unticked items.
+
+## Web redesign (paused 2026-12-24, owner's order: features first, looks later)
+
+Where it stopped: the plan (PLAN section 18, TODO 155-161) and the mockups are on `web-redesign`; no item worker was started and no product code changed. Done in the mockups (`design/mockups/`): eight themes (Concierge, Command, Studio, Midnight, Clear, Atelier, Grove, Signal), all 384 contrast pairs pass; Inter replaced by eleven self-hosted OFL font families in `src/agentos/web/static/vendor/` (hashed in `vendored.toml`, licence check passes; Inter files kept until the owner approves changing `test_web_22_the_font_is_served_from_this_origin_and_the_style_sheet_uses_it_first`); pill controls outside approvals, light large headings, a Muse-like empty state (one pill box with "+" and a send arrow, quiet chips, footer line); a PLACEHOLDER clay character in six poses (`design/mockups/d/character/`, SVG, about 2.3 KB each) in the empty state, sign-in, sidebar logo, waiting card and error page, never in the approval sheet, with a CSS idle bob that stops under reduced motion.
+
+Queued design input, not started:
+1. `docs/design/character-brief.md` (art brief: who it is, no cliches, six poses, expression rules, deliverables PNG/WebP at 512/256/64 plus 2x and an SVG lockup, WebP under 40 KB at 256, licence and source record, naming `character-<pose>-<size>.webp`). Plan: character files live in `static/vendor/character/` so the existing licence check hashes them with no script change.
+2. Details panel as an assistant profile (Muse-like): large character with a pencil link to a character picker (bundled options only, plus none; a name field; plain form POST; no image upload), the assistant's name (default "AgentOS", per device), "Connected" from server health, tabs Activity / Safety / Audit / Devices (pure CSS radios), each a read-only summary linking to its page.
+3. An icon-rail variant of the sidebar (icons with `title` and `aria-label`, a "Chats" pill that opens the full sidebar), chosen per device; settings then hold theme, mode, layout, assistant name and character.
+4. Quick-answer buttons (dashed, full width) for ordinary assistant questions only, never approvals. No microphone in the browser composer (invariants 6 and 7; browser speech goes to a cloud service).
+5. Prototype states to cover in the build: approval answered, approved, refused; task cancelled, failed, connection lost; device revoke; errors not found, forbidden, session ended, server error; account page.
+6. Then resume items 155-161 with the briefs updated for all of the above.

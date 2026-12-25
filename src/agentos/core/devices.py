@@ -15,6 +15,12 @@ PAIRING_CODE_TTL_MILLIS = 10 * 60_000
 _CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 _CODE_LENGTH = 8
 _NAME_MAX = 64
+_ASSISTANT_NAME_MAX = 40
+
+THEMES = ("concierge", "command", "studio", "midnight", "clear", "atelier", "grove", "signal")
+MODES = ("system", "light", "dark")
+LAYOUTS = ("sidebar", "rail")
+CHARACTERS = ("clay", "none")
 
 _WINDOW_MILLIS = 10 * 60_000
 _REFUSE_AFTER = 10
@@ -36,6 +42,10 @@ class DeviceNameError(ValueError):
     """A device name that is empty, too long or has characters that could hide something."""
 
 
+class DeviceSettingError(ValueError):
+    """A theme, mode, layout, assistant name or character that is not allowed."""
+
+
 class DeviceStoreError(Exception):
     """The device store cannot be opened or used. Never carries a token or a code."""
 
@@ -49,6 +59,24 @@ def device_name(text: str) -> str:
             "a device name has no control, invisible or odd space characters, "
             "and no space at either end"
         )
+    return text
+
+
+def assistant_name(text: str) -> str:
+    """Returns `text` if it is a valid assistant name; names are refused, never trimmed."""
+    if not 1 <= len(text) <= _ASSISTANT_NAME_MAX:
+        raise DeviceSettingError(f"the name is 1 to {_ASSISTANT_NAME_MAX} characters")
+    if text != text.strip() or not text.isprintable():
+        raise DeviceSettingError(
+            "the name has no control or invisible characters and no space at either end"
+        )
+    return text
+
+
+def one_of(setting: str, text: str, allowed: tuple[str, ...]) -> str:
+    """Returns `text` if it is exactly one of `allowed`."""
+    if text not in allowed:
+        raise DeviceSettingError(f"the {setting} must be one of: {', '.join(allowed)}")
     return text
 
 

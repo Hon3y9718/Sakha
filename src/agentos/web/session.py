@@ -13,14 +13,17 @@ from agentos.core.logctx import log_event
 from agentos.core.task import Sender
 from agentos.server.auth import ApiAudit, Authenticator, address_of
 from agentos.store.devices import Device, SqliteDeviceStore
-from agentos.web.app import framed, notice_tone
+from agentos.web.app import notice_tone
 from agentos.web.guard import FormTokens, check_post, log_refusal, read_form
 from agentos.web.render import render
+from agentos.web.shell import Look, Shell, character
 
 COOKIE = "agentos_session"
 CODE_BODY_LIMIT = 1024  # all a code and a token need, as for the API's pairing
 _PAIRING_FORM = "pairing"  # what the pairing form's token is made from: there is no cookie yet
 _COOKIE_LIFETIME = 400 * 24 * 3600  # the longest a browser keeps one; it ends by revoking
+
+_SESSION_ENDED = "Your session ended. Pair this browser again to continue."
 
 _events = logging.getLogger("agentos.events")
 
@@ -28,10 +31,13 @@ _events = logging.getLogger("agentos.events")
 class Sessions:
     """Who a browser is: the device its cookie holds, if that device is still paired."""
 
-    def __init__(self, devices: SqliteDeviceStore, auth: Authenticator, audit: ApiAudit) -> None:
+    def __init__(
+        self, devices: SqliteDeviceStore, auth: Authenticator, audit: ApiAudit, shell: Shell
+    ) -> None:
         self._devices = devices
         self._auth = auth
         self._audit = audit
+        self.shell = shell
         self.tokens = FormTokens()
 
     def device(self, request: Request) -> Device | None:
@@ -52,22 +58,37 @@ class Sessions:
     def _pairing_page(self, notice: str = "", status: int = 200) -> Response:
         form_token = self.tokens.issue(_PAIRING_FORM)
         body = render("pairing", tone=notice_tone(status), notice=notice, form_token=form_token)
-        return framed("Pair this browser", "pairing", body, status)
+        return self.shell.page(None, "Pair this browser", "pairing", body, status)
 
     async def _home(self, request: Request) -> Response:
         device = self.device(request)
         if device is None:
-            response = self._pairing_page()
-            if COOKIE in request.cookies:
+            ended = COOKIE in request.cookies
+            response = self._pairing_page(_SESSION_ENDED if ended else "")
+            if ended:
                 response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
             return response
-        return framed("Home", "home", render("signed_in", device=device.name))
+        return self.chat_page(device, request, "home")
+
+    def chat_page(self, device: Device, request: Request, name: str) -> Response:
+        """The chat's empty state; `?text=` only fills the box, it never sends anything."""
+        body = render(
+            "chat",
+            character=character(Look.of(device), bob=True),
+            text=request.query_params.get("text", ""),
+            form_token=self.tokens.issue(request.cookies[COOKIE]),
+        )
+        return self.shell.page(device, "Home", name, body)
+
+    def device_names(self) -> list[str]:
+        """The names of the paired devices, oldest first."""
+        return [device.name for device in self._devices.list_devices()]
 
     async def _confirm_sign_out(self, request: Request) -> Response:
-        if self.device(request) is None:
+        if (device := self.device(request)) is None:
             return Response(status_code=303, headers={"Location": "/", "Cache-Control": "no-store"})
         token = self.tokens.issue(request.cookies[COOKIE])
-        return framed("Sign out", "home", render("sign_out", form_token=token))
+        return self.shell.page(device, "Sign out", "signout", render("sign_out", form_token=token))
 
     async def _pair(self, request: Request) -> Response:
         form = await read_form(request, CODE_BODY_LIMIT)

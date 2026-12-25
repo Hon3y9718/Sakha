@@ -113,14 +113,16 @@ async def test_web_22_the_font_is_served_from_this_origin_and_the_style_sheet_us
     tmp_path: Path,
 ) -> None:
     async with serving(tmp_path, options=OPTIONS) as server:
-        style = (await get(server, "/static/agentos.css")).text
-        assert '--font-sans: "Inter Variable", system-ui' in style
-        assert "font-display: swap" in style
+        style = (await get(server, "/static/themes.css")).text
+        default = style.split('html[data-theme="concierge"]{', 1)[1].split("}", 1)[0]
+        assert '--font-ui:"Hanken Grotesk",' in default
+        assert "font-display:swap" in style
         assert "http://" not in style
         assert "https://" not in style
-        for name in ("inter-latin-wght-normal", "inter-latin-ext-wght-normal"):
+        assert '"Inter' not in style
+        for name in ("hanken-grotesk-latin-wght-normal", "hanken-grotesk-latin-ext-wght-normal"):
             address = f"/static/vendor/{name}.woff2"
-            assert f"url({address})" in style
+            assert f'url("{address}")' in style
             response = await get(server, address)
             assert response.status_code == 200
             assert response.content[:4] == b"wOF2"

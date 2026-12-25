@@ -13,16 +13,223 @@ path = "motion-LICENSE.md"
 sha256 = "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1"
 
 [[package]]
-name = "inter"
+name = "newsreader"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "newsreader-LICENSE.txt"
+[[package.file]]
+path = "newsreader-latin-wght-normal.woff2"
+sha256 = "62981321d9a3cc7a61a73792729043703fd6112da86e8ec848bb57f088578757"
+[[package.file]]
+path = "newsreader-latin-wght-italic.woff2"
+sha256 = "48bc8861b9b2ca9300747cad4fd6a3b4ac3028d364df00bd1b72097baa75e509"
+[[package.file]]
+path = "newsreader-latin-ext-wght-normal.woff2"
+sha256 = "ac6fa9ed533278f4c8fd3ae44a1fc78c7df736040237ab86fc1160d020af0af2"
+[[package.file]]
+path = "newsreader-latin-ext-wght-italic.woff2"
+sha256 = "d8c263970d52e0b94b3d5d4250d5962fe39f8f3b6fa9ad13b406d73ff3f4b036"
+[[package.file]]
+path = "newsreader-LICENSE.txt"
+sha256 = "26028ec4e13b650065fa525a09532176f8a668b76ff849ea01c564a7480f91e7"
+
+[[package]]
+name = "hanken-grotesk"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "hanken-grotesk-LICENSE.txt"
+[[package.file]]
+path = "hanken-grotesk-latin-wght-normal.woff2"
+sha256 = "e9201eddf1d41d0b62253295d869ce3cf65768f7102b797f02c7f8c876b4a9d5"
+[[package.file]]
+path = "hanken-grotesk-latin-ext-wght-normal.woff2"
+sha256 = "768af2923e0ab1549f1dfba0a5c8ea749c4c01f01d8e77ffaf7fcd12f57a0a24"
+[[package.file]]
+path = "hanken-grotesk-LICENSE.txt"
+sha256 = "f45f60ca871850c58d8dc9c973bd6fcad40c137e9d037172b961e8ca68c87ef7"
+
+[[package]]
+name = "ibm-plex-sans"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "ibm-plex-sans-LICENSE.txt"
+[[package.file]]
+path = "ibm-plex-sans-latin-wght-normal.woff2"
+sha256 = "e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470"
+[[package.file]]
+path = "ibm-plex-sans-latin-ext-wght-normal.woff2"
+sha256 = "d160e20920ae4d6556518d352d3af27a74e9b0de3d8fe17b1c1044fc75aa2f81"
+[[package.file]]
+path = "ibm-plex-sans-LICENSE.txt"
+sha256 = "d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd"
+
+[[package]]
+name = "ibm-plex-mono"
 version = "5.3.2"
 license = "OFL-1.1"
-license_file = "inter-LICENSE.txt"
+license_file = "ibm-plex-mono-LICENSE.txt"
 [[package.file]]
-path = "inter-latin-wght-normal.woff2"
-sha256 = "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+path = "ibm-plex-mono-latin-400-normal.woff2"
+sha256 = "7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f"
 [[package.file]]
-path = "inter-latin-ext-wght-normal.woff2"
-sha256 = "8bfb02595f5ea5b0869793008207c2b3cd9f8bebb4760c53f761c23c5d80b110"
+path = "ibm-plex-mono-latin-600-normal.woff2"
+sha256 = "cecb8f0bc58b996a828bc0a23e2814e4acec33f0f531adf565c0248e242061e1"
 [[package.file]]
-path = "inter-LICENSE.txt"
-sha256 = "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+path = "ibm-plex-mono-latin-ext-400-normal.woff2"
+sha256 = "7ba7a2b0f611cda114878d9412ed356481ee5232c7b188ac2fad4d01dd6c4263"
+[[package.file]]
+path = "ibm-plex-mono-latin-ext-600-normal.woff2"
+sha256 = "9203938fd230cf46d99e63f962b78fcdbe42dddf0937b64c69cb2c693916dc10"
+[[package.file]]
+path = "ibm-plex-mono-LICENSE.txt"
+sha256 = "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f"
+
+[[package]]
+name = "bricolage-grotesque"
+version = "5.3.2"
+license = "OFL-1.1"
+license_file = "bricolage-grotesque-LICENSE.txt"
+[[package.file]]
+path = "bricolage-grotesque-latin-wght-normal.woff2"
+sha256 = "183c5d98c55eca732194a0ed8ffa9c41621d573e6ffc95a0117953c9f981ced4"
+[[package.file]]
+path = "bricolage-grotesque-latin-ext-wght-normal.woff2"
+sha256 = "a64346ad14f795677589223b8f6466545391cd257cb2f054fc87c08eafe01b3b"
+[[package.file]]
+path = "bricolage-grotesque-LICENSE.txt"
+sha256 = "923f4ddf0fd39f9b7794ab0df7332f3d95dc43e8ad7ec2289d6d9e8491177f51"
+
+[[package]]
+name = "instrument-serif"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "instrument-serif-LICENSE.txt"
+[[package.file]]
+path = "instrument-serif-latin-400-normal.woff2"
+sha256 = "5eb09b5ac0e28b67c2f041c8ba6d244604ca0c0980d65912ab2d47fed84ddc31"
+[[package.file]]
+path = "instrument-serif-latin-400-italic.woff2"
+sha256 = "5a51946dfffa82972bc98745359c46761515641fda557c25116459a9f83da4a7"
+[[package.file]]
+path = "instrument-serif-latin-ext-400-normal.woff2"
+sha256 = "290e6267dd833bf5f899eba4c29ad0a9b09dbe53f6075b18af38057159e1ff20"
+[[package.file]]
+path = "instrument-serif-latin-ext-400-italic.woff2"
+sha256 = "d0014821252a8a770bf7551641572f239a8ede83d75652d84fef0c3627751baf"
+[[package.file]]
+path = "instrument-serif-LICENSE.txt"
+sha256 = "b6106a757902d2d412e09d94dc4a226fe3da80485208a98003969f1b8b6b1d74"
+
+[[package]]
+name = "instrument-sans"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "instrument-sans-LICENSE.txt"
+[[package.file]]
+path = "instrument-sans-latin-wght-normal.woff2"
+sha256 = "2ee17598a98d8a59e4df8152d015bec9ab8e4d5672cc0ab42bef806b568e3971"
+[[package.file]]
+path = "instrument-sans-latin-ext-wght-normal.woff2"
+sha256 = "c4fcfea41f2c1cfeea9211fa43679845454a1d0e0d7e95e069c7e73c4ae302d2"
+[[package.file]]
+path = "instrument-sans-LICENSE.txt"
+sha256 = "c27a3c53c3beed7f5c26853afa15991478ff7145d3754a36b0382f84e10c0d03"
+
+[[package]]
+name = "atkinson-hyperlegible-next"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "atkinson-hyperlegible-next-LICENSE.txt"
+[[package.file]]
+path = "atkinson-hyperlegible-next-latin-wght-normal.woff2"
+sha256 = "18b2a1a39a2fa298b0ba5390aca68462669826c90925656f1c1f6796e0e1bbaf"
+[[package.file]]
+path = "atkinson-hyperlegible-next-latin-ext-wght-normal.woff2"
+sha256 = "7dae0c6c66af1aec82e096186aeb1f0e6fa36ab8061ed65422f2b7daf4dd93f3"
+[[package.file]]
+path = "atkinson-hyperlegible-next-LICENSE.txt"
+sha256 = "474a034e99845062f661855caaa505880d0e9009deddc2727a92795eab374955"
+
+[[package]]
+name = "fraunces"
+version = "5.3.2"
+license = "OFL-1.1"
+license_file = "fraunces-LICENSE.txt"
+[[package.file]]
+path = "fraunces-latin-wght-normal.woff2"
+sha256 = "0c1f61f79bbc1ee1676e9e84cc062066b4ec64ed48d29b9a18526da5aeab245b"
+[[package.file]]
+path = "fraunces-latin-wght-italic.woff2"
+sha256 = "456a3666790fdb1d4eab559d7d1c8b9a17a35a33d00c25c616becc59eee04b98"
+[[package.file]]
+path = "fraunces-latin-ext-wght-normal.woff2"
+sha256 = "48268965c73614e0dfae35291c980d1eadd4ad106058ba6541da2eeec8212949"
+[[package.file]]
+path = "fraunces-latin-ext-wght-italic.woff2"
+sha256 = "d23c3b85c7117ddbff47ef9a9461303ba1c0cb26a487d43b12efaeb59d93169e"
+[[package.file]]
+path = "fraunces-LICENSE.txt"
+sha256 = "cd3384cafac6f2bddc3955273958a2e029f97027c8037ac539ef5744a77b579e"
+
+[[package]]
+name = "source-serif-4"
+version = "5.3.2"
+license = "OFL-1.1"
+license_file = "source-serif-4-LICENSE.txt"
+[[package.file]]
+path = "source-serif-4-latin-wght-normal.woff2"
+sha256 = "382475f38242c52d42a3e5ff8dc69b5d73f10d0d21e4550b5fe232984688779a"
+[[package.file]]
+path = "source-serif-4-latin-wght-italic.woff2"
+sha256 = "b4f56ddc9873487f1c9a3ad5bbce31982fe89b951f57e4604f62b4c8a540fb19"
+[[package.file]]
+path = "source-serif-4-latin-ext-wght-normal.woff2"
+sha256 = "d10ccbbd0dc4ebae2938958dc1f622a53460fe297e9c958564742dd684309c3f"
+[[package.file]]
+path = "source-serif-4-latin-ext-wght-italic.woff2"
+sha256 = "14e38c2d6a4ea6effcddde38f0262c03af252cbf82dbc68037f2d6c9112f2097"
+[[package.file]]
+path = "source-serif-4-LICENSE.txt"
+sha256 = "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3"
+
+[[package]]
+name = "familjen-grotesk"
+version = "5.3.1"
+license = "OFL-1.1"
+license_file = "familjen-grotesk-LICENSE.txt"
+[[package.file]]
+path = "familjen-grotesk-latin-wght-normal.woff2"
+sha256 = "414d5dfe5f3d02a327f99ad9121bd77ae931b5b754565578fb0ce4fede2de268"
+[[package.file]]
+path = "familjen-grotesk-latin-ext-wght-normal.woff2"
+sha256 = "c53f18ecf4be5e1cd6966ad62e3d4bdfbc267cf8f8501b62e6d1c8ffb5382923"
+[[package.file]]
+path = "familjen-grotesk-LICENSE.txt"
+sha256 = "3775f2441de413d148650ae0c5688c1065fe9db6cfc54d99eeeb92d97f832cc4"
+
+[[package]]
+name = "agentos-character-placeholder"
+version = "0.1.0"
+license = "Apache-2.0"
+license_file = "character/LICENSE.txt"
+[[package.file]]
+path = "character/LICENSE.txt"
+sha256 = "c08a707fb967131a027072d77f949a2af6a83eba109c67fa8c232790456ee591"
+[[package.file]]
+path = "character/character-done.svg"
+sha256 = "b2434dd1b4c95215487db6659175390ef01a5e2756bde7fd51147f2e1876d6c4"
+[[package.file]]
+path = "character/character-idle.svg"
+sha256 = "56cf6f0e0f515967f8a1b182ce94d89b1e9d9684dd419b8d9efa95d7d94a7b2d"
+[[package.file]]
+path = "character/character-lost.svg"
+sha256 = "293e8e25d74b1d8d23415e007908f9e45b856658836e9c16ee96caa5aa46060c"
+[[package.file]]
+path = "character/character-refused.svg"
+sha256 = "1dbdc5988dc35196247802e9d4687aae01c447c721500b457d3f56c62853d96b"
+[[package.file]]
+path = "character/character-thinking.svg"
+sha256 = "fe220ce944f073482614790890cbba7326331b87289705da4772287907fe25f7"
+[[package.file]]
+path = "character/character-waiting.svg"
+sha256 = "f93b4ae128a05cc8397810af64de9bbeb553dee3830754d7210e318be275292e"

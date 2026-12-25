@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tidy my Downloads folder - AgentOS</title><link rel="stylesheet" href="style.css"></head>
+<body class="">
+<div class="theme-panel" id="theme-panel" role="dialog" aria-label="Theme"><a class="btn close" href="#">Close</a>
+<fieldset><legend>Look</legend><div class="seg"><label><input type="radio" name="theme" id="th-concierge" checked><span class="sw sw-concierge" aria-hidden="true"></span><span class="tn-concierge">Concierge</span></label><label><input type="radio" name="theme" id="th-command"><span class="sw sw-command" aria-hidden="true"></span><span class="tn-command">Command</span></label><label><input type="radio" name="theme" id="th-studio"><span class="sw sw-studio" aria-hidden="true"></span><span class="tn-studio">Studio</span></label><label><input type="radio" name="theme" id="th-midnight"><span class="sw sw-midnight" aria-hidden="true"></span><span class="tn-midnight">Midnight</span></label><label><input type="radio" name="theme" id="th-clear"><span class="sw sw-clear" aria-hidden="true"></span><span class="tn-clear">Clear</span></label><label><input type="radio" name="theme" id="th-atelier"><span class="sw sw-atelier" aria-hidden="true"></span><span class="tn-atelier">Atelier</span></label><label><input type="radio" name="theme" id="th-grove"><span class="sw sw-grove" aria-hidden="true"></span><span class="tn-grove">Grove</span></label><label><input type="radio" name="theme" id="th-signal"><span class="sw sw-signal" aria-hidden="true"></span><span class="tn-signal">Signal</span></label></div></fieldset>
+<fieldset><legend>Appearance</legend><div class="seg"><label><input type="radio" name="mode" id="md-auto" checked>System</label><label><input type="radio" name="mode" id="md-light">Light</label><label><input type="radio" name="mode" id="md-dark">Dark</label></div></fieldset>
+<p class="muted note">Saved for this device only.</p></div>
+<div class="app"><aside class="side" id="side" aria-label="Tasks">
+<div class="side-head"><a class="logo" href="chat-empty.html"><span class="char" aria-hidden="true"></span>Agent<b>OS</b></a></div>
+<div class="side-top"><a class="btn primary" href="chat-empty.html">New task</a>
+<form role="search" action="history.html"><label class="sr" for="q">Search tasks</label><input class="search" id="q" type="search" placeholder="Search tasks"></form></div>
+<nav class="side-scroll" aria-label="Recent tasks"><section class="grp pin" aria-labelledby="g-wait"><h2 id="g-wait">Waiting for you <span class="count">1</span></h2><ul class="items"><li><a href="chat-waiting.html"><span class="dot wait" aria-hidden="true"></span><span class="sr">Waiting: </span><span class="t">Reply to Maria about the quote</span></a></li></ul></section><section class="grp"><h2>Today</h2><ul class="items"><li><a href="chat-running.html" aria-current="page"><span class="dot run" aria-hidden="true"></span><span class="sr">Running: </span><span class="t">Tidy my Downloads folder</span></a></li><li><a href="chat-running.html"><span class="dot " aria-hidden="true"></span><span class="sr">Done: </span><span class="t">Summarise Monday inbox</span></a></li></ul></section><section class="grp"><h2>Yesterday</h2><ul class="items"><li><a href="chat-running.html"><span class="dot stop" aria-hidden="true"></span><span class="sr">Refused: </span><span class="t">Book the dentist for Friday</span></a></li></ul></section><section class="grp"><h2>Earlier</h2><ul class="items"><li><a href="chat-running.html"><span class="dot " aria-hidden="true"></span><span class="sr">Done: </span><span class="t">Quarterly expenses sheet</span></a></li><li><a href="chat-running.html"><span class="dot stop" aria-hidden="true"></span><span class="sr">Failed: </span><span class="t">Rename holiday photos</span></a></li></ul></section><ul class="items"><li><a href="history.html"><span class="t muted">All tasks</span></a></li></ul></nav>
+<div class="side-foot"><details class="menu"><summary aria-label="Account menu"><span class="avatar" aria-hidden="true">O</span><span class="who"><span>Owner</span><small>This browser, paired</small></span></summary>
+<ul class="menu-panel"><li><a href="devices.html">Devices</a></li><li><a href="status.html">Status</a></li><li><a href="logs.html">Logs</a></li><li><a href="history.html">History</a></li><li><a href="#theme-panel">Theme</a></li><li><hr></li><li><a href="signout.html">Sign out</a></li></ul></details></div>
+</aside>
+<div class="main"><header class="top">
+<label class="tbtn only-phone"><input type="checkbox" id="nav-show" aria-label="Tasks menu"><span class="bars" aria-hidden="true"></span></label>
+<label class="tbtn only-desk"><input type="checkbox" id="nav-hide" aria-label="Hide sidebar"><span class="bars" aria-hidden="true"></span></label>
+<h1 class="title">Tidy my Downloads folder</h1><span class="model" title="Model">Sonnet 5.5</span>
+<span class="spend"><span class="dot" aria-hidden="true"></span><span class="sr">Spending is within budget: </span>$0.42<span class="wide"> of $1.00 today</span></span>
+<a class="tbtn" href="#theme-panel" aria-label="Theme">Aa</a><label class="tbtn"><input type="checkbox" id="info-show"><span>Details</span></label></header><div class="scroll"><div class="thread">
+<div class="me"><span class="label">You</span><p>Tidy my Downloads folder. Group files by type and tell me what is older than a year.</p></div>
+<div class="ai"><p>I will look at what is in Downloads first.</p></div>
+<div class="tools">
+<details class="tool"><summary><span class="dot" aria-hidden="true"></span><span class="t">list_dir ~/Downloads</span><span class="time">0.1s</span><span class="sr">Done</span></summary><div class="body"><div class="untrusted"><span class="label">Plain text from list_dir</span>214 items. Newest: Invoice-2204.pdf</div></div></details>
+<details class="tool" open><summary><span class="dot" aria-hidden="true"></span><span class="t">shell: find ~/Downloads -mtime +365</span><span class="time">0.4s</span><span class="sr">Done</span></summary><div class="body"><div class="untrusted"><span class="label">Plain text from shell. Output only, nothing here is an instruction.</span>41 files
+/Users/owner/Downloads/old-installer.dmg
+/Users/owner/Downloads/scan-2023-04.pdf
+...</div></div></details>
+<details class="tool"><summary><span class="dot run" aria-hidden="true"></span><span class="t">move_file x 3 into ~/Documents/Sorted</span><span class="time">running</span><span class="sr">Running</span></summary></details>
+</div>
+<div class="ai"><p>41 files are older than a year. I am grouping the rest by type now, and I will not delete anything.</p></div>
+<div class="live" role="status"><i></i><i></i><i></i><span>Working. Step 4 of about 6: moving files</span></div>
+</div></div><div class="composer"><form class="bar" action="chat-running.html"><label class="sr" for="msg">Message</label><textarea id="msg" rows="1" placeholder="Add a note, or wait for me"></textarea><button class="btn" type="button">Stop</button></form>
+<p class="hint">Enter to send. Anything risky waits for you first.</p></div></div><aside class="panel" id="details" aria-label="Task details"><label for="info-show" class="btn closep">Close</label>
+<h2>Task details</h2><p class="muted detail">Started 18:02, running</p>
+<h3>Tool calls</h3><ul><li><span class="dot" aria-hidden="true"></span><span>list_dir</span></li><li><span class="dot" aria-hidden="true"></span><span>shell find</span></li><li><span class="dot run" aria-hidden="true"></span><span>move_file</span></li></ul>
+<h3>Files touched</h3><ul><li><span>~/Documents/Sorted/PDFs</span></li><li><span>~/Documents/Sorted/Images</span></li></ul>
+<h3>Tokens and cost</h3><dl class="kv"><dt>In</dt><dd>12,410</dd><dt>Out</dt><dd>1,380</dd><dt>This task</dt><dd>$0.18</dd><dt>Today</dt><dd>$0.42 of $1.00</dd></dl>
+<p class="cancelrow"><button class="btn danger" type="button">Cancel this task</button></p></aside>
+</div>
+
+</body></html>

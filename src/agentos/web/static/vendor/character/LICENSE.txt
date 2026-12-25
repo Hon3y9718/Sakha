@@ -1,0 +1,4 @@
+Placeholder character art for AgentOS (six poses, hand-written SVG).
+Made for this project; licensed under the Apache License, Version 2.0, like the rest of AgentOS.
+This is a placeholder, not the final character. Replace these files with the final art and
+record its source and licence in src/agentos/web/vendored.toml.

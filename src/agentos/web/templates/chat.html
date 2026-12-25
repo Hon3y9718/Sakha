@@ -1,6 +1,15 @@
-<h1>Send a task</h1>
-<form method="post" action="/chat">
-<label>What should AgentOS do? <textarea name="text" required autofocus></textarea></label>
+<div class="home"><section class="hello">$character<h1>Hello there. What should I <em>take care of</em>?</h1>
+<p class="lede">I work on your behalf, and I always ask before anything risky.</p>
+<form class="bar" method="post" action="/chat">
+<button class="btn round" type="button" aria-label="Add a file (not built yet)" disabled>+</button>
+<label class="visually-hidden" for="msg">Message</label>
+<textarea id="msg" name="text" rows="1" placeholder="What should I do?" required autofocus>$text</textarea>
 <input type="hidden" name="form_token" value="$form_token">
-<button type="submit">Send</button>
+<button class="btn round primary" type="submit"><span aria-hidden="true">&#8593;</span><span class="visually-hidden">Send</span></button>
 </form>
+<ul class="chips">
+<li><a href="/?text=Tidy%20my%20Downloads%20folder">Tidy my Downloads folder</a></li>
+<li><a href="/?text=Summarise%20today%27s%20inbox">Summarise today's inbox</a></li>
+<li><a href="/?text=Draft%20a%20reply%2C%20ask%20before%20sending">Draft a reply, ask before sending</a></li>
+</ul></section>
+<p class="foot">Anything risky waits for your answer. Everything is recorded.</p></div>

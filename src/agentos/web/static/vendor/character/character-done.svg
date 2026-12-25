@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AgentOS placeholder character, done">
+<!-- PLACEHOLDER art, not the final character. Replace this folder with the final files (see design/mockups/THEMES.md). -->
+<defs>
+<radialGradient id="b" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="#ffe2c4"/><stop offset=".45" stop-color="#eba574"/><stop offset="1" stop-color="#b8613a"/></radialGradient>
+<radialGradient id="n" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#f6c49c"/><stop offset="1" stop-color="#b8613a"/></radialGradient>
+<linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e4a33"/><stop offset="1" stop-color="#3f2819"/></linearGradient>
+<radialGradient id="p" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#d9ac52"/><stop offset="1" stop-color="#8f6a22"/></radialGradient>
+<radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2a1d16" stop-opacity=".28"/><stop offset="1" stop-color="#2a1d16" stop-opacity="0"/></radialGradient>
+<clipPath id="c"><path d="M64 20C91 20 106 43 106 72C106 97 89 110 64 110C39 110 22 97 22 72C22 43 37 20 64 20Z"/></clipPath>
+</defs>
+<g>
+<ellipse cx="64" cy="116" rx="36" ry="6" fill="url(#g)"/>
+<ellipse cx="22" cy="84" rx="7" ry="10" fill="url(#n)"/><ellipse cx="106" cy="84" rx="7" ry="10" fill="url(#n)"/>
+<path d="M64 20C91 20 106 43 106 72C106 97 89 110 64 110C39 110 22 97 22 72C22 43 37 20 64 20Z" fill="url(#b)"/>
+<g clip-path="url(#c)"><path d="M16 80L24 69L112 100L106 114Z" fill="url(#s)"/><ellipse cx="50" cy="100" rx="40" ry="14" fill="#7a3418" opacity=".18"/></g>
+<circle cx="80" cy="96" r="6" fill="url(#p)"/>
+<ellipse cx="48" cy="36" rx="14" ry="7" fill="#fff" opacity=".38" transform="rotate(-24 48 36)"/>
+<ellipse cx="40" cy="70" rx="6" ry="3.5" fill="#e0704a" opacity=".35"/><ellipse cx="88" cy="70" rx="6" ry="3.5" fill="#e0704a" opacity=".25"/>
+<path d="M45 61Q51 53 57 61M71 61Q77 53 83 61" fill="none" stroke="#2a1d16" stroke-width="3.2" stroke-linecap="round"/><path d="M55 73Q64 82 73 73" fill="none" stroke="#2a1d16" stroke-width="2.8" stroke-linecap="round"/>
+</g>
+</svg>

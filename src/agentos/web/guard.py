@@ -26,7 +26,7 @@ _CSP = (
     "connect-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; "
     "base-uri 'none'"
 )
-_HEADERS = [
+SECURITY_HEADERS = [
     (b"content-security-policy", _CSP.encode()),
     (b"x-frame-options", b"DENY"),
     (b"x-content-type-options", b"nosniff"),
@@ -35,7 +35,7 @@ _HEADERS = [
     (b"cross-origin-resource-policy", b"same-origin"),
     (b"permissions-policy", b"microphone=(), camera=(), geolocation=()"),
 ]
-_HEADER_NAMES = {name for name, _ in _HEADERS}
+_HEADER_NAMES = {name for name, _ in SECURITY_HEADERS}
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +86,7 @@ class Guard:
         async def secured(message: Message) -> None:
             if message["type"] == "http.response.start":
                 kept = [(k, v) for k, v in message["headers"] if k.lower() not in _HEADER_NAMES]
-                message = {**message, "headers": [*kept, *_HEADERS]}
+                message = {**message, "headers": [*kept, *SECURITY_HEADERS]}
             await send(message)
 
         hosts = [value for name, value in scope["headers"] if name == b"host"]

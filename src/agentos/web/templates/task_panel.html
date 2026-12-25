@@ -1,0 +1,16 @@
+<div class="profile">
+<div class="face">$character<a class="btn pencil" href="/settings/assistant" aria-label="Change the assistant">&#9998;</a></div>
+<h2>$name</h2>
+<p class="connection">$connection</p>
+<div class="tabs">
+<input type="radio" name="tab" id="tab-activity" class="visually-hidden" checked>
+<input type="radio" name="tab" id="tab-safety" class="visually-hidden">
+<input type="radio" name="tab" id="tab-audit" class="visually-hidden">
+<input type="radio" name="tab" id="tab-devices" class="visually-hidden">
+<div class="tablist"><label for="tab-activity">Activity</label><label for="tab-safety">Safety</label><label for="tab-audit">Audit</label><label for="tab-devices">Devices</label></div>
+<section class="tab" id="pane-activity"><h3>Tool calls</h3>$calls$cancel</section>
+<section class="tab" id="pane-safety"><h3>Folders granted</h3><p>$folders</p><h3>Trusted commands</h3><p>$trusted</p><p><a href="/status">See Status</a></p></section>
+<section class="tab" id="pane-audit"><h3>Latest audit lines</h3>$audit<p><a href="/logs?task=$task">All log lines of this task</a></p></section>
+<section class="tab" id="pane-devices"><h3>Paired devices</h3>$devices<p><a href="/devices">Manage devices</a></p></section>
+</div>
+</div>
