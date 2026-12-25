@@ -14,8 +14,8 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 | 106 config | connectors-106-config | #144 | merged 2026-12-25 (61 tests; folder check 1 equivalent survivor; pydantic validators covered by tests only) |
 | 142 one client, stdio and HTTP | connectors-142-client | | running |
 | 107 servers as tools | | | wave 5 |
-| 158 question screen | connectors-158-question-screen | | running (moved ahead of 107: 107 calls its asker) |
-| 112 cli connectors | | | wave 6 |
+| 158 question screen | connectors-158-question-screen | #147 | merged 2026-12-25 (11 core, 9 CLI tests; 4 equivalent survivors). 107 calls `server_question_asker.get().ask(server, question)` |
+| 112 cli connectors | connectors-112-commands | | first half running (add, list, enable, disable, remove, secret); review, kill switch, `/connectors`, `/status` after 107 |
 | 113 invariant tests | | | wave 7 |
 
 Not in this step: Part B (Google, 143-147), Part C (116, 117, 120), live 118 (owner's yes).
