@@ -9,6 +9,7 @@ from contextlib import closing
 from agentos.cli.home import CONFIG_NAME, DATABASE_NAME, read_config, resolve_home
 from agentos.cli.logs import LEVEL_VARIABLE, log_level
 from agentos.cli.startup import Env, open_home
+from agentos.cli.usage import UsageError
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import ConfigError, list_settings, parse_config
 from agentos.core.escape import escape_for_display
@@ -110,14 +111,13 @@ def _level_name(env: Env) -> str:
     return env.environ.get(LEVEL_VARIABLE, "").strip().lower() or "info"
 
 
-def config_set(env: Env, words: list[str], usage: str) -> int:
+def config_set(env: Env, words: list[str]) -> int:
     """Changes one plain setting, with the checks the file gets; exit 0 if it was changed.
 
-    A wrong number of words, or a name that is no setting, prints `usage` and exits 2.
+    A wrong number of words, or a name that is no setting, raises `UsageError`.
     """
     if len(words) != 2:
-        env.err(usage)
-        return 2
+        raise UsageError("config", "config set takes a NAME and a VALUE")
     name, text = words
     shown = escape_for_display(name)
     for refused, how in _REFUSED.items():
@@ -125,9 +125,7 @@ def config_set(env: Env, words: list[str], usage: str) -> int:
             env.err(f"{shown} cannot be set here: {how}")
             return 2
     if name not in SETTABLE:
-        env.err(f"{shown} is not a setting that can be set here; see agentos config show")
-        env.err(usage)
-        return 2
+        raise UsageError("config", f"{name} is not a setting that can be set here")
     try:
         value = _parse_value(name, text)
     except ValueError:

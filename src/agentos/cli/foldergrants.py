@@ -160,6 +160,23 @@ class TerminalGrantAsker:
 FOLDERS_USAGE = (
     "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
 )
+
+
+def usage_reason(words: Sequence[str]) -> str | None:
+    """The one line saying why the words are not a folders command; None if their shape is right."""
+    match list(words):
+        case [] | ["remove", _]:
+            return None
+        case ["add", *rest] if _add_arguments(rest) is not None:
+            return None
+        case ["add", *_]:
+            return "folders add needs PATH (and --read, if given, after it)"
+        case ["remove", *_]:
+            return "folders remove needs one PATH"
+        case _:
+            return f"unknown action for folders: {words[0]}"
+
+
 _MODE_WORDS = {"read": "read only", "write": "read and write"}
 _CONFIG_NOTE = "is in [files] allowed in config.toml; edit that file to remove it"
 

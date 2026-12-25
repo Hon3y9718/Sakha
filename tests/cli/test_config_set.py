@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.commands import USAGE
+from agentos.cli.usage import command_usage
 from agentos.core.audit import Actor
 from agentos.core.config import parse_config
 from agentos.core.secrets import Redactor
@@ -176,7 +177,10 @@ def test_cfgx_7_a_name_that_is_not_a_setting_is_refused(tmp_path: Path) -> None:
     for name in ("nonsense", "shell.nonsense", "max_steps.x", "", "MAX_STEPS", "devices"):
         term.err.clear()
         assert term.run("config", "set", name, "1") == 2
-        assert USAGE in term.err
+        assert term.err
+        assert USAGE not in "\n".join(term.err)
+        if name != "devices":  # a runtime record: refused with its own message
+            assert command_usage("config") in term.err
     assert file_of(term).read_text() == FILE
 
 
@@ -185,7 +189,7 @@ def test_cfgx_7_set_needs_a_name_and_a_value_and_the_usage_lists_it(tmp_path: Pa
     for words in (["set"], ["set", "max_steps"], ["set", "max_steps", "1", "2"]):
         term.err.clear()
         assert term.run("config", *words) == 2
-        assert term.err == [USAGE]
+        assert term.err == ["config set takes a NAME and a VALUE", command_usage("config")]
     assert file_of(term).read_text() == FILE
     assert "config set" in USAGE
 

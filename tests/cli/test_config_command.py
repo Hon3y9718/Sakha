@@ -8,6 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from agentos.cli.commands import USAGE
+from agentos.cli.usage import command_usage
 from tests.support.terminal import CONFIG, KEY, Terminal, configured
 
 FILE_KEY_TAILS = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=12, max_size=40)
@@ -182,7 +183,8 @@ def test_cfgx_3_error_text_is_escaped_for_display(tmp_path: Path) -> None:
 def test_cfgx_3_other_config_arguments_print_the_usage(argv: list[str], tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert term.run(*argv) == 2
-    assert USAGE in term.err
+    assert command_usage("config") in term.err
+    assert USAGE not in "\n".join(term.err)
     assert not term.agentos.exists()
 
 
