@@ -6,10 +6,10 @@ Branch `connectors`: `main` merged in 2026-12-25 with `main`'s tree taken whole.
 
 | Item | Branch | PR | State |
 |---|---|---|---|
-| 101 core rules, delete-class names | connectors-101-rules | #134 | in review: ruff fix and mutation run asked |
+| 101 core rules, delete-class names | connectors-101-rules | #134 | merged 2026-12-25 (143 tests; no survivors in risk rule or delete-class check; wording survivors accepted) |
 | 102 core message reader | connectors-102-message-reader | #135 | merged 2026-12-25 (77 tests; 39 survivors accepted: wording, pyright-caught, no-op) |
 | 100 runner session | connectors-100-runner-session | | running |
-| 156 core question rules | connectors-156-question-rules | | wave 2 |
+| 156 core question rules | connectors-156-question-rules | | running |
 | 103 store fingerprints | | | wave 3 |
 | 106 config | | | wave 3 |
 | 142 one client, stdio and HTTP | | | wave 4 |

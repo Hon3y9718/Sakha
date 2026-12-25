@@ -180,7 +180,7 @@ Reworked 2026-12-23 (PLAN "Connectors and MCP (CONN)") so any MCP server can be 
 
 Part A, the MCP client: resumed 2026-12-25 on branch `connectors` (PLAN "Part A resumed"); order 101+102, 100+156, 103+106, 142, 107, 158+112, 113; notes in `docs/STATE-connectors.md`.
 100. [ ] Step 2, runner: keep a sandboxed program running and talk to it over stdio (CONN 7).
-101. [ ] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check, delete-class names (CONN 2, 4, 13, 14, 17, 18, DEL 1).
+101. [x] Step 2, core: connector rules: names and joined tool names, caps and escaping, fingerprints, the risk rule from trust, claims and the word list, the launcher version check, delete-class names (CONN 2, 4, 13, 14, 17, 18, DEL 1).
 102. [x] Step 2, core: one MCP message reader in core (CONN 6). The shared client part moved to 142 (2026-12-25).
 103. [ ] Step 2, store: confirmed tool fingerprints (CONN 14, 15).
 104. [~] SUPERSEDED by 142 (2026-12-24): Step 2, connectors: Google sign-in: PKCE and state, the one-shot listener and the pasted address, the code exchange, refresh, revoke, the granted-scope check (CONN 25-28, 30).
