@@ -47,6 +47,11 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "list standing orders, add one (asks first), or pause, resume or remove",
     ),
     CliCommand(
+        "connectors",
+        "agentos connectors [list | add NAME ... | enable|disable|remove NAME | secret NAME]",
+        "list, add (asks first), turn on or off, remove outside tool servers, or set their secrets",
+    ),
+    CliCommand(
         "eval",
         "agentos eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]",
         "run the eval cases from their recorded replies, or live against a model (costs money)",
