@@ -1,6 +1,11 @@
-import { makeWorld, startRun } from './tests/helpers.mjs';
+import { spawnSync } from 'node:child_process';
+import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
+import { makeWorld } from './tests/helpers.mjs';
 const w = makeWorld();
-const r = await startRun(w, 'echo hi');
-await new Promise((x) => setTimeout(x, 5000));
-console.log(JSON.stringify(r.messages), 'STDERR:', r.stderr);
-r.kill();
+process.env.CLAUDE_CODE_TMPDIR = w.env.TMPDIR;
+await SandboxManager.initialize({ filesystem: w.config.filesystem, network: { allowedDomains: [], deniedDomains: [] } }, async () => false, true);
+const probe = await SandboxManager.wrapWithSandbox('printf %s "$TMPDIR"; id; ls /tmp', undefined, undefined, undefined, { commandId: 'x' });
+console.log('PROBE', probe.slice(0, 1500));
+const s = spawnSync(probe, { shell: true, cwd: w.allowed, env: w.env, encoding: 'utf8' });
+console.log('RESULT', JSON.stringify({ status: s.status, out: s.stdout, err: s.stderr, sig: s.signal, e: String(s.error) }), 'TMP', w.env.TMPDIR);
+process.exit(0);
