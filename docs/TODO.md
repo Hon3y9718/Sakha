@@ -235,7 +235,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 138. [x] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.
 139. [x] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
 140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
-141. [ ] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
+141. [x] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
 148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
 149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
