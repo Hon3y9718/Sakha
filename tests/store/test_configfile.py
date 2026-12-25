@@ -165,3 +165,12 @@ def test_cfgx_6_an_item_is_added_to_the_end_of_its_list_or_found_already_there()
 def test_cfgx_6_a_setting_that_is_not_a_list_cannot_take_an_item() -> None:
     with pytest.raises(TypeError):
         with_item('[shell]\ntrusted = "ls"\n', ("shell", "trusted"), "ls")
+
+
+def test_cfgx_6_a_top_level_key_goes_above_the_comments_of_the_first_table() -> None:
+    text = "# about the shell\n[shell]\ntrusted = []\n"
+    assert with_value(text, ("max_steps",), 7) == "max_steps = 7\n" + text
+
+
+def test_cfgx_6_an_item_can_be_added_to_a_list_outside_any_table() -> None:
+    assert with_item('names = ["x"]\n', ("names",), "y") == 'names = ["x", "y"]\n'

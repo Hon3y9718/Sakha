@@ -1,11 +1,13 @@
 """Acceptance tests for `agentos config set` (PLAN CFGX 4, 5 and 7)."""
 
+import os
 import stat
 from pathlib import Path
 
 import pytest
 
 from agentos.cli.commands import USAGE
+from agentos.core.audit import Actor
 from agentos.core.config import parse_config
 from agentos.core.secrets import Redactor
 from agentos.store.audit import SqliteAuditLog
@@ -72,11 +74,11 @@ def file_of(term: Terminal) -> Path:
     return term.agentos / "config.toml"
 
 
-def events(term: Terminal) -> list[tuple[str, str, dict[str, object]]]:
+def events(term: Terminal) -> list[tuple[str, str, dict[str, object], Actor]]:
     log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
     try:
         return [
-            (e.kind, e.outcome, dict(e.detail))
+            (e.kind, e.outcome, dict(e.detail), e.actor)
             for e in log.without_task()
             if e.kind.startswith("config_")
         ]
@@ -119,9 +121,10 @@ def test_cfgx_6_setting_one_value_changes_only_that_line(tmp_path: Path) -> None
 def test_cfgx_7_a_change_is_audited_before_and_after_it_is_made(tmp_path: Path) -> None:
     term = configured(tmp_path, FILE)
     assert term.run("config", "set", "max_steps", "7") == 0
+    user = Actor("user", "cli")
     assert events(term) == [
-        ("config_change_requested", "ok", {"setting": "max_steps", "to": "7"}),
-        ("config_changed", "ok", {"setting": "max_steps", "to": "7"}),
+        ("config_change_requested", "ok", {"setting": "max_steps", "to": "7"}, user),
+        ("config_changed", "ok", {"setting": "max_steps", "to": "7"}, user),
     ]
 
 
@@ -208,7 +211,7 @@ def test_cfgx_7_when_the_change_cannot_be_recorded_nothing_is_changed(tmp_path: 
     term = configured(tmp_path, FILE)
     (term.agentos / "agentos.db").mkdir()
     assert term.run("config", "set", "max_steps", "7") == 1
-    assert "recorded" in "\n".join(term.err)
+    assert term.err[-1] == "the change could not be recorded, so it was not made"
     assert file_of(term).read_text() == FILE
 
 
@@ -216,3 +219,40 @@ def test_cfgx_7_a_refused_text_with_hiding_characters_is_shown_escaped(tmp_path:
     term = configured(tmp_path, FILE)
     assert term.run("config", "set", "a\u202eb", "1") == 2
     assert "\u202e" not in term.printed
+
+
+def test_cfgx_7_a_change_says_what_was_set_and_where(tmp_path: Path) -> None:
+    term = configured(tmp_path, FILE)
+    assert term.run("config", "set", "max_steps", "7") == 0
+    assert term.out == [f"max_steps = 7 in {file_of(term)}"]
+    assert term.err == []
+
+
+def test_cfgx_7_a_value_the_config_refuses_is_explained_with_the_problem(tmp_path: Path) -> None:
+    term = configured(tmp_path, FILE)
+    assert term.run("config", "set", "server.port", "80") == 2
+    assert term.err[0] == "server.port was not changed:"
+    assert "server.port" in "\n".join(term.err[1:])
+    term.err.clear()
+    assert term.run("config", "set", "max_steps", "abc") == 2
+    assert term.err == [
+        "max_steps was not changed: the value is not a number or text the setting takes"
+    ]
+
+
+def test_cfgx_5_a_file_that_cannot_be_replaced_is_reported_audited_and_left_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    term = configured(tmp_path, FILE)
+
+    def refuse(*_args: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "replace", refuse)
+    assert term.run("config", "set", "max_steps", "8") == 1
+    assert term.err == ["max_steps was not changed: No space left on device"]
+    assert file_of(term).read_text() == FILE
+    kind, outcome, detail, _actor = events(term)[-1]
+    assert (kind, outcome) == ("config_changed", "error")
+    assert detail == {"setting": "max_steps", "to": "8", "reason": "No space left on device"}
+    assert [p.name for p in term.agentos.iterdir() if p.name.startswith(".")] == []

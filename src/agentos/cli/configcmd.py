@@ -5,9 +5,6 @@ from __future__ import annotations
 import tomllib
 import uuid
 from contextlib import closing
-from tomllib import TOMLDecodeError
-
-from tomlkit.exceptions import TOMLKitError
 
 from agentos.cli.home import CONFIG_NAME, DATABASE_NAME, read_config, resolve_home
 from agentos.cli.logs import LEVEL_VARIABLE, log_level
@@ -149,9 +146,7 @@ def config_set(env: Env, words: list[str], usage: str) -> int:
         for problem in str(error).splitlines():
             env.err(escape_for_display(problem))
         return 2
-    except TOMLDecodeError, TOMLKitError, AttributeError, TypeError, KeyError:
-        env.err(f"{shown} was not changed: the file cannot be changed safely")
-        return 2
+
     detail: JsonObject = {"setting": name, "to": str(value)}
     try:
         with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
