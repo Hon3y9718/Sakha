@@ -270,5 +270,5 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 ## Plain answers from every command (CLH, asked for by the owner 2026-12-25, see PLAN 19)
 Step branch `cli-help`.
 170. [x] `--help`, `-h`, `COMMAND --help`, `--version`, `-V`, and the closest-command suggestion for a typo (CLH 1-4, 6).
-171. [ ] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. Several existing tests expect the full list here; changing them needs the owner's yes.
+171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
 172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
