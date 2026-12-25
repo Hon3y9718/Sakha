@@ -18,17 +18,25 @@ from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
 from agentos.core.secrets import Redactor
 from agentos.server.auth import address_of
 from agentos.store.devices import Device
-from agentos.web.app import framed, notice_tone
+from agentos.web.app import notice_tone
 from agentos.web.guard import check_post, log_refusal, read_form
-from agentos.web.render import Fragment, join, render
+from agentos.web.render import EMPTY, Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
+from agentos.web.shell import Look
 
 _ANSWERS = {"approve": ApprovalAnswer.APPROVED, "refuse": ApprovalAnswer.DENIED}
 _DONE = {"approve": "Approved.", "refuse": "Refused."}
+_ANSWERED = "Your answer"
+_ELSEWHERE = "Already answered"
+_IDLE = Fragment('<span class="char" aria-hidden="true"></span>')
 _NO_CONFIRMATION = (
     "That approval was not confirmed: review the action again and then approve it. "
     "Nothing was answered."
 )
+
+
+def _when(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
 class WebApprovals:
@@ -60,39 +68,73 @@ class WebApprovals:
     def _shown(self, text: str) -> str:
         return self._redactor.redact(text)  # `render` then writes it out and escapes it
 
-    def _details(self, request: ApprovalRequest) -> Fragment:
-        expires = self._pending.asked_at(request.id).millis / 1000 + self._timeout_secs
+    def _sheet(self, template: str, request: ApprovalRequest, **fields: str) -> Fragment:
+        asked = self._pending.asked_at(request.id).millis / 1000
         return render(
-            "approval_details",
-            agent=self._shown(request.agent),
-            tool=self._shown(request.tool),
+            template,
+            facts=render(
+                "approval_facts",
+                agent=self._shown(request.agent),
+                tool=self._shown(request.tool),
+                task=str(request.task),
+                asked=_when(asked),
+                expires=_when(asked + self._timeout_secs),
+            ),
+            exact=render("approval_exact", summary=self._shown(request.summary)),
+            id=str(request.id),
+            task=str(request.task),
             reason=self._shown(request.reason),
-            expires=datetime.fromtimestamp(expires, UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
-            summary=self._shown(request.summary),
+            **fields,
         )
 
-    def _listing(self, cookie: str, notice: str = "", status: int = 200) -> Response:
-        token = self._sessions.tokens.issue(cookie)
-        entries = [
-            render(
-                "approval_asked",
-                details=self._details(request),
-                tool=self._shown(request.tool),
-                agent=self._shown(request.agent),
-                id=str(request.id),
-                form_token=token,
+    def _page(
+        self,
+        device: Device,
+        sheet: Fragment,
+        behind: tuple[ApprovalRequest, ...],
+        status: int = 200,
+        notice: str = "",
+        card: str = "",
+    ) -> Response:
+        look = Look.of(device)
+        if sheet or behind:
+            entries = join(
+                render(
+                    "approval_behind",
+                    id=str(request.id),
+                    tool=self._shown(request.tool),
+                    agent=self._shown(request.agent),
+                    reason=self._shown(request.reason),
+                )
+                for request in behind
             )
-            for request in self._pending.pending()
-        ]
+        else:
+            entries = render(
+                "approval_none", character=EMPTY if look.character == "none" else _IDLE
+            )
+        tone = notice_tone(status)
         body = render(
             "approvals",
-            tone=notice_tone(status),
-            notice=notice,
-            entries=join(entries) if entries else render("approval_none"),
+            answered=render("approval_answered", label=card, text=notice, tone=tone)
+            if card
+            else EMPTY,
+            tone=tone,
+            notice="" if card else notice,
+            entries=entries,
         )
-        return framed("Approvals", "approvals", body, status)
+        return self._sessions.shell.page(
+            device, "Approvals", "approvals", body, status, look=look, sheet=sheet
+        )
 
-    def _gone(self, request_id: UUID | None) -> tuple[str, int]:
+    def _listing(
+        self, device: Device, cookie: str, notice: str = "", status: int = 200, card: str = ""
+    ) -> Response:
+        waiting = self._pending.pending()
+        token = self._sessions.tokens.issue(cookie)
+        sheet = self._sheet("approval_asked", waiting[0], form_token=token) if waiting else EMPTY
+        return self._page(device, sheet, waiting[1:], status, notice, card)
+
+    def _gone(self, request_id: UUID | None) -> tuple[str, int, str]:
         """What to tell a browser whose request is not waiting any more."""
         result, channel = (
             (AnswerResult.UNKNOWN, None)
@@ -100,10 +142,14 @@ class WebApprovals:
             else self._pending.how_ended(request_id)
         )
         if channel is not None:
-            return f"That request was already answered, on channel {channel.value}.", 409
+            return (
+                f"That request was already answered, on channel {channel.value}.",
+                409,
+                _ELSEWHERE,
+            )
         if result is AnswerResult.ENDED:
-            return "That request expired or was cancelled. Nothing was answered.", 409
-        return "There is no such request. Nothing was answered.", 404
+            return "That request expired or was cancelled. Nothing was answered.", 409, ""
+        return "There is no such request. Nothing was answered.", 404, ""
 
     async def _checked(self, request: Request) -> tuple[Device, str, dict[str, str]] | Response:
         """The device, its cookie and the form of a POST that may go on, or the response."""
@@ -117,10 +163,15 @@ class WebApprovals:
         return device, cookie, form
 
     async def _list(self, request: Request) -> Response:
-        if self._sessions.device(request) is None:
+        if (device := self._sessions.device(request)) is None:
             return RedirectResponse("/", 303)
         done = request.query_params.get("done", "")
-        return self._listing(request.cookies[COOKIE], _DONE.get(done, ""))
+        return self._listing(
+            device,
+            request.cookies[COOKIE],
+            _DONE.get(done, ""),
+            card=_ANSWERED if done in _DONE else "",
+        )
 
     def _id(self, request: Request) -> UUID | None:
         try:
@@ -139,19 +190,19 @@ class WebApprovals:
         request_id = self._id(request)
         asked = self._asked(request_id)
         if asked is None:
-            return self._listing(cookie, *self._gone(request_id))
+            return self._listing(device, cookie, *self._gone(request_id))
         confirmation = secrets.token_urlsafe(32)
         live = {r.id for r in self._pending.pending()}
         self._confirmations = {k: v for k, v in self._confirmations.items() if k[0] in live}
         self._confirmations[(asked.id, device.name)] = confirmation
-        body = render(
+        sheet = self._sheet(
             "approval_review",
-            details=self._details(asked),
-            id=str(asked.id),
+            asked,
             form_token=self._sessions.tokens.issue(cookie),
             confirmation=confirmation,
         )
-        return framed("Approve", "approvals", body)
+        others = tuple(r for r in self._pending.pending() if r.id != asked.id)
+        return self._page(device, sheet, others)
 
     async def _answer(self, request: Request) -> Response:
         checked = await self._checked(request)
@@ -162,15 +213,15 @@ class WebApprovals:
         comment = form.get("comment", "")
         if choice not in _ANSWERS or strip_hiding(comment)[1]:
             return self._listing(
-                cookie, "That answer was not understood. Nothing was answered.", 400
+                device, cookie, "That answer was not understood. Nothing was answered.", 400
             )
         request_id = self._id(request)
         asked = self._asked(request_id)
         if asked is None:
-            return self._listing(cookie, *self._gone(request_id))
+            return self._listing(device, cookie, *self._gone(request_id))
         if choice == "approve" and not self._confirmed(asked.id, device.name, form):
             log_refusal(address_of(request), "confirmation")
-            return self._listing(cookie, _NO_CONFIRMATION, 403)
+            return self._listing(device, cookie, _NO_CONFIRMATION, 403)
         answerer = Answerer(self._user, UserChannel.WEB, device.name)
         self._pending.answer(asked.id, answerer, _ANSWERS[choice], comment or None)
         return RedirectResponse(f"/approve?done={choice}", 303, {"Cache-Control": "no-store"})

@@ -171,7 +171,7 @@ def _add(env: Env, name: str, rest: Sequence[str]) -> int:
             for spec in specs:
                 _fetch(env, state, spec)
             _save_secrets(env, config, values)
-            _replace(home / CONFIG_NAME, text)
+            _save(home, name, text)
 
         _audited(audit, "connector_added", detail, change)
     env.out(f"added {name} (it is off: run `agentos connectors enable {name}` to turn it on)")
@@ -473,6 +473,11 @@ def _edit(home: Path, name: str, change: Literal["on", "off", "remove"]) -> str:
     return text
 
 
+def _save(home: Path, name: str, text: str) -> None:
+    """Writes the config with only this connector's table changed."""
+    _replace(home, read_config(home) or "", text, ("connectors", "mcp", name))
+
+
 def _switch(env: Env, name: str, *, on: bool) -> int:
     home = open_home(env)
     _, server = _find(home, name)
@@ -482,7 +487,7 @@ def _switch(env: Env, name: str, *, on: bool) -> int:
     text = _edit(home, name, "on" if on else "off")
     kind = "connector_enabled" if on else "connector_disabled"
     with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
-        _audited(audit, kind, {"connector": name}, lambda: _replace(home / CONFIG_NAME, text))
+        _audited(audit, kind, {"connector": name}, lambda: _save(home, name, text))
     env.out(f"{name} is now {'on' if on else 'off'}")
     return 0
 
@@ -513,7 +518,7 @@ def _remove(env: Env, name: str) -> int:
             finally:
                 store.close()
             _delete_secrets(env, mine)
-            _replace(home / CONFIG_NAME, text)
+            _save(home, name, text)
 
         _audited(
             audit,

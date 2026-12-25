@@ -38,6 +38,19 @@ if (log && log.dataset.stream) {
 
   const source = new EventSource(log.dataset.stream);
 
+  // The page's own fixed notice is only shown or hidden; nothing from the stream is put in it.
+  const lost = document.getElementById("lost");
+  source.onerror = () => {
+    if (lost) {
+      lost.hidden = false;
+    }
+  };
+  source.onopen = () => {
+    if (lost) {
+      lost.hidden = true;
+    }
+  };
+
   const on = (kind, show) =>
     source.addEventListener(kind, (event) => {
       const data = JSON.parse(event.data);

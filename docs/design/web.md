@@ -2,8 +2,8 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 
-**Status: approved 2026-12-23 (W1-W8 as recommended); being built on branch `web`.** The criteria are WEB 1-24 in
-docs/PLAN.md; the open decisions W1-W8 are listed there.
+**Status: built (WEB 1-24); redesigned 2026-12-24 on branch `web-redesign` (WRD 1-16 in docs/PLAN.md section 18).** The look
+is in `DESIGN.md` and `design/mockups/THEMES.md`; this page covers behaviour and security.
 
 ## What it is
 A browser client of the headless server's API (step 4), served by `agentos serve` itself on the same
@@ -22,9 +22,12 @@ src/agentos/web/
   session.py     pairing, cookie, sign out, revoke ends the session
   chat.py        send, follow, cancel, transcript
   approvals.py   the two steps and the one-time confirmation
-  pages.py       devices, status, history
+  pages.py       devices, status, history, logs, account
+  shell.py       the one page shell: sidebar or rail, top bar, details panel, sheet slot, the device's look
+  settings.py    look and assistant settings, saved per device by plain forms
   templates/     one .html file per page, $name placeholders only
-  static/        agentos.js (the one script), agentos.css, manifest.webmanifest, icon
+  static/        agentos.js (the one script), agentos.css (shared rules), themes.css (eight themes,
+                 fonts), vendor/ (fonts, motion, the character), manifest.webmanifest, icons
 ```
 Web routes call the same server functions as the JSON API, with the same token-kind checks, limits
 and audit. There is never a second path to a task or an approval.
@@ -66,8 +69,16 @@ every page with the user's data.
   cookie, an `Origin` equal to the server's own, and the per-session form token. GET changes nothing.
 - Revoking ends the session at once; "Sign out" revokes this browser's token on the server.
 
+## Looks and settings (WRD)
+- Each device saves its theme (eight names), mode (system, light, dark), layout (sidebar, rail),
+  assistant name and character in the device store, through `/settings/theme` and
+  `/settings/assistant`: session, same-origin and form token, exact allowed values only (400 and
+  nothing saved otherwise), audited as `setting_changed`. Pages read them from the device record,
+  never from the request. No image upload: only bundled characters, so no outside picture can sit on
+  a page that answers approvals.
+
 ## Approvals (invariants 2 and 8)
-- Step one shows the exact action, Refuse first and focused, and "Review to approve". Step two shows
+- Steps one and two are a dialog over the page (no character, no motion). Step one shows the exact action, Refuse first and focused, and "Review to approve". Step two shows
   the action again with Refuse still focused and the default for Enter; Approve needs a click.
 - The approve form carries a one-time confirmation issued by step two for that request and device.
 - The answer is recorded on the `web` channel with the device name; the first answer from any channel

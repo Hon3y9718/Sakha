@@ -1,4 +1,9 @@
 <h1>History</h1>
-<p class="muted">Past tasks, newest first. <a href="/logs">Logs</a></p>
+<p class="lede">Past tasks, newest first. <a href="/logs">Logs</a></p>
+<form class="filters" role="search" method="get" action="/history">
+<label class="visually-hidden" for="hq">Search history</label>
+<input class="search" id="hq" name="q" type="search" value="$q" placeholder="Search all tasks" autocomplete="off">
+<button type="submit">Search</button>
+</form>
 $list
 $pager

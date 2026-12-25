@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Approve this exact action? - AgentOS</title><link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="logo" href="home.html"><i></i>agent<b>os</b></a>
+<nav aria-label="Main"><a href="home.html">Home</a><a href="approval.html" aria-current="page">Approvals<span class="count">1</span></a><a href="task.html">Tasks</a><a href="#">Devices</a><a href="#">Status</a></nav></header>
+<main style="max-width:44rem">
+<div class="approve-card">
+<div class="steps"><span>1 Read</span><span class="on">2 Decide</span></div>
+<h1>Approve this exact action?</h1>
+<p class="muted">Nothing has been sent. I act only if you approve, and only with exactly what is shown here.</p>
+<dl class="facts"><dt>Action</dt><dd><strong>Send email</strong> <span class="badge warn">Leaves your account</span></dd><dt>Asked by</dt><dd>Task: Reply to Maria</dd><dt>Asked at</dt><dd>18:04</dd></dl>
+<pre class="exact">gmail.send
+to:      maria@brightline.example
+subject: Revised quote, Harbour St kitchen
+body:
+Hi Maria, the revised quote is attached.
+Total: 14,200. Valid until 15 Jan.
+Umesh</pre>
+<form><label for="c">Comment, if you refuse</label><input id="c" type="text" autocomplete="off">
+<div class="actions"><button class="refuse" type="submit" autofocus>Refuse</button><button class="approve" type="submit">Approve this exact action</button></div></form>
+</div></main></body></html>

@@ -8,7 +8,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
+from agentos.core.devices import (
+    DeviceKind,
+    DeviceNameError,
+    DeviceSettingError,
+    DeviceStoreError,
+    hash_credential,
+)
 from agentos.core.time import Timestamp
 from agentos.store.devices import SqliteDeviceStore
 from tests.support.clock import FixedClock
@@ -234,3 +240,147 @@ def test_srv_4_a_lookup_returns_when_the_device_was_paired_and_that_it_was_seen_
     assert found is not None
     assert found.paired_at == Timestamp(T0)
     assert found.last_seen == Timestamp(T0 + 3 * MINUTE)
+
+
+# WRD 5, 14: per-device look and assistant settings
+
+LOOKS = ("concierge", "command", "studio", "midnight", "clear", "atelier", "grove", "signal")
+
+
+def test_wrd_5_a_new_device_starts_with_the_default_look_and_assistant(tmp_path: Path) -> None:
+    store, _ = make(tmp_path)
+    token = pair(store)
+    found = store.lookup(token)
+    assert found is not None
+    assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
+    assert (found.assistant_name, found.character) == ("AgentOS", "clay")
+    [listed] = store.list_devices()
+    assert (listed.theme, listed.mode, listed.layout) == ("concierge", "system", "sidebar")
+    assert (listed.assistant_name, listed.character) == ("AgentOS", "clay")
+
+
+def test_wrd_5_every_allowed_theme_mode_and_layout_can_be_saved(tmp_path: Path) -> None:
+    store, _ = make(tmp_path)
+    token = pair(store)
+    for theme in LOOKS:
+        for mode in ("system", "light", "dark"):
+            for layout in ("sidebar", "rail"):
+                assert store.set_look("laptop", theme, mode, layout)
+                found = store.lookup(token)
+                assert found is not None
+                assert (found.theme, found.mode, found.layout) == (theme, mode, layout)
+
+
+def test_wrd_5_a_look_is_saved_for_one_device_only(tmp_path: Path) -> None:
+    store, _ = make(tmp_path)
+    pair(store, "laptop")
+    other = pair(store, "phone")
+    store.set_look("laptop", "grove", "dark", "rail")
+    store.set_assistant("laptop", "Jarvis", "none")
+    found = store.lookup(other)
+    assert found is not None
+    assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
+    assert (found.assistant_name, found.character) == ("AgentOS", "clay")
+
+
+def test_wrd_5_settings_survive_reopening_the_store(tmp_path: Path) -> None:
+    store, clock = make(tmp_path)
+    token = pair(store)
+    store.set_look("laptop", "signal", "light", "rail")
+    store.set_assistant("laptop", "Muse", "none")
+    store.close()
+    found = SqliteDeviceStore(tmp_path / "agentos.db", clock).lookup(token)
+    assert found is not None
+    assert (found.theme, found.mode, found.layout) == ("signal", "light", "rail")
+    assert (found.assistant_name, found.character) == ("Muse", "none")
+
+
+def test_wrd_5_a_store_made_before_the_settings_existed_still_works(tmp_path: Path) -> None:
+    path = tmp_path / "agentos.db"
+    old = sqlite3.connect(path)
+    old.executescript(
+        """
+        CREATE TABLE pairing_codes (code_hash TEXT PRIMARY KEY, name TEXT NOT NULL,
+            kind TEXT NOT NULL, created_at INTEGER NOT NULL);
+        CREATE TABLE devices (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+            kind TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, paired_at INTEGER NOT NULL,
+            last_seen INTEGER, revoked_at INTEGER);
+        """
+    )
+    old.execute(
+        "INSERT INTO devices (name, kind, token_hash, paired_at) VALUES (?, ?, ?, ?)",
+        ("laptop", "device", hash_credential("tok"), T0),
+    )
+    old.commit()
+    old.close()
+    store = SqliteDeviceStore(path, FixedClock(Timestamp(T0)))
+    found = store.lookup("tok")
+    assert found is not None
+    assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
+    assert store.set_look("laptop", "atelier", "dark", "rail")
+
+
+def test_wrd_5_saving_for_an_unknown_or_revoked_device_changes_nothing(tmp_path: Path) -> None:
+    store, _ = make(tmp_path)
+    pair(store)
+    assert not store.set_look("ghost", "grove", "dark", "rail")
+    assert not store.set_assistant("ghost", "Muse", "none")
+    store.revoke("laptop")
+    assert not store.set_look("laptop", "grove", "dark", "rail")
+
+
+@given(st.text(max_size=60))
+@settings(max_examples=60)
+def test_wrd_5_only_the_exact_allowed_values_are_saved(text: str) -> None:
+    with tempfile.TemporaryDirectory() as d:
+        store, _ = make(Path(d))
+        token = pair(store)
+        for args in (
+            (text, "dark", "rail"),
+            ("grove", text, "rail"),
+            ("grove", "dark", text),
+        ):
+            allowed = (
+                args[0] in LOOKS and args[1] in ("system", "light", "dark")
+                and args[2] in ("sidebar", "rail")
+            )  # fmt: skip
+            if allowed:
+                continue
+            with pytest.raises(DeviceSettingError):
+                store.set_look("laptop", *args)
+        found = store.lookup(token)
+        assert found is not None
+        assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
+
+
+@given(st.text(max_size=60))
+@settings(max_examples=60)
+def test_wrd_14_only_a_clean_name_of_1_to_40_characters_is_saved(text: str) -> None:
+    clean = 1 <= len(text) <= 40 and text == text.strip() and text.isprintable()
+    with tempfile.TemporaryDirectory() as d:
+        store, _ = make(Path(d))
+        token = pair(store)
+        if clean:
+            assert store.set_assistant("laptop", text, "clay")
+            kept = store.lookup(token)
+            assert kept is not None
+            assert kept.assistant_name == text
+        else:
+            with pytest.raises(DeviceSettingError):
+                store.set_assistant("laptop", text, "clay")
+            kept = store.lookup(token)
+            assert kept is not None
+            assert kept.assistant_name == "AgentOS"
+
+
+@pytest.mark.parametrize("character", ["", "Clay", " clay", "clay ", "robot", "none\n", "x" * 100])
+def test_wrd_14_a_character_other_than_clay_or_none_is_refused(
+    tmp_path: Path, character: str
+) -> None:
+    store, _ = make(tmp_path)
+    token = pair(store)
+    with pytest.raises(DeviceSettingError):
+        store.set_assistant("laptop", "Muse", character)
+    found = store.lookup(token)
+    assert found is not None
+    assert (found.assistant_name, found.character) == ("AgentOS", "clay")

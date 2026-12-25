@@ -24,15 +24,17 @@ from agentos.server.metrics import LogStats, Observer
 from agentos.server.tasks import TaskReader
 from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.store.logs import LogRow
-from agentos.web.app import framed, notice_tone
+from agentos.web.app import notice_tone
 from agentos.web.guard import check_post, read_form
 from agentos.web.render import EMPTY, Fragment, join, render, terminal_text
 from agentos.web.session import COOKIE, Sessions
+from agentos.web.shell import money
 
 TASK_PAGE = "/task/"  # the web page of one task; `/tasks` is the API
 PAGE_SIZE = 20
 LOG_PAGE_SIZE = 50
 MAX_PAGE = 1000
+SEARCH_SCAN = MAX_PAGE * PAGE_SIZE  # the most tasks a history search reads
 
 _events = logging.getLogger("agentos.events")
 _OWN = "This is the browser you are using; it will be signed out."
@@ -53,16 +55,8 @@ class FilterError(ValueError):
     """A log filter the user typed is not a task id or a time."""
 
 
-def _shown(main: Fragment, title: str) -> Response:
-    return framed(title, title.lower(), main)
-
-
 def _redirect(path: str) -> Response:
     return Response(status_code=303, headers={"Location": path, "Cache-Control": "no-store"})
-
-
-def _money(amount: Decimal) -> str:
-    return f"${amount:.2f}"
 
 
 def _page_number(query: Mapping[str, str]) -> int:
@@ -115,6 +109,9 @@ class Pages:
         self._logs = logs
         self._user = user
 
+    def _shown(self, device: Device, main: Fragment, title: str) -> Response:
+        return self._sessions.shell.page(device, title, title.lower(), main)
+
     def routes(self) -> list[Route]:
         """`/devices`, `/devices/revoke` (confirm view and POST), `/status`, `/history`, `/logs`."""
         return [
@@ -122,6 +119,7 @@ class Pages:
             Route("/devices/revoke", self._confirm_revoke, methods=["GET"]),
             Route("/devices/revoke", self._revoke, methods=["POST"]),
             Route("/status", self._status_page),
+            Route("/account", self._account),
             Route("/history", self._history),
             Route("/logs", self._logs_page),
         ]
@@ -133,7 +131,7 @@ class Pages:
             self._device_row(listed, listed.name == device.name)
             for listed in self._devices.list_devices()
         ]
-        return _shown(render("devices", rows=join(rows)), "Devices")
+        return self._shown(device, render("devices", rows=join(rows)), "Devices")
 
     def _device_row(self, device: Device, mine: bool) -> Fragment:
         name = render("this_browser", name=device.name) if mine else device.name
@@ -164,7 +162,26 @@ class Pages:
             warning=_OWN if target.name == device.name else "",
             form_token=self._sessions.tokens.issue(request.cookies[COOKIE]),
         )
-        return _shown(body, "Devices")
+        return self._shown(device, body, "Devices")
+
+    def _forbidden(self, device: Device, status: int) -> Response:
+        body = render(
+            "message", title="Not allowed", text="That request was refused. Nothing changed."
+        )
+        return self._sessions.shell.page(device, "Not allowed", "message", body, status)
+
+    async def _account(self, request: Request) -> Response:
+        if (device := self._sessions.device(request)) is None:
+            return _redirect("/")
+        seen = "never" if device.last_seen is None else clock_text(device.last_seen)
+        body = render(
+            "account",
+            name=device.name,
+            kind=device.kind.value,
+            paired=clock_text(device.paired_at),
+            seen=seen,
+        )
+        return self._shown(device, body, "Account")
 
     async def _revoke(self, request: Request) -> Response:
         form = await read_form(request)
@@ -174,7 +191,7 @@ class Pages:
             return Response(status_code=403)
         cookie = request.cookies[COOKIE]
         if (refusal := check_post(request, form, self._sessions.tokens.issue(cookie))) is not None:
-            return refusal
+            return self._forbidden(device, refusal.status_code)
         name = form.get("name", "")
         if not any(listed.name == name for listed in self._devices.list_devices()):
             return _redirect("/devices")
@@ -192,34 +209,42 @@ class Pages:
         return response
 
     async def _status_page(self, request: Request) -> Response:
-        if self._sessions.device(request) is None:
+        if (device := self._sessions.device(request)) is None:
             return _redirect("/")
         figures = self._observer.collect()
         info = self._status
         trusted = shown_trusted(len(info.trusted))
         if info.trusted:
             trusted += f": {', '.join(info.trusted)}"
-        today = _money(figures.spend_today)
+        today = money(figures.spend_today)
         if info.daily_limit is not None:
-            today += f" of {_money(info.daily_limit)}"
+            today += f" of {money(info.daily_limit)}"
         body = render(
             "status",
             model=info.model,
             folders=terminal_text(shown_folders(info.folders)),
             trusted=terminal_text(trusted),
             sandbox="works" if figures.sandbox_works else "unavailable",
+            sandbox_tone="ok" if figures.sandbox_works else "danger",
             today=today,
-            month=_money(figures.spend_month),
+            month=money(figures.spend_month),
             running=str(figures.running_tasks),
             pending=str(figures.pending_approvals),
         )
-        return _shown(body, "Status")
+        return self._shown(device, body, "Status")
 
     async def _history(self, request: Request) -> Response:
-        if self._sessions.device(request) is None:
+        if (device := self._sessions.device(request)) is None:
             return _redirect("/")
         number = _page_number(request.query_params)
-        found = self._tasks.recent(self._user, number * PAGE_SIZE + 1)
+        search = request.query_params.get("q", "").strip()
+        if search:
+            needle = search.casefold()
+            every = self._tasks.recent(self._user, SEARCH_SCAN)
+            found = [task for task in every if needle in task.input.casefold()]
+            found = found[: number * PAGE_SIZE + 1]
+        else:
+            found = self._tasks.recent(self._user, number * PAGE_SIZE + 1)
         rows = [
             render(
                 "history_row",
@@ -233,19 +258,25 @@ class Pages:
             )
             for task in found[(number - 1) * PAGE_SIZE : number * PAGE_SIZE]
         ]
-        pager = _pager("/history", {}, number, len(found) > number * PAGE_SIZE)
-        listed = render("history_table", rows=join(rows)) if rows else render("history_none")
-        return _shown(render("history", list=listed, pager=pager), "History")
+        pager = _pager(
+            "/history", {"q": search} if search else {}, number, len(found) > number * PAGE_SIZE
+        )
+        empty = "No tasks match that search." if search else "No tasks yet."
+        listed = (
+            render("history_table", rows=join(rows)) if rows else render("history_none", text=empty)
+        )
+        body = render("history", q=search, list=listed, pager=pager)
+        return self._shown(device, body, "History")
 
     async def _logs_page(self, request: Request) -> Response:
-        if self._sessions.device(request) is None:
+        if (device := self._sessions.device(request)) is None:
             return _redirect("/")
         query = request.query_params
         number = _page_number(query)
         try:
             task, since, until = self._filters(query)
         except FilterError as error:
-            return self._log_view(str(error), [], EMPTY, {}, 400)
+            return self._log_view(device, str(error), [], EMPTY, {}, 400)
         filters = {
             "task": str(task) if task else "",
             "since": clock_text(since).replace(" ", "T") if since else "",
@@ -266,7 +297,7 @@ class Pages:
         shown = list(reversed(rows[-LOG_PAGE_SIZE:]))
         kept = {name: value for name, value in filters.items() if value}
         pager = _pager("/logs", kept, number, len(rows) > LOG_PAGE_SIZE)
-        return self._log_view("", shown, pager, filters, 200)
+        return self._log_view(device, "", shown, pager, filters, 200)
 
     def _filters(
         self, query: Mapping[str, str]
@@ -280,6 +311,7 @@ class Pages:
 
     def _log_view(
         self,
+        device: Device,
         notice: str,
         rows: list[LogRow],
         pager: Fragment,
@@ -297,7 +329,7 @@ class Pages:
             lines=EMPTY if notice else lines,
             pager=pager,
         )
-        response = _shown(body, "Logs")
+        response = self._shown(device, body, "Logs")
         response.status_code = status
         return response
 

@@ -15,7 +15,9 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
+from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
 from agentos.cli.connectors import run_connectors
+from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.foldergrants import FolderCommand
 from agentos.cli.format import audit_lines, log_lines, task_lines
@@ -27,6 +29,7 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.orders import run_orders
+from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
@@ -254,6 +257,14 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
             case ["doctor"]:
                 return doctor(env)
+            case ["config", "show"]:
+                return config_show(env)
+            case ["config", "path"]:
+                return config_path(env)
+            case ["config", "validate"]:
+                return config_validate(env)
+            case ["config", "set", *words]:
+                return config_set(env, words, USAGE)
             case ["serve"]:
                 return serve(env, os.geteuid())
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
@@ -268,8 +279,16 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return run_connectors(env, words)
             case ["orders", *words]:
                 return run_orders(env, words)
+            case ["debug", "export", *options]:
+                return debug_export(env, options, USAGE)
             case ["eval", *options]:
                 return _eval(env, options)
+            case ["remote", "add", url]:
+                return asyncio.run(remote_add(env, url))
+            case ["remote", "run", text]:
+                return asyncio.run(remote_run(env, text))
+            case ["remote", "approvals"]:
+                return asyncio.run(remote_approvals(env))
             case _:
                 env.err(USAGE)
                 return 2

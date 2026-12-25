@@ -1,8 +1,12 @@
-<h1>Pair this browser</h1>
-<p>On the server run <code>agentos devices add &lt;name&gt; --kind device</code> and type the code it prints.</p>
+<div class="auth"><section class="card">
+<span class="char bob" aria-hidden="true"></span>
+<h1 class="hero">Pair this browser</h1>
+<p class="muted">On the server run <code>agentos devices add &lt;name&gt; --kind device</code> and type the code it prints.</p>
 <p class="notice$tone" role="status">$notice</p>
 <form method="post" action="/session">
-<label>Pairing code <input name="code" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required autofocus></label>
+<div class="field"><label for="pc">Pairing code</label><input class="code" id="pc" name="code" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-1234" required autofocus></div>
 <input type="hidden" name="form_token" value="$form_token">
-<button type="submit">Pair</button>
+<p class="gapt"><button class="wide100" type="submit">Pair</button></p>
 </form>
+<p class="muted note">Only you can approve actions. This browser will appear under Devices and you can remove it any time.</p>
+</section></div>

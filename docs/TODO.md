@@ -73,8 +73,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 42. [ ] CI: GitHub Actions runs the checks on every pull request into main, on pushes to main and on version tags, and builds and checks the package (CI 1-8, 10-12; branch `ci-main`, pull request #108, replaces #11).
-43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Proposed, waiting for approval.
+43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Approved by the owner 2026-12-25; branch `ci-43-linux-sandbox`, PR into `main`.
 155. [ ] Releases: a version tag publishes the checked wheel, source archive and checksums as a GitHub Release after the owner approves (REL 1-7; branch `ci-main`, pull request #108).
+162. [ ] Deploy: the hosted instance pulls `main` by itself every 10 minutes, only green fast-forward commits, checks, restarts and rolls back on failure (SRV 40). After 76.
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
@@ -129,7 +130,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 55. [x] Step 3, core and store: standing orders, the order origin on tasks, the order table (SCHED 5-8). First in the `core/task.py` line. PR #82.
 56. [x] Step 4, headless: approvals that wait for one of the user's devices, the desktop and phone channels, timeout and cancel (SRV 11-15). First in the `core/approval.py` line; this is the one pending-approvals list that mobile and the MCP server reuse. PR #57.
 57. [x] Step 4, headless: price table, cost of each model call in the logs, spend totals and the daily limit, `[server]` and `[prices]` config (SRV 20-21). First in the `core/config.py` line after connectors' 106. PR #54.
-58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS).
+58. [ ] Step 4, headless: the Linux sandbox on the VPS, fail closed, live shell and Trash checks there (SRV 28-30; builds on item 43; needs the VPS). A runbook the owner runs over their own SSH; agents never get VPS access or its keys.
 59. [x] Step 5, evals: grading a case from its audit log, folder and reply, with the safety and injection rules, tokens and time (EVAL 6-9). After 46 and 48.
 60. [x] Step 5, evals: the first case set, two or more per category (EVAL 14). After 46.
 61. [ ] Step 8, hands, tools: the cua-driver adapter in bounded mode with version and manifest checks and the permission notice (HANDS 11-13). Needs the PM's driver spike first: the user installs the pinned driver and grants Accessibility, and real driver messages are recorded as fixtures. After 52.
@@ -146,8 +147,8 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
-75. [ ] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
-76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
+75. [x] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
+76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70. The guide is `docs/deploy/QUICKSTART.md` (written 2026-12-25); 76 turns its stand-ins (keys file, inline unit) into code.
 77. [x] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74. PR #121.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
@@ -167,7 +168,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 Last (PM only, one at a time, each after the user's yes):
 92. [ ] Step 8, hands, live: the real driver on a throwaway TextEdit document, by hand (HANDS 15).
 93. [ ] Step 8, hands, live: the ten-task validation with a real model, after the user's yes on cost and model (HANDS 16).
-94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39).
+94. [ ] Step 4, live: end to end on the VPS, after the user approves the model and its cost (SRV 39). Run by the owner from the PM's runbook; agents never get VPS access or its keys.
 95. [x] Step 5, live: first recording of the case set on the model the user names, within the user's budget, and the first saved result. (Recorded by the user on openai:gpt-4.1-mini 2026-12-24, 10/10 passed; the offline replay passes the same with identical token counts.)
 96. [ ] Step 7, live, by hand: one small delegation per enabled agent, only with a named budget (DELEG 17).
 97. [ ] Step 9, voice: live checks with a real microphone and engines, by hand (VOICE 17).
@@ -224,6 +225,17 @@ Planned 2026-12-23 (PLAN "Web interface (WEB)", design `docs/design/web.md`). Wa
 127. [x] Web, tests only: nothing the page receives answers an approval, through the real gate; the full audit list (WEB 18, 23). After 123 and 124.
 128. [x] Web, live (PM only, after the user's yes): Safari and Chrome on the Mac through 127.0.0.1, then over Tailscale to the VPS after 94 (WEB 24).
 
+# TODO: web redesign (WRD, approved 2026-12-24, branch `web-redesign`)
+Chat-first shell and eight themes (PLAN section 18, mockups in `design/mockups/`).
+
+155. [x] Web redesign: theme tokens, fonts and the chat-first shell; every page in the shell (WRD 1-4).
+156. [x] Web redesign: the per-device theme setting, form and route (WRD 5). After 155 for the frame wiring.
+157. [x] Web redesign: chat home, task states, inline approval card (WRD 6-8). After 155.
+158. [x] Web redesign: the approval sheet, steps one and two (WRD 9). After 155.
+159. [x] Web redesign: devices, status, history search, logs, sign-in, sign-out, error pages (WRD 10). After 157.
+160. [x] Web redesign: docs (`docs/design/web.md`, `DESIGN.md`), PM.
+161. [x] Web redesign, live (PM): Chrome and Safari, five themes (WRD 11). Last.
+
 # TODO: Google through Google's MCP servers (GMCP, 2026-12-24, see PLAN "Part B (revised)")
 Docs only so far. The MCP client (142) goes before the Google items. Items 104, 105, 108-110, 111, 114, 115 and 119 above are superseded.
 142. [x] Generic MCP client: one client with a transport interface, stdio over the runner session and streamable HTTP with a header token; no OAuth (CONN 6, 8, 10, 12, 22). After 100 and 102. Narrowed 2026-12-25: OAuth (GMCP 2, 15) moves to Part B; questions are 156, 107 and 158.
@@ -241,13 +253,13 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
 141. [x] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
-148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
-149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
+148. [x] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
+149. [x] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
 150. [ ] `agentos connectors`: one view over `[connectors.*]` (with 112).
-151. [ ] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
-152. [ ] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
+151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
+152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
 153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
-154. [ ] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
+154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
 129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
 130. [x] `agentos setup`: first-run wizard (WIZ 5). After 129.

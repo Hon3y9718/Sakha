@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgentOS - Mission control</title><link rel="stylesheet" href="style.css"></head><body>
+<header class="top"><a class="logo" href="home.html"><i></i>agent<b>os</b></a>
+<nav aria-label="Main"><a href="home.html" aria-current="page">Home</a><a href="approval.html">Approvals<span class="count">1</span></a><a href="task.html">Tasks</a><a href="#">Devices</a><a href="#">Status</a></nav></header>
+<main>
+<h1>Good evening. One thing needs you.</h1>
+<div class="status"><span class="pill">Server online</span><span class="pill">1 task running</span><span class="pill wait">1 waiting for you</span><span class="pill">Phone paired</span></div>
+<div class="grid"><div>
+<form class="card cmd"><label for="t">What should I take care of?</label><textarea id="t" placeholder="Tell me the outcome you want. I will ask before anything risky."></textarea><div><button class="go" type="submit">Send task</button></div></form>
+<h2>Running now</h2>
+<div class="card running"><span class="badge warn">Waiting for you</span><h3 style="margin:.5rem 0 0">Reply to Maria about the kitchen quote</h3><p class="muted" style="margin:.25rem 0 0">Draft is ready. I need your yes before sending.</p>
+<ol class="timeline"><li><time>18:02</time>Read the thread with Maria</li><li><time>18:03</time>Found the revised quote in Drive</li><li class="wait now"><time>18:04</time>Asked to send the email <a href="approval.html">Review the action</a></li></ol></div>
+</div><aside><h2>Recent tasks</h2><div class="card"><ul class="tasks">
+<li><span class="dot wait"></span><a href="task.html">Reply to Maria</a><span class="badge warn">Waiting</span><small>Started 18:02</small></li>
+<li><span class="dot"></span><a href="#">Summarise Monday inbox</a><span class="badge ok">Done</span><small>Today 08:10, 3 tool calls</small></li>
+<li><span class="dot"></span><a href="#">Book dentist for Friday</a><span class="badge danger">Refused</span><small>Yesterday, you refused the booking</small></li></ul></div>
+<h2>When it is quiet</h2><div class="empty"><strong>Nothing running.</strong>Your assistant is standing by. Ask for something above.</div></aside></div>
+</main></body></html>

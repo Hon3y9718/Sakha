@@ -271,7 +271,12 @@ def test_aud_1_the_audit_trail_records_every_step_in_order_with_who_what_and_whe
         8,
     )
     assert isinstance(first_call["latency_ms"], int)
-    assert log.events[2].detail == {"tool": "echo", "args": {"x": 1}}
+    assert log.events[2].detail == {
+        "tool": "echo",
+        "args": {"x": 1},
+        "rule": "safe_tool",
+        "reason": "safe tool",
+    }
     assert log.events[3].detail["output"] == "full audit text"
     assert log.events[0].detail == {"input": USER_TEXT}
 
@@ -504,6 +509,7 @@ def test_ag_13_every_approval_is_recorded_with_who_answered_and_on_which_channel
         "tool": "send",
         "summary": send.describe({"x": 1}),
         "reason": "sends a message",
+        "rule": "tool_risky",
     }
     assert answered.detail == {"answer": "approved", "user": "local", "channel": "cli"}
     assert answered.outcome == "ok"

@@ -24,9 +24,12 @@ from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
 from agentos.web.approvals import WebApprovals
 from agentos.web.chat import Chat
+from agentos.web.errors import Errors
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
 from agentos.web.session import Sessions
+from agentos.web.settings import settings_routes
+from agentos.web.shell import Shell
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
@@ -82,7 +85,8 @@ def create_app(
     )
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
-    sessions = Sessions(devices, auth, api_audit)
+    shell = Shell(tasks, user, pending, observer, status, clock)
+    sessions = Sessions(devices, auth, api_audit, shell)
     return Starlette(
         routes=[
             *auth.pairing_routes(api_audit),
@@ -98,6 +102,7 @@ def create_app(
                             sessions, pending, user, redactor, approval_timeout_secs
                         ).routes(),
                         *Chat(sessions, task_service, events, audit).routes(),
+                        *settings_routes(sessions, devices, api_audit),
                         *page_routes(
                             sessions, devices, api_audit, observer, status, tasks, logs, user
                         ),
@@ -108,4 +113,5 @@ def create_app(
             ),
         ],
         middleware=[Middleware(Guard, settings=web)] if web else [],
+        exception_handlers=Errors(sessions).handlers() if web else None,
     )

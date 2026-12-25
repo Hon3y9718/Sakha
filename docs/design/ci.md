@@ -10,13 +10,21 @@ demand. The workflow is
 - **Jobs:**
   - `python` (Ubuntu; also macOS except on pull requests): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told
     the platform is macOS), the whole test suite (live tests stay off, see `pyproject.toml`), the license
-    check. On macOS the same job also runs the shell runner tests (`npm ci --ignore-scripts`, `node --test`
-    in `srt-runner/`), as an advisory step until CI 9 (one test fails only on GitHub's Mac).
+    check. Both systems also run the shell runner tests (`npm ci --ignore-scripts`, `node --test` in
+    `srt-runner/`): required on Ubuntu, advisory on macOS, where one test fails only on GitHub's Mac.
   - `build` (after both): `uv build`, then `scripts/check_dist.py` checks the tag against the version and
     opens both archives (REL 2, 3), then `SHA256SUMS` is written and the three files are kept as an
     artifact for 14 days.
   - `release` (version tags only, after `build`): in the `release` environment, which waits for the
     owner's approval; downloads the artifact and runs `gh release create` with the built-in token.
+- **The Linux sandbox (item 43):** Ubuntu 24.04 blocks unprivileged user namespaces, so srt's `bwrap` cannot
+  start. Fix, also needed on the VPS: `apt install bubblewrap socat ripgrep`, plus an AppArmor profile
+  `/etc/apparmor.d/bwrap` (`abi <abi/4.0>, include <tunables/global>, profile bwrap /usr/bin/bwrap
+  flags=(unconfined) { userns, }`) loaded with `apparmor_parser -r`; the machine-wide sysctl is not needed.
+  The sandbox hides the home folder, so the runner must live outside it (CI copies it to `/tmp`; on the VPS
+  use `/opt`). srt on Linux blocks a denied read without reporting it, so the runner reports it itself
+  (`srt-runner/denials.mjs`): a path in the command's own error lines that the read rules deny becomes a
+  `deny file-read` line. It is an audit aid; the sandbox does the blocking.
 - **Why no Mac on pull requests:** GitHub's hosted macOS machines are often busy. The runs of 2026-12-23
   and the first run of pull request #108 were not stuck on a test: their macOS jobs never got a machine
   ("not acquired by Runner of type hosted"), even with one Mac per run. So pull requests are checked on
@@ -46,3 +54,11 @@ demand. The workflow is
 One-time setup (owner, on GitHub): Settings, Environments, New environment `release`; tick "Required
 reviewers" and add yourself; under "Deployment branches and tags" choose "Selected branches and tags"
 and add the tag rule `v*`. Not PyPI: publishing to a package index is a later, separate decision.
+
+## Deploying `main` to the hosted instance (item 162)
+
+CI only checks commits. It never deploys. The hosted instance pulls `main` by itself every 10
+minutes, and only takes a commit that is a fast-forward and whose `Python checks (ubuntu-latest)`
+and `Build and check the package` jobs passed. It rolls back if `agentos serve --check` or the
+restart fails. No workflow holds an SSH key or reaches the instance. Details and the comparison with
+a push model are in `docs/design/deployment.md`, "Continuous deployment".

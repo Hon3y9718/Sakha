@@ -6,6 +6,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
+
 from agentos.cli.home import (
     prepare_home,
     read_config,
@@ -39,6 +41,7 @@ class Env:
     transport: HttpTransport
     trash: Trash
     runner_command: Sequence[str] | None = None
+    remote_transport: httpx.AsyncBaseTransport | None = None  # tests reach a server in-process
 
 
 @dataclass(frozen=True, slots=True)

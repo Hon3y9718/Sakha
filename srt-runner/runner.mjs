@@ -9,10 +9,12 @@ import { StringDecoder } from 'node:string_decoder';
 
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
 
+import { deniedReads } from './denials.mjs';
 import { MAX_LINE_BYTES, MAX_PROGRAM_LINE_BYTES, ProtocolError, VERSION, parseMessage } from './protocol.mjs';
 
 const VIOLATION_WAIT_MS = 300; // the macOS log reports a violation a moment after it happens
 const MAX_VIOLATIONS = 50;
+const KEPT_STDERR_CHARS = 256 * 1024; // enough error lines to find denied reads on Linux
 const MAX_LINE_CHARS = 500;
 const CHUNK_CHARS = 32 * 1024;
 // macOS tools ask for this harmless value as they start; reporting it would put a false
@@ -62,6 +64,7 @@ function main() {
   let child = null;
   let state = 'waiting'; // waiting for a run, then running
   let session = false; // a program kept running, with its own stdin and stdout lines
+  let stderrText = ''; // the end of what the command wrote to stderr
   const pending = new Map(); // request id -> resolve of the ask callback
 
   function killCommand() {
@@ -133,7 +136,7 @@ function main() {
     } else {
       for (const stream of ['stdout', 'stderr']) forward(child[stream], stream);
     }
-    child.on('close', (code, signal) => ended(code, signal));
+    child.on('close', (code, signal) => ended(code, signal, run));
   }
 
   // Writes one message, pausing the command's output while the pipe to AgentOS is full.
@@ -156,8 +159,12 @@ function main() {
         sendFlowing({ type: 'output', stream, text: text.slice(at, at + CHUNK_CHARS) });
       }
     };
-    source.on('data', (chunk) => emit(decoder.write(chunk)));
-    source.on('end', () => emit(decoder.end()));
+    const keep = (text) => {
+      if (stream === 'stderr') stderrText = (stderrText + text).slice(-KEPT_STDERR_CHARS);
+      emit(text);
+    };
+    source.on('data', (chunk) => keep(decoder.write(chunk)));
+    source.on('end', () => keep(decoder.end()));
   }
 
   // The program's stdout, one `line` message per line, at most MAX_PROGRAM_LINE_BYTES each.
@@ -179,11 +186,14 @@ function main() {
     });
   }
 
-  function ended(code, signal) {
+  function ended(code, signal, run) {
     setTimeout(async () => {
-      const lines = SandboxManager.getSandboxViolationStore()
+      const reported = SandboxManager.getSandboxViolationStore()
         .getViolations()
-        .map((violation) => violation.line.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, MAX_LINE_CHARS))
+        .map((violation) => violation.line);
+      if (process.platform === 'linux') reported.push(...deniedReads(stderrText, run.cwd, run.config.filesystem));
+      const lines = reported
+        .map((line) => line.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, MAX_LINE_CHARS))
         .filter((line) => !STARTUP_NOISE.test(line));
       for (const line of [...new Set(lines)].slice(0, MAX_VIOLATIONS)) send({ type: 'violation', line });
       send({ type: 'exit', code, signal });
