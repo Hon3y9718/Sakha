@@ -166,6 +166,7 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
             "/signout",
             "/devices/revoke",
             f"/task/{task}/cancel",
+            f"/task/{task}/debug",
             f"/approve/{request.id}/answer",
             f"/approve/{request.id}/review",
             "/settings/theme",
