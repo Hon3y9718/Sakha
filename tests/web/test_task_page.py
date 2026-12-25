@@ -457,13 +457,13 @@ async def test_wrd_7_each_record_reads_as_its_own_entry_with_its_kind_and_state(
         assert (badges_of(refused), text_of(refused)) == ([("danger", "Refused")], "nope")
 
         asked = entry_of(page, "Approval needed for rm")
-        assert (badges_of(asked), text_of(asked)) == ([("warn", "Waiting")], "S1\nR1")
+        assert (badges_of(asked), text_of(asked)) == ([], "S1\nR1")
         assert "/approve" not in asked  # the task is over, so there is nothing left to review
 
         approved = entry_of(page, "Answered by phone on web")
-        assert (badges_of(approved), text_of(approved)) == ([("ok", "approved")], "c\nr")
+        assert (badges_of(approved), text_of(approved)) == ([("ok", "Approved")], "c\nr")
         denied = entry_of(page, "Answered")
-        assert (badges_of(denied), text_of(denied)) == ([("danger", "denied")], "")
+        assert (badges_of(denied), "<pre>" in denied) == ([("danger", "Refused")], False)
 
         cancelled = entry_of(page, "Cancelled by laptop")
         assert (badges_of(cancelled), text_of(cancelled)) == ([("danger", "Cancelled")], "")
@@ -684,3 +684,17 @@ async def test_wrd_12_a_stream_asked_for_with_no_starting_point_still_opens(
         assert stream.status == 200
         await stream.close()
         await server.request("POST", f"/tasks/{task_id}/cancel", server.pair_directly("script"))
+
+
+async def test_wrd_7_an_answered_request_never_says_waiting_and_the_open_one_does(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, HANG, options=SETTINGS) as server:
+        cookie = await paired_browser(server)
+        task_id = task_id_of(await send(server, cookie, "wait"))
+        seed(server, task_id, "approval_requested", {"tool": "first", "summary": "S1"})
+        seed(server, task_id, "approval_answered", {"answer": "denied"}, "denied")
+        seed(server, task_id, "approval_requested", {"tool": "second", "summary": "S2"})
+        page = (await task_page(server, cookie, task_id)).text
+        assert badges_of(entry_of(page, "Approval needed for first")) == []
+        assert badges_of(entry_of(page, "Approval needed for second")) == [("warn", "Waiting")]

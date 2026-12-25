@@ -663,8 +663,8 @@ async def test_web_14_the_whole_transcript_of_an_approved_action_reads_in_order(
         entries = Transcript((await task_page(server, cookie, task_id)).text).entries
         assert [(e.who.strip(), e.badges, "tool" in e.classes) for e in entries] == [
             ("laptop asked", [], False),
-            ("Approval needed for delete_file", ["Waiting"], False),
-            ("Answered by my-phone on phone", ["approved"], False),
+            ("Approval needed for delete_file", [], False),
+            ("Answered by my-phone on phone", ["Approved"], False),
             ("Tool delete_file", [], True),
             ("delete_file result", ["OK"], True),
             ("AgentOS", ["Done"], False),
@@ -689,7 +689,7 @@ async def test_web_14_a_refusal_with_a_reason_is_shown_as_denied(tmp_path: Path)
         await server.ended(desk, task_id)
         entries = Transcript((await task_page(server, cookie, task_id)).text).entries
         [answer] = [e for e in entries if e.who.startswith("Answered")]
-        assert (answer.badges, answer.body.strip()) == (["denied"], "keep it")
+        assert (answer.badges, answer.body.strip()) == (["Refused"], "keep it")
 
 
 async def test_web_14_a_task_that_failed_shows_why(tmp_path: Path) -> None:
