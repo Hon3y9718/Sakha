@@ -1,6 +1,7 @@
 """Acceptance tests for running standing orders in the chat (docs/PLAN.md, SCHED 20 to 23)."""
 
 import asyncio
+import time
 from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -19,14 +20,16 @@ from agentos.core.approval import Approver
 from agentos.core.config import parse_config
 from agentos.core.ids import UserId
 from agentos.core.orders import RunOutcome, StandingOrder
-from agentos.core.secrets import Secret
-from agentos.core.task import Cancelled, FromOrder, Succeeded
+from agentos.core.secrets import Redactor, Secret
+from agentos.core.task import Cancelled, Channel, FromOrder, Succeeded, UserCommand
 from agentos.core.time import Timestamp
 from agentos.store.orders import SqliteOrderStore
+from agentos.store.tasks import SqliteTaskStore
 from tests.support.approval import HangingApprover, ScriptedApprover
 from tests.support.chat import Chat, drive, until
 from tests.support.clock import FakeSleep, FixedClock
 from tests.support.replies import Held, InOrder, text_reply, tool_call_reply
+from tests.support.terminal import configured
 from tests.support.transport import FixtureTransport
 
 KEY = "sk-test-0123456789abcdef0123456789"
@@ -282,11 +285,10 @@ def test_sched_21_the_run_is_audited_and_its_records_name_the_order(tmp_path: Pa
             await r.idle()
             task = r.runtime.tasks.recent(USER, 1)[0]
             events = r.runtime.audit.for_task(task.id)
-            assert [e.kind for e in events][:2] == ["order_run_started", "task_started"]
+            assert events[0].kind == "task_started"
             assert events[-1].kind == "task_finished"
             assert events[0].detail["order"] == str(order.id)
-            assert events[0].detail["name"] == "morning"
-            assert events[0].actor.kind == "system"
+            assert events[0].detail["order_name"] == "morning"
 
     run(scenario, tmp_path)
 
@@ -622,3 +624,22 @@ def test_sched_20_the_chat_with_orders_turned_off_starts_nothing(tmp_path: Path)
         app_class=seed_and_fake([("morning", "read my mail")], at(24, 9, 0, 30)),
         config=CHAT_CONFIG + "[orders]\nenabled = false\n",
     )
+
+
+def test_sched_20_agentos_run_never_starts_an_order(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    day_ago = Timestamp(int(time.time() * 1000) - DAY)
+    order = StandingOrder.new(
+        USER, "often", "do the order thing", "every 15 minutes", "UTC", FixedClock(day_ago)
+    )
+    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store.add(order)
+    assert term.run("run", "say hello") == 0
+    assert len(term.transport.sent) == 1
+    state = store.state(order.id)
+    store.close()
+    assert state.last_scheduled is None
+    tasks = SqliteTaskStore(term.agentos / "agentos.db", Redactor([]))
+    found = tasks.recent(USER, 5)
+    tasks.close()
+    assert [(t.input, t.origin) for t in found] == [("say hello", UserCommand(Channel.CLI))]

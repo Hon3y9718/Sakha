@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -17,7 +16,7 @@ from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver
-from agentos.core.audit import Actor, AuditError, AuditEvent
+from agentos.core.audit import AuditError, AuditEvent
 from agentos.core.config import (
     Config,
     OrdersConfig,
@@ -49,7 +48,6 @@ from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundEr
 from agentos.core.task import (
     Channel,
     Failed,
-    FromOrder,
     Origin,
     Task,
     TaskStatus,
@@ -268,8 +266,6 @@ class Runtime:
         """
 
         async def work(task: Task) -> TaskStatus:
-            if isinstance(origin, FromOrder) and not self._record_order_start(task, origin):
-                return Failed("audit log unavailable")
             agent = self.agent.with_system_prompt(
                 system_prompt(SYSTEM_PROMPT, self.notes, self.catalogue().text)
             )
@@ -289,24 +285,6 @@ class Runtime:
                 loaded_skill_folders.reset(opened)
 
         return await self._tracked(text, work, origin)
-
-    def _record_order_start(self, task: Task, origin: FromOrder) -> bool:
-        """Audits which order a task is for, before anything runs; False if it cannot be written."""
-        event = AuditEvent(
-            uuid.uuid7(),
-            self.clock.now(),
-            task.user,
-            task.id,
-            Actor("system", "scheduler"),
-            "order_run_started",
-            "ok",
-            {"order": str(origin.order_id), "name": origin.name},
-        )
-        try:
-            self.audit.append(event)
-        except AuditError:
-            return False
-        return True
 
     async def run_typed_shell(
         self, command: str, *, approver: Approver, reporter: Reporter = IGNORE
