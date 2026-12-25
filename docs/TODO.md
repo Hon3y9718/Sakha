@@ -121,7 +121,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 46. [x] Step 5, evals: case files and their checks (EVAL 1).
 47. [x] Step 5, evals: replaying recorded replies offline, and saving them from a live run without secrets (EVAL 4, 5, 11).
 48. [x] Step 5, evals: results, pass rates per category, comparison with the last saved run, exit codes (EVAL 12, 13).
-49. [ ] Step 7, spike (no model calls, PM or one worker): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
+49. [x] Step 7, spike (no model calls, PM or one worker): run the installed `claude` and `codex` inside srt, check nested sandboxes, config folders, login, hosts and limit flags; write event fixtures from the docs.
 50. [ ] Step 7, tools: the separate copy of the project, its diff and the branch brought back, with no repository program running (DELEG 4-6).
 51. [ ] Step 8, hands, core: the contract types, the `Hands` protocol, the app allowlist and never-allowed list, the risk rule, the text outline of a window (HANDS 3-9).
 52. [ ] Step 8, hands, tools: a small MCP stdio client for the driver: start, initialize, list tools, call, time and size limits, stop (HANDS 13). The connectors' MCP client builds on this module.
