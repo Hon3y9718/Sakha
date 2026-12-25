@@ -13,12 +13,14 @@ from starlette.routing import Route
 
 from agentos.core.approval import Approver
 from agentos.core.devices import DeviceKind
-from agentos.core.escape import strip_hiding
+from agentos.core.escape import escape_for_display, strip_hiding
 from agentos.core.ids import TaskId, TaskIdError, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.logctx import log_event
+from agentos.core.pending import PendingApprovals
 from agentos.core.pricing import SpendMeter
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
+from agentos.core.secrets import Redactor
 from agentos.core.task import (
     MAX_INPUT_BYTES,
     Cancelled,
@@ -84,7 +86,7 @@ def _channel(origin: Origin) -> str:
             return "order"
 
 
-def _view(task: Task) -> JsonObject:
+def _view(task: Task, waiting: str | None = None) -> JsonObject:
     sender = task.origin.sender
     view: JsonObject = {
         "id": str(task.id),
@@ -97,6 +99,8 @@ def _view(task: Task) -> JsonObject:
     match task.status:
         case Running():
             view["status"] = "running"
+            if waiting is not None:
+                view["waiting"] = waiting
         case Succeeded(reply):
             view |= {"status": "succeeded", "reply": reply}
         case Failed(reason):
@@ -156,8 +160,11 @@ class Tasks:
         approver: Approver,
         publish: Callable[[Sender, AgentEvent], None],
         max_running: int,
+        max_per_client: int,
         max_body: int,
         spend: SpendMeter | None,
+        pending: PendingApprovals,
+        redactor: Redactor,
     ) -> None:
         self._auth = auth
         self._runner = runner
@@ -167,8 +174,12 @@ class Tasks:
         self._approver = approver
         self._publish = publish
         self._max_running = max_running
+        self._max_per_client = max_per_client
         self._max_body = max_body
         self._spend = spend
+        self._pending = pending
+        self._redactor = redactor
+        self._of_client: dict[asyncio.Task[object], Sender] = {}
         self._running: set[asyncio.Task[object]] = set()
         self._by_id: dict[TaskId, asyncio.Task[object]] = {}
 
@@ -212,6 +223,11 @@ class Tasks:
             raise TaskRefused(429, "today's spend limit is reached")
         if len(self._running) >= self._max_running:
             raise TaskRefused(503, "busy: too many tasks are running")
+        held = sum(1 for owner in self._of_client.values() if owner == sender)
+        if held >= self._max_per_client:
+            raise TaskRefused(
+                429, f"this client already has {held} tasks running or waiting; wait for one"
+            )
         submission = _Submission(sender, self._audit, self._publish, detail)
         running = asyncio.create_task(
             self._runner.run_task(
@@ -222,6 +238,8 @@ class Tasks:
             )
         )
         self._running.add(running)
+        if sender.kind is DeviceKind.CLIENT:
+            self._of_client[running] = sender
         running.add_done_callback(self._ended)
         await asyncio.wait({running, submission.started}, return_when=asyncio.FIRST_COMPLETED)
         if not submission.started.done():
@@ -233,12 +251,19 @@ class Tasks:
 
     def _ended(self, done: asyncio.Task[object]) -> None:
         self._running.discard(done)
+        self._of_client.pop(done, None)
         if not done.cancelled() and (error := done.exception()) is not None:
             log_event(_events, "task_error", logging.ERROR, error=type(error).__name__)
 
+    def _view(self, task: Task) -> JsonObject:
+        """The task as the API shows it, with the name of the tool it waits on, if any."""
+        tool = next((r.tool for r in self._pending.pending() if r.task == task.id), None)
+        shown = None if tool is None else escape_for_display(self._redactor.redact(tool))
+        return _view(task, shown)
+
     async def list(self, _request: Request, sender: Sender) -> Response:
         seen = [
-            _view(t)
+            self._view(t)
             for t in self._tasks.recent(self._user, _SCAN_LIMIT)
             if can_see(sender, t.origin)
         ]
@@ -255,7 +280,7 @@ class Tasks:
 
     async def read(self, request: Request, sender: Sender) -> Response:
         task = self.find(request.path_params["id"], sender)
-        return _not_found() if task is None else JSONResponse(_view(task))
+        return _not_found() if task is None else JSONResponse(self._view(task))
 
     async def stop(self, task: TaskId, sender: Sender, detail: JsonObject) -> bool:
         """Cancels a running task as Ctrl+C does, and audits it; False if it is not running."""
@@ -274,4 +299,4 @@ class Tasks:
         if not await self.stop(task.id, sender, {}):
             return JSONResponse({"error": "the task is not running"}, status_code=409)
         ended = self._tasks.get(self._user, task.id)
-        return JSONResponse(_view(ended or task))
+        return JSONResponse(self._view(ended or task))

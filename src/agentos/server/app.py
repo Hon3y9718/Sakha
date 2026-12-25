@@ -33,6 +33,7 @@ from agentos.web.shell import Shell
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
+DEFAULT_MAX_TASKS_PER_CLIENT = 2
 
 
 def create_app(
@@ -46,6 +47,7 @@ def create_app(
     clock: Clock,
     limiter: FailureLimiter,
     max_running_tasks: int,
+    max_tasks_per_client: int = DEFAULT_MAX_TASKS_PER_CLIENT,
     approver: Approver | None = None,
     pending: PendingApprovals | None = None,
     approval_timeout_secs: float = DEFAULT_APPROVAL_TIMEOUT_SECS,
@@ -80,8 +82,11 @@ def create_app(
         approver,
         hub.publish,
         max_running_tasks,
+        max_tasks_per_client,
         max_body_bytes,
         spend,
+        pending,
+        redactor,
     )
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
