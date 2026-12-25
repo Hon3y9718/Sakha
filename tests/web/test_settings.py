@@ -478,3 +478,31 @@ async def test_wrd_5_a_saved_look_shows_on_the_next_page_view(tmp_path: Path) ->
         done = await save(server, "/settings/theme", cookie, LOOK)
         shown = Root((await page(server, done.headers["location"], cookie)).text)
         assert (shown.html["data-theme"], shown.html["data-mode"]) == ("grove", "dark")
+
+
+@pytest.mark.parametrize(
+    ("path", "name"), [("/settings/theme", "theme"), ("/settings/assistant", "assistant")]
+)
+async def test_wrd_5_a_settings_form_is_a_plain_page_in_the_signed_in_shell(
+    tmp_path: Path, path: str, name: str
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        response = await page(server, path, cookie)
+        assert response.status_code == 200
+        assert '<p class="notice"></p>' in response.text
+        assert f'<body data-page="{name}">' in response.text
+        assert re.findall(r'<a href="([^"]+)" aria-current="page">', response.text) == [path]
+        for radio in (i for i in Inputs(response.text).inputs if i.get("type") == "radio"):
+            assert set(radio) <= {"type", "name", "value", "checked"}
+
+
+@pytest.mark.parametrize("missing", ["assistant_name", "character"])
+async def test_wrd_14_a_missing_assistant_field_gets_400_and_nothing_is_saved(
+    tmp_path: Path, missing: str
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        fields = {k: v for k, v in ASSISTANT.items() if k != missing}
+        assert (await save(server, "/settings/assistant", cookie, fields)).status_code == 400
+        assert kept(server) == DEFAULTS
