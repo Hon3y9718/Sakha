@@ -18,6 +18,7 @@ from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, Events
+from agentos.server.mcp import McpServer
 from agentos.server.metrics import LogStats, Observer, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, Tasks
 from agentos.store.devices import SqliteDeviceStore
@@ -98,6 +99,7 @@ def create_app(
             *task_service.routes(),
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *events.routes(),
+            *McpServer(auth, task_service, tasks, pending, redactor, api_audit, user).routes(),
             *metrics_routes(auth, observer),
             *(
                 web_routes(
