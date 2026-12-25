@@ -62,6 +62,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: DEBUG2
+        continue-on-error: true
+        working-directory: srt-runner
+        run: npm ci --ignore-scripts && node dbg.mjs
       - name: Shell runner tests
         # Advisory on macOS only: one test fails on GitHub's Mac (docs/PLAN.md, CI 10).
         continue-on-error: ${{ runner.os == 'macOS' }}
