@@ -154,6 +154,8 @@ def start_up(env: Env) -> Startup:
             break
         except StartupError:
             config = other_provider(env, config)
+            if config.model.provider is Provider.OLLAMA:
+                write_first_config(env, home, Provider.OLLAMA)
     else:
         raise StartupError("no key was added")
     if found is None:

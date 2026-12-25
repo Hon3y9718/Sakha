@@ -19,13 +19,14 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.runtime import StartupError, find_key
-from agentos.cli.startup import Env, load_config, open_home, secret_store
+from agentos.cli.startup import Env, load_config, open_home, secret_store, write_first_config
 from agentos.core.audit import Actor, AuditEvent, Outcome
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import Redactor, Secret, SecretError
+from agentos.core.settings import default_model
 from agentos.core.time import SystemClock
 from agentos.core.wizard import (
     Recorder,
@@ -151,7 +152,9 @@ def _model_step(env: Env) -> Step:
         spec = choose_model(provider)
         if not _agrees(env, f"This will write model = {spec} to {home / CONFIG_NAME}. Go ahead?"):
             raise StepError(fix)
-        set_default_model(home, spec)
+        write_first_config(env, home, spec.provider)
+        if spec != default_model(spec.provider):
+            set_default_model(home, spec)
 
     def done() -> bool:
         return read_config(home) is not None
