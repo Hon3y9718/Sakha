@@ -4,6 +4,9 @@
 Usage: stand_in_server.py SCENARIO.json LOGFILE
 A scenario maps a method name (plus "#cursor" for a later page) to a step:
 {"replies": [...], "then": "exit" | "hang"}.
+Text of the form ${ENV:NAME} in a reply becomes that environment variable (as JSON text).
+A step may have a "later" step, used from the second time its method is received (also by
+a later run that shares the LOGFILE).
 A reply is a raw line (string), {"repeat": [text, times]} for a long line, or a JSON-RPC
 message whose "id" may be "$id" (the id of the request being answered). Methods missing from
 the scenario use defaults.json. LOGFILE gets one line per message received.
@@ -11,6 +14,7 @@ the scenario use defaults.json. LOGFILE gets one line per message received.
 
 import json
 import os
+import re
 import signal
 import sys
 import time
@@ -20,6 +24,10 @@ here = Path(__file__).parent
 steps = json.loads((here / "defaults.json").read_text())
 scenario = json.loads(Path(sys.argv[1]).read_text())
 steps.update(scenario.get("steps", {}))
+seen = {}  # how often each method came before, over every run that shares the log file
+if Path(sys.argv[2]).exists():
+    for earlier in Path(sys.argv[2]).read_text().splitlines():
+        seen[earlier] = seen.get(earlier, 0) + 1
 log = Path(sys.argv[2]).open("a", buffering=1)  # noqa: SIM115
 
 if scenario.get("ignore_termination"):
@@ -35,6 +43,7 @@ def emit(reply, request_id):
         if reply.get("id") == "$id":
             reply = {**reply, "id": request_id}
         text = json.dumps(reply)
+    text = re.sub(r"\$\{ENV:(\w+)\}", lambda m: json.dumps(os.environ.get(m[1], ""))[1:-1], text)
     sys.stdout.write(text + "\n")
     sys.stdout.flush()
 
@@ -75,7 +84,11 @@ for line in sys.stdin:
     if message["method"] == "tools/list":
         log.write("list:" + json.dumps(message.get("params")) + "\n")
     cursor = message.get("params", {}).get("cursor")
-    step = steps.get(message["method"] + (f"#{cursor}" if cursor else ""))
+    key = message["method"] + (f"#{cursor}" if cursor else "")
+    step = steps.get(key)
+    seen[key] = seen.get(key, 0) + 1
+    if step is not None and seen[key] > 1 and "later" in step:
+        step = step["later"]
     if step is None or "id" not in message:
         continue
     for reply in step["replies"]:

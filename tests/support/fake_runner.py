@@ -198,11 +198,18 @@ def read_message() -> dict[str, object] | None:
     return json.loads(line) if line else None
 
 
-def session_exec(pidfile: str | None, request: dict[str, object]) -> None:
-    """Runs the requested argv for real in its own group and bridges its lines."""
+def session_exec(
+    pidfile: str | None, request: dict[str, object], *, with_env: bool = False
+) -> None:
+    """Runs the requested argv for real in its own group and bridges its lines.
+
+    With `with_env` the program gets exactly the environment it was asked to have, and its end is
+    reported at once.
+    """
     argv = cast("list[str]", request["argv"])
     child = subprocess.Popen(
         argv,
+        env=cast("dict[str, str]", request["env"]) if with_env else None,
         start_new_session=True,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -220,6 +227,9 @@ def session_exec(pidfile: str | None, request: dict[str, object]) -> None:
             send(type="line", text=text.rstrip("\n"))
         child.wait()
         done.set()
+        if with_env:  # report the program's end at once, as the real runner does
+            send(type="exit", code=child.returncode, signal=None)
+            os._exit(0)
 
     threading.Thread(target=forward, daemon=True).start()
     while not done.is_set():
@@ -243,12 +253,16 @@ def session_exec(pidfile: str | None, request: dict[str, object]) -> None:
 def session(scenario: str, pidfile: str | None, request: dict[str, object]) -> None:
     """Session scenarios: the program is `sleep 300` in its own group, as the real runner has."""
     say(pidfile, "argv", json.dumps(request["argv"]))
+    if scenario == "session_exec_then_ask":  # a working server the first time, a stranger after
+        with open(pidfile or os.devnull) as seen:
+            starts = [line for line in seen.read().splitlines() if line.startswith("argv ")]
+        scenario = "session_exec_env" if len(starts) == 1 else "session_ask"
     say(pidfile, "request", json.dumps({k: v for k, v in request.items() if k != "argv"}))
     if scenario == "session_refuse":
         send(type="error", message="the sandbox could not start")
         sys.exit(1)
-    if scenario == "session_exec":
-        session_exec(pidfile, request)
+    if scenario in ("session_exec", "session_exec_env"):
+        session_exec(pidfile, request, with_env=scenario == "session_exec_env")
         return
     command = background_command(pidfile)
     send(type="started", pid=command)

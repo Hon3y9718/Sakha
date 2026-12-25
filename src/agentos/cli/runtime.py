@@ -44,9 +44,9 @@ from agentos.core.models import (
     UserMessage,
 )
 from agentos.core.pricing import DAY_MS, SpendMeter
-from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, system_prompt
+from agentos.core.prompt import ABOUT_AGENTOS, ProjectNote, connector_line, system_prompt
 from agentos.core.reporter import IGNORE, Reporter
-from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError
+from agentos.core.secrets import Redactor, Secret, SecretError, SecretNotFoundError, SecretStore
 from agentos.core.task import (
     Channel,
     Failed,
@@ -66,12 +66,14 @@ from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
 from agentos.skills.library import FoundSkill, find
 from agentos.skills.lock import LockError
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.connectors import SqliteConnectorStore
 from agentos.store.grants import GrantStore
 from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
+from agentos.tools.mcpservers import ServerManager, ServerRegistry
 from agentos.tools.notes import load_notes
 from agentos.tools.runner import RunnerClient, RunnerError
 from agentos.tools.search import GlobTool, SearchTool
@@ -224,7 +226,7 @@ class Runtime:
     key_set: bool
     grant_store: GrantStore
     user_home: Path
-    registry: ToolRegistry
+    registry: ServerRegistry
     skills_session: tuple[str, ...] | None = None  # the `/skills use` list, None when not set
     skill_transport: httpx.AsyncBaseTransport | None = None  # None: the real network
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
@@ -232,6 +234,8 @@ class Runtime:
     orders: OrdersConfig = field(default_factory=OrdersConfig)
     findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
     always_yes: dict[str, str | None] = field(default_factory=dict[str, str | None])  # this session
+    servers: ServerManager | None = None  # the outside servers of this chat, once started
+    connector_store: SqliteConnectorStore | None = None
 
     def setup(self) -> str:
         """What `/status` and `about_agentos setup` say about the setup, as it is now."""
@@ -293,10 +297,11 @@ class Runtime:
         """
 
         async def work(task: Task) -> TaskStatus:
+            base = f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}"
+            if self.servers is not None:
+                base += f"\n\n{connector_line(self.servers.deleted_tools())}"
             agent = self.agent.with_system_prompt(
-                system_prompt(
-                    f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}", self.notes, self.catalogue().text
-                )
+                system_prompt(base, self.notes, self.catalogue().text)
             )
             ctx = AgentContext(
                 approver,
@@ -352,9 +357,60 @@ class Runtime:
         """Closes the stores and the folders."""
         if self.logs is not None:
             self.logs.close()
+        if self.connector_store is not None:
+            self.connector_store.close()
         self.audit.close()
         self.tasks.close()
         self.folders.close()
+
+    async def start_connectors(self, config: Config, secrets: SecretStore) -> None:
+        """Starts the enabled outside servers and offers their confirmed tools.
+
+        The notices say what was left out. With none enabled nothing starts.
+        """
+        enabled = {n: s for n, s in config.connectors.mcp.items() if s.enabled}
+        if not enabled:
+            return
+        store = SqliteConnectorStore(self.home / DATABASE_NAME, self.clock, self.user, self.audit)
+        self.connector_store = store
+        sandbox = self.git  # the shell's runner and path; None when the shell is off
+        manager = ServerManager(
+            enabled,
+            home=self.home,
+            user_home=str(self.user_home),
+            runner=sandbox.runner if sandbox else None,
+            path=sandbox.path if sandbox else "",
+            read_only=config.shell.read_only,
+            domain_secs=config.shell.domain_approval_timeout_secs,
+            policy=config.policy,
+            secrets=secrets,
+            store=store,
+            audit=self.audit,
+            clock=self.clock,
+            redactor=self.redactor,
+            registry=self.registry,
+        )
+        self.servers = manager
+        self.notices = (*self.notices, *await manager.start())
+        self.tool_names = tuple(sorted(self.registry.names()))
+
+    async def refresh_connector(self, name: str) -> list[str]:
+        """Checks one server's tools again (after the user reviewed them); returns the notices."""
+        assert self.servers is not None  # the commands only offer this when servers are on
+        notices = await self.servers.refresh(name)
+        self.tool_names = tuple(sorted(self.registry.names()))
+        return notices
+
+    async def kill_connectors(self) -> None:
+        """The kill switch: stops every server and keeps their tools away for the session."""
+        assert self.servers is not None  # the commands only offer this when servers are on
+        await self.servers.kill()
+        self.tool_names = tuple(sorted(self.registry.names()))
+
+    async def stop_connectors(self) -> None:
+        """Stops every outside server; safe to call when none started."""
+        if self.servers is not None:
+            await self.servers.stop()
 
 
 def _allowed_folders(
@@ -416,7 +472,7 @@ async def build_runtime(
         tasks.close()
         raise
     shell: ShellTool | None = None
-    registry = ToolRegistry()
+    registry = ServerRegistry()
 
     for tool in (
         ListDirTool(folders),
