@@ -7,7 +7,7 @@ At most 2 workers at once; one mutation run at a time, per function.
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
 | 79 | late approval answers name the channel or say expired; `remote approvals` shows it | mcp-server-79-late-answers | #169 | merged |
-| 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | #175 | reviewed, code accepted; blocked on the owner's yes to add a device yes step to 4 existing client-task tests (asked 2026-12-25) |
+| 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | #175 | reviewed, code accepted; owner approved the 4 test changes; worker adding them |
 | 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | running, branched from 116 (draft PR until 116 merges) |
 | 153 | debug zip over the API and the web button | mcp-server-153-debug-route | | running |
 | 134 | `agentos pair` with code and QR | mcp-server-134-pair | | after 117 (`cli/commands.py`, `usage.py`) |
