@@ -9,7 +9,7 @@ Item numbers are those of the merged plan (PLAN "Standing orders (SCHED)", TODO 
 | 55 | orders, task origin, order store (SCHED 5-8) | merged 2026-12-24, suite 3035 passed | #82 |
 | 63 | which orders run now, `core/scheduler.py` (SCHED 11-15), plus last-resume time in `store/orders.py` | merged 2026-12-24, suite 3062 passed | #98 |
 | 64 | approvals in order runs (SCHED 16-19) | merged 2026-12-24, 10 new tests, 1 mutant killed | #114 |
-| 77 | scheduler in the chat, `[orders]` config, kill switch (SCHED 20-23) | worker running | |
+| 77 | scheduler in the chat, `[orders]` config, kill switch (SCHED 20-23) | merged 2026-12-25, mutation 281/312 killed | #121 |
 | 81 | `agentos orders` and `/orders` (SCHED 9-10, 24-25) | merged 2026-12-24, 27 new tests | #111 |
 
 Limits for this session: at most 2 workers at once, keep machine load low.
@@ -17,6 +17,6 @@ Limits for this session: at most 2 workers at once, keep machine load low.
 PM decisions are in docs/DECISIONS.md (2026-12-24 lines for items 44 and the next items).
 
 ## Resume here
-`main` was merged into `orders` on 2026-12-24 (suite 3785 passed). Workers for 64 and 81 run in
-parallel; 77 starts when both are merged. Check `gh pr list --base orders`. Mutation sweep note:
-the resume-time change in `store/orders.py` was not mutation tested (the mutation tool crashed in SQLite).
+Every item is merged. The PM runs the whole suite, ruff, pyright and the license check on `orders`, then
+opens one pull request from `orders` into `main` for the owner. Mutation sweep notes: the resume-time change
+in `store/orders.py` and `cli/orders.py` are left to the final sweep (item 24).
