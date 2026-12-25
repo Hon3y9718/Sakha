@@ -1259,10 +1259,13 @@ The server process
 26. At startup, tasks left running by a crash are recorded as failed with "server stopped", with an audit event. Nothing resumes by itself (invariant 1).
 27. It refuses to run as root. It writes one line to standard error at start (version, address, sandbox state) and one at stop, with no content, so the system journal shows them; every other record goes to the logs table as today.
 
+The VPS runbook (owner decision 2026-12-25)
+Agents never get the owner's VPS login, SSH access, cloud console or the provider keys used there. Every step on the VPS (items 58, 76 and 94) is a runbook the PM writes: the exact commands the owner pastes in their own SSH session, the output each should give, and what to paste back if a step fails, with any key removed first. "Checked live" below means checked by the owner running the runbook; the PM reads the pasted output. No VPS code for 58, 76 or 94 starts until the owner confirms this approach and the instance exists.
+
 The Linux sandbox
 28. On Linux the shell runs only inside srt, which needs bubblewrap, socat and ripgrep. If any is missing or a sandbox cannot start, the startup check fails closed, the shell is off, and `/health` and `/metrics` say so. Never unsandboxed.
-29. (Q11b) The runner's own tests and the live shell tests (SH, NET, FIX 1 and FIX 3) pass on the VPS with nothing skipped or loosened. Whatever system setting that needs is in the deployment guide and checked by `agentos serve --check`. This is where CI 9c sends the Linux sandbox if GitHub's machines cannot run it (item 43).
-30. `delete_file` works on the VPS: the file goes to the user's Linux Trash folder, checked live.
+29. (Q11b) The runner's own tests and the live shell tests (SH, NET, FIX 1 and FIX 3) pass on the VPS with nothing skipped or loosened, run by the owner from the runbook. Whatever system setting that needs is in the deployment guide and checked by `agentos serve --check`. This is where CI 9c sends the Linux sandbox if GitHub's machines cannot run it (item 43).
+30. `delete_file` works on the VPS: the file goes to the user's Linux Trash folder, checked live by the owner from the runbook.
 
 Deployment on a VPS
 31. `deploy/agentos.service` runs `agentos serve` as a dedicated non-root `agentos` user, restarts it after a crash, and uses only systemd hardening options that leave the sandbox working (checked live).
@@ -1277,7 +1280,7 @@ The desktop as a device
 38. `agentos remote approvals` puts each pending request through the same approval dialog as the chat (the pointer starts on No, Enter alone never approves) and sends the answer on the `desktop` channel. `agentos remote` refuses a plain-HTTP address unless it is loopback or a private address (Q2).
 
 Live, by hand
-39. (item 94, by the PM after the user approves the model and its cost) On the VPS: the desktop pairs over the private network, sends a small task on a cheap model, a shell command asks, the desktop approves it and it runs in the sandbox, the server's audit log names the device; after revoking, the desktop's next request fails; no key in any output.
+39. (item 94, run by the owner from the PM's runbook after approving the model and its cost; the VPS uses its own keys, which the owner puts there and agents never see) On the VPS: the desktop pairs over the private network, sends a small task on a cheap model, a shell command asks, the desktop approves it and it runs in the sandbox, the server's audit log names the device; after revoking, the desktop's next request fails; no key in any output.
 
 Modules: `agentos.core.devices` (device kinds, token and code rules, hashing; pure), `agentos.store.devices`, `agentos.core.pending` (requests that wait for a device; asyncio only, no I/O), `agentos.core.pricing` (price table, cost, spend totals; pure), new `UserChannel` members `DESKTOP` and `PHONE`, a new task origin for API requests in `agentos.core.task`, `[server]` and `[prices]` in `agentos.core.config`, a new package `agentos.server` (`app`, `auth`, `events`, `metrics`, `approvals`), `agentos.cli.serve`, `agentos.cli.devices`, `agentos.cli.remote`, a credentials-folder layer in `agentos.cli.secrets`, `deploy/agentos.service`. Core stays free of I/O and of server imports (ARCH).
 
@@ -1292,7 +1295,7 @@ Running beside other steps: 45, 57 (except its config lines), 58, 69 and 76 touc
 
 Depends on: step 1 merged into `main` (the runtime, gate, audit, logs, shell). Item 58 builds on CI item 43. Step 3 (standing orders) is not needed; when it lands, a standing order on the server asks through the same pending list. Step 6 (remote MCP) reuses client tokens; step 10 (the phone) is a `device` on the `phone` channel using this API.
 
-Test approach: the HTTP app is tested in-process through httpx's ASGI transport (no sockets), with the scripted model, the scripted runner fixtures and `FixedClock`; one test starts `agentos serve` on 127.0.0.1 with a random port and stops it with SIGTERM. Approvals are answered by test devices through the API, never by a mocked approver inside the unit under test. Property tests (hypothesis) for token and code checking, approval rights (SRV 12), the listen-address rule (SRV 24) and price arithmetic. The desktop client is tested against the real app in-process. The Linux sandbox is checked live on the VPS by the PM (SRV 29-30, 39), one at a time, never in the ordinary run. No real model or network call in the ordinary run.
+Test approach: the HTTP app is tested in-process through httpx's ASGI transport (no sockets), with the scripted model, the scripted runner fixtures and `FixedClock`; one test starts `agentos serve` on 127.0.0.1 with a random port and stops it with SIGTERM. Approvals are answered by test devices through the API, never by a mocked approver inside the unit under test. Property tests (hypothesis) for token and code checking, approval rights (SRV 12), the listen-address rule (SRV 24) and price arithmetic. The desktop client is tested against the real app in-process. The Linux sandbox and the end-to-end check run on the VPS by the owner from the PM's runbook (SRV 29-31, 39), one at a time, never in the ordinary run; the PM reads the output the owner pastes back. No real model or network call in the ordinary run.
 
 Mutation tests: `core/devices`, `core/pending`, `core/pricing`, `store/devices`, `server/auth`, `server/events`, `server/approvals`, `server/metrics`, `cli/devices`, the client logic in `cli/remote` and the credentials layer in `cli/secrets`. Not the process wiring in `cli/serve` (covered by the SIGTERM test) or `deploy/`.
 

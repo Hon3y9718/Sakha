@@ -29,5 +29,8 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   actions, each approved, come later if wanted (Q6). The allowlist line above waits for that answer.
 - No keychain on the VPS: recommended keys in a root-only file handed over by systemd's credentials
   feature, not the environment (Q5).
+- Agents never get the VPS login, SSH access, the cloud console or the keys used on the VPS. Setup
+  and live checks (items 58, 76, 94) are a runbook: exact commands the owner pastes in their own
+  SSH session, the expected output, and what to paste back if a step fails (keys removed first).
 - On Ubuntu the sandbox may need bubblewrap allowed to create user namespaces; the narrowest change
   (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 58, after CI item 43).
