@@ -33,6 +33,7 @@ NAMES = [
     "folders",
     "agents",
     "orders",
+    "connectors",
 ]
 
 

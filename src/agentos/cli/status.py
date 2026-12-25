@@ -34,6 +34,7 @@ def status_lines(
     key_source: str | None,
     notes: Sequence[str] = (),
     trusted: int = 0,
+    connectors: str = "connectors: none",
 ) -> list[str]:
     """Where things stand: model, mode, folders, tools, tasks so far and where the key came from."""
     shown_tools = ", ".join(map(escape_for_display, tools)) or "no tools"
@@ -47,6 +48,7 @@ def status_lines(
         f"Key:     {key}",
         f"Notes:   {shown_notes(notes)}",
         f"Trusted: {shown_trusted(trusted)}",
+        connectors,
     ]
 
 

@@ -14,6 +14,17 @@ ABOUT_AGENTOS = (
 )
 
 
+def connector_line(deleted: Sequence[str]) -> str:
+    """What the model is told when outside servers are on: deleting through them is not possible."""
+    line = (
+        "Deleting through a connector is not possible: tell the user so and give them the link or "
+        "the steps to do it themselves."
+    )
+    if deleted:
+        line += f" Tools left out because they delete: {', '.join(deleted)}."
+    return line
+
+
 @dataclass(frozen=True, slots=True)
 class ProjectNote:
     """The text of one AGENTOS.md file and the absolute path it was read from."""

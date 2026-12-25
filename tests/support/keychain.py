@@ -37,3 +37,8 @@ class FakeKeychain:
         self.calls.append(("set", service, username))
         self._check()
         self.items[(service, username)] = password + "x" if self._corrupts else password
+
+    def delete_password(self, service: str, username: str, /) -> None:
+        self.calls.append(("delete", service, username))
+        self._check()
+        self.items.pop((service, username), None)

@@ -1,0 +1,4 @@
+{"steps": {
+  "tools/list": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"tools": [{"name": "one", "inputSchema": {"type": "object"}}], "nextCursor": "p2"}}]},
+  "tools/list#p2": {"replies": [{"jsonrpc": "2.0", "id": "$id", "result": {"tools": [{"name": "two", "inputSchema": {"type": "object"}}]}}]}
+}}

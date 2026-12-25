@@ -5,11 +5,12 @@ All MCP client design lives here: connectors, Google Workspace through Google's 
 elicitation, browser-opening requests, and the candidate server list. AgentOS exposing itself
 as an MCP server, and the HTTP API, stay in `integrations.md`.
 
-### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)", draft waiting for the user)
+### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)"; Part A built 2026-12-25, see "Part A resumed")
+- **Built in Part A (2026-12-25):** `core/mcp.py` (messages, revisions `2025-11-25` and `2025-06-18`), `core/connectors.py` (names, launchers, caps, fingerprints, risk, delete-class), `core/elicitation.py` (what a question may hold), `store/connectors.py` (confirmed fingerprints), `tools/runner.py` session mode, `tools/mcpclient.py` and `tools/mcp_http.py` (one client), `tools/mcp.py` and `tools/mcpservers.py` (servers as tools), `cli/connectors.py` and `cli/questionscreen.py`. Questions are read strictly (only `type`, `properties`, `required`; a field only `type` and `enum`) until the live check shows what real servers send.
 - **A connector is a tool source.** Two kinds: any MCP server the user adds (the main way)
   and Google Workspace (Gmail, Drive, Calendar), which is just Google's own remote MCP servers
   added as configuration. All off until added and enabled. Order: MCP client first (stdio and
-  streamable HTTP with OAuth), Google on top, the MCP server last.
+  streamable HTTP; a token header in Part A, OAuth with Google in Part B), Google on top, the MCP server last.
 - **One MCP client.** The hands client (`agentos.tools.mcpclient`) gains a transport
   interface; the message reader lives in `agentos.core.mcp` and is shared by the hands
   driver, connectors and the MCP server. No MCP package: our own client on the standard
@@ -20,7 +21,8 @@ as an MCP server, and the HTTP API, stay in `integrations.md`.
   `agentos connectors add` shows in plain words what will run, where, with which hosts and
   secrets, and asks.
 - **Sandbox:** a stdio server runs only inside srt through the runner's long-running mode:
-  scrubbed env plus its own secrets, writes only to `<home>/connectors/<name>/` and its
+  scrubbed env plus its own secrets, writes only to its state folder `<parent of the AgentOS home>/.agentos-connectors/<name>/`
+  (outside the AgentOS home, which stays denied both ways) and its
   listed folders, the shell's deny list unchanged, network only to its hosts (others asked
   live as NET). Fails closed. A remote server: its own host only, no redirects.
 - **Launchers (`npx`, `uvx`, `docker run` ...):** exact version required, fetched once at
@@ -159,7 +161,7 @@ Re-check before building; the spike records what the live servers say.
     answered "declined" and dialogs that dismiss themselves; Hermes' docs do not mention elicitation
     and rely on reviewed, disabled-by-default servers and OS-level limits. The MCP spec forbids
     asking for secrets in form mode and says URL mode must show the target domain and get consent;
-    AgentOS is stricter (allowlist, no free text, no URL mode).
+    AgentOS is stricter (allowlist, no free text, URL mode only after a yes with the full address).
 - **Deleting (owner's decision 2026-12-24).** No delete-class action is ever done through an MCP server:
   tools whose names or classification mean delete, trash, remove, purge, wipe or destroy
   (`delete_event`, `trash_message`, `trash_thread`, `trash_file`, and the like) are never

@@ -30,6 +30,8 @@ from agentos.cli.agentspanel import AgentsPanel
 from agentos.cli.approval import TerminalApprover
 from agentos.cli.catalogue import about_text
 from agentos.cli.confirm import ConfirmScreen
+from agentos.cli.connectorscreen import chat_connectors
+from agentos.cli.connectorscreen import status_line as connectors_status_line
 from agentos.cli.conversation import remember
 from agentos.cli.domains import approved_domains, offer_pattern
 from agentos.cli.drafted import drafted_names
@@ -58,6 +60,7 @@ from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.mentions import Mention, completions, mention_at
 from agentos.cli.modelscreen import ModelScreen
 from agentos.cli.orders import chat_orders
+from agentos.cli.questionscreen import TerminalQuestionAsker
 from agentos.cli.render import (
     Block,
     Failure,
@@ -359,6 +362,7 @@ class ChatApp(App[None]):
         self._approver = TerminalApprover(self)
         self._access = FolderAccess(runtime.grant_store, runtime.folders)
         self._grants = TerminalGrantAsker(self, self._access)
+        self._questions = TerminalQuestionAsker(self)
         self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
@@ -737,6 +741,7 @@ class ChatApp(App[None]):
                     history=self._memory,
                     stream_text=self._stream_text,
                     grants=self._grants,
+                    questions=self._questions,
                 )
             task_id = task.id
         except asyncio.CancelledError:
@@ -1655,6 +1660,11 @@ class ChatApp(App[None]):
                     ),
                     exit_on_error=False,
                 )
+            case "connectors":
+                self.run_worker(
+                    chat_connectors(self, arguments, self._runtime, self._config, self.notice),
+                    exit_on_error=False,
+                )
             case _:
                 await self._model_command(arguments)
 
@@ -1673,6 +1683,10 @@ class ChatApp(App[None]):
             key_source=self._key_source,
             notes=self._note_paths(),
             trusted=len(self._trusted),
+            connectors=connectors_status_line(
+                self._config,
+                self._runtime.servers.status() if self._runtime.servers else (),
+            ),
         )
 
     def _note_paths(self) -> list[str]:
