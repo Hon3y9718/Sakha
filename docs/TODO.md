@@ -73,8 +73,9 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 41. [x] Guard hook fixes found by the independent review: wildcard and renamed push targets, more key formats, wrappers, aliases, other checkouts (GUARD 1-6).
 Items 27-32 are approved (2026-12-23); 33-36 (ASK) are approved (2026-12-23). All are planned for before 23 and 24.
 42. [ ] CI: GitHub Actions runs the checks on every pull request into main, on pushes to main and on version tags, and builds and checks the package (CI 1-8, 10-12; branch `ci-main`, pull request #108, replaces #11).
-43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Proposed, waiting for approval.
+43. [ ] CI: find out why the sandbox does not start on GitHub's Ubuntu machines and fix it, so the runner tests run on Linux too (CI 9). Approved by the owner 2026-12-25; branch `ci-43-linux-sandbox`, PR into `main`.
 155. [ ] Releases: a version tag publishes the checked wheel, source archive and checksums as a GitHub Release after the owner approves (REL 1-7; branch `ci-main`, pull request #108).
+162. [ ] Deploy: the hosted instance pulls `main` by itself every 10 minutes, only green fast-forward commits, checks, restarts and rolls back on failure (SRV 40). After 76.
 
 # TODO: build steps 3, 4, 5, 7, 8, 9 and 10
 
@@ -147,7 +148,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
 75. [x] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
-76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70.
+76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70. The guide is `docs/deploy/QUICKSTART.md` (written 2026-12-25); 76 turns its stand-ins (keys file, inline unit) into code.
 77. [x] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74. PR #121.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
