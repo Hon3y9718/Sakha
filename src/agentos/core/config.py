@@ -136,6 +136,7 @@ class ServerConfig(BaseModel):
     port: Annotated[int, Field(ge=1024, le=65535, strict=True)] = 8765
     daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] = Decimal("1.00")
     max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
+    max_tasks_per_client: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900

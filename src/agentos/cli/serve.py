@@ -177,6 +177,7 @@ async def _serve(env: Env, started: Startup) -> None:
             clock=runtime.clock,
             limiter=FailureLimiter(runtime.clock),
             max_running_tasks=limits.max_running_tasks,
+            max_tasks_per_client=limits.max_tasks_per_client,
             pending=pending,
             approval_timeout_secs=limits.approval_timeout_secs,
             logs=runtime.logs.handler if runtime.logs else None,
