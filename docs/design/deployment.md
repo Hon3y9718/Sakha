@@ -45,6 +45,15 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   - Every command it runs is listed in `docs/deploy/OPS-LOG.md`, commands only and no secrets.
 - On Ubuntu the sandbox may need bubblewrap allowed to create user namespaces; the narrowest change
   (an AppArmor rule for bubblewrap only) is recommended (Q11b, item 58, after CI item 43).
+- Outbound allowlist (owner approved 2026-12-25). This is the full list; any other host needs the owner first:
+  - Ubuntu's package mirrors (the EC2 regional mirror and `security.ubuntu.com`): system packages.
+  - Tailscale's control and download hosts (`*.tailscale.com`, `pkgs.tailscale.com`, `login.tailscale.com`): the private network.
+  - `nodejs.org`: Node 22 for the shell sandbox's runner.
+  - `astral.sh`: the uv installer.
+  - `github.com`: the AgentOS code, and the Python builds that uv downloads.
+  - `registry.npmjs.org`: the runner's one npm package (srt).
+  - `api.github.com`: whether CI passed on a commit, for the updater (item 162).
+  - The model providers you configured, for example `api.openai.com` or `generativelanguage.googleapis.com`.
 - Instance: Ubuntu 24.04 LTS, x86_64, 2 vCPU, 4 GB, 30 GB disk, no inbound ports. It is reached
   only through Tailscale; SSH from the owner's IP is allowed only until Tailscale is up. Daily EBS
   snapshots.
