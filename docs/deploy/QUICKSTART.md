@@ -99,7 +99,7 @@ stand-in shown in that step.
     User=agentos
     Group=agentos
     EnvironmentFile=/etc/agentos/keys.env
-    ExecStart=/opt/agentos/.venv/bin/agentos serve
+    ExecStart=/opt/agentos/.venv/bin/agentos serve --foreground
     Restart=on-failure
     NoNewPrivileges=yes
     ProtectSystem=strict
