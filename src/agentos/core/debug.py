@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 import tomllib
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import Enum
@@ -162,10 +162,9 @@ type _Item = AuditEvent | LogLine
 
 def _merged(trace: TaskTrace) -> list[tuple[int, _Item]]:
     """Audit events and log lines in time order; an audit event comes first at a tie."""
-    items: list[tuple[int, int, int, _Item]] = []
-    items += [(e.at.millis, 0, i, e) for i, e in enumerate(trace.events)]
-    items += [(line.at.millis, 1, i, line) for i, line in enumerate(trace.logs)]
-    return [(at, item) for at, _, _, item in sorted(items, key=lambda t: t[:3])]
+    items: list[tuple[int, _Item]] = [(e.at.millis, e) for e in trace.events]
+    items += [(line.at.millis, line) for line in trace.logs]
+    return sorted(items, key=lambda pair: pair[0])  # stable: events were added first
 
 
 class _Shaper:
@@ -178,6 +177,10 @@ class _Shaper:
     def shown(self, text: str) -> str:
         """Redacted and escaped, ready to put in a timeline line."""
         return escape_for_display(self._redactor.redact(text))
+
+    def say(self, value: JsonValue | None, default: str) -> str:
+        """A recorded field in a timeline line, or `default` when it was not recorded."""
+        return default if value is None else self.shown(str(value))
 
     def shown_raw(self, text: str) -> str:
         """The redacted text, so a size is that of what could be shown."""
@@ -192,9 +195,7 @@ class _Shaper:
         return f"[{len(redacted)} chars, #{digest}]"
 
     def value(self, value: JsonValue) -> JsonValue:
-        """A redacted JSON value; in a summary every string in it becomes size and hash."""
-        if self._full:
-            return self._redactor.redact_json(value)
+        """A JSON value with every string in it turned into size and hash (summary only)."""
         if isinstance(value, str):
             return self.text(value)
         if isinstance(value, list):
@@ -278,9 +279,7 @@ def _json(value: JsonValue) -> str:
 
 
 def _audit_step(event: AuditEvent, d: JsonObject, extra: JsonObject, shaper: _Shaper) -> str:
-    shown: Callable[[JsonValue | None, str], str] = lambda v, default: (  # noqa: E731
-        default if v is None else shaper.shown(str(v))
-    )
+    shown = shaper.say
     tool = shown(d.get("tool"), "unknown tool")
     match event.kind:
         case "task_started":
@@ -294,8 +293,8 @@ def _audit_step(event: AuditEvent, d: JsonObject, extra: JsonObject, shaper: _Sh
             )
             cost = d.get("cost", extra.get("cost"))
             stop = d.get("stop_reason", extra.get("stop_reason"))
-            line += "" if cost is None else f", cost {shown(cost, '')}"
-            return line + ("" if stop is None else f", stopped: {shown(stop, '')}")
+            line += "" if cost is None else f", cost {shaper.shown(str(cost))}"
+            return line + ("" if stop is None else f", stopped: {shaper.shown(str(stop))}")
         case "tool_rejected":
             return f"The gate refused {tool} ({_gate(d, shaper)})"
         case "approval_requested":
@@ -309,9 +308,9 @@ def _audit_step(event: AuditEvent, d: JsonObject, extra: JsonObject, shaper: _Sh
         case "tool_returned":
             return _returned(event, d, tool, shaper)
         case "approval_answered":
-            return _answer(d, shown)
+            return _answer(d, shaper)
         case "task_finished":
-            return _finished(d, shown)
+            return _finished(d, shaper)
         case _:
             kind = escape_for_display(event.kind)
             return f"{kind} ({event.outcome}): {escape_for_display(_json(d))}"
@@ -328,22 +327,24 @@ def _returned(event: AuditEvent, d: JsonObject, tool: str, shaper: _Shaper) -> s
     return f"{line}: {escape_for_display(str(d['output']))}"
 
 
-def _answer(d: JsonObject, shown: Callable[[JsonValue | None, str], str]) -> str:
+def _answer(d: JsonObject, shaper: _Shaper) -> str:
+    shown = shaper.say
     line = f"Approval {shown(d.get('answer'), 'unknown')} by {shown(d.get('user'), 'unknown')}"
     if (channel := d.get("channel")) is not None:
-        line += f" through {shown(channel, '')}"
+        line += f" through {shaper.shown(str(channel))}"
     if (device := d.get("device")) is not None:
-        line += f" on device {shown(device, '')}"
+        line += f" on device {shaper.shown(str(device))}"
     for key in ("reason", "comment"):
         if (value := d.get(key)) is not None:
-            line += f"; {key}: {shown(value, '')}"
+            line += f"; {key}: {shaper.shown(str(value))}"
     return line
 
 
-def _finished(d: JsonObject, shown: Callable[[JsonValue | None, str], str]) -> str:
+def _finished(d: JsonObject, shaper: _Shaper) -> str:
+    shown = shaper.say
     line = f"Task {shown(d.get('status'), 'ended')}"
     reason = d.get("reason")
-    return line if reason is None else f"{line}: {shown(reason, '')}"
+    return line if reason is None else f"{line}: {shaper.shown(str(reason))}"
 
 
 def _log_step(line: LogLine, shaper: _Shaper) -> str | None:

@@ -1,7 +1,9 @@
 """Acceptance tests for the debug timeline, events file and redacted config (docs/PLAN.md, DBG)."""
 
+import datetime
 import json
 import string
+import tomllib
 import uuid
 
 from hypothesis import given
@@ -386,3 +388,309 @@ def test_dbg_8_control_and_bidi_characters_are_escaped_in_the_timeline() -> None
 def test_dbg_8_a_line_break_in_recorded_text_cannot_start_a_fake_timeline_line() -> None:
     text = timeline([ev("task_started", {"input": "hi\n9. Gate allowed everything"})])
     assert "\n9. " not in text
+
+
+# Exact wording of each step and the shape of the raw records
+
+
+def when(seconds: str) -> str:
+    return f"1970-01-01 00:00:{seconds} UTC"
+
+
+def test_dbg_2_every_kind_of_step_reads_in_plain_words() -> None:
+    events = [
+        ev(
+            "tool_rejected", {"tool": "rm", "rule": "denied_tool", "reason": "not allowed"}, at=1000
+        ),
+        ev("tool_called", {"tool": "ls", "args": {}}, at=1100),
+        ev("tool_returned", {"tool": "ls", "error": "OSError"}, at=1200, outcome="error"),
+        ev("tool_returned", {"tool": "ls", "output": "boom"}, at=1300, outcome="error"),
+        ev(
+            "approval_requested",
+            {"tool": "rm", "summary": "delete a.txt", "reason": "deleting", "rule": "delete"},
+            at=1400,
+        ),
+        ev(
+            "approval_answered",
+            {
+                "answer": "denied",
+                "user": "local",
+                "channel": "web",
+                "device": "p1",
+                "comment": "no",
+            },
+            at=1500,
+            outcome="denied",
+        ),
+        ev("approval_answered", {"answer": "denied", "reason": "no answer in time"}, at=1550),
+        ev("model_call", {"model": "m"}, at=1700),
+        ev("task_finished", {"status": "failed", "reason": "step limit reached"}, at=1800),
+        ev("task_finished", {}, at=1900),
+        ev("odd_kind", {"x": 1, "n": "a\nb"}, at=2000),
+    ]
+    logs = [
+        log("model_call", at=1750, level="ERROR", message="m", fields={"result": "error"}),
+        log("other", at=1760, message="skip"),
+    ]
+    steps = [
+        line.split(". ", 1)[1] for line in timeline(events, logs).splitlines() if line[:1].isdigit()
+    ]
+    assert steps == [
+        f"{when('01.000')}: The gate refused rm (rule denied_tool, reason: not allowed)",
+        f"{when('01.100')}: The gate allowed ls (rule not recorded, reason: reason not recorded); "
+        "arguments: {}",
+        f"{when('01.200')}: ls returned error, no output recorded (OSError)",
+        f"{when('01.300')}: ls returned error, result size 4 chars: boom",
+        f"{when('01.400')}: The gate asked for approval of rm (rule delete, reason: deleting); "
+        "asked: delete a.txt",
+        f"{when('01.500')}: Approval denied by local through web on device p1; comment: no",
+        f"{when('01.550')}: Approval denied by unknown; reason: no answer in time",
+        f"{when('01.700')}: Model call to m: unknown tokens in, unknown tokens out, unknown ms",
+        f"{when('01.750')}: Error in model_call (agentos.core.agent): m; details: "
+        '{"result": "error"}',
+        f"{when('01.800')}: Task failed: step limit reached",
+        f"{when('01.900')}: Task ended",
+        f"{when('02.000')}: odd_kind (ok): " + '{"x": 1, "n": "a\\\\nb"}',
+    ]
+
+
+def test_dbg_2_a_full_run_reads_as_one_numbered_story() -> None:
+    logs = [
+        log("model_call", at=2000, fields={"cost": 0.0123, "stop_reason": "end_turn"}),
+        log("retry", at=2500, level="WARNING", message="slow", fields={"attempt": 2}),
+    ]
+    assert timeline(RUN, logs) == (
+        "# Debug timeline\n\nLevel: full\n\n"
+        f"## Task {TASK}\n\n"
+        f'1. {when("01.000")}: Request from the user: "send the budget email to bob"\n'
+        f"2. {when('02.000')}: Model call to openai/gpt-5: 120 tokens in, 33 tokens out, 840 ms, "
+        "cost 0.0123, stopped: end_turn\n"
+        f"3. {when('02.500')}: Retry (agentos.core.agent): slow; details: "
+        '{"attempt": 2}\n'
+        f"4. {when('03.000')}: The gate allowed send_email (rule risky_action, reason: sending "
+        'email is risky); arguments: {"to": "bob@example.com", "body": "the budget is 12000"}\n'
+        f"5. {when('04.000')}: send_email returned ok, result size 15 chars: sent to bob: ok\n"
+        f"6. {when('05.000')}: Task succeeded\n"
+    )
+
+
+def test_dbg_3_a_summary_run_shows_only_sizes_and_hashes_for_text() -> None:
+    logs = [log("retry", at=2500, level="WARNING", message="slow", fields={"attempt": 2})]
+    text = timeline(RUN, logs, DebugLevel.SUMMARY)
+    assert text == (
+        "# Debug timeline\n\nLevel: summary\n\n"
+        f"## Task {TASK}\n\n"
+        f'1. {when("01.000")}: Request from the user: "[28 chars, #3029369912ff]"\n'
+        f"2. {when('02.000')}: Model call to openai/gpt-5: 120 tokens in, 33 tokens out, 840 ms\n"
+        f"3. {when('02.500')}: Retry (agentos.core.agent): [4 chars, #5e0cf7bd1dfa]; details: "
+        '{"attempt": 2}\n'
+        f"4. {when('03.000')}: The gate allowed send_email (rule risky_action, reason: sending "
+        'email is risky); arguments: {"to": "[15 chars, #5ff860bf1190]", '
+        '"body": "[19 chars, #977b1e11e067]"}\n'
+        f"5. {when('04.000')}: send_email returned ok, result size 15 chars: "
+        "[15 chars, #83c8315b50e1]\n"
+        f"6. {when('05.000')}: Task succeeded\n"
+    )
+
+
+def test_dbg_2_log_lines_and_events_are_merged_by_time_with_the_event_first_on_a_tie() -> None:
+    events = [ev("task_started", {"input": "a"}, at=5_000), ev("task_finished", {}, at=1_000)]
+    logs = [log("retry", at=5_000, message="r"), log("retry", at=500, message="early")]
+    text = timeline(events, logs)
+    assert text.index("early") < text.index("Task ended") < text.index("Request")
+    assert text.index("Request") < text.index("Retry (agentos.core.agent): r")
+
+
+def test_dbg_3_summary_records_keep_ids_names_and_numbers_and_hide_text() -> None:
+    logs = [log("retry", at=2500, level="WARNING", message="slow", fields={"attempt": 2})]
+    out = events_jsonl([TaskTrace(TASK, RUN[:3], logs)], DebugLevel.SUMMARY, NO_SECRETS)
+    records = [json.loads(line) for line in out.splitlines()]
+    for record, event in zip([records[0], records[1], records[3]], RUN[:3], strict=True):
+        assert record.pop("id") == str(event.id)
+    assert records == [
+        {
+            "source": "audit",
+            "task": str(TASK),
+            "at": 1000,
+            "user": "local",
+            "actor": {"kind": "agent", "name": "main"},
+            "kind": "task_started",
+            "outcome": "ok",
+            "detail": {"input": "[28 chars, #3029369912ff]"},
+        },
+        {
+            "source": "audit",
+            "task": str(TASK),
+            "at": 2000,
+            "user": "local",
+            "actor": {"kind": "agent", "name": "main"},
+            "kind": "model_call",
+            "outcome": "ok",
+            "detail": RUN[1].detail,
+        },
+        {
+            "source": "log",
+            "task": str(TASK),
+            "at": 2500,
+            "level": "WARNING",
+            "logger": "agentos.core.agent",
+            "event": "retry",
+            "step": 1,
+            "message": "[4 chars, #5e0cf7bd1dfa]",
+            "fields": {"attempt": 2},
+        },
+        {
+            "source": "audit",
+            "task": str(TASK),
+            "at": 3000,
+            "user": "local",
+            "actor": {"kind": "agent", "name": "main"},
+            "kind": "tool_called",
+            "outcome": "ok",
+            "detail": {
+                "tool": "send_email",
+                "args": {"to": "[15 chars, #5ff860bf1190]", "body": "[19 chars, #977b1e11e067]"},
+                "rule": "risky_action",
+                "reason": "sending email is risky",
+            },
+        },
+    ]
+
+
+def test_dbg_4_the_redacted_config_keeps_every_other_setting_as_valid_toml() -> None:
+    config = """
+a = true
+off = false
+n = 3
+f = 1.5
+l = [1, "x", {k = 2}]
+when = 1979-05-27
+"odd name" = "v"
+secret_thing = "zz"
+[s.t]
+v = "q"
+[secrets]
+openai = "OPENAI_API_KEY"
+"""
+    out = redacted_config(config, NO_SECRETS)
+    parsed = tomllib.loads(out)
+    assert parsed == {
+        "a": True,
+        "off": False,
+        "n": 3,
+        "f": 1.5,
+        "l": [1, "x", {"k": 2}],
+        "when": datetime.date(1979, 5, 27),
+        "odd name": "v",
+        "secret_thing": "[REDACTED]",
+        "s": {"t": {"v": "q"}},
+        "secrets": {"openai": "OPENAI_API_KEY"},
+    }
+
+
+def test_dbg_4_a_config_that_is_not_toml_is_left_out_whole() -> None:
+    out = redacted_config("api_key = sk-abc123456789 [", NO_SECRETS)
+    assert "sk-abc" not in out
+    assert tomllib.loads(out) == {}
+
+
+def test_dbg_4_a_known_secret_inside_an_ordinary_setting_is_removed() -> None:
+    redactor = Redactor([Secret("hunter2-hunter2")])
+    out = redacted_config('note = "x hunter2-hunter2 y"\n', redactor)
+    assert tomllib.loads(out) == {"note": "x [REDACTED] y"}
+
+
+# Gaps the mutation run found
+
+
+def test_dbg_2_each_model_call_takes_its_cost_from_its_own_log_line() -> None:
+    events = [
+        ev("model_call", {"model": "m"}, at=1000),
+        ev("model_call", {"model": "m"}, at=2000),
+        ev("model_call", {"model": "m"}, at=3000),
+    ]
+    logs = [
+        log("note", at=900, fields={"cost": 9.0}),
+        log("model_call", at=950, level="ERROR", fields={"result": "error", "cost": 8.0}),
+        log("model_call", at=1000, fields={"cost": 1.5}),
+        log("model_call", at=2000, fields={"cost": 2.5}),
+        log("model_call", at=3000, fields={"cost": 3.5}),
+    ]
+    text = timeline(events, logs)
+    assert "cost 1.5" in text
+    assert "cost 2.5" in text
+    assert "cost 3.5" in text
+    assert "cost 9.0" not in text
+    assert "cost 8.0" not in text
+
+
+def test_dbg_2_cost_and_stop_reason_in_the_audit_event_win_over_the_log_line() -> None:
+    events = [ev("model_call", {"model": "m", "cost": 0.5, "stop_reason": "length"})]
+    logs = [log("model_call", fields={"cost": 7.0, "stop_reason": "end_turn"})]
+    text = timeline(events, logs)
+    assert "cost 0.5, stopped: length" in text
+
+
+def test_dbg_2_a_step_that_names_nothing_says_unknown_instead_of_guessing() -> None:
+    events = [
+        ev("tool_called", {}),
+        ev("model_call", {}),
+        ev("approval_requested", {"tool": "x"}),
+        ev("approval_answered", {}),
+        ev("task_finished", {"status": "failed"}),
+    ]
+    text = timeline(events)
+    assert "allowed unknown tool (" in text
+    assert "Model call to unknown model:" in text
+    assert "asked: not recorded" in text
+    assert "Approval unknown by unknown" in text
+    assert "Task failed\n" in text
+
+
+def test_dbg_2_an_error_level_log_line_is_an_error_even_without_a_result_field() -> None:
+    assert "Error in" in timeline([], [log("boom", level="ERROR", message="bad")])
+
+
+def test_dbg_2_a_failed_result_is_an_error_even_at_info_level() -> None:
+    assert "Error in" in timeline([], [log("tool_call", fields={"result": "error"})])
+
+
+def test_dbg_2_a_returned_tool_without_output_or_error_says_so_plainly() -> None:
+    text = timeline([ev("tool_returned", {"tool": "ls"})])
+    assert "ls returned ok, no output recorded\n" in text
+
+
+def test_dbg_2_non_ascii_text_is_shown_as_written() -> None:
+    text = timeline([ev("task_started", {"input": "caf\u00e9"})])
+    assert "caf\u00e9" in text
+
+
+def test_dbg_3_a_list_of_texts_in_tool_arguments_is_hidden_in_a_summary() -> None:
+    event = ev("tool_called", {"tool": "t", "args": {"to": ["a@x.com", "b@x.com"]}})
+    out = events_jsonl([TaskTrace(TASK, [event], [])], DebugLevel.SUMMARY, NO_SECRETS)
+    assert "@x.com" not in out
+    assert out.count("chars") == 2
+
+
+def test_dbg_3_a_log_line_without_a_task_is_kept_without_one_even_with_secrets() -> None:
+    line = LogLine(Timestamp(1), "INFO", "x", "note", None, None, "m", {})
+    redactor = Redactor([Secret("hunter2-hunter2")])
+    record = json.loads(events_jsonl([TaskTrace(TASK, [], [line])], DebugLevel.FULL, redactor))
+    assert record["task"] is None
+
+
+def test_dbg_4_config_values_of_every_kind_survive_and_stay_valid_toml() -> None:
+    config = """
+unicode = "caf\u00e9"
+"na\u00efve name" = 1
+many = [{a = 1, b = 2}, {c = 3}]
+when = 1979-05-27T07:32:00Z
+[secrets]
+my_api_key = "MY_API_KEY"
+"""
+    parsed = tomllib.loads(redacted_config(config, NO_SECRETS))
+    assert parsed["unicode"] == "caf\u00e9"
+    assert parsed["na\u00efve name"] == 1
+    assert parsed["many"] == [{"a": 1, "b": 2}, {"c": 3}]
+    assert parsed["when"] == datetime.datetime(1979, 5, 27, 7, 32, tzinfo=datetime.UTC)
+    assert parsed["secrets"] == {"my_api_key": "MY_API_KEY"}
