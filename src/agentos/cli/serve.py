@@ -6,6 +6,8 @@ import asyncio
 import contextlib
 import signal
 import socket
+import sys
+import time
 import uuid
 from collections.abc import Generator
 from contextlib import ExitStack
@@ -15,19 +17,25 @@ from ipaddress import ip_address
 import uvicorn
 from pydantic import ValidationError
 
-from agentos.cli.devices import DEVICES_NAME
+from agentos.cli import daemon
+from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
+from agentos.cli.devices import CONSOLE, DEVICES_NAME
+from agentos.cli.home import DATABASE_NAME
 from agentos.cli.runtime import Runtime, StartupError, build_runtime
-from agentos.cli.startup import Env, Startup, start_up
+from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
 from agentos.core.approval import Approver
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import ServerConfig
 from agentos.core.devices import FailureLimiter
-from agentos.core.ids import TaskId
+from agentos.core.ids import TaskId, UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.pending import PendingApprovals
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
+from agentos.core.secrets import Redactor
 from agentos.core.task import Origin, Task, TaskStatus
+from agentos.core.time import SystemClock
 from agentos.server.app import create_app
+from agentos.store.audit import SqliteAuditLog
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.guard import WebSettings
 from agentos.web.pages import StatusInfo
@@ -143,7 +151,7 @@ def _listen_on(host: str, port: int) -> socket.socket:
         raise StartupError(f"cannot listen on {host}:{port}: {error.strerror}") from None
 
 
-async def _serve(env: Env, started: Startup) -> None:
+async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
     config = started.config
     limits = config.server
     runtime = await build_runtime(
@@ -165,6 +173,7 @@ async def _serve(env: Env, started: Startup) -> None:
         stack.callback(devices.close)
         recover_crashed_tasks(runtime)
         sock = _listen_on(limits.listen, limits.port)
+        lock.record(limits.listen, limits.port, time.time(), version("agentos"))
         pending = PendingApprovals(runtime.clock)
         tracker = TaskTracker(runtime, pending)
         app = create_app(
@@ -218,12 +227,121 @@ async def _serve(env: Env, started: Startup) -> None:
     env.err("agentos serve stopped")
 
 
-def serve(env: Env, uid: int) -> int:
-    """Runs the server until SIGTERM or SIGINT; `uid` is the effective user id."""
+def _refuse_root(env: Env, uid: int) -> bool:
     if uid == 0:
         env.err("agentos serve will not run as root: start it as an ordinary user")
+    return uid == 0
+
+
+def serve(env: Env, uid: int) -> int:
+    """Runs the server here until SIGTERM or SIGINT (`serve --foreground`); `uid` is the user id."""
+    if _refuse_root(env, uid):
         return 1
     started = start_up(env)
     check_listen(started.config.server.listen)
-    asyncio.run(_serve(env, started))
+    try:
+        lock = ServerLock.acquire(started.home)
+    except DaemonError as error:
+        env.err(str(error))
+        return 1
+    try:
+        asyncio.run(_serve(env, started, lock))
+    finally:
+        lock.release()
+    return 0
+
+
+def address_text(info: ServerInfo) -> str:
+    """The web address of a running server."""
+    host = f"[{info.address}]" if ":" in info.address else info.address
+    return f"http://{host}:{info.port}"
+
+
+def start_background(env: Env) -> daemon.StartResult:
+    """Starts the server detached unless one runs; the listen address is checked first.
+
+    Raises `StartupError` or `ConfigError` for a bad address or config and `DaemonError` if the
+    server does not come up.
+    """
+    home = open_home(env)
+    check_listen(load_config(home).server.listen)
+    command = env.server_command or [sys.executable, "-m", "agentos.cli", "serve", "--foreground"]
+    return daemon.start(home, command)
+
+
+def serve_background(env: Env, uid: int) -> int:
+    """`agentos serve`: starts the server in the background and returns the prompt."""
+    if _refuse_root(env, uid):
+        return 1
+    try:
+        result = start_background(env)
+    except DaemonError as error:
+        env.err(f"the server did not start: {error}")
+        return 1
+    info = result.info
+    if result.already_running:
+        env.out(f"the server is already running at {address_text(info)} (process {info.pid})")
+    else:
+        env.out(f"the server is running at {address_text(info)} (process {info.pid})")
+        env.out("stop it with: agentos stop")
+        env.out("pair a device with: agentos devices add NAME --kind device")
+    return 0
+
+
+def serve_logs(env: Env) -> int:
+    """`agentos serve --logs`: the end of the server log."""
+    try:
+        text = daemon.tail_log(open_home(env))
+    except DaemonError as error:
+        env.err(str(error))
+        return 1
+    if text:
+        env.out(text)
+    return 0
+
+
+def stop_server(env: Env) -> int:
+    """`agentos stop`: stops the server that holds the lock and records that the console did."""
+    home = open_home(env)
+    try:
+        info = daemon.stop(home)
+    except DaemonError as error:
+        env.err(f"the server did not stop: {error}")
+        return 1
+    if info is None:
+        env.out("not running")
+        return 0
+    clock = SystemClock()
+    log = SqliteAuditLog(home / DATABASE_NAME, Redactor([]))
+    try:
+        event = AuditEvent(
+            uuid.uuid7(),
+            clock.now(),
+            UserId.local(),
+            None,
+            CONSOLE,
+            "server_stopped",
+            "ok",
+            {"pid": info.pid},
+        )
+        log.append(event)
+    finally:
+        log.close()
+    env.out("stopped")
+    return 0
+
+
+def server_status(env: Env) -> int:
+    """`agentos status`: whether the server runs; exit 0 if it does, 1 if not."""
+    try:
+        info = daemon.running(open_home(env))
+    except DaemonError as error:
+        env.err(str(error))
+        return 1
+    if info is None:
+        env.out("not running")
+        return 1
+    days, rest = divmod(int(info.uptime(time.time())), 86400)
+    env.out(f"running at {address_text(info)} (process {info.pid})")
+    env.out(f"up {days}d {rest // 3600}h {rest % 3600 // 60}m, version {info.version}")
     return 0

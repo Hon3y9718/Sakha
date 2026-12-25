@@ -33,13 +33,14 @@ from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.orders import run_orders
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
-from agentos.cli.serve import serve
+from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
 from agentos.cli.usage import (
     CLI_COMMANDS,
     USAGE,
     UsageError,
     command_usage,
+    normalise,
     number_reason,
     option_values,
     suggestion,
@@ -249,6 +250,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return "tasks takes only --limit N"
         case "setup", _:
             return f"unknown option for setup: {first}"
+        case "serve", [option, *_] if option.startswith("-"):
+            return f"unknown option for serve: {option}"
+        case "serve", _:
+            return "serve takes only --foreground or --logs"
         case "help", _:
             return "help takes at most one TOPIC"
         case "devices", []:
@@ -291,6 +296,7 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
+    argv = normalise(argv)
     try:
         if argv and argv[0] not in _DISPATCHED:
             env.err(f"unknown command: {escape_for_display(argv[0])}")
@@ -341,7 +347,15 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case ["config", "set", *words]:
                 return config_set(env, words)
             case ["serve"]:
+                return serve_background(env, os.geteuid())
+            case ["serve", "--foreground"]:
                 return serve(env, os.geteuid())
+            case ["serve", "--logs"]:
+                return serve_logs(env)
+            case ["stop"]:
+                return stop_server(env)
+            case ["status"]:
+                return server_status(env)
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
                 return devices_add(env, name, DeviceKind(kind))
             case ["devices", "list"]:

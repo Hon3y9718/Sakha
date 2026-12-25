@@ -495,3 +495,7 @@ one phase at a time, each with its own criteria, tests first, and one commit.
 - A typo in the command name names it and suggests the closest command with its usage; with nothing close, the full list.
 - A known command typed wrong says what is wrong in one line, then shows only its own usage, exit 2.
 - Everything is built from the one table in `cli/usage.py`; each row has its usage, its description and one example.
+
+## `agentos uninstall` (PLAN 23)
+
+Lists what it will remove (the AgentOS home, the connectors' state folder, the keychain entries it can name, a running server, the `uv tool` install) with sizes, then needs the typed word `uninstall` (`--yes` for scripts, still listing). It can keep a 0600 copy of the audit log first. Order: stop the server, data, keychain, program last; it stops at the first failure. It never follows a link out of the home, refuses `/`, the user's home or a folder not named like AgentOS's, never touches `.env`, the git clone or its `.venv`. No tool, chat, MCP or API path can run it.
