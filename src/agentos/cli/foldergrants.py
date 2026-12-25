@@ -160,6 +160,17 @@ class TerminalGrantAsker:
 FOLDERS_USAGE = (
     "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
 )
+_ACTION_NEEDS = {"add": "needs PATH (and --read, if given, after it)", "remove": "needs one PATH"}
+
+
+def usage_reason(words: Sequence[str]) -> str:
+    """The one line for words that are not a folders command."""
+    action = words[0]
+    if action in _ACTION_NEEDS:
+        return f"folders {action} {_ACTION_NEEDS[action]}"
+    return f"unknown action for folders: {action}"
+
+
 _MODE_WORDS = {"read": "read only", "write": "read and write"}
 _CONFIG_NOTE = "is in [files] allowed in config.toml; edit that file to remove it"
 

@@ -19,7 +19,8 @@ from agentos.cli.chat import run_chat
 from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
-from agentos.cli.foldergrants import FolderCommand
+from agentos.cli.foldergrants import FOLDERS_USAGE, FolderCommand
+from agentos.cli.foldergrants import usage_reason as folders_reason
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
     DATABASE_NAME,
@@ -33,7 +34,15 @@ from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
 from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
-from agentos.cli.usage import CLI_COMMANDS, USAGE, command_usage, suggestion
+from agentos.cli.usage import (
+    CLI_COMMANDS,
+    USAGE,
+    UsageError,
+    command_usage,
+    number_reason,
+    option_values,
+    suggestion,
+)
 from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
@@ -109,32 +118,26 @@ def _audit(env: Env, text: str) -> int:
     return 0
 
 
-def _log_options(options: Sequence[str]) -> tuple[TaskId | None, str | None, int] | None:
-    """`--task`, `--level` and `--limit`, each at most once; None if anything is wrong."""
-    if len(options) % 2:
-        return None
-    given: dict[str, str] = {}
-    for name, value in zip(options[::2], options[1::2], strict=True):
-        if name in given or name not in ("--task", "--level", "--limit"):
-            return None
-        given[name] = value
+def _log_options(options: Sequence[str]) -> tuple[TaskId | None, str | None, int]:
+    """`--task`, `--level` and `--limit`, each at most once; raises `UsageError` if wrong."""
+    given = option_values("logs", options, ("--task", "--level", "--limit"))
     level = given.get("--level")
+    if level is not None and level.lower() not in LEVEL_NAMES:
+        raise UsageError("logs", f"bad value for --level: {level} ({', '.join(LEVEL_NAMES)})")
     limit = given.get("--limit", str(DEFAULT_LOGS))
-    if (level is not None and level.lower() not in LEVEL_NAMES) or not _is_limit(limit):
-        return None
+    if not _is_limit(limit):
+        raise UsageError("logs", number_reason("--limit", MAX_TASKS))
     try:
         task = TaskId.parse(given["--task"]) if "--task" in given else None
     except TaskIdError:
-        return None
+        raise UsageError(
+            "logs", f"bad value for --task: {given['--task']} (not a task id)"
+        ) from None
     return task, level, int(limit)
 
 
 def _logs(env: Env, options: Sequence[str]) -> int:
-    parsed = _log_options(options)
-    if parsed is None:
-        env.err(USAGE)
-        return 2
-    task, level, limit = parsed
+    task, level, limit = _log_options(options)
     handler = SqliteLogHandler(open_home(env) / DATABASE_NAME, Redactor([]))
     try:
         for line in log_lines(handler.recent(task, level, limit)):
@@ -177,6 +180,8 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         worked, lines = command.run(words)
     finally:
         log.close()
+    if not worked and lines == [FOLDERS_USAGE]:
+        env.err(escape_for_display(folders_reason(words)))
     for line in lines:
         (env.out if worked else env.err)(line)
     return 0 if worked else 2
@@ -223,6 +228,64 @@ _COMMAND_NAMES = frozenset(c.name for c in CLI_COMMANDS)
 _DISPATCHED = _COMMAND_NAMES | frozenset({"--help", "-h", "--version", "-V"})
 
 
+def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
+    """The one line saying what is wrong with the arguments of a command that has fixed shapes."""
+    first = rest[0] if rest else ""
+    match name, list(rest):
+        case "run", _:
+            return "run takes one TEXT (put it in quotes)"
+        case "audit", _:
+            return "audit takes one TASK_ID"
+        case "tasks", ["--limit"]:
+            return "--limit needs a number"
+        case "tasks", ["--limit", _]:
+            return number_reason("--limit", MAX_TASKS)
+        case "tasks", [option, *_] if option.startswith("-"):
+            return f"unknown option for tasks: {option}"
+        case "tasks", _:
+            return "tasks takes only --limit N"
+        case "setup", _:
+            return f"unknown option for setup: {first}"
+        case "help", _:
+            return "help takes at most one TOPIC"
+        case "devices", []:
+            return "devices needs add, list or revoke"
+        case "devices", ["add", _, "--kind", kind] if len(rest) == 4:
+            return f"bad value for --kind: {kind} (device or client)"
+        case "devices", ["add", _] | ["add", _, "--kind"]:
+            return "devices add needs --kind device or --kind client"
+        case "devices", ["add", *_]:
+            return "devices add takes NAME --kind device|client"
+        case "devices", ["revoke", *_]:
+            return "devices revoke takes one NAME"
+        case "devices", ["list", *_]:
+            return "devices list takes no arguments"
+        case "devices", _:
+            return f"unknown action for devices: {first}"
+        case "remote", []:
+            return "remote needs add, run or approvals"
+        case "remote", ["add", *_]:
+            return "remote add takes one URL"
+        case "remote", ["run", *_]:
+            return "remote run takes one TEXT (put it in quotes)"
+        case "remote", ["approvals", *_]:
+            return "remote approvals takes no arguments"
+        case "remote", _:
+            return f"unknown action for remote: {first}"
+        case "config", []:
+            return "config needs show, path, validate or set"
+        case "config", ["show" | "path" | "validate", *_]:
+            return f"config {first} takes no arguments"
+        case "config", _:
+            return f"unknown action for config: {first}"
+        case "debug", []:
+            return "debug needs export"
+        case "debug", _:
+            return f"unknown action for debug: {first}"
+        case _:
+            return f"{name} takes no arguments"
+
+
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
     try:
@@ -261,7 +324,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return _keys(env)
             case ["folders", *words]:
                 return _folders(env, words)
-            case ["setup", *options]:
+            case ["setup", *options] if all(option == "--check" for option in options):
                 redactor = Redactor([])
                 return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
             case ["doctor"]:
@@ -273,7 +336,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case ["config", "validate"]:
                 return config_validate(env)
             case ["config", "set", *words]:
-                return config_set(env, words, USAGE)
+                return config_set(env, words)
             case ["serve"]:
                 return serve(env, os.geteuid())
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
@@ -287,7 +350,7 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case ["orders", *words]:
                 return run_orders(env, words)
             case ["debug", "export", *options]:
-                return debug_export(env, options, USAGE)
+                return debug_export(env, options)
             case ["eval", *options]:
                 return _eval(env, options)
             case ["remote", "add", url]:
@@ -296,9 +359,15 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return asyncio.run(remote_run(env, text))
             case ["remote", "approvals"]:
                 return asyncio.run(remote_approvals(env))
+            case [name, *rest] if name in _COMMAND_NAMES:
+                raise UsageError(name, _wrong_arguments(name, rest))
             case _:
                 env.err(USAGE)
                 return 2
+    except UsageError as error:
+        env.err(escape_for_display(error.reason))
+        env.err(command_usage(error.command))
+        return 2
     except (StartupError, HomeError, ConfigError) as error:
         env.err(str(error))
         return 2
@@ -323,30 +392,30 @@ class _EvalOptions:
     runs: int
 
 
-def _eval_options(options: Sequence[str]) -> _EvalOptions | None:
-    """The `eval` options, each at most once; None if anything is wrong."""
-    flags = {name for name in options if name in ("--live", "--record", "--save")}
+def _eval_options(options: Sequence[str]) -> _EvalOptions:
+    """The `eval` options, each at most once; raises `UsageError` if anything is wrong."""
+    flags = [name for name in options if name in ("--live", "--record", "--save")]
+    for name in set(flags):
+        if flags.count(name) > 1:
+            raise UsageError("eval", f"{name} was given twice")
     rest = [o for o in options if o not in flags]
-    if len(flags) != sum(o in flags for o in options) or len(rest) % 2:
-        return None
-    given: dict[str, str] = {}
-    for name, value in zip(rest[::2], rest[1::2], strict=True):
-        if name in given or name not in ("--model", "--max-tokens", "--runs"):
-            return None
-        given[name] = value
+    given = option_values("eval", rest, ("--model", "--max-tokens", "--runs"))
     runs, max_tokens = given.get("--runs", str(DEFAULT_EVAL_RUNS)), given.get("--max-tokens")
     try:
         model = ModelSpec.parse(given["--model"]) if "--model" in given else None
     except ModelSpecError:
-        return None
+        raise UsageError(
+            "eval", f"bad value for --model: {given['--model']} (use PROVIDER:NAME)"
+        ) from None
     live = "--live" in flags
-    if (
-        (live and (model is None or max_tokens is None))
-        or ("--record" in flags and not live)
-        or not _is_limit(runs, MAX_EVAL_RUNS)
-        or (max_tokens is not None and not _is_limit(max_tokens, MAX_EVAL_TOKENS))
-    ):
-        return None
+    if live and (model is None or max_tokens is None):
+        raise UsageError("eval", "--live needs --model and --max-tokens")
+    if "--record" in flags and not live:
+        raise UsageError("eval", "--record needs --live")
+    if not _is_limit(runs, MAX_EVAL_RUNS):
+        raise UsageError("eval", number_reason("--runs", MAX_EVAL_RUNS))
+    if max_tokens is not None and not _is_limit(max_tokens, MAX_EVAL_TOKENS):
+        raise UsageError("eval", number_reason("--max-tokens", MAX_EVAL_TOKENS))
     return _EvalOptions(
         live,
         "--record" in flags,
@@ -359,9 +428,6 @@ def _eval_options(options: Sequence[str]) -> _EvalOptions | None:
 
 def _eval(env: Env, options: Sequence[str]) -> int:
     parsed = _eval_options(options)
-    if parsed is None:
-        env.err(USAGE)
-        return 2
     root = env.cwd / "evals"
     try:
         cases = load_cases(root / "cases")

@@ -46,6 +46,23 @@ _YES = frozenset({"y", "yes"})
 _NO_ZONE = "this machine's time zone could not be found, so UTC is used"
 
 
+_ACTION_NEEDS = {
+    "list": "takes no arguments",
+    "add": "needs NAME SCHEDULE TEXT",
+    "pause": "needs NAME or --all",
+    "resume": "needs one NAME",
+    "delete": "needs one NAME",
+}
+
+
+def usage_reason(words: Sequence[str]) -> str:
+    """The one line for words that are not an orders command."""
+    action = words[0]
+    if action in _ACTION_NEEDS:
+        return f"orders {action} {_ACTION_NEEDS[action]}"
+    return f"unknown action for orders: {action}"
+
+
 class OrdersUsageError(Exception):
     """The words are not an orders command, or name no order. The message is safe to print."""
 
@@ -256,6 +273,8 @@ def run_orders(
                 config.orders.min_interval_minutes,
             )
         except OrdersUsageError as error:
+            if str(error) == USAGE:
+                env.err(escape_for_display(usage_reason(words)))
             env.err(str(error))
             return 2
         for line in found.lines:
