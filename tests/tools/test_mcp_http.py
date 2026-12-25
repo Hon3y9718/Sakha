@@ -13,7 +13,7 @@ from hypothesis import strategies as st
 
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.tools.mcp_http import HttpTransport
-from agentos.tools.mcpclient import McpClient, McpClientError
+from agentos.tools.mcpclient import McpClient, McpClientError, McpRateLimited
 from tests.tools.test_mcpclient import sync
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "mcp" / "http"
@@ -557,3 +557,45 @@ async def test_conn_8_a_closed_transport_sends_nothing() -> None:
     with pytest.raises(McpClientError, match="closed"):
         await transport.send(b"{}")
     assert server.requests == []
+
+
+@sync
+async def test_gmcp_9_a_429_is_a_rate_limit_with_retry_after_and_the_connection_stays_open() -> (
+    None
+):
+    server = Server(
+        {"tools/call": lambda _: httpx.Response(429, headers={"Retry-After": "7"}, text="slow")}
+    )
+    async with await connect(server) as client:
+        with pytest.raises(McpRateLimited) as limited:
+            await client.call_tool("search", {})
+        assert limited.value.retry_after == 7.0
+        assert "limiting requests" in str(limited.value)
+        server.handlers["tools/call"] = lambda request: httpx.Response(
+            200,
+            json={"jsonrpc": "2.0", "id": body_of(request)["id"], "result": {"content": []}},
+        )
+        assert await client.call_tool("search", {}) == {"content": []}  # still connected
+    assert server.methods().count("tools/call") == 2
+
+
+@sync
+@pytest.mark.parametrize("header", [None, "soon", "-5", "Wed, 21 Oct 2026 07:28:00 GMT", ""])
+async def test_gmcp_9_a_429_without_a_usable_retry_after_carries_none(header: str | None) -> None:
+    headers = {} if header is None else {"Retry-After": header}
+    server = Server({"tools/call": lambda _: httpx.Response(429, headers=headers)})
+    async with await connect(server) as client:
+        with pytest.raises(McpRateLimited) as limited:
+            await client.call_tool("search", {})
+    assert limited.value.retry_after is None
+
+
+@sync
+async def test_gmcp_9_other_statuses_still_end_the_connection_and_are_not_rate_limits() -> None:
+    server = Server({"tools/call": lambda _: httpx.Response(503, headers={"Retry-After": "7"})})
+    async with await connect(server) as client:
+        with pytest.raises(McpClientError) as error:
+            await client.call_tool("search", {})
+        assert not isinstance(error.value, McpRateLimited)
+        with pytest.raises(McpClientError, match="closed"):
+            await client.call_tool("search", {})

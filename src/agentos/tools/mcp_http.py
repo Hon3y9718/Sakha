@@ -11,7 +11,7 @@ import httpx
 from agentos.core.mcp import MAX_MESSAGE_BYTES
 from agentos.core.models import ModelError
 from agentos.models.sse import sse_events
-from agentos.tools.mcpclient import McpClientError
+from agentos.tools.mcpclient import McpClientError, McpRateLimited
 
 QUEUE_MESSAGES = 256  # messages held for a slow reader before the connection is made to wait
 MAX_SESSION_ID_CHARS = 512
@@ -46,6 +46,12 @@ async def _body(reply: httpx.Response) -> bytes:
         if len(body) > MAX_MESSAGE_BYTES:
             raise _TooBig
     return body
+
+
+def _retry_after(reply: httpx.Response) -> float | None:
+    """The seconds the server asked for in whole seconds; a date or anything else counts as none."""
+    value = reply.headers.get("retry-after", "")
+    return float(value) if value.isascii() and value.isdecimal() else None
 
 
 class HttpTransport:
@@ -138,6 +144,8 @@ class HttpTransport:
             raise McpClientError(
                 f"the server refused the token; run `agentos connectors secret {self._name}`"
             )
+        if status == 429:
+            raise McpRateLimited(_retry_after(reply))
         if not 200 <= status < 300:
             raise McpClientError(f"the server answered with status {status}")
         self._keep_session(reply)

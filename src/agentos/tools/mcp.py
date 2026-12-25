@@ -7,9 +7,10 @@ from typing import Protocol
 
 from agentos.core.connectors import OfferedTool, tool_risk
 from agentos.core.escape import escape_for_display
+from agentos.core.google import GoogleKind, google_kind
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.secrets import Redactor
-from agentos.core.tools import External, Risk, ToolError, ToolOutput, ToolSource
+from agentos.core.tools import External, Risk, Safe, ToolError, ToolOutput, ToolSource
 
 MAX_RESULT_BYTES = 16 * 1024
 MAX_FIRST_LINE_CHARS = 200
@@ -89,8 +90,10 @@ class ConnectorTool:
         trusted: bool,
         trusted_tools: tuple[str, ...],
         always_risky: tuple[str, ...],
+        google_host: str | None = None,
     ) -> None:
         self._server = server
+        self._google_host = google_host
         self._offered = offered
         self._caller = caller
         self._redactor = redactor
@@ -130,6 +133,15 @@ class ConnectorTool:
             trusted=self._trusted,
             trusted_tools=self._trusted_tools,
             always_risky=self._always_risky,
+            google_host=self._google_host,
+        )
+
+    def may_retry(self) -> bool:
+        """Whether a rate-limited call may be redone: only a Google read that needs no asking."""
+        return (
+            self._google_host is not None
+            and google_kind(self._google_host, self._offered.name) is GoogleKind.READ
+            and isinstance(self.assess({}), Safe)
         )
 
     def describe(self, args: JsonObject) -> str:
@@ -149,7 +161,13 @@ class ConnectorTool:
         if result.get("isError") is True:
             raise ToolError(f"the outside server {self._server} reported an error: {text}")
         body = f"[from the outside server {self._server}]\n{text}"
-        return ToolOutput(body, body, audit_fields=self._fields(text))
+        # Google content stays out of the audit log: only its size is kept
+        record = (
+            f"[from the outside server {self._server}] {len(text.encode())} bytes"
+            if self._google_host is not None
+            else body
+        )
+        return ToolOutput(body, record, audit_fields=self._fields(text))
 
     def _fields(self, text: str) -> tuple[tuple[str, str], ...]:
         return (("connector", self._server), ("result_bytes", str(len(text.encode()))))
