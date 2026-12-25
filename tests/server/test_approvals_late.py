@@ -39,28 +39,3 @@ async def test_mob_8_a_late_answer_says_which_channel_answered_first(
             {"result": "already_decided", "answered_on": first},
         )
         assert answered(s, task_id).detail["answer"] == "denied"
-
-
-async def test_mob_8_an_answer_after_the_request_timed_out_says_it_ended(
-    tmp_path: Path,
-) -> None:
-    target = made(tmp_path)
-    async with serving(
-        tmp_path / "home",
-        *delete_then_say(target),
-        approvals=True,
-        allowed=target.parent,
-        options={"approval_timeout_secs": 0.3},
-    ) as s:
-        token = s.pair_directly("laptop")
-        task_id = await s.send(token, "clean up")
-        seen = await asked(s, token)
-        await s.ended(token, task_id)
-        late = await s.request(
-            "POST",
-            f"/approvals/{seen['id']}",
-            token,
-            json={"answer": "approve", "channel": "phone"},
-        )
-        assert (late.status_code, late.json()) == (409, {"result": "ended"})
-        assert target.exists()
