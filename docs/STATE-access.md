@@ -5,7 +5,7 @@ of record; the criteria are ACC 1-13 in `docs/PLAN.md` section 15.
 
 | Step branch | PM | Wave | Items in review | Items running | Next up | Waiting on the user |
 |---|---|---|---|---|---|---|
-| `access` (from `main`, plan from `plan-access` merged in; PRs into `access`, then one PR into `main`) | access PM | done | none | none | the owner reviews the PR `access` into `main` | PR #83 (plan) into `main` |
+| `access` (from `main`, plan from `plan-access` merged in; PRs into `access`, then one PR into `main`) | access PM | done | none | none | the owner reviews PR #123 (`access` into `main`) | PR #83 (plan) into `main` |
 
 Waves: 1 = 137 and 140 (no shared file); 2 = 138 (after 137); 3 = 139 (after 138, shares the
 chat and commands files); 4 = 141 (after 138 and 140), then the pull request `access` into `main`.
