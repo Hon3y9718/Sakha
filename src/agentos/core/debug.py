@@ -51,7 +51,7 @@ _PLAIN_FIELDS = frozenset(
         "origin",
     }
 )
-_SECRET_KEY = re.compile(r"key|token|secret|password|passwd|cookie|credential|auth", re.IGNORECASE)
+SECRET_NAME = re.compile(r"key|token|secret|password|passwd|cookie|credential|auth", re.IGNORECASE)
 _ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 _BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 _ERROR_LEVELS = frozenset({"ERROR", "CRITICAL"})
@@ -132,7 +132,7 @@ def _emit_table(table: dict[str, object], path: str, lines: list[str]) -> None:
         lines += ["", f"[{path}]"]
     for key, value in table.items():
         if key not in subtables:
-            shown = REDACTED if _SECRET_KEY.search(key) and path != "secrets" else value
+            shown = REDACTED if SECRET_NAME.search(key) and path != "secrets" else value
             lines.append(f"{_key(key)} = {_value(shown)}")
     for key, value in subtables.items():
         _emit_table(value, f"{path}.{_key(key)}" if path else _key(key), lines)

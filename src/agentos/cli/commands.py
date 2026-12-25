@@ -15,6 +15,7 @@ from send2trash import send2trash
 
 from agentos.cli.chat import run_chat
 from agentos.cli.configcmd import config_path, config_show, config_validate
+from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.format import audit_lines, log_lines, task_lines
 from agentos.cli.home import (
@@ -85,6 +86,9 @@ USAGE = """usage: agentos                    open the chat
                                   run the eval cases offline from their recorded replies
        agentos eval --live --model PROVIDER:NAME --max-tokens N [--record] [--runs N] [--save]
                                   run them against a real model (costs money)
+       agentos debug export [--task ID | --last N | --device NAME | --since TIME] [--full]
+                          [--out FILE]
+                                  write one zip that says how and why each step happened
        agentos help               show this text"""
 
 
@@ -254,6 +258,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_revoke(env, name)
             case ["monitor"]:
                 return monitor(env)
+            case ["debug", "export", *options]:
+                return debug_export(env, options, USAGE)
             case ["eval", *options]:
                 return _eval(env, options)
             case _:
