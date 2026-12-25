@@ -2,12 +2,13 @@
 
 Part of the AgentOS design. CLAUDE.md invariants and rules take precedence. Criteria: PLAN, CI and REL.
 
-GitHub Actions runs the same checks that rule 11 asks for before an item is done, on every pull request
-into `main`, every push to `main`, every version tag and on demand. The workflow is
+GitHub Actions runs the same checks that rule 11 asks for before an item is done: on Ubuntu for every
+pull request into `main`, and on Ubuntu and macOS for every push to `main`, every version tag and on
+demand. The workflow is
 `.github/workflows/ci.yml`.
 
 - **Jobs:**
-  - `python` (Ubuntu and macOS): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told
+  - `python` (Ubuntu; also macOS except on pull requests): `uv sync --frozen`, ruff check, ruff format check, pyright strict (told
     the platform is macOS), the whole test suite (live tests stay off, see `pyproject.toml`), the license
     check. On macOS the same job also runs the shell runner tests (`npm ci --ignore-scripts`, `node --test`
     in `srt-runner/`), as an advisory step until CI 9 (one test fails only on GitHub's Mac).
@@ -16,10 +17,12 @@ into `main`, every push to `main`, every version tag and on demand. The workflow
     artifact for 14 days.
   - `release` (version tags only, after `build`): in the `release` environment, which waits for the
     owner's approval; downloads the artifact and runs `gh release create` with the built-in token.
-- **Why one macOS job:** GitHub's hosted macOS machines are often busy. The runs of 2026-12-23 were not
-  stuck on a test: their macOS jobs never got a machine ("not acquired by Runner of type hosted").
-  Asking for one Mac per run instead of two, and only for pull requests into `main`, makes that rarer.
-  If it still happens the run fails and is re-run ("Re-run failed jobs"); nothing treats it as a pass.
+- **Why no Mac on pull requests:** GitHub's hosted macOS machines are often busy. The runs of 2026-12-23
+  and the first run of pull request #108 were not stuck on a test: their macOS jobs never got a machine
+  ("not acquired by Runner of type hosted"), even with one Mac per run. So pull requests are checked on
+  Ubuntu only (the owner's choice, 2026-12-24), and macOS runs on pushes to `main`, on tags and by hand.
+  A release still needs the macOS job to pass on the tag run; if it gets no Mac the run fails and is
+  re-run ("Re-run failed jobs"), never treated as a pass.
 - **Secrets:** none. Every job has `contents: read` except `release` (`contents: write`). Checkout keeps
   no token. No live model call ever runs in CI, so no provider key is needed or stored. Tag names reach
   shell steps only through environment variables, never pasted into a script.
@@ -28,7 +31,7 @@ into `main`, every push to `main`, every version tag and on demand. The workflow
 - **Not in CI:** mutation testing (hours; run per item and in the final sweep), the live checks (they spend
   provider credit), and the blind review.
 - **Branch protection:** CI is only a check until GitHub is told to require it. The owner turns on a rule
-  for `main` that requires a pull request and the `python` and `build` jobs, with 0 required approvals.
+  for `main` that requires a pull request and the `Python checks (ubuntu-latest)` and `Build and check the package` jobs, with 0 required approvals.
 
 ## Making a release
 
