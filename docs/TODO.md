@@ -240,7 +240,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 148. [ ] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
 149. [ ] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
 150. [ ] `agentos connectors`: one view over `[connectors.*]` (with 112).
-151. [ ] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
+151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
 152. [ ] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
 153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
 154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
