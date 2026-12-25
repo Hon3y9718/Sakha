@@ -74,7 +74,18 @@ class ConnectorsCommandError(Exception):
 
 
 class ConnectorsUsageError(ConnectorsCommandError):
-    """The words are not a `connectors` command."""
+    """The words are not a `connectors` command; the message says what is wrong."""
+
+
+_ACTION_NEEDS = {
+    "list": "list takes no arguments",
+    "add": "add needs NAME, then --url HTTPS_ADDRESS or -- PROGRAM ARGS",
+    "enable": "enable needs one NAME",
+    "disable": "disable needs one NAME",
+    "remove": "remove needs one NAME",
+    "off": "off needs --all",
+    "secret": "secret needs NAME and at most one SECRET_NAME",
+}
 
 
 def run_connectors(env: Env, words: Sequence[str]) -> int:
@@ -96,9 +107,10 @@ def run_connectors(env: Env, words: Sequence[str]) -> int:
             case ["secret", name, *which] if len(which) <= 1:
                 return _secret(env, name, which[0] if which else None)
             case _:
-                env.err(USAGE)
-                return 2
-    except ConnectorsUsageError:
+                action = words[0]
+                raise ConnectorsUsageError(_ACTION_NEEDS.get(action, f"unknown action: {action}"))
+    except ConnectorsUsageError as error:
+        env.err(escape_for_display(f"connectors: {error}"))
         env.err(USAGE)
         return 2
     except ConnectorsCommandError as error:
@@ -143,9 +155,10 @@ def _reach(server: McpServerConfig) -> tuple[str, ...]:
 def _add(env: Env, name: str, rest: Sequence[str]) -> int:
     if not env.interactive:
         raise ConnectorsCommandError("this needs a terminal to ask you, so nothing was added")
+    options, command = _split_add(rest)
     home = open_home(env)
     config = _config(home)
-    server = _plan(home, config, name, rest)
+    server = _plan(home, config, name, options, command)
     state = _state_folder(home, name)
     specs = _fetch_specs(server)
     for line in _describe(name, server, state, specs):
@@ -181,28 +194,33 @@ def _add(env: Env, name: str, rest: Sequence[str]) -> int:
 
 
 def _split_add(rest: Sequence[str]) -> tuple[dict[str, list[str]], list[str]]:
-    """The options before `--`, by name, and the command after it."""
+    """The options before `--`, by name, and the command after it; checks their shape only."""
     options: dict[str, list[str]] = {}
     words = list(rest)
     command: list[str] = []
     if "--" in words:
         cut = words.index("--")
         words, command = words[:cut], words[cut + 1 :]
-    if len(words) % 2:
-        raise ConnectorsUsageError(USAGE)
-    for flag, value in zip(words[::2], words[1::2], strict=True):
+    for index in range(0, len(words), 2):
+        flag = words[index]
         if flag not in ("--url", "--host", "--read", "--write", "--secret", "--timeout"):
-            raise ConnectorsUsageError(USAGE)
-        options.setdefault(flag, []).append(value)
+            raise ConnectorsUsageError(f"unknown option for add: {flag}")
+        if index + 1 == len(words):
+            raise ConnectorsUsageError(f"{flag} needs a value")
+        options.setdefault(flag, []).append(words[index + 1])
+    url = options.get("--url", [])
+    if len(url) > 1 or len(options.get("--timeout", [])) > 1:
+        raise ConnectorsUsageError("--url and --timeout may each be given once")
+    if bool(url) == bool(command):
+        raise ConnectorsUsageError("add needs either --url HTTPS_ADDRESS or -- PROGRAM ARGS")
     return options, command
 
 
-def _plan(home: Path, config: Config, name: str, rest: Sequence[str]) -> McpServerConfig:
+def _plan(
+    home: Path, config: Config, name: str, options: dict[str, list[str]], command: list[str]
+) -> McpServerConfig:
     """The server the words describe, checked whole, or `ConnectorsCommandError` saying why not."""
-    options, command = _split_add(rest)
     url = options.get("--url", [])
-    if len(url) > 1 or len(options.get("--timeout", [])) > 1 or bool(url) == bool(command):
-        raise ConnectorsUsageError(USAGE)
     try:
         check_connector_name(name)
     except ConnectorError as error:
