@@ -6,12 +6,13 @@ import os
 import stat
 from collections.abc import Mapping
 from pathlib import Path
+from tomllib import TOMLDecodeError
 
-import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
 from agentos.core.config import ConfigError, parse_config
 from agentos.core.models import ModelSpec
+from agentos.store.configfile import ConfigFileError, replace_config, with_item, with_value
 
 CONFIG_NAME = "config.toml"
 DATABASE_NAME = "agentos.db"
@@ -106,17 +107,13 @@ def _add_to_list(home: Path, table: str, key: str, value: str) -> bool:
     if text is None:
         raise HomeError(f"there is no {path} to add it to")
     try:
-        document = tomlkit.parse(text)
-        section = document.setdefault(table, tomlkit.table())
-        values = section.setdefault(key, tomlkit.array())
-        if value in values:
+        changed = with_item(text, (table, key), value)
+        if changed is None:
             return False
-        values.append(value)
-        changed = tomlkit.dumps(document)
         parse_config(changed)
-    except TOMLKitError, ConfigError, AttributeError, TypeError:
+    except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
-    _replace(path, changed)
+    _replace(home, text, changed, (table, key))
     return True
 
 
@@ -127,25 +124,21 @@ def set_default_model(home: Path, spec: ModelSpec) -> None:
     written; if anything is wrong the file is left alone and `HomeError` says why.
     """
     path = home / CONFIG_NAME
-    text = read_config(home)
+    text = read_config(home) or ""
     try:
-        document = tomlkit.parse(text or "")
-        document["model"] = str(spec)
-        changed = tomlkit.dumps(document)
+        changed = with_value(text, ("model",), str(spec))
         parse_config(changed)
-    except TOMLKitError, ConfigError, AttributeError, TypeError:
+    except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
-    _replace(path, changed)
+    _replace(home, text, changed, ("model",))
 
 
-def _replace(path: Path, text: str) -> None:
-    """Writes `text` as the new content of `path`, private to the user, all or nothing."""
-    temporary = path.with_name(path.name + ".new")
+def _replace(home: Path, old: str, new: str, changed: tuple[str, ...]) -> None:
+    """Writes `new` as the config file, private to the user, all or nothing."""
+    path = home / CONFIG_NAME
     try:
-        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(text)
-        os.replace(temporary, path)
+        replace_config(path, old, new, changed)
+    except ConfigFileError:
+        raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
     except OSError as error:
-        temporary.unlink(missing_ok=True)
         raise HomeError(f"cannot write {path}: {error.strerror}") from None

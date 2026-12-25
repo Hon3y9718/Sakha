@@ -15,6 +15,8 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
+from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
+from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.foldergrants import FolderCommand
 from agentos.cli.format import audit_lines, log_lines, task_lines
@@ -254,6 +256,14 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
             case ["doctor"]:
                 return doctor(env)
+            case ["config", "show"]:
+                return config_show(env)
+            case ["config", "path"]:
+                return config_path(env)
+            case ["config", "validate"]:
+                return config_validate(env)
+            case ["config", "set", *words]:
+                return config_set(env, words, USAGE)
             case ["serve"]:
                 return serve(env, os.geteuid())
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
@@ -266,6 +276,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return monitor(env)
             case ["orders", *words]:
                 return run_orders(env, words)
+            case ["debug", "export", *options]:
+                return debug_export(env, options, USAGE)
             case ["eval", *options]:
                 return _eval(env, options)
             case ["remote", "add", url]:
