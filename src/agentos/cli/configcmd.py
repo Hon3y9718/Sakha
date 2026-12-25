@@ -14,10 +14,12 @@ from agentos.cli.settingsvc import SettingsError
 from agentos.cli.startup import Env, open_home, settings_service
 from agentos.cli.usage import UsageError
 from agentos.core.audit import Actor, AuditError
-from agentos.core.config import ConfigError, list_settings, parse_config, show_value
+from agentos.core.config import Config, ConfigError, list_settings, parse_config, show_value
 from agentos.core.escape import escape_for_display
 from agentos.core.models import ModelSpec
+from agentos.core.pricing import SpendMeter
 from agentos.core.settings import SettingError, default_model, entry, parse_value, settable_names
+from agentos.core.time import SystemClock
 
 HOME_VARIABLE = "AGENTOS_HOME"
 
@@ -53,13 +55,24 @@ def config_validate(env: Env) -> int:
         env.out("no config file: the defaults apply")
         return 0
     try:
-        parse_config(text)
+        config = parse_config(text)
     except ConfigError as error:
         for problem in str(error).splitlines():
             env.err(escape_for_display(problem))
         return 1
+    if (problem := price_problem(config)) is not None:
+        env.err(escape_for_display(problem))
+        return 1
     env.out("the config file is valid")
     return 0
+
+
+def price_problem(config: Config) -> str | None:
+    """The meter's reason when a dollar limit is set and the configured model has no price."""
+    limit = config.server.daily_spend_limit_usd
+    if limit is None or config.model in config.prices:
+        return None
+    return SpendMeter(config.prices, limit, SystemClock()).check(config.model)
 
 
 def config_show(env: Env) -> int:

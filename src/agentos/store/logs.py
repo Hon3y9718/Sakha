@@ -202,6 +202,32 @@ class SqliteLogHandler(logging.Handler):
             raise LogStoreError(f"cannot read the log: {error}") from None
         return Decimal(0) if total is None else Decimal(str(total))
 
+    def tokens_since(self, since: Timestamp) -> int:
+        """The input and output tokens of every model call logged since `since`, priced or not."""
+        try:
+            (total,) = self._db.execute(
+                "SELECT COALESCE(SUM(COALESCE(json_extract(fields, '$.tokens_in'), 0) "
+                "+ COALESCE(json_extract(fields, '$.tokens_out'), 0)), 0) "
+                "FROM logs WHERE event = 'model_call' AND at >= ?",
+                (since.millis,),
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return int(total)
+
+    def unpriced_calls_since(self, since: Timestamp) -> int:
+        """How many finished model calls since `since` have no cost (the model has no price)."""
+        try:
+            (count,) = self._db.execute(
+                "SELECT COUNT(*) FROM logs WHERE event = 'model_call' AND at >= ? "
+                "AND json_extract(fields, '$.result') = 'ok' "
+                "AND json_extract(fields, '$.cost') IS NULL",
+                (since.millis,),
+            ).fetchone()
+        except sqlite3.Error as error:
+            raise LogStoreError(f"cannot read the log: {error}") from None
+        return int(count)
+
     def model_calls_since(self, since: Timestamp) -> ModelCalls:
         """The number, tokens and total latency of the model calls logged since `since`."""
         try:
