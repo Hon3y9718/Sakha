@@ -7,10 +7,15 @@ At most 2 workers at once; one mutation run at a time, per function.
 | Item | What | Branch | PR | State |
 |---|---|---|---|---|
 | 79 | late approval answers name the channel or say expired; `remote approvals` shows it | mcp-server-79-late-answers | #169 | merged |
-| 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | | wave 1 |
-| 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | after 116 |
-| 153 | debug zip over the API and the web button | mcp-server-153-debug-route | | after 116 (`server/app.py`) |
+| 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | #175 | merged |
+| 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | running, branched from 116 (draft PR until 116 merges) |
+| 153 | debug zip over the API and the web button | mcp-server-153-debug-route | | running |
 | 134 | `agentos pair` with code and QR | mcp-server-134-pair | | after 117 (`cli/commands.py`, `usage.py`) |
 | 120 | live: Claude Code as a caller | | | prepared only; waits for the owner's yes, model and budget |
 
 Coordination: `setup-ux` changes `cli/commands.py`, `usage.py`, `serve.py`, `core/config.py` and web settings and is not in `main` yet; keep our edits there to a few lines and merge `origin/main` often.
+
+Notes:
+- `server.max_tasks_per_client` is not added to `config set` (no criterion asks; the settable list is an exact-list test).
+- The mutmut `also_copy` list misses some newer CLI modules; `setup-ux` has a fix pending, so it is left alone here.
+- Mutation runs take the shared lock `/private/tmp/agentos-mutmut.lock` (owner's rule: one run at a time on the machine).
