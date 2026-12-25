@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import re
 import tomllib
+from collections.abc import Iterator
+from dataclasses import dataclass
 from decimal import Decimal
 from ipaddress import IPv4Network, IPv6Network, ip_address
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import (
     BaseModel,
@@ -18,6 +22,7 @@ from pydantic import (
 
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
+    DEFAULT_MODEL,
     MAX_OUTPUT_TOKENS_LIMIT,
     ModelSpec,
     ModelSpecError,
@@ -220,25 +225,131 @@ class Config(BaseModel):
             ) from None
 
 
+# Records the program keeps in its database; they are never settings.
+_RUNTIME_RECORDS = frozenset({"devices", "tokens", "fingerprints", "audit", "logs"})
+_KEY_PART = re.compile(r"""\s*("[^"]*"|'[^']*'|[A-Za-z0-9_-]+)\s*""")
+
+
+@dataclass(frozen=True, slots=True)
+class Setting:
+    """One setting as `agentos config show` lists it: dotted name, shown value, source."""
+
+    name: str
+    value: str
+    source: Literal["file", "default"]
+
+
 def parse_config(text: str) -> Config:
-    """Parses and validates the text of `config.toml`; raises `ConfigError` if it is invalid."""
+    """Parses and validates the text of `config.toml`; raises `ConfigError` if it is invalid.
+
+    Every message names the key and its line, and never contains a value.
+    """
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        raise ConfigError(f"config is not valid TOML: {error}") from None
+        raise ConfigError(f"config is not valid TOML: {error.msg} (line {error.lineno})") from None
+    lines = _key_lines(text)
+    if (record := _runtime_record(data, ())) is not None:
+        raise ConfigError(
+            _problem(
+                lines,
+                record,
+                "runtime records are not settings; they are kept in the database, "
+                "never in config.toml",
+            )
+        )
     if (path := _key_like_path(data, "")) is not None:
         raise ConfigError(
-            f"{path}: looks like an API key; put its environment variable name in [secrets]"
+            _problem(
+                lines,
+                tuple(path.split(".")),
+                "looks like an API key; put its environment variable name in [secrets]",
+            )
         )
     try:
         return Config.model_validate(data)
     except ValidationError as error:
-        lines = (f"{_dotted(p['loc'])}: {p['msg']}" for p in error.errors())
-        raise ConfigError("; ".join(lines)) from None
+        problems = (_problem(lines, p["loc"], p["msg"]) for p in error.errors())
+        raise ConfigError("\n".join(problems)) from None
 
 
-def _dotted(location: tuple[int | str, ...]) -> str:
-    return ".".join(str(part) for part in location if part != "[key]")
+def list_settings(text: str | None) -> tuple[Setting, ...]:
+    """Every setting with its value and whether the file gave it; `None` means no file.
+
+    Secrets appear only as the names of their environment variables, never as values.
+    """
+    if text is None:
+        config, data = Config.model_validate({"model": str(DEFAULT_MODEL)}), {}
+    else:
+        config, data = parse_config(text), tomllib.loads(text)
+    return tuple(_settings(config, (), data, False))
+
+
+_MISSING = object()
+
+
+def _settings(
+    node: object, path: tuple[str, ...], data: object, written: bool
+) -> Iterator[Setting]:
+    if isinstance(node, BaseModel):
+        for field in type(node).model_fields:
+            raw = cast("dict[str, object]", data) if isinstance(data, dict) else {}
+            sub = raw.get(field, _MISSING)
+            yield from _settings(getattr(node, field), (*path, field), sub, written)
+    elif isinstance(node, dict):
+        # Entries of a table (secrets, prices) exist only because the file has them.
+        for key, value in cast("dict[object, object]", node).items():
+            name = key.value if isinstance(key, Provider) else str(key)
+            yield from _settings(value, (*path, name), None, True)
+    else:
+        source = "file" if written or data is not _MISSING else "default"
+        yield Setting(".".join(path), _show(node), source)
+
+
+def _show(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, tuple):
+        return "[" + ", ".join(_show(v) for v in cast("tuple[object, ...]", value)) + "]"
+    if isinstance(value, (int, Decimal)):
+        return str(value)
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def _problem(lines: dict[tuple[str, ...], int], path: tuple[str | int, ...], text: str) -> str:
+    """`dotted.path: text (line N)`, with the line of the longest part of the path the file has."""
+    name = ".".join(str(part) for part in path if part != "[key]")
+    keys = tuple(str(p) for p in path if p != "[key]" and not isinstance(p, int))
+    for end in range(len(keys), 0, -1):
+        if (line := lines.get(keys[:end])) is not None:
+            return f"{name}: {text} (line {line})"
+    return f"{name}: {text}"
+
+
+def _split_key(text: str) -> tuple[tuple[str, ...], str]:
+    """The parts of the dotted key at the start of `text`, and what follows it."""
+    parts: list[str] = []
+    rest = text
+    while match := _KEY_PART.match(rest):
+        parts.append(match.group(1).strip("\"'"))
+        rest = rest[match.end() :]
+        if not rest.startswith("."):
+            break
+        rest = rest[1:]
+    return tuple(parts), rest
+
+
+def _runtime_record(value: object, path: tuple[str, ...]) -> tuple[str, ...] | None:
+    """The path of the first table or key named like a runtime record, if any."""
+    if not isinstance(value, dict):
+        return None
+    for key, child in value.items():  # pyright: ignore[reportUnknownVariableType]
+        here = (*path, str(key))  # pyright: ignore[reportUnknownArgumentType]
+        if key in _RUNTIME_RECORDS:
+            return here
+        if (found := _runtime_record(child, here)) is not None:  # pyright: ignore[reportUnknownArgumentType]
+            return found
+    return None
 
 
 def _key_like_path(value: object, path: str) -> str | None:
@@ -251,3 +362,22 @@ def _key_like_path(value: object, path: str) -> str | None:
     elif isinstance(value, list):
         children = [(path, v) for v in value]  # pyright: ignore[reportUnknownVariableType]
     return next((found for c in children if (found := _key_like_path(c[1], c[0]))), None)
+
+
+def _key_lines(text: str) -> dict[tuple[str, ...], int]:
+    """The first line each table and key is written on, found with a small scan."""
+    found: dict[tuple[str, ...], int] = {}
+    table: tuple[str, ...] = ()
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if line.startswith("["):
+            header = line.lstrip("[")
+            parts, rest = _split_key(header)
+            if parts and rest.startswith("]"):
+                table = parts
+                found.setdefault(table, number)
+        elif line and not line.startswith("#"):
+            parts, rest = _split_key(line)
+            if parts and rest.startswith("="):
+                found.setdefault((*table, *parts), number)
+    return found

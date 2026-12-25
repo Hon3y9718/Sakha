@@ -14,6 +14,7 @@ import keyring
 from send2trash import send2trash
 
 from agentos.cli.chat import run_chat
+from agentos.cli.configcmd import config_path, config_show, config_validate
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
 from agentos.cli.format import audit_lines, log_lines, task_lines
@@ -71,6 +72,9 @@ USAGE = """usage: agentos                    open the chat
        agentos keys               add an API key
        agentos setup [--check]    first-run setup: model, key, allowed folders, sandbox check
        agentos doctor             check the setup and say what to run to fix each problem
+       agentos config show        list every setting, its value and where it came from
+       agentos config path        print where the config file is
+       agentos config validate    check the config file; each error names its line
        agentos serve              run the headless server
        agentos devices add NAME --kind device|client
                                   print a one-time pairing code
@@ -238,6 +242,12 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
             case ["doctor"]:
                 return doctor(env)
+            case ["config", "show"]:
+                return config_show(env)
+            case ["config", "path"]:
+                return config_path(env)
+            case ["config", "validate"]:
+                return config_validate(env)
             case ["serve"]:
                 return serve(env, os.geteuid())
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
