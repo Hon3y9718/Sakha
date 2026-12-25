@@ -274,3 +274,4 @@ Step branch `cli-help`.
 170. [x] `--help`, `-h`, `COMMAND --help`, `--version`, `-V`, and the closest-command suggestion for a typo (CLH 1-4, 6).
 171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
 172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
+173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).

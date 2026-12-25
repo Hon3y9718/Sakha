@@ -41,6 +41,10 @@ CASES: list[list[str]] = [
     ["eval", "--live"],
     ["folders", "frobnicate"],
     ["folders", "add"],
+    ["connectors", "frobnicate"],
+    ["connectors", "enable"],
+    ["connectors", "add", "x"],
+    ["connectors", "add", "x", "--bad", "1"],
     ["config"],
     ["config", "show", "extra"],
     ["config", "set", "only_a_name"],
@@ -63,7 +67,7 @@ def test_clh_5_wrong_arguments_say_what_is_wrong_then_show_only_that_commands_us
     assert not term.err[0].startswith("usage:")
     text = "\n".join(term.err)
     name = argv[0]
-    if name in ("orders", "folders"):
+    if name in ("orders", "folders", "connectors"):
         assert f"usage: {name} [" in text
     else:
         for row in (c for c in CLI_COMMANDS if c.name == name):
