@@ -187,7 +187,8 @@ def test_conn_13_at_most_100_tools_per_server() -> None:
     assert len(accepted) == 100
     assert accepted[-1].name == "t99"
     assert len(notices) == 3
-    assert "t100" in notices[0] and "t102" in notices[2]
+    assert "t100" in notices[0]
+    assert "t102" in notices[2]
 
 
 def test_conn_13_skipped_tools_do_not_use_up_the_limit() -> None:
