@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
-import tempfile
 import tomllib
 import uuid
 from pathlib import Path
@@ -19,6 +17,7 @@ from agentos.core.grants import Grant, Mode, refusal
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.time import Clock, Timestamp
+from agentos.store.configfile import is_filler, is_table_header, replace_config
 
 CONFIG_FILE = "config.toml"
 MAX_CHANNEL_CHARS = 64
@@ -190,18 +189,7 @@ class GrantStore:
             old = ""
         except UnicodeDecodeError:
             raise OSError("the config file cannot be read, so it was left as it was") from None
-        text = _with_grants(old, grants)
-        self._file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        handle, temporary = tempfile.mkstemp(dir=self._file.parent, prefix=".grants-")  # mode 0600
-        try:
-            with os.fdopen(handle, "w", encoding="utf-8") as out:
-                out.write(text)
-                out.flush()
-                os.fsync(out.fileno())
-            os.replace(temporary, self._file)
-        except BaseException:
-            Path(temporary).unlink(missing_ok=True)
-            raise
+        replace_config(self._file, old, _with_grants(old, grants), ("grants",))
 
     def _record(
         self,
@@ -234,24 +222,19 @@ class GrantStore:
 
 
 _MARKER = "# Folder grants. AgentOS writes this block; change it with /folders.\n"
-_HEADER = re.compile(r"^\s*\[\[?\s*([^\]\s.]+)[^\]]*\]\]?\s*(?:#.*)?$")
 
 
 def _is_grants_header(line: str) -> bool | None:
     """True for a `[grants...]` header, False for another header, None for any other line."""
-    found = _HEADER.match(line)
-    return None if found is None else found.group(1).strip("\"'") == "grants"
-
-
-def _is_filler(line: str) -> bool:
-    return not line.strip() or line.lstrip().startswith("#")
+    name = is_table_header(line)
+    return None if name is None else name == "grants"
 
 
 def _with_grants(text: str, grants: list[Grant]) -> str:
     """The config text with its grants block replaced; every other line stays exactly as it was.
 
-    Comments just above the next table belong to that table, so they stay. Raises `OSError` if
-    the text is not valid TOML or the result would differ anywhere but in the grants.
+    Comments just above the next table belong to that table, so they stay. The writer checks
+    that nothing but the grants differs.
     """
     block = (
         _MARKER
@@ -291,7 +274,7 @@ def _with_grants(text: str, grants: list[Grant]) -> str:
         if end == len(lines) and not block:
             while out and not out[-1].strip():  # the gap that led up to the removed block
                 out.pop()
-        while end < len(lines) and keep > i + 1 and _is_filler(lines[keep - 1]):
+        while end < len(lines) and keep > i + 1 and is_filler(lines[keep - 1]):
             keep -= 1  # comments just above the next table belong to it
         if not placed:
             out.append(block)
@@ -302,16 +285,7 @@ def _with_grants(text: str, grants: list[Grant]) -> str:
         if out and out[-1].strip():
             out.append("\n" if out[-1].endswith("\n") else "\n\n")
         out.append(block)
-    result = "".join(out)
-    try:
-        before, after = tomllib.loads(text), tomllib.loads(result)
-    except tomllib.TOMLDecodeError:
-        raise OSError("the config file is not valid, so it was left as it was") from None
-    before.pop("grants", None)
-    after.pop("grants", None)
-    if before != after:
-        raise OSError("the config file could not be changed safely, so it was left as it was")
-    return result
+    return "".join(out)
 
 
 def _parts(path: str) -> tuple[str, ...]:

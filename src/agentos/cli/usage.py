@@ -58,8 +58,9 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "config",
-        "agentos config show | config path | config validate",
-        "list every setting with its source, print the file's path, or check it line by line",
+        "agentos config show | config path | config validate | config set NAME VALUE",
+        "list every setting with its source, print the file's path, check it line by line, "
+        "or change one plain setting",
     ),
     CliCommand(
         "debug",

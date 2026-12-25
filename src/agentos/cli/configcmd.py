@@ -1,14 +1,69 @@
-"""`agentos config show`, `path` and `validate`. They only read: nothing is created or changed."""
+"""`agentos config show`, `path` and `validate` only read. `set` changes one plain setting."""
 
 from __future__ import annotations
 
-from agentos.cli.home import CONFIG_NAME, read_config, resolve_home
+import tomllib
+import uuid
+from contextlib import closing
+from tomllib import TOMLDecodeError
+
+from tomlkit.exceptions import TOMLKitError
+
+from agentos.cli.home import CONFIG_NAME, DATABASE_NAME, read_config, resolve_home
 from agentos.cli.logs import LEVEL_VARIABLE, log_level
-from agentos.cli.startup import Env
+from agentos.cli.startup import Env, open_home
+from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
 from agentos.core.config import ConfigError, list_settings, parse_config
 from agentos.core.escape import escape_for_display
+from agentos.core.ids import UserId
+from agentos.core.jsonvalue import JsonObject
+from agentos.core.secrets import Redactor
+from agentos.core.time import SystemClock
+from agentos.store.audit import SqliteAuditLog
+from agentos.store.configfile import replace_config, with_value
 
 HOME_VARIABLE = "AGENTOS_HOME"
+
+# The plain settings `config set` may change: none decides what may run, be read or be reached.
+SETTABLE = (
+    "model",
+    "max_steps",
+    "max_output_tokens",
+    "files.max_read_bytes",
+    "shell.timeout_secs",
+    "shell.domain_approval_timeout_secs",
+    "shell.output_cap_bytes",
+    "server.port",
+    "server.daily_spend_limit_usd",
+    "server.max_running_tasks",
+    "server.approval_timeout_secs",
+    "orders.catch_up_minutes",
+    "orders.min_interval_minutes",
+    "orders.max_parallel",
+    "orders.daily_token_budget",
+    "orders.approval_wait_minutes",
+    "skills.catalogue_chars",
+    "skills.description_chars",
+    "skills.warn_above",
+)
+
+_BY_HAND = "it decides what may run or be reached, so change it by hand in the config file"
+# What touches permissions, secrets or where code runs, and how that is changed instead.
+_REFUSED = {
+    "grants": "folder grants change only when you answer the folder question or use /folders",
+    "files.allowed": "allowed folders change with agentos folders or the folder question in chat",
+    "shell.trusted": "trusted commands change only when you answer the trust question in chat",
+    "shell.allowed_domains": "allowed domains change only when you answer the domain question",
+    "shell.read_only": _BY_HAND,
+    "shell.path": _BY_HAND,
+    "shell.enabled": _BY_HAND,
+    "policy": _BY_HAND,
+    "secrets": "keys are stored with agentos keys; the file holds only their names",
+    "connectors": "connectors change only when you answer the questions about connectors",
+    "orders.enabled": "orders are paused and resumed with agentos orders",
+    "server.listen": _BY_HAND,
+    "mode": _BY_HAND,
+}
 
 
 def config_path(env: Env) -> int:
@@ -56,3 +111,88 @@ def _source(env: Env, variable: str) -> str:
 
 def _level_name(env: Env) -> str:
     return env.environ.get(LEVEL_VARIABLE, "").strip().lower() or "info"
+
+
+def config_set(env: Env, words: list[str], usage: str) -> int:
+    """Changes one plain setting, with the checks the file gets; exit 0 if it was changed.
+
+    A wrong number of words, or a name that is no setting, prints `usage` and exits 2.
+    """
+    if len(words) != 2:
+        env.err(usage)
+        return 2
+    name, text = words
+    shown = escape_for_display(name)
+    for refused, how in _REFUSED.items():
+        if name == refused or name.startswith(refused + "."):
+            env.err(f"{shown} cannot be set here: {how}")
+            return 2
+    if name not in SETTABLE:
+        env.err(f"{shown} is not a setting that can be set here; see agentos config show")
+        env.err(usage)
+        return 2
+    try:
+        value = _parse_value(name, text)
+    except ValueError:
+        env.err(f"{shown} was not changed: the value is not a number or text the setting takes")
+        return 2
+    home = open_home(env)
+    old = read_config(home)
+    path = tuple(name.split("."))
+    try:
+        if old is not None:
+            parse_config(old)
+        new = with_value(old or "", path, value)
+        parse_config(new)
+    except ConfigError as error:
+        env.err(f"{shown} was not changed:")
+        for problem in str(error).splitlines():
+            env.err(escape_for_display(problem))
+        return 2
+    except TOMLDecodeError, TOMLKitError, AttributeError, TypeError, KeyError:
+        env.err(f"{shown} was not changed: the file cannot be changed safely")
+        return 2
+    detail: JsonObject = {"setting": name, "to": str(value)}
+    try:
+        with closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit:
+            _record(audit, "config_change_requested", "ok", detail)
+            try:
+                replace_config(home / CONFIG_NAME, old or "", new, path)
+            except OSError as error:
+                reason = escape_for_display(error.strerror or str(error))
+                _record(audit, "config_changed", "error", {**detail, "reason": reason})
+                env.err(f"{shown} was not changed: {reason}")
+                return 1
+            _record(audit, "config_changed", "ok", detail)
+    except AuditError:
+        env.err("the change could not be recorded, so it was not made")
+        return 1
+    where = escape_for_display(str(home / CONFIG_NAME))
+    env.out(f"{shown} = {escape_for_display(str(value))} in {where}")
+    return 0
+
+
+def _record(audit: SqliteAuditLog, kind: str, outcome: Outcome, detail: JsonObject) -> None:
+    audit.append(
+        AuditEvent(
+            id=uuid.uuid7(),
+            at=SystemClock().now(),
+            user=UserId.local(),
+            task=None,
+            actor=Actor("user", "cli"),
+            kind=kind,
+            outcome=outcome,
+            detail=detail,
+        )
+    )
+
+
+def _parse_value(name: str, text: str) -> object:
+    """The number the text spells (the model is plain text); `ValueError` for anything else."""
+    if name == "model":
+        return text
+    found = tomllib.loads(f"value = {text}")
+    value = found.get("value")
+    if len(found) != 1 or isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError
+    return value
