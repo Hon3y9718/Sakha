@@ -18,5 +18,5 @@ PM decisions are in docs/DECISIONS.md (2026-12-24 lines for items 44 and the nex
 
 ## Resume here
 Every item is merged. The PM runs the whole suite, ruff, pyright and the license check on `orders`, then
-opens one pull request from `orders` into `main` for the owner. Mutation sweep notes: the resume-time change
+opened PR #128 from `orders` into `main` for the owner (2026-12-25). Mutation sweep notes: the resume-time change
 in `store/orders.py` and `cli/orders.py` are left to the final sweep (item 24).
