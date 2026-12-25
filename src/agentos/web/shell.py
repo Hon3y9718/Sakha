@@ -287,7 +287,7 @@ class Shell:
 
     def _pin(self, waiting: tuple[ApprovalRequest, ...], current: Fragment) -> Fragment:
         if not waiting:
-            return EMPTY
+            return render("shell_approvals", current=current)
         items: list[Fragment] = []
         for number, request in enumerate(waiting):
             task = self._tasks.get(self._user, request.task)

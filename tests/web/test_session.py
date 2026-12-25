@@ -134,7 +134,7 @@ async def test_web_3_a_code_pairs_once_and_gives_a_session(tmp_path: Path) -> No
         assert "laptop" in Forms(home.text).text or any(
             "laptop" in t for t in Forms(home.text).text
         )
-        assert Forms(home.text).actions == []
+        assert Forms(home.text).actions == ["/chat"]
         assert 'href="/signout"' in home.text
 
 
@@ -276,7 +276,7 @@ async def test_web_5_the_home_page_has_no_form_that_signs_out(tmp_path: Path) ->
     async with serving(tmp_path, options=OPTIONS) as server:
         cookie = await paired_browser(server)
         home = await server.request("GET", "/", headers=with_cookie(cookie))
-        assert Forms(home.text).forms == []
+        assert [(a, str(m).lower()) for a, m, _ in Forms(home.text).forms] == [("/chat", "post")]
         assert 'href="/signout"' in home.text
 
 
@@ -435,9 +435,13 @@ async def test_web_3_the_home_page_names_itself_and_links_to_the_two_things_to_d
         cookie = await paired_browser(server)
         home = (await server.request("GET", "/", headers=with_cookie(cookie))).text
         assert "<h1>" in home
-        assert '<a href="/chat">Send a task</a>' in home
-        assert '<a href="/approve">Approvals</a>' in home
-        assert '<a href="/signout">Sign out</a>' in home
+        assert Forms(home).actions == ["/chat"]
+        box = home.split('action="/chat"', 1)[1].split("</form>", 1)[0]
+        assert '<textarea id="msg" name="text"' in box
+        side = home.split('<aside class="side"', 1)[1].split("</aside>", 1)[0]
+        assert '<a href="/approve">Approvals</a>' in side
+        menu = side.split('<details class="menu">', 1)[1]
+        assert '<a href="/signout">Sign out</a>' in menu
 
 
 async def test_web_3_the_pairing_code_may_be_typed_in_lower_case(tmp_path: Path) -> None:
@@ -476,7 +480,7 @@ async def test_web_3_the_start_pages_have_their_own_titles_and_mark_the_start_li
         home = (await server.request("GET", "/", headers=with_cookie(cookie))).text
         assert "<title>Home - AgentOS</title>" in home
         assert 'data-page="home"' in home
-        assert '<a href="/" aria-current="page">AgentOS</a>' in home
+        assert '<a href="/" aria-current="page"' in home
 
 
 def browser_origin(page: httpx.Response) -> str:
