@@ -45,6 +45,7 @@ decision changes it.
 - `mobile.md`: Flutter app, pairing, phone approvals
 - `web.md`: browser interface, cookie session, CSP, two-step approvals
 - `voice.md`: push-to-talk and wake word, on-device
+- `settings.md`: config file defaults, who may change which setting
 
 ## Code style
 - Python 3.13+, pinned in `.python-version`. Managed with `uv`.
@@ -114,18 +115,19 @@ decision changes it.
 
 v2: Windows and Linux desktop OS control, multi-user.
 
-Current stage: step 1, switching from Rust to Python (see `docs/DECISIONS.md`).
+Current stage: step 1 (with 1b) is built; later steps are on their own step branches. `docs/TRACKER.md` and `docs/STATE.md` say where each stands. The full mutation sweep runs at the end of the project.
 
 ## Commands
 - Install: `uv sync`
-- Run: `uv run agentos`
-- Test: `uv run pytest`
+- Run: `uv run agentos` (`--help` lists commands, `--version` prints the version)
+- Test: `uv run pytest` (live model tests are deselected; `uv run pytest -m live` runs them, only with the owner's yes)
 - Lint: `uv run ruff check`
 - Format: `uv run ruff format`
 - Types: `uv run pyright`
 - Mutation tests: `uv run mutmut run`
 - Licenses: `uv run python scripts/check_licenses.py`
 - API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
+- Runner install: `cd srt-runner && npm ci --ignore-scripts`
 - Runner tests: `cd srt-runner && node --test`
 - Evals: `uv run agentos eval`
 - Mobile: `cd mobile && flutter test && flutter analyze && dart format .`
@@ -144,6 +146,8 @@ src/agentos/voice/      push-to-talk and wake word (text only leaves this packag
 src/agentos/web/        browser interface: server-rendered pages, templates, one static script
 mobile/                 Flutter app (Dart)
 evals/                  eval cases and recorded replies
+scripts/                developer scripts (license check, key check)
+docs/                   plan, TODO, decisions, state, design docs, feature pages
 srt-runner/             Node runner for srt (shell sandbox)
 tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
 ```
