@@ -283,3 +283,4 @@ Step branch `cli-help`.
 195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
 196. [ ] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
 197. [ ] Access defaults: eval cases (ACD 14). After 194.
+198. [ ] Access defaults: remove the start-of-chat trust question; its tests move to the dialog (ACD 13). After 194; needs the owner's approval of the listed tests.
