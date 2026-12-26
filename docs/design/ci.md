@@ -36,7 +36,7 @@ demand. The workflow is
   shell steps only through environment variables, never pasted into a script.
 - **Pinned actions:** each `uses:` is a full commit hash with the version in a comment, so a moved tag
   cannot change what runs. To upgrade one, look up the new tag's commit and change both.
-- **Not in CI:** mutation testing (hours; run per item and in the final sweep), the live checks (they spend
+- **Not in the normal CI run:** mutation testing (hours; it has its own manual workflow, below), the live checks (they spend
   provider credit), and the blind review.
 - **Branch protection:** CI is only a check until GitHub is told to require it. The owner turns on a rule
   for `main` that requires a pull request and the `Python checks (ubuntu-latest)` and `Build and check the package` jobs, with 0 required approvals.
@@ -62,3 +62,20 @@ minutes, and only takes a commit that is a fast-forward and whose `Python checks
 and `Build and check the package` jobs passed. It rolls back if `agentos serve --check` or the
 restart fails. No workflow holds an SSH key or reaches the instance. Details and the comparison with
 a push model are in `docs/design/deployment.md`, "Continuous deployment".
+
+## Mutation tests on GitHub (CIM)
+
+`.github/workflows/mutation.yml` runs `mutmut` on GitHub's Ubuntu machines so nobody's Mac is the bottleneck.
+It starts only by hand, takes a branch and one mutant pattern (for example `agentos.core.x__assess*`,
+or `agentos.server.mcp.*`), and checks both with `scripts/check_mutation_input.py` before use. It uses
+no secret and a read-only token, and sets up the sandbox tools like the normal run.
+
+For a PM:
+1. Push the branch. Ask the owner to start the run (the guard does not allow `gh workflow run`): Actions,
+   "Mutation tests", Run workflow, or `! gh workflow run mutation.yml --ref <branch> -f ref=<branch> -f pattern='<pattern>'`.
+2. Find it with `gh run list --workflow=mutation.yml`; check progress with `gh run view <id>`.
+3. Read the result with `gh run view <id> --log`: the survivors are printed at the end, and the same list is in
+   the job summary and in the `mutation-results` artifact (the artifact needs a browser; the guard blocks `gh run download`).
+4. Use one function or class per run, as locally (`agentos.x.xǁClassǁmethod*`; module-level underscore
+   functions are `x__name*`). Then add tests for the survivors as testing rule 12 says.
+If a test needing the Linux sandbox fails on GitHub, pick a pattern whose tests do not use the shell tool.
