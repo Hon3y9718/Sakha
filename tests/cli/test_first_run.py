@@ -63,8 +63,7 @@ def test_set_1_choosing_ollama_with_no_file_asks_no_key_and_writes_the_default_f
 
 
 def test_set_1_setup_on_a_fresh_home_writes_the_full_default_file(tmp_path: Path) -> None:
-    (tmp_path / "work").mkdir()
-    term = fresh(tmp_path, "openai", "", "y", "y", KEY, str(tmp_path / "work"), "", "y")
+    term = fresh(tmp_path, "openai", "y", KEY)
     assert term.run("setup") == 0
     text = (term.agentos / "config.toml").read_text()
     assert "config_version = 1" in text

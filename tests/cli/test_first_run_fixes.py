@@ -178,9 +178,9 @@ def test_set_18_starting_with_a_broken_file_names_the_file_not_a_validation_mess
 # SET 20: doctor counts saved folder grants, and a broken file reaches the chat only in plain words
 
 
-def test_set_20_doctor_counts_a_saved_folder_grant_as_an_allowed_folder(tmp_path: Path) -> None:
+def test_set_20_doctor_does_not_report_a_missing_folder_grant_as_a_problem(tmp_path: Path) -> None:
     term = configured(tmp_path, 'model = "openai:gpt-test"\n')
-    assert "problem: allowed folders" in doctor_lines(term.env())
+    assert "problem: allowed folders" not in doctor_lines(term.env())
     grant(term.agentos, tmp_path)
     assert "problem: allowed folders" not in doctor_lines(term.env())
 
