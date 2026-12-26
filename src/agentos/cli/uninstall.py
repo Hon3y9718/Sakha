@@ -249,7 +249,7 @@ def run_uninstall(
     words: Sequence[str],
     *,
     stop: Callable[[Path], daemon.ServerInfo | None] = daemon.stop,
-    run_uv: Callable[[Sequence[str]], int] = _run_uv,
+    run_uv: Callable[[Sequence[str]], int] | None = None,
     prefix: str = sys.prefix,
 ) -> int:
     """`agentos uninstall [--yes] [--keep-audit PATH]`; returns the exit code."""
@@ -283,7 +283,7 @@ def run_uninstall(
         env.err("nothing was deleted")
         return 1
     try:
-        _steps(env, plan, keep if has_audit else None, stop, run_uv)
+        _steps(env, plan, keep if has_audit else None, stop, run_uv or env.run_program or _run_uv)
     except (UninstallError, daemon.DaemonError) as error:
         env.err(f"stopped: {escape_for_display(str(error))}")
         return 1

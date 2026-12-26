@@ -49,6 +49,8 @@ class Env:
     trash: Trash
     runner_command: Sequence[str] | None = None
     server_command: Sequence[str] | None = None  # what starts the background server; tests set it
+    # Runs an outside program (`uv tool uninstall`) and gives its exit code; tests set it.
+    run_program: Callable[[Sequence[str]], int] | None = None
     remote_transport: httpx.AsyncBaseTransport | None = None  # tests reach a server in-process
 
 
