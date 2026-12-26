@@ -25,8 +25,12 @@ def choose_provider(
     providers: Sequence[Provider],
     heading: str = "Which provider is the key for?",
     prompt: str = "Which provider is this key for? (number or name): ",
+    default: Provider | None = None,
 ) -> Provider | None:
-    """Asks for one of the providers by number or name; None on `q` or three wrong answers."""
+    """Asks for one of the providers by number or name; None on `q` or three wrong answers.
+
+    With a `default`, an empty answer picks it.
+    """
     say(heading)
     for number, provider in enumerate(providers, start=1):
         say(f"  {number}. {provider.value}")
@@ -34,6 +38,8 @@ def choose_provider(
         answer = ask(prompt).strip().lower()
         if answer in ("q", "quit"):
             return None
+        if not answer and default is not None:
+            return default
         for number, provider in enumerate(providers, start=1):
             if answer in (str(number), provider.value):
                 return provider
