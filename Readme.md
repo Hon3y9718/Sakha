@@ -1,13 +1,46 @@
-# AgentOS
+<p align="center">
+  <img src="docs/images/logo.png" alt="Sakha" width="200">
+</p>
+
+<h1 align="center">Sakha</h1>
+
+<p align="center">
+  <strong>Your AI. Your Ally. Your Sakha.</strong><br>
+  An agent-first personal assistant runtime, written in Python.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-2b5b49?labelColor=26221c"></a>
+  <img alt="Python" src="https://img.shields.io/badge/python-3.14-2b5b49?labelColor=26221c">
+  <img alt="Status" src="https://img.shields.io/badge/status-early%20development-f5a800?labelColor=26221c">
+</p>
+
+<p align="center">
+  <a href="#what-it-will-do">What it will do</a> |
+  <a href="#google-gmail-drive-calendar">Google</a> |
+  <a href="#safety-rules">Safety rules</a> |
+  <a href="#using-it">Using it</a> |
+  <a href="#configuration-configtoml">Configuration</a> |
+  <a href="#development">Development</a> |
+  <a href="#layout">Layout</a> |
+  <a href="#documentation">Docs</a>
+</p>
+
+---
+
 
 An agent-first personal assistant runtime, written in Python. It has its own intelligence
 and tools, and does tasks on your behalf by text, chat or (later) voice, without you opening
 a specific app.
 
-**Status: early development.** Build step 1 is done: a chat in your terminal with an agent
-that reads, searches, writes and edits files in the folders you allow and runs commands in a
-sandbox, behind a permission gate, with an audit log, logging and bring-your-own model keys.
-Connectors, standing orders, the server mode and the rest come next. See [docs/TODO.md](docs/TODO.md).
+> [!NOTE]
+> The command, package and file names are still `agentos` (for example `uv run agentos` and `~/.agentos`) while the rename is finished.
+
+> [!IMPORTANT]
+> **Status: early development.** Build step 1 is done: a chat in your terminal with an agent
+> that reads, searches, writes and edits files in the folders you allow and runs commands in a
+> sandbox, behind a permission gate, with an audit log, logging and bring-your-own model keys.
+> Connectors, standing orders, the server mode and the rest come next. See [docs/TODO.md](docs/TODO.md).
 
 ## What it will do
 
@@ -21,19 +54,20 @@ Connectors, standing orders, the server mode and the rest come next. See [docs/T
 
 ## Google (Gmail, Drive, Calendar)
 
-AgentOS reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
+Sakha reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
 APIs. You bring your own Google OAuth client: run `agentos connect google` and it walks you
 through the setup (planned; see docs/design/mcp.md).
 
 - Tokens and the client secret live in your keychain only.
 - Email text, files and events are untrusted data. Nothing they say can approve anything.
-- Anything AgentOS keeps that came from Google data is deleted after 30 days.
+- Anything Sakha keeps that came from Google data is deleted after 30 days.
 
-Known limitations:
-- AgentOS creates Gmail drafts only; you send them yourself (it will not send, reply or forward).
-- No Gmail attachment download.
-- Drive: AgentOS reads, creates, copies and uploads revisions; it does not share or trash in v1.
-- It depends on Google's hosted servers being up.
+> [!WARNING]
+> Known limitations:
+> - Sakha creates Gmail drafts only; you send them yourself (it will not send, reply or forward).
+> - No Gmail attachment download.
+> - Drive: Sakha reads, creates, copies and uploads revisions; it does not share or trash in v1.
+> - It depends on Google's hosted servers being up.
 
 ## Safety rules
 
@@ -65,10 +99,10 @@ In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`,
 `run` cannot ask you anything, so a step that needs your approval is refused and the reply says
 so; the chat (coming next) is where you approve things. The exit code is 0 for success, 1 for a
 failed task, 2 for a usage or settings problem and 130 if you pressed Ctrl-C. Everything
-AgentOS prints that came from outside (replies, tool output, task text) has hidden and control
+Sakha prints that came from outside (replies, tool output, task text) has hidden and control
 characters written out, so nothing can draw on your terminal.
 
-Logging: AgentOS keeps a log of what each task did (which steps ran, which model and tool calls, how long
+Logging: Sakha keeps a log of what each task did (which steps ran, which model and tool calls, how long
 they took, how each ended) in the `logs` table of `agentos.db`, next to the audit log. The log holds
 no task text, model text or tool output (the audit log has those), every row is checked for your keys
 before it is written, and rows older than 30 days (or beyond the newest 200,000) are deleted at
@@ -77,14 +111,14 @@ change how much is kept. Read it with `agentos logs` or `/logs` in the chat. If 
 written you are told once and nothing else changes.
 
 Your files live in `~/.agentos` (or `$AGENTOS_HOME`): `config.toml` and `agentos.db`, readable
-only by you. AgentOS warns at startup if they are not.
+only by you. Sakha warns at startup if they are not.
 
 ## Configuration (`config.toml`)
 
-AgentOS reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
+Sakha reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
 secrets**: a value that looks like an API key (`sk-...`, `gsk_...`, `AIza...`) is rejected.
 Unknown or misspelled keys are errors, so a typo can never silently turn a safety setting
-off. With no file, AgentOS starts on `openai:gpt-4.1-mini` with no questions and writes nothing;
+off. With no file, Sakha starts on `openai:gpt-4.1-mini` with no questions and writes nothing;
 the welcome box says how to allow a folder.
 
 Every setting has a safe default.
@@ -139,7 +173,7 @@ trusted_external = []                   # outside (MCP) servers whose own risk c
 
 ### API keys
 
-Keys never go in `config.toml`. AgentOS looks for a key by name (for example
+Keys never go in `config.toml`. Sakha looks for a key by name (for example
 `ANTHROPIC_API_KEY`) in this order and uses the first that has it:
 
 1. the process environment (`export ANTHROPIC_API_KEY=...`);
@@ -148,11 +182,11 @@ Keys never go in `config.toml`. AgentOS looks for a key by name (for example
 3. the system keychain: the macOS Keychain, Windows Credential Locker, or the Linux Secret
    Service, through the `keyring` package.
 
-If none has it, AgentOS asks which provider the key is for and takes the key with hidden input,
+If none has it, Sakha asks which provider the key is for and takes the key with hidden input,
 without calling any model. It saves the key in the keychain; on a machine with no keychain (a
 server) it uses the key for that run only and shows how to set the environment variable to keep
 it. You can run that prompt on its own with `uv run agentos keys`. A key you type
-is never printed, logged or saved in a plain file by AgentOS.
+is never printed, logged or saved in a plain file by Sakha.
 
 The file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.agentos`,
 whatever `allowed` says, and never write where a file could later run outside the sandbox
@@ -179,7 +213,7 @@ host, the chat stops and asks you, showing the exact `host:port` (addresses on y
 limit stands still while you decide. Each host is asked about once per command, at most five hosts
 per command, and no answer in time counts as no. After the task, the chat can offer to add an
 approved host to `allowed_domains` for good (never an address on your own machine or network, and
-never a wildcard); that is the only way AgentOS changes your config, it happens only from your
+never a wildcard); that is the only way Sakha changes your config, it happens only from your
 keyboard, your comments in the file are kept, and the change is recorded in the audit log.
 `agentos run` has no one to ask, so blocked hosts stay refused there.
 
@@ -226,3 +260,9 @@ docs/                 PLAN.md (what and why), TODO.md, DECISIONS.md, design/
 ## License
 
 Open source under the [Apache License 2.0](LICENSE).
+
+---
+
+<p align="center">
+  <sub>Sakha means friend. Open source under the Apache License 2.0.</sub>
+</p>
