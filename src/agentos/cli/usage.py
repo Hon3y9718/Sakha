@@ -64,6 +64,13 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "pair a device (prints a one-time code), list paired devices, or stop one",
         "agentos devices add phone --kind device",
     ),
+    CliCommand(
+        "pair",
+        "agentos pair NAME [--server URL]",
+        "pair a phone: shows a code and a QR code, then waits until it is paired",
+        "agentos pair phone --server http://100.101.102.103:8765",
+        wizard=True,
+    ),
     CliCommand("monitor", "agentos monitor", "show the server's figures", "agentos monitor"),
     CliCommand(
         "remote",

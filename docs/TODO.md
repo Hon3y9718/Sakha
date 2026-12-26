@@ -259,7 +259,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 150. [x] `agentos connectors`: one view over `[connectors.*]` (with 112).
 151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
 152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
-153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
+153. [x] API route and web "Download debug file" button (DBG 6, 9). After 152.
 154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
 129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).

@@ -14,6 +14,7 @@ from agentos.core.audit import AuditEvent, AuditLog
 from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.task import Cancelled, Failed, Running, Sender, Succeeded, Task
+from agentos.server.debug import DebugFiles
 from agentos.server.events import Events
 from agentos.server.tasks import TaskRefused, Tasks
 from agentos.store.devices import Device
@@ -178,11 +179,14 @@ def _items(texts: list[str], none: str, *, raw: bool = False) -> Fragment:
 class Chat:
     """The pages and forms that send, show and cancel tasks, for a signed-in browser."""
 
-    def __init__(self, sessions: Sessions, tasks: Tasks, events: Events, audit: AuditLog) -> None:
+    def __init__(
+        self, sessions: Sessions, tasks: Tasks, events: Events, audit: AuditLog, debug: DebugFiles
+    ) -> None:
         self._sessions = sessions
         self._tasks = tasks
         self._events = events
         self._audit = audit
+        self._debug = debug
 
     def routes(self) -> list[Route]:
         return [
@@ -191,6 +195,7 @@ class Chat:
             Route("/task/{id}", self._task, methods=["GET"]),
             Route("/task/{id}/events", self._follow, methods=["GET"]),
             Route("/task/{id}/cancel", self._cancel, methods=["POST"]),
+            Route("/task/{id}/debug", self._debug_file, methods=["POST"]),
         ]
 
     def _message(self, device: Device, status: int, title: str, text: str) -> Response:
@@ -249,6 +254,9 @@ class Chat:
             waiting=self._waiting_card(asked, look) if asked else EMPTY,
             lost=render("task_lost") if running else EMPTY,
             noscript=render("noscript") if running else EMPTY,
+            debug=render(
+                "debug_download", task=str(task.id), form_token=self._sessions.tokens.issue(cookie)
+            ),
         )
         panel = self._panel(task, events, look, pose, cookie)
         return self._sessions.shell.page(
@@ -318,3 +326,15 @@ class Chat:
             return self._not_found(device)
         await self._tasks.stop(task.id, _sender(device), _WEB)
         return _redirect(f"/task/{task.id}")
+
+    async def _debug_file(self, request: Request) -> Response:
+        if (signed := self._signed_in(request)) is None:
+            return _redirect("/")
+        device, cookie = signed
+        form = await read_form(request)
+        if (refusal := check_post(request, form, self._sessions.tokens.issue(cookie))) is not None:
+            return refusal
+        task = self._find(request, device)
+        if task is None:
+            return self._not_found(device)
+        return self._debug.export(task, _sender(device))
