@@ -66,7 +66,9 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
 | 145 30-day store for Google-derived data | connectors-b-145-derived-ttl | #177 | merged 2026-12-25 (14 new tests; survivors SQL case or wording) |
 | 145b mark Google tasks, daily sweep in serve | | | next |
 | 144a sign-in and tokens | connectors-b-144a-google-signin | | running |
-| 146 invariant tests | connectors-b-146-google-invariants | | running |
+| 146 invariant tests | connectors-b-146-google-invariants | #179 | reviewed, 42 tests pass; merge waits for the remote |
 | 144b commands | | | after 144a |
 | 174 keep a host for a connector | | | after 143 |
 | 147 live | | | the owner's OAuth app and yes; runbook only |
+
+2026-12-26: the `origin` remote is gone from the repository config (not removed by the coordinator or this PM). No push, PR or merge until the owner answers; work goes on locally.
