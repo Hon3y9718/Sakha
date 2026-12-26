@@ -14,7 +14,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 | `connectors` | pm | Part A done | PR #155 into `main` for the owner | none | the owner merges it; live check 118 after a yes | the step PR; live 118 (one real MCP server); Parts B and C |
 | `evals-95-recordings` | pm | done | the first recordings and saved result, PR for the user (2026-12-24) | none | the user merges it into main | that PR; the CLAUDE.md Layout and Commands lines for evals |
 | `cli-help` | pm | done | none | none | merged into main 2026-12-25 | 170 (#152) and 171 (#154) merged; item 172 handled by `setup-ux` (174) |
-| `setup-ux` | setup-ux PM | wave 2 | none | 174, 175, 187 | 182, 176, 177 | none (merged: 180, 181, 186, 173) |
+| `setup-ux` | setup-ux PM | wave 3 | PR #174 (183, follow-up: audit actor, mutation) | 183, 188 (local only) | 189, 177, 184, 178, 179, 185 | the `origin` remote is missing (2026-12-26); pushes, PRs and merges wait for it. Merged: 173, 174, 175, 176, 180, 181, 182, 186, 187 |
 | `headless` | pm | done in code | none | none | the owner reviews the `headless` pull request into `main`; then 58, 76, 94 on the owner's VPS | that PR; the VPS (details in `docs/STATE-headless.md`) |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
