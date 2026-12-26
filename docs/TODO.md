@@ -245,8 +245,8 @@ Started 2026-12-25 on `connectors-b`, offline only (no Google contact, no OAuth 
 143. [x] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
 144. [ ] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129). Split 2026-12-25: 144a the Google sign-in (PKCE, state, token exchange, refresh into the HTTP transport, revoke; recorded fixtures only; GMCP 2, 15), 144b the commands (GMCP 10-13). `calendar-ical` waits for the owner (it would fetch from a host not on the list).
 145. [x] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
-145b. [ ] Mark a task that used a Google tool as derived from that source, and sweep once a day while `serve` runs (GMCP 7). After 143 and 145.
-146. [ ] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
+145b. [x] Mark a task that used a Google tool as derived from that source, and sweep once a day while `serve` runs (GMCP 7). After 143 and 145.
+146. [x] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
 147. [ ] Live: the user's own Google account end to end, after the user's yes (needs the OAuth app).
 174. [ ] "Keep this host for this connector": when a running server asks for a host, the user may answer Always for this connector, which writes the host into its `hosts` (Part A leftover). After 143.
 ## Folder trust, grants and self-knowledge (ACC, approved 2026-12-24, see PLAN 15)

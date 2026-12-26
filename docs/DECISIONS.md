@@ -456,4 +456,5 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-25: Google's servers are named `google-gmail`, `google-drive` and `google-calendar`, because a connector name cannot hold "_". A Google table read runs without asking only when the user trusts that server (`trusted_external`); `connect google` (144b) adds the servers the user chose. The table never makes a write or an unknown tool safe.
 - 2026-12-25: 145 tags and expires the outcome of a task. Marking a task that used a Google tool, and a daily sweep while `serve` runs, follow as 145b; today the sweep runs at every start, and reads hide expired text at once.
 - 2026-12-25: mutmut's copy list gains the three command modules it missed (config, connectors, debug export), so a per-function run can collect the tests.
+- 2026-12-26: Item 145b was reviewed and squash-merged into `connectors-b` locally while the remote was missing, so it has no pull request of its own; the step's pull request into `main` carries it. A task that used tools of several Google servers is tagged with the first one used, because a task holds one tag.
 

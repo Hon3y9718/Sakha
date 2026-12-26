@@ -64,11 +64,12 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
 |---|---|---|---|
 | 143 Google table, drafts only, rate limits | connectors-b-143-google-table | #176 | merged 2026-12-25 (55 new tests; survivors wording only) |
 | 145 30-day store for Google-derived data | connectors-b-145-derived-ttl | #177 | merged 2026-12-25 (14 new tests; survivors SQL case or wording) |
-| 145b mark Google tasks, daily sweep in serve | | | next |
+| 145b mark Google tasks, daily sweep in serve | connectors-b-145b-mark-google | none (squashed locally while the remote was gone) | merged 2026-12-26 (4 tests) |
 | 144a sign-in and tokens | connectors-b-144a-google-signin | | running |
-| 146 invariant tests | connectors-b-146-google-invariants | #179 | reviewed, 42 tests pass; merge waits for the remote |
+| 146 invariant tests | connectors-b-146-google-invariants | #179 | merged 2026-12-26 (42 tests) |
 | 144b commands | | | after 144a |
 | 174 keep a host for a connector | | | after 143 |
 | 147 live | | | the owner's OAuth app and yes; runbook only |
 
 2026-12-26: the `origin` remote is gone from the repository config (not removed by the coordinator or this PM). No push, PR or merge until the owner answers; work goes on locally.
+2026-12-26: the owner re-added `origin`; the cause was a mutated test in another step that ran `git remote remove`. Pushes and merges resumed. No test in this step runs git or writes outside a temp folder.
