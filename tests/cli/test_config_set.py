@@ -11,6 +11,7 @@ from agentos.cli.usage import command_usage
 from agentos.core.audit import Actor
 from agentos.core.config import parse_config
 from agentos.core.secrets import Redactor
+from agentos.core.settings import differences
 from agentos.store.audit import SqliteAuditLog
 from tests.support.terminal import Terminal, configured
 
@@ -201,7 +202,9 @@ def test_cfgx_7_set_with_no_config_file_creates_none_unless_it_sets_the_model(
     assert term.run("config", "set", "max_steps", "7") == 2
     assert not file_of(term).exists()
     assert term.run("config", "set", "model", "openai:gpt-test") == 0
-    assert file_of(term).read_text() == 'model = "openai:gpt-test"\n'
+    config = parse_config(file_of(term).read_text())
+    assert str(config.model) == "openai:gpt-test"
+    assert [name for name, _, _ in differences(config)] == ["model"]
     assert stat.S_IMODE(file_of(term).stat().st_mode) == 0o600
 
 
