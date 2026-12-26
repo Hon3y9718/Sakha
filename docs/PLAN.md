@@ -1998,32 +1998,31 @@ Item 186 (CASE 1-5), early in step `setup-ux`, before 176.
 
 **One flow.** `agentos setup` and the first run (interactive, no key found) both call the one setup wizard from the wizard engine (section 14). `start_up` stops running its own key loop: it runs that wizard, then continues into the chat. Non-interactive starts keep the plain numbered steps (`no_terminal_steps`) and create nothing.
 
-**Questions (proposed: three, everything else defaulted).**
+**Questions (owner decision 2026-12-26: two, everything else defaulted).**
 1. Provider and model: a numbered list, default OpenAI with its suggested model (`DEFAULT_MODEL`); one Enter accepts. The model name is not asked: the provider's suggested model is used and `agentos config set model ...` changes it.
 2. API key: hidden input, says what it is for, where to get it, and where it is kept (the existing key question text). Enter skips this provider and goes back to question 1 (as today). Skipped when a key is already found.
-3. Folders it may read and write: default none (the user is asked per folder in chat); the offer names the current folder as a one-key yes. The home folder and `/` are refused as today.
-Defaulted without asking, and said in the last line: shell commands ask first, no daily spend limit beyond the built-in token budget, the sandbox check (run, reported, never asked), server on 127.0.0.1:8765.
+There is no folder question: AgentOS has its own workspace folder that needs no question, and any other folder is asked for at the moment it is needed, with a confirm dialog (existing folder-grant flow). Defaulted without asking, and said in the last line: the workspace folder, shell commands ask first, no daily spend limit beyond the built-in token budget, the sandbox check (run, reported, never asked), server on 127.0.0.1:8765.
 
-**Re-run.** Steps whose check passes are skipped, so a finished setup asks nothing and changes nothing (the current second-run behaviour). `agentos setup` on a partly done home asks only the missing questions. Changing an answer later is `agentos config set`, `agentos keys` and the folder commands (no new path).
+**Re-run.** Steps whose check passes are skipped, so a finished setup asks nothing and changes nothing (the current second-run behaviour). `agentos setup` on a partly done home asks only the missing questions. Changing an answer later is `agentos config set` and `agentos keys` (no new path).
 
 **Acceptance criteria (proposed).**
-1. (ONB-1) `agentos setup` on a fresh home asks at most the three questions above, in that order, and nothing else; each has a default that Enter accepts.
+1. (ONB-1) `agentos setup` on a fresh home asks at most the two questions above (provider, then key), in that order, and nothing else, and never asks about folders; the provider has a default that Enter accepts.
 2. (ONB-2) The first run of `agentos` on a fresh home with a terminal runs the same wizard (same questions, same words), then opens the chat; it never asks a question that setup would not.
 3. (ONB-3) A finished home: both entry points ask nothing and change nothing.
 4. (ONB-4) A partly done home asks only the unfinished questions.
 5. (ONB-5) No terminal: no question, no file or keychain change, the plain steps are printed, exit 1.
 6. (ONB-6) The typed key never reaches the screen, the logs, the audit log or the config (as WIZ-5).
-7. (ONB-7) The config written is the complete default file with the chosen model and folders (SET criteria); the audit log has one wizard start and finish event.
+7. (ONB-7) The config written is the complete default file with the chosen model (SET criteria), with no folder entries added; the audit log has one wizard start and finish event.
 8. (ONB-8) Every question text has no raw control characters and escapes names it shows.
 
-**Existing tests that would change (each an exact-answers update, listed for the owner).** `test_wiz_5_setup_on_a_fresh_home_saves_the_model_key_and_folder_and_checks_the_sandbox` and the shared `FRESH_ANSWERS` (the model question goes; the answers feed the three questions); the second-run and check-only `test_wiz_5_*` tests should pass unchanged. The first-run key prompt tests that feed a key into the old `start_up` loop change to answer the provider question first. No test is dropped or loosened.
+**Existing tests that would change (each an exact-answers update, listed for the owner).** `test_wiz_5_setup_on_a_fresh_home_saves_the_model_key_and_folder_and_checks_the_sandbox` (no folder is saved or asked any more, so its folder assertion goes and it is renamed) and the shared `FRESH_ANSWERS` (the folder answer goes; the answers feed the two questions); the folder tests (`test_wiz_5_the_home_folder_and_root_are_refused...`, the control-character folder name test, the declined-folder test) move from the setup wizard to the folder-grant flow they exercise and are otherwise unchanged; the second-run and check-only `test_wiz_5_*` tests should pass unchanged. The setup wizard's folder step and its "done" check (`files.allowed` or saved folders) are removed from `agentos doctor` too, so any doctor test that expects the folder problem changes the same way. The first-run key prompt tests that feed a key into the old `start_up` loop change to answer the provider question first. No test is dropped or loosened.
 
 **Open decisions (recommendation).**
 - Ask the provider, or assume the default and only ask the key? Recommend ask (one Enter), since the owner has credit with Gemini, Together and OpenAI only.
-- Offer the current folder as a folder default? Recommend yes, as an Enter-to-accept question, never silently.
+- Folders: settled by the owner (no question; own workspace plus a confirm dialog when another folder is needed).
 - Ask for a daily spend limit? Recommend no (the token budget from item 170 already protects the first run).
 - Keep the sandbox check inside the wizard? Recommend yes, as a report line, not a question.
 
-Items (numbers after 189): 190 the shared onboarding flow and `agentos setup` (ONB 1, 3, 4, 5, 7, 8; reuses `onboarding.py` from item 188); 191 the first run calls it (ONB 2, 6; after 190). No code until the owner approves this plan.
+Items (numbers after 189): 190 the shared two-question onboarding flow and `agentos setup`, with the folder step removed (ONB 1, 3, 4, 5, 7, 8; reuses `onboarding.py` from item 188); 191 the first run calls it (ONB 2, 6; after 190). No code until the owner approves this plan.
 
 Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.md`.
