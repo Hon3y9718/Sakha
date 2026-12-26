@@ -7,6 +7,7 @@ import pytest
 
 from agentos.cli.keys import add_key
 from agentos.cli.onboarding import key_question_lines
+from agentos.cli.runtime import StartupError
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.startup import start_up
 from agentos.core.config import default_secret_name
@@ -63,7 +64,7 @@ def test_set_19_every_provider_that_needs_a_key_has_a_name_and_an_https_key_page
 def test_set_19_the_first_run_shows_a_welcome_and_numbered_steps_then_what_to_type_next(
     tmp_path: Path,
 ) -> None:
-    term = first_run(tmp_path, KEY)
+    term = first_run(tmp_path, "", "y", KEY)
     start_up(term.env())
     shown = "\n".join(term.err)
     assert "Welcome to AgentOS" in shown
@@ -77,7 +78,7 @@ def test_set_19_the_first_run_shows_a_welcome_and_numbered_steps_then_what_to_ty
 
 
 def test_set_19_the_key_is_asked_for_only_through_the_hidden_input(tmp_path: Path) -> None:
-    term = first_run(tmp_path)
+    term = first_run(tmp_path, "", "y")
     hidden: list[str] = []
 
     def ask_secret(prompt: str) -> str:
@@ -90,19 +91,19 @@ def test_set_19_the_key_is_asked_for_only_through_the_hidden_input(tmp_path: Pat
 
 
 def test_set_19_there_are_no_colour_codes_when_no_colour_is_set(tmp_path: Path) -> None:
-    term = first_run(tmp_path, KEY, TERM="xterm-256color", NO_COLOR="1")
+    term = first_run(tmp_path, "", "y", KEY, TERM="xterm-256color", NO_COLOR="1")
     start_up(term.env())
     assert "\x1b" not in term.printed
 
 
 def test_set_19_a_terminal_that_supports_colour_gets_it(tmp_path: Path) -> None:
-    term = first_run(tmp_path, KEY, TERM="xterm-256color")
+    term = first_run(tmp_path, "", "y", KEY, TERM="xterm-256color")
     start_up(term.env())
     assert "\x1b[" in term.printed
 
 
 def test_set_19_a_terminal_that_cannot_show_colour_gets_none(tmp_path: Path) -> None:
-    term = first_run(tmp_path, KEY, TERM="dumb")
+    term = first_run(tmp_path, "", "y", KEY, TERM="dumb")
     start_up(term.env())
     assert "\x1b" not in term.printed
 
@@ -140,3 +141,28 @@ def test_set_19_with_colour_the_heading_is_bold_and_the_key_page_is_underlined()
     page = next(line for line in lines if line.startswith("Get one at "))
     assert page.startswith("Get one at \x1b[")
     assert PROVIDER_PAGES[Provider.OPENAI].key_page in page
+
+
+def test_onb_2_the_first_run_asks_the_same_two_questions_as_setup_then_continues(
+    tmp_path: Path,
+) -> None:
+    term = first_run(tmp_path, "", "y", KEY)  # a third question would run out of answers
+    started = start_up(term.env())
+    assert started.key is not None
+    assert term.answers == []
+
+
+def test_onb_2_enter_instead_of_a_key_goes_back_to_the_provider_question(tmp_path: Path) -> None:
+    term = first_run(tmp_path, "", "y", "", "gemini", KEY)
+    started = start_up(term.env())
+    assert started.config.model.provider is Provider.GEMINI
+    assert KEY not in term.printed
+
+
+def test_onb_5_with_no_terminal_nothing_is_asked_or_written(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    term.environ = {}
+    with pytest.raises(StartupError, match="agentos keys"):
+        start_up(term.env())
+    assert not (term.agentos / "config.toml").exists()
+    assert term.keychain.items == {}

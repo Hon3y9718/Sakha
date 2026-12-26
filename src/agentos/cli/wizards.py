@@ -230,12 +230,14 @@ def setup_wizard(env: Env, redactor: Redactor | None = None) -> Wizard:
 
 
 def run_setup(env: Env, options: Sequence[str], redactor: Redactor) -> int:
-    """`agentos setup`: runs the setup wizard and, when it finishes, names the defaults in use."""
-    code = run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
-    if code == 0 and CHECK not in options:
-        model = load_config(resolve_home(env.environ, env.user_home), env).model
-        env.out(done_line(model, colour=colour_on(env.environ, env.interactive)))
-    return code
+    """Runs the setup wizard (or only its checks with `--check`) and returns the exit code."""
+    return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
+
+
+def defaults_line(env: Env) -> str:
+    """The last line of a setup: the model and the defaults in use, and what to type next."""
+    model = load_config(resolve_home(env.environ, env.user_home), env).model
+    return done_line(model, colour=colour_on(env.environ, env.interactive))
 
 
 def registry(env: Env, redactor: Redactor | None = None) -> list[Wizard]:

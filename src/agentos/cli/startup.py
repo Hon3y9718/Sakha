@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import closing, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import httpx
@@ -18,7 +18,6 @@ from agentos.cli.home import (
     read_config,
     resolve_home,
 )
-from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.logs import log_level
 from agentos.cli.onboarding import (
     colour_on,
@@ -30,7 +29,7 @@ from agentos.cli.runtime import StartupError, find_key, key_name
 from agentos.cli.secrets import Keychain, LayeredSecretStore, dotenv_path_for
 from agentos.cli.settingsvc import SettingsService
 from agentos.core.config import Config, default_secret_name
-from agentos.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
+from agentos.core.models import DEFAULT_MODEL, ModelSpec, Provider
 from agentos.core.secrets import Redactor, Secret, SecretError
 from agentos.core.settings import default_model
 from agentos.core.time import SystemClock
@@ -136,25 +135,11 @@ def write_first_config(env: Env, home: Path, provider: Provider) -> None:
         env.err(f"Wrote {home / CONFIG_NAME} with the default settings.")
 
 
-def other_provider(env: Env, config: Config) -> Config:
-    """Asks which provider to use instead; its suggested model replaces the config's model."""
-    provider = choose_provider(
-        env.ask,
-        env.err,
-        [p for p in Provider if p is not config.model.provider],
-        "Which provider will you use instead?",
-        "Which provider? (number or name, q to quit): ",
-    )
-    if provider is None:
-        raise StartupError("no key was added")
-    return config.model_copy(update={"model": ModelSpec(provider, SUGGESTED_MODELS[provider][0])})
-
-
 def start_up(env: Env) -> Startup:
     """Prepares the home folder, reads the config and finds the key.
 
     With no config it starts on the built-in default model. If the key is missing and there is a
-    terminal, the user adds it or picks another provider. Raises `StartupError`, `HomeError` or
+    terminal, the setup wizard runs first. Raises `StartupError`, `HomeError` or
     `ConfigError` saying what is wrong.
     """
     level = log_level(env.environ)
@@ -162,52 +147,32 @@ def start_up(env: Env) -> Startup:
     config = load_config(home, env, env.err)
     store = secret_store(env, config)
     colour = colour_on(env.environ, env.interactive)
-    welcomed = saved_here = False
-    for _ in range(TRIES):
+    ran_setup = False
+    try:
+        found = find_key(config, store)
+    except StartupError as error:
+        if not env.interactive:
+            raise StartupError(
+                no_terminal_steps(
+                    str(error), config.model.provider, config.model, key_name(config) or ""
+                )
+            ) from None
+        for line in welcome_lines(config.model, colour=colour):
+            env.err(line)
+        # Imported here because the wizards import this module.
+        from agentos.cli.wizards import run_setup
+
+        run_setup(replace(env, out=env.err), [], Redactor([]))
+        ran_setup = True
+        config = load_config(home, env)
+        store = secret_store(env, config)
         try:
             found = find_key(config, store)
-            break
-        except StartupError as error:
-            if not env.interactive:
-                raise StartupError(
-                    no_terminal_steps(
-                        str(error),
-                        config.model.provider,
-                        config.model,
-                        key_name(config) or "",
-                    )
-                ) from None
-        if not welcomed:
-            welcomed = True
-            for line in welcome_lines(config.model, colour=colour):
-                env.err(line)
-        saved = add_key(
-            store,
-            config.secrets,
-            ask=env.ask,
-            ask_secret=env.ask_secret,
-            say=env.err,
-            interactive=True,
-            provider=config.model.provider,
-            model=config.model,
-            may_skip=True,
-            colour=colour,
-        )
-        if saved is not None:
-            saved_here = True
-            write_first_config(env, home, config.model.provider)
-        try:
-            found = find_key(config, store)
-            break
         except StartupError:
-            config = other_provider(env, config)
-            if config.model.provider is Provider.OLLAMA:
-                write_first_config(env, home, Provider.OLLAMA)
-    else:
-        raise StartupError("no key was added")
+            raise StartupError("no key was added") from None
     if found is None:
         return Startup(config, home, None, None, level)
     env.err(f"using {key_name(config)} from {found[1]}")
-    if saved_here:
+    if ran_setup:
         env.err(done_line(config.model, colour=colour))
     return Startup(config, home, found[0], found[1], level)
