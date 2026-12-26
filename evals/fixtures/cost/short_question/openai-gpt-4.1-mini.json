@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -244,10 +244,10 @@
             "text": "Paris"
           }
         ],
-        "input_tokens": 980,
+        "input_tokens": 1098,
         "output_tokens": 2,
         "cut_off_at": null,
-        "latency_ms": 1307
+        "latency_ms": 1258
       }
     }
   ]
