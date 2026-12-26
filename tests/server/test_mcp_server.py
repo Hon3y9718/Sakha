@@ -3,6 +3,7 @@
 import asyncio
 import json
 import tempfile
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -16,10 +17,10 @@ from agentos.core.audit import Actor
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId
 from agentos.core.mcp import REQUESTED_REVISION
-from agentos.core.models import ToolCall
-from tests.server.harness import KEY, Server, serving
+from agentos.core.models import ModelError, ToolCall
+from tests.server.harness import HANG, KEY, Server, serving
 from tests.support.approval import ScriptedApprover
-from tests.support.model import calls, says
+from tests.support.model import Streamed, calls, says
 
 pytestmark = pytest.mark.anyio
 
@@ -117,7 +118,7 @@ async def test_conn_52_initialize_gives_a_session_the_one_revision_and_only_tool
         assert result["protocolVersion"] == REQUESTED_REVISION
         assert result["capabilities"] == {"tools": {}}
         assert result["serverInfo"]["name"] == "agentos"
-        assert result["serverInfo"]["version"]
+        assert result["serverInfo"]["version"] == version("agentos")
         assert len(response.headers[SESSION]) >= 20
         again = await rpc(s, client, "initialize", {"protocolVersion": REQUESTED_REVISION})
         assert again.headers[SESSION] != response.headers[SESSION]
@@ -461,3 +462,348 @@ def test_conn_57_nothing_a_caller_sends_over_mcp_starts_the_model_or_runs_a_risk
                     await s.request("POST", f"/tasks/{task.id}/cancel", client)
 
     asyncio.run(go())
+
+
+async def test_conn_63_each_audit_record_holds_exactly_the_method_tool_and_outcome(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says("never"), approvals=True) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        phone = s.pair_directly("phone")
+        await rpc(s, phone, "initialize", {})
+        await rpc(s, robot, "tools/list")
+        await s.request("POST", "/mcp", robot, content=b"not json")
+        await s.request("POST", "/mcp", robot, content=b"x" * 9000)
+        session = await opened(s, robot)
+        await rpc(s, robot, "ping", session="made-up")
+        await rpc(s, robot, "notifications/initialized", session=session, id_=None)
+        await rpc(s, robot, "ping", session=session)
+        await rpc(s, robot, "tools/list", session=session)
+        await rpc(s, robot, "made/up", session=session)
+        await call(s, robot, session, "shell", {"command": "id"})
+        await call(s, robot, session, "run_task", {"prompt": 5})
+        await call(s, robot, session, "cancel_task", {"id": MISSING})
+        await call(s, robot, session, "list_tasks")
+        started = await call(s, robot, session, "run_task", {"prompt": "go"})
+        await call(s, robot, session, "cancel_task", {"id": task_id_in(started)})
+        who = {"robot": Actor("client", "robot"), "phone": Actor("device", "phone")}
+        assert audited(s)[:-1] == [
+            ("mcp_refused", {"method": "unknown", "refused": "wrong token kind"}, who["phone"]),
+            ("mcp_refused", {"method": "tools/list", "refused": "no session"}, who["robot"]),
+            ("mcp_refused", {"method": "unknown", "refused": "bad message"}, who["robot"]),
+            ("mcp_refused", {"method": "unknown", "refused": "too large"}, who["robot"]),
+            ("mcp_request", {"method": "initialize", "result": "ok"}, who["robot"]),
+            ("mcp_refused", {"method": "ping", "refused": "unknown session"}, who["robot"]),
+            (
+                "mcp_request",
+                {"method": "notifications/initialized", "result": "ok"},
+                who["robot"],
+            ),
+            ("mcp_request", {"method": "ping", "tool": None, "result": "ok"}, who["robot"]),
+            ("mcp_request", {"method": "tools/list", "tool": None, "result": "ok"}, who["robot"]),
+            (
+                "mcp_refused",
+                {"method": "unknown", "tool": None, "refused": "unknown method", "code": -32601},
+                who["robot"],
+            ),
+            (
+                "mcp_refused",
+                {"method": "tools/call", "tool": None, "refused": "unknown tool", "code": -32602},
+                who["robot"],
+            ),
+            (
+                "mcp_refused",
+                {
+                    "method": "tools/call",
+                    "tool": "run_task",
+                    "refused": "bad arguments",
+                },
+                who["robot"],
+            ),
+            (
+                "mcp_request",
+                {"method": "tools/call", "tool": "cancel_task", "result": "error"},
+                who["robot"],
+            ),
+            (
+                "mcp_request",
+                {"method": "tools/call", "tool": "list_tasks", "result": "ok"},
+                who["robot"],
+            ),
+            (
+                "mcp_request",
+                {"method": "tools/call", "tool": "run_task", "result": "ok"},
+                who["robot"],
+            ),
+        ]
+
+
+async def test_conn_52_refusals_carry_the_exact_status_code_and_the_request_id(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        phone = s.pair_directly("phone")
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        assert (await rpc(s, phone, "initialize", {})).status_code == 403
+        assert (await s.request("POST", "/mcp", robot, content=b"x" * 9000)).status_code == 413
+        junk = await s.request("POST", "/mcp", robot, content=b"not json")
+        assert junk.status_code == 400
+        assert junk.json()["error"]["code"] == -32700
+        assert junk.json()["id"] is None
+        no_session = await rpc(s, robot, "ping", id_=41)
+        assert no_session.status_code == 400
+        assert no_session.json()["error"]["code"] == -32600
+        assert no_session.json()["id"] == 41
+        assert no_session.json()["jsonrpc"] == "2.0"
+        unknown = await rpc(s, robot, "ping", session="made-up", id_=42)
+        assert unknown.status_code == 404
+        assert unknown.json()["error"]["code"] == -32600
+        assert unknown.json()["id"] == 42
+        session = await opened(s, robot)
+        method = (await rpc(s, robot, "made/up", session=session, id_=43)).json()
+        assert (method["id"], method["error"]["code"]) == (43, -32601)
+        tool = (await rpc(s, robot, "tools/call", {"name": "x"}, session=session, id_=44)).json()
+        assert (tool["id"], tool["error"]["code"]) == (44, -32602)
+        bad: list[dict[str, object]] = [{}, {"name": 5}, {"arguments": {}}]
+        for params in bad:
+            reply = (await rpc(s, robot, "tools/call", params, session=session)).json()
+            assert reply["error"]["code"] == -32602
+
+
+async def test_conn_54_a_tool_reply_has_the_exact_text_error_flag_and_id(tmp_path: Path) -> None:
+    async with serving(tmp_path, says("never"), approvals=True) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        none = await rpc(s, robot, "tools/call", {"name": "list_tasks"}, session=session, id_=7)
+        assert none.json()["result"] == {
+            "content": [{"type": "text", "text": "no tasks"}],
+            "isError": False,
+        }
+        assert none.json()["id"] == 7
+        bad = (
+            await rpc(
+                s, robot, "tools/call", {"name": "run_task", "arguments": {}}, session=session
+            )
+        ).json()
+        assert bad["result"]["isError"] is True
+        assert "prompt" in text_of(bad)
+        bad = await call(s, robot, session, "list_tasks", {"x": "y"})
+        assert "no arguments" in text_of(bad)
+        missing = await call(s, robot, session, "task_status", {"id": MISSING})
+        assert missing["result"] == {
+            "content": [{"type": "text", "text": "task not found"}],
+            "isError": True,
+        }
+        started = await call(s, robot, session, "run_task", {"prompt": "go"})
+        task = task_id_in(started)
+        assert started["result"]["isError"] is False
+        listed = text_of(await call(s, robot, session, "list_tasks"))
+        assert listed == f"{task} running: waiting for the user's yes to start"
+        cancelled = await call(s, robot, session, "cancel_task", {"id": task})
+        assert text_of(cancelled) == "cancelled"
+        assert not is_error(cancelled)
+        await s.ended(robot, task)
+        again = await call(s, robot, session, "cancel_task", {"id": task})
+        assert text_of(again) == "the task is not running"
+        assert is_error(again)
+        assert text_of(await call(s, robot, session, "task_status", {"id": task})) == "cancelled"
+
+
+async def test_conn_61_a_multi_line_reply_keeps_its_lines_and_the_list_shows_only_the_first_word(
+    tmp_path: Path,
+) -> None:
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED)
+    async with serving(tmp_path, says("line one\nline two\x1b[1m"), approver=approver) as s:
+        client = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, client)
+        task = task_id_in(await call(s, client, session, "run_task", {"prompt": "go"}))
+        await s.ended(client, task)
+        status = text_of(await call(s, client, session, "task_status", {"id": task}))
+        assert status.startswith("succeeded\nline one\nline two")
+        assert "\x1b" not in status
+        listed = text_of(await call(s, client, session, "list_tasks"))
+        assert listed == f"{task} succeeded"
+
+
+async def test_conn_52_every_reply_is_json_and_only_the_right_methods_reach_each_route(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        replies = [
+            await s.request("POST", "/mcp", robot, content=b"not json"),
+            await rpc(s, robot, "ping"),
+            await rpc(s, robot, "ping", session="made-up"),
+            await rpc(s, robot, "ping", session=session),
+            await rpc(s, robot, "made/up", session=session),
+            await rpc(s, robot, "initialize", {}),
+        ]
+        for reply in replies:
+            assert reply.headers["content-type"] == "application/json"
+        assert (await s.request("GET", "/mcp", robot)).status_code == 405
+        assert (await s.request("POST", "/me", robot, json={})).status_code == 405
+
+
+async def test_conn_52_the_body_limit_leaves_room_for_the_wrapper_around_the_largest_task(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, max_body=4096) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        padded: dict[str, object] = {"padding": "x" * 4500}
+        fits = await rpc(s, robot, "ping", padded, session=session)
+        assert fits.status_code == 200
+        too_big = await rpc(s, robot, "ping", {"padding": "x" * 5200}, session=session)
+        assert too_big.status_code == 413
+
+
+async def test_conn_52_a_malformed_request_is_answered_with_its_id_and_a_reason(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        body: dict[str, object] = {"jsonrpc": "2.0", "id": 9, "method": 5}
+        reply = await s.request("POST", "/mcp", robot, json=body, headers={SESSION: session})
+        assert reply.status_code == 400
+        assert reply.json()["id"] == 9
+        assert reply.json()["error"]["code"] == -32600
+        assert isinstance(reply.json()["error"]["message"], str)
+        assert reply.json()["error"]["message"]
+
+
+async def test_conn_52_a_response_message_from_the_caller_is_acknowledged_and_ignored(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        body: dict[str, object] = {"jsonrpc": "2.0", "id": 3, "result": {}}
+        reply = await s.request("POST", "/mcp", robot, json=body, headers={SESSION: session})
+        assert (reply.status_code, reply.content) == (202, b"")
+
+
+async def test_conn_52_the_session_rules_give_the_callers_exact_instructions(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        none = await rpc(s, robot, "ping")
+        assert none.json()["error"]["message"] == (
+            "send initialize first, then use the session id it gives"
+        )
+        unknown = await rpc(s, robot, "ping", session="made-up")
+        assert unknown.json()["error"]["message"] == "unknown session: send initialize again"
+        session = await opened(s, robot)
+        missing = await rpc(s, robot, "made/up", session=session)
+        assert missing.json()["error"]["message"] == "method not found"
+        tool = await rpc(s, robot, "tools/call", {"name": "x"}, session=session)
+        assert tool.json()["error"]["message"] == "unknown tool"
+        refused = await rpc(s, s.pair_directly("phone"), "ping")
+        assert refused.json() == {
+            "error": "this endpoint is for client tokens: make one with `agentos devices add`"
+        }
+
+
+async def test_conn_52_a_caller_keeps_sixteen_sessions_and_a_new_one_drops_only_the_oldest(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        first = await opened(s, robot)
+        assert (await rpc(s, robot, "ping", session=first)).status_code == 200
+        sessions = [first] + [await opened(s, robot) for _ in range(15)]
+        assert len(set(sessions)) == 16
+        assert all(len(x) == 32 for x in sessions)
+        for session in sessions:
+            assert (await rpc(s, robot, "ping", session=session)).status_code == 200
+        await opened(s, robot)
+        states = [(await rpc(s, robot, "ping", session=x)).status_code for x in sessions]
+        assert states == [404] + [200] * 15
+
+
+async def test_conn_54_listing_shows_one_line_per_task_and_the_start_text_is_exact(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says("one\ntwo"), says("three"), approvals=True) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        first = await call(s, robot, session, "run_task", {"prompt": "a"})
+        second = await call(s, robot, session, "run_task", {"prompt": "b"})
+        a, b = task_id_in(first), task_id_in(second)
+        assert text_of(first) == (
+            f"task {a} waits for the user's yes before it starts; check it with task_status"
+        )
+        status = await call(s, robot, session, "task_status", {"id": a})
+        assert not is_error(status)
+        assert text_of(status) == "running: waiting for the user's yes to start"
+        listed = text_of(await call(s, robot, session, "list_tasks")).split("\n")
+        wait = "running: waiting for the user's yes to start"
+        assert listed == [f"{b} {wait}", f"{a} {wait}"]
+        for task in (a, b):
+            await call(s, robot, session, "cancel_task", {"id": task})
+
+
+async def test_conn_54_a_bad_call_names_the_arguments_it_wants_and_keeps_the_request_id(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        params: dict[str, object] = {"name": "run_task", "arguments": {}}
+        reply = (await rpc(s, robot, "tools/call", params, session=session, id_=77)).json()
+        assert reply["id"] == 77
+        assert text_of(reply) == "run_task takes exactly: prompt (text)"
+        params = {"name": "list_tasks", "arguments": {"a": "b"}}
+        reply = (await rpc(s, robot, "tools/call", params, session=session)).json()
+        assert text_of(reply) == "list_tasks takes exactly: no arguments (text)"
+
+
+async def test_conn_63_the_task_the_caller_starts_and_cancels_is_audited_as_coming_over_mcp(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says("never"), approvals=True) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        task = task_id_in(await call(s, robot, session, "run_task", {"prompt": "go"}))
+        await call(s, robot, session, "cancel_task", {"id": task})
+        await s.ended(robot, task)
+        events = s.runtime.audit.for_task(TaskId.parse(task))
+        via = {e.kind: e.detail for e in events if e.kind in ("task_submitted", "task_cancelled")}
+        assert via["task_submitted"] == {"via": "mcp"}
+        assert via["task_cancelled"] == {"via": "mcp"}
+
+
+async def test_conn_56_a_failed_task_is_reported_with_its_reason(
+    tmp_path: Path,
+) -> None:
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED)
+    failing = Streamed(says(""), (), fail=ModelError("transport"))
+    async with serving(tmp_path, failing, approver=approver) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        task = task_id_in(await call(s, robot, session, "run_task", {"prompt": "go"}))
+        await s.ended(robot, task)
+        status = text_of(await call(s, robot, session, "task_status", {"id": task}))
+        assert status == "failed: model call failed: transport"
+        listed = text_of(await call(s, robot, session, "list_tasks"))
+        assert listed == f"{task} failed: model call failed: transport"
+
+
+async def test_conn_56_a_task_that_started_and_waits_on_the_model_is_plainly_running(
+    tmp_path: Path,
+) -> None:
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED)
+    async with serving(tmp_path, HANG, approver=approver) as s:
+        robot = s.pair_directly("robot", DeviceKind.CLIENT)
+        session = await opened(s, robot)
+        task = task_id_in(await call(s, robot, session, "run_task", {"prompt": "go"}))
+        seen = ""
+        for _ in range(500):
+            seen = text_of(await call(s, robot, session, "task_status", {"id": task}))
+            if "waiting" not in seen:
+                break
+            await asyncio.sleep(0.01)
+        assert seen == "running"
+        await call(s, robot, session, "cancel_task", {"id": task})

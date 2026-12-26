@@ -81,7 +81,7 @@ class _Answer:
     refused: str | None = None
 
 
-def _text(id_: int | str, text: str, *, error: bool = False) -> Result:
+def _text(id_: int | str, text: str, *, error: bool) -> Result:
     return Result(id_, {"content": [{"type": "text", "text": text}], "isError": error})
 
 
