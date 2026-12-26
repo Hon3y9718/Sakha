@@ -7,9 +7,9 @@ folder `/private/tmp/agentos-mutmut.lock`.
 | Item | What | State | PR |
 |---|---|---|---|
 | 49 | spike (PM) | merged; Codex not installed, Claude Code checked | #166 |
-| 67 | core: request, approval text, interface, `[coding_agents]` | merged locally (no remote); 33 tests | none yet |
-| 50 | tools: the separate copy, diff, branch back, DELEG 4 folder check | worker running | |
-| 71 | Claude Code command line and event reader | after 67 | |
+| 67 | core: request, approval text, interface, `[coding_agents]` | merged (squashed while the remote was missing, so no PR); 33 tests | none |
+| 50 | tools: the separate copy, diff, branch back, DELEG 4 folder check | worker fixing the remote-removal bug | |
+| 71 | Claude Code command line and event reader | worker running | |
 | 72 | Codex command line and event reader (unverified: not installed) | after 67 | |
 | 73 | `delegate_coding` tool | after 67 and 50 | |
 | 88 | chat: register, progress, result, `/status` | after 73; the hands parts wait for item 82 | |
