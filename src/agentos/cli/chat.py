@@ -10,6 +10,7 @@ from agentos.cli.daemon import DaemonError
 from agentos.cli.errors import StartupError
 from agentos.cli.history import History, history_path
 from agentos.cli.home import HomeError
+from agentos.cli.owntools import own_tools
 from agentos.cli.runtime import build_runtime
 from agentos.cli.secrets import LayeredSecretStore, dotenv_path_for
 from agentos.cli.serve import address_text, start_background
@@ -47,6 +48,13 @@ def server_notice(env: Env, server: ServerConfig) -> str | None:
 
 async def _chat(env: Env, started: Startup) -> int:
     notice = server_notice(env, started.config.server)
+    # Warnings from the store were shown at startup; later ones must not draw over the screen.
+    store = LayeredSecretStore(
+        environ=env.environ,
+        dotenv=dotenv_path_for(started.config.mode, env.cwd),
+        keychain=env.keychain,
+        warn=lambda _text: None,
+    )
     runtime = await build_runtime(
         started.config,
         home=started.home,
@@ -56,6 +64,7 @@ async def _chat(env: Env, started: Startup) -> int:
         trash=env.trash,
         runner_command=env.runner_command,
         log_level=started.log_level,
+        own_tools=own_tools(env, started.home, store),
     )
     if notice is not None:
         runtime.notices = (*runtime.notices, notice)
@@ -68,13 +77,6 @@ async def _chat(env: Env, started: Startup) -> int:
             LayeredSecretStore(
                 environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
             ),
-        )
-        # Warnings from the store were shown at startup; later ones must not draw over the screen.
-        store = LayeredSecretStore(
-            environ=env.environ,
-            dotenv=dotenv_path_for(started.config.mode, env.cwd),
-            keychain=env.keychain,
-            warn=lambda _text: None,
         )
         app = ChatApp(
             runtime=runtime,

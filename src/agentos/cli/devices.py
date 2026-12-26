@@ -27,9 +27,11 @@ CONSOLE = Actor("user", "console")
 _SERVER_ONLY = ("uptime:", "shell sandbox:", "pending approvals:")
 
 
-def _record(audit: SqliteAuditLog, clock: Clock, kind: str, detail: JsonObject) -> None:
+def _record(
+    audit: SqliteAuditLog, clock: Clock, kind: str, detail: JsonObject, actor: Actor = CONSOLE
+) -> None:
     audit.append(
-        AuditEvent(uuid.uuid7(), clock.now(), UserId.local(), None, CONSOLE, kind, "ok", detail)
+        AuditEvent(uuid.uuid7(), clock.now(), UserId.local(), None, actor, kind, "ok", detail)
     )
 
 
@@ -65,7 +67,7 @@ def devices_list(env: Env) -> int:
     return 0
 
 
-def devices_revoke(env: Env, name: str) -> int:
+def devices_revoke(env: Env, name: str, actor: Actor = CONSOLE) -> int:
     """Revokes the device at once; its token stops working on its next request."""
     home = open_home(env)
     clock = SystemClock()
@@ -76,7 +78,7 @@ def devices_revoke(env: Env, name: str) -> int:
         if not devices.revoke(name):
             env.err(f"no paired device is named {escape_for_display(name)}")
             return 1
-        _record(audit, clock, "device_revoked", {"name": name})
+        _record(audit, clock, "device_revoked", {"name": name}, actor)
     env.out(f"revoked {escape_for_display(name)}")
     return 0
 
