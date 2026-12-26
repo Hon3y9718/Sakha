@@ -34,7 +34,7 @@ def test_set_1_a_first_key_added_by_keys_writes_the_default_file_for_its_provide
 def test_set_1_a_first_key_typed_when_the_chat_starts_writes_the_default_file(
     tmp_path: Path,
 ) -> None:
-    term = fresh(tmp_path, KEY)
+    term = fresh(tmp_path, "", "y", KEY)
     start_up(term.env())
     assert (term.agentos / "config.toml").read_text() == default_config_text(Provider.OPENAI)
 
@@ -56,7 +56,7 @@ def test_set_1_an_existing_file_is_never_replaced_when_a_key_is_added(tmp_path: 
 def test_set_1_choosing_ollama_with_no_file_asks_no_key_and_writes_the_default_file(
     tmp_path: Path,
 ) -> None:
-    term = fresh(tmp_path, "", "ollama")
+    term = fresh(tmp_path, "ollama")
     started = start_up(term.env())
     assert started.key is None
     assert (term.agentos / "config.toml").read_text() == default_config_text(Provider.OLLAMA)
