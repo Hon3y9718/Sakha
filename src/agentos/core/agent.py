@@ -76,9 +76,11 @@ from agentos.core.task import (
 )
 from agentos.core.time import Clock
 from agentos.core.tools import (
+    CallContext,
     Tool,
     ToolError,
     ToolRegistry,
+    call_context,
     network_asker,
     server_question_asker,
 )
@@ -455,19 +457,21 @@ class ToolLoopAgent:
     async def _call_tool(
         self, call: ToolCall, task: Task, ctx: AgentContext, progress: _Progress
     ) -> ToolResult:
-        decision = (
-            Reject(_BAD_ARGUMENTS, GateRule.BAD_ARGUMENTS)
-            if call.bad_arguments
-            else self._gate.decide(self._tools, call)
-        )
+        context_token = call_context.set(CallContext(task.origin, ctx.agent))
         once: GrantRequest | None = None
-        if isinstance(decision, NeedsGrant):
-            decision, once = await self._grant(decision, call, task, ctx)
         try:
+            decision = (
+                Reject(_BAD_ARGUMENTS, GateRule.BAD_ARGUMENTS)
+                if call.bad_arguments
+                else self._gate.decide(self._tools, call)
+            )
+            if isinstance(decision, NeedsGrant):
+                decision, once = await self._grant(decision, call, task, ctx)
             return await self._decided(call, decision, task, ctx, progress)
         finally:
             if once is not None and ctx.grants is not None:
                 ctx.grants.release(once)
+            call_context.reset(context_token)
 
     async def _grant(
         self, need: NeedsGrant, call: ToolCall, task: Task, ctx: AgentContext
@@ -672,6 +676,8 @@ class ToolLoopAgent:
         )
         if decision.answer is ApprovalAnswer.CANCELLED:
             raise UserCancelled
+        if approved and (running := call_context.get()) is not None:
+            running.approval = decision
         return decision.answer, comment
 
     def _unanswered(

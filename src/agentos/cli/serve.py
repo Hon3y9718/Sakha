@@ -22,6 +22,7 @@ from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
 from agentos.cli.devices import CONSOLE, DEVICES_NAME
 from agentos.cli.home import DATABASE_NAME
 from agentos.cli.runtime import Runtime, StartupError, build_runtime
+from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
 from agentos.core.approval import Approver
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
@@ -152,6 +153,8 @@ def _listen_on(host: str, port: int) -> socket.socket:
 
 
 async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
+    from agentos.cli.owntools import own_tools  # here: owntools runs this module's commands
+
     config = started.config
     limits = config.server
     runtime = await build_runtime(
@@ -164,6 +167,14 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         runner_command=env.runner_command,
         log_level=started.log_level,
         spend_limit=limits.daily_spend_limit_usd,
+        own_tools=own_tools(
+            env,
+            started.home,
+            # A server's secrets come from the keychain only, never from the environment or `.env`.
+            LayeredSecretStore(
+                environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
+            ),
+        ),
         token_budget=limits.daily_token_budget,
     )
     with ExitStack() as stack:
@@ -302,7 +313,7 @@ def serve_logs(env: Env) -> int:
     return 0
 
 
-def stop_server(env: Env) -> int:
+def stop_server(env: Env, actor: Actor = CONSOLE) -> int:
     """`agentos stop`: stops the server that holds the lock and records that the console did."""
     home = open_home(env)
     try:
@@ -321,7 +332,7 @@ def stop_server(env: Env) -> int:
             clock.now(),
             UserId.local(),
             None,
-            CONSOLE,
+            actor,
             "server_stopped",
             "ok",
             {"pid": info.pid},

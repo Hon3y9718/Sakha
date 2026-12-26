@@ -7,9 +7,11 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
 
+from agentos.core.approval import ApprovalDecision
 from agentos.core.elicitation import Question
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolSpec
+from agentos.core.task import Origin
 
 _NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
@@ -131,6 +133,23 @@ class ServerQuestionAsker(Protocol):
 server_question_asker: ContextVar[ServerQuestionAsker | None] = ContextVar(
     "server_question_asker", default=None
 )
+
+
+@dataclass(slots=True)
+class CallContext:
+    """Which task and agent a tool call belongs to, and the approval that let it run.
+
+    Set by the agent for the call now running, so a tool that must not run for every kind of task
+    (it changes settings, say) can check where the task came from. `approval` stays None until the
+    user has answered yes.
+    """
+
+    origin: Origin
+    agent: str
+    approval: ApprovalDecision | None = None
+
+
+call_context: ContextVar[CallContext | None] = ContextVar("call_context", default=None)
 
 
 class ToolRegistry:
