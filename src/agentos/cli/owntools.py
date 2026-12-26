@@ -51,7 +51,13 @@ def _status(env: Env) -> str:
     server_status(
         replace(env, out=lines.append, err=lines.append)
     )  # exit 1 only means "not running"
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    if text == "not running":
+        return (
+            "not running. Start it with agentos serve; I can start it for you, and you will be "
+            "asked first."
+        )
+    return text
 
 
 def _start(env: Env) -> str:
