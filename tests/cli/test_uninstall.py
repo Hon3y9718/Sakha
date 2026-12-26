@@ -427,3 +427,10 @@ def test_unin_7_any_casing_of_the_command_and_its_options_reaches_it(tmp_path: P
     assert term2.run("Uninstall") != 0
     assert "--yes" in term2.printed
     assert (term2.agentos / "agentos.db").exists()
+
+
+def test_unin_5_the_test_terminal_never_runs_a_real_outside_program(tmp_path: Path) -> None:
+    run = Terminal(tmp_path).env().run_program
+    assert run is not None
+    with pytest.raises(AssertionError, match="outside program"):
+        run(["uv", "tool", "uninstall", "agentos"])

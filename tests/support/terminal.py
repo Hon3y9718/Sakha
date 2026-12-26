@@ -48,6 +48,7 @@ class Terminal:
             transport=self.transport,
             trash=lambda _path: None,
             runner_command=self.runner,
+            run_program=_no_outside_program,
         )
 
     def run(self, *argv: str) -> int:
@@ -66,3 +67,8 @@ def configured(tmp_path: Path, config: str = CONFIG, **environ: str) -> Terminal
     (tmp_path / "work").mkdir()
     term.environ = {"OPENAI_API_KEY": KEY, **environ}
     return term
+
+
+def _no_outside_program(command: object) -> int:
+    """Tests never run a real outside program such as `uv tool uninstall`."""
+    raise AssertionError(f"a test tried to run an outside program: {command!r}")
