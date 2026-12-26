@@ -1,0 +1,119 @@
+"""Acceptance tests for the first-run onboarding in the terminal (docs/PLAN.md, SET 19)."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from agentos.cli.keys import add_key
+from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.startup import start_up
+from agentos.core.config import default_secret_name
+from agentos.core.models import PROVIDER_PAGES, SUGGESTED_MODELS, Provider
+from tests.support.keychain import FakeKeychain
+from tests.support.terminal import KEY, Terminal
+
+NEEDS_KEY = [p for p in Provider if p is not Provider.OLLAMA]
+
+
+def first_run(tmp_path: Path, *answers: str, **environ: str) -> Terminal:
+    term = Terminal(tmp_path, *answers)
+    term.environ = dict(environ)
+    return term
+
+
+@pytest.mark.parametrize("provider", NEEDS_KEY)
+def test_set_19_the_key_question_names_provider_secret_model_storage_and_key_page(
+    provider: Provider,
+) -> None:
+    said: list[str] = []
+    store = LayeredSecretStore(environ={}, dotenv=None, keychain=FakeKeychain(), warn=said.append)
+    add_key(
+        store,
+        {},
+        ask=lambda _prompt: "",
+        ask_secret=lambda _prompt: KEY,
+        say=said.append,
+        interactive=True,
+        provider=provider,
+    )
+    shown = "\n".join(said)
+    page = PROVIDER_PAGES[provider]
+    assert (
+        f"AgentOS needs your {page.display_name} API key ({default_secret_name(provider)})" in shown
+    )
+    assert f"to talk to {provider.value}:{SUGGESTED_MODELS[provider][0]}" in shown
+    assert page.key_page.startswith("https://")
+    assert page.key_page in shown
+    assert "keychain" in shown
+    assert "keys.env" in shown
+    assert "never shown or logged" in shown
+    assert "another provider" in shown
+    assert KEY not in shown
+
+
+def test_set_19_every_provider_that_needs_a_key_has_a_name_and_an_https_key_page() -> None:
+    for provider in NEEDS_KEY:
+        page = PROVIDER_PAGES[provider]
+        assert page.display_name.strip()
+        assert page.key_page.startswith("https://")
+
+
+def test_set_19_the_first_run_shows_a_welcome_and_numbered_steps_then_what_to_type_next(
+    tmp_path: Path,
+) -> None:
+    term = first_run(tmp_path, KEY)
+    start_up(term.env())
+    shown = "\n".join(term.err)
+    assert "Welcome to AgentOS" in shown
+    positions = [shown.index(marker) for marker in ("1.", "2.", "3.")]
+    assert positions == sorted(positions)
+    assert "OpenAI API key (OPENAI_API_KEY)" in shown
+    last = shown.splitlines()[-1]
+    for command in ("agentos", "agentos serve", "agentos --help", "openai:gpt-4.1-mini"):
+        assert command in last
+    assert KEY not in term.printed
+
+
+def test_set_19_the_key_is_asked_for_only_through_the_hidden_input(tmp_path: Path) -> None:
+    term = first_run(tmp_path)
+    hidden: list[str] = []
+
+    def ask_secret(prompt: str) -> str:
+        hidden.append(prompt)
+        return KEY
+
+    start_up(replace(term.env(), ask_secret=ask_secret))
+    assert len(hidden) == 1
+    assert KEY not in term.printed
+
+
+def test_set_19_there_are_no_colour_codes_when_no_colour_is_set(tmp_path: Path) -> None:
+    term = first_run(tmp_path, KEY, TERM="xterm-256color", NO_COLOR="1")
+    start_up(term.env())
+    assert "\x1b" not in term.printed
+
+
+def test_set_19_a_terminal_that_supports_colour_gets_it(tmp_path: Path) -> None:
+    term = first_run(tmp_path, KEY, TERM="xterm-256color")
+    start_up(term.env())
+    assert "\x1b[" in term.printed
+
+
+def test_set_19_a_terminal_that_cannot_show_colour_gets_none(tmp_path: Path) -> None:
+    term = first_run(tmp_path, KEY, TERM="dumb")
+    start_up(term.env())
+    assert "\x1b" not in term.printed
+
+
+def test_set_19_with_no_terminal_it_prints_the_plain_steps_and_exits_2(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    term.environ = {"TERM": "xterm-256color"}
+    assert term.run("run", "hello") == 2
+    shown = term.printed
+    assert "OpenAI" in shown
+    assert "OPENAI_API_KEY" in shown
+    assert "https://platform.openai.com" in shown
+    assert "agentos keys" in shown
+    assert "\x1b" not in shown
+    assert "Field required" not in shown
