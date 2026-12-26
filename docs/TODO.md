@@ -267,7 +267,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
 132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
 133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
-134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+134. [x] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
 135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
 136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
 ## Plain answers from every command (CLH, asked for by the owner 2026-12-25, see PLAN 19)

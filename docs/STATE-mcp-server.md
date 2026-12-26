@@ -10,7 +10,7 @@ At most 2 workers at once; one mutation run at a time, per function.
 | 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | #175 | merged |
 | 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | running locally (no push until the remote is back) |
 | 153 | debug zip over the API and the web button | mcp-server-153-debug-route | #178 | merged |
-| 134 | `agentos pair` with code and QR | mcp-server-134-pair | | running locally from the local `mcp-server` (no push) |
+| 134 | `agentos pair` with code and QR | mcp-server-134-pair | #182 | merged |
 | 120 | live: Claude Code as a caller | | | prepared only; waits for the owner's yes, model and budget |
 
 Coordination: `setup-ux` changes `cli/commands.py`, `usage.py`, `serve.py`, `core/config.py` and web settings and is not in `main` yet; keep our edits there to a few lines and merge `origin/main` often.
