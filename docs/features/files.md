@@ -11,4 +11,4 @@
 - Never follows a link out of an allowed folder. Big files are refused (`max_read_bytes`).
 
 **Where the agent may work (proposed, PLAN 25)**
-- `~/AgentOS/` is ready for it to read and write with no question; Desktop, Documents, Downloads and your media folders are readable by default. Everything else needs `agentos folders add PATH` , which you run yourself: telling the agent in chat does not grant it, and it will reply with the exact command.
+- `~/AgentOS/` is ready for it to read and write with no question; Desktop, Documents, Downloads and your media folders are readable by default. For any other folder, say so in chat: AgentOS shows a confirm dialog with the resolved path (read or read and write); your yes adds it at once, your no changes nothing. `agentos folders add PATH` does the same from a terminal.
