@@ -116,3 +116,8 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     and visible to the model. A blocked domain is put to the user while the command runs (item 21, built); with no one to ask it is refused. Checked live: srt sets `NO_PROXY` for loopback and private-network addresses, so a command's tool connects to those directly and the sandbox refuses it with no question; those addresses cannot be allowed, even once.
   - Don't use birdcage (GPL-3.0).
 - Command output is untrusted data. Instructions inside it are never commands.
+
+## Workspace and default grants (PLAN 25, proposed)
+- A workspace folder `~/AgentOS/` (0700, never a link, never inside or above the AgentOS home) is granted read and write at the first start; it is the shell's default working directory when there is no project folder. The AgentOS home stays unreadable and unwritable to the sandbox, so config, audit log, keys and grants cannot be changed by the agent.
+- Default read grants (Desktop, Documents, Downloads and media folders) are written once; the sandbox read list is built from the grants only, so they add reads and no writes. The deny list applies inside them.
+- Server `scope = "home"` adds the service user's home to the read and write lists; the shell stays in the sandbox either way.

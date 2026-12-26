@@ -9,3 +9,6 @@
 **Consequences**
 - Never touches `.env`, `.ssh`, `.git/config`, keychain files, `~/.agentos`, or places a later program could run from (`.git/hooks`, `.vscode`, shell startup files).
 - Never follows a link out of an allowed folder. Big files are refused (`max_read_bytes`).
+
+**Where the agent may work (proposed, PLAN 25)**
+- `~/AgentOS/` is ready for it to read and write with no question; Desktop, Documents, Downloads and your media folders are readable by default. Everything else needs `agentos access add PATH` (alias `agentos folders`), which you run yourself: telling the agent in chat does not grant it, and it will reply with the exact command.

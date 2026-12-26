@@ -87,3 +87,8 @@ The box updates itself from `main`. GitHub never reaches the box, and GitHub hol
     open ports.
   - Push puts a deploy key in GitHub. With pull, GitHub holds nothing for the box, and the box
     trusts only green, fast-forward commits on `main`, which only the owner merges.
+
+## What the agent may reach on the server (PLAN 25, proposed)
+- Default: the service user's workspace `~/AgentOS/` (read and write) and the folders the server owner lists with `agentos access add` or in `config.toml`. Nothing is asked; anything else is refused with its path and the command.
+- `[access] scope = "home"` (set by the server owner in `config.toml` only, never by chat, the API or `config set`) grants the service user's home. Use it only on the dedicated no-sudo service user.
+- Never included: `/` and system folders, other users' homes, the AgentOS home and its credentials folder, `/var/lib/agentos` and the deploy files, `.ssh`, `.gnupg`, `.env*`, cloud credential folders, an unsandboxed shell, `sudo`, and approving risky actions without a paired device.
