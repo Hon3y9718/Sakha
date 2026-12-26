@@ -139,7 +139,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 64. [x] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56. PR #114.
 65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
 66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
-67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
+67. [x] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
 68. [x] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65. PR #67.
 69. [x] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `agentos monitor` command is registered with item 70).
 70. [x] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.

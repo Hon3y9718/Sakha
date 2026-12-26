@@ -624,3 +624,76 @@ def test_sched_22_a_bad_orders_value_or_key_is_a_config_error_naming_the_key(
 ) -> None:
     with pytest.raises(ConfigError, match=rf"^orders\.{key}:"):
         parse_config(MODEL + f"[orders]\n{line}\n")
+
+
+# DELEG 1
+
+AGENTS_ON = MODEL + "[coding_agents.claude]\nenabled = true\n"
+
+
+def test_deleg_1_coding_agents_are_off_with_default_limits() -> None:
+    agents = parse_config(MODEL).coding_agents
+    assert (agents.claude.enabled, agents.codex.enabled) == (False, False)
+    assert (agents.claude.command, agents.codex.command) == ("claude", "codex")
+    for one in (agents.claude, agents.codex):
+        assert (one.timeout_secs, one.max_turns, one.budget_usd) == (1800, 50, Decimal(2))
+
+
+def test_deleg_1_turning_one_agent_on_keeps_the_others_program_name() -> None:
+    agents = parse_config(MODEL + "[coding_agents.codex]\nenabled = true\n").coding_agents
+    assert (agents.codex.enabled, agents.codex.command) == (True, "codex")
+    assert agents.claude.enabled is False
+
+
+def test_deleg_1_limits_are_accepted_at_their_edges() -> None:
+    text = MODEL + (
+        "[coding_agents.claude]\ntimeout_secs = 60\nmax_turns = 1\nbudget_usd = 0.01\n"
+        "[coding_agents.codex]\ntimeout_secs = 7200\nmax_turns = 200\nbudget_usd = 100\n"
+    )
+    agents = parse_config(text).coding_agents
+    assert (agents.claude.timeout_secs, agents.claude.max_turns) == (60, 1)
+    assert agents.claude.budget_usd == Decimal("0.01")
+    assert (agents.codex.timeout_secs, agents.codex.max_turns) == (7200, 200)
+    assert agents.codex.budget_usd == Decimal(100)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "timeout_secs = 59",
+        "timeout_secs = 7201",
+        "max_turns = 0",
+        "max_turns = 201",
+        "budget_usd = 0",
+        "budget_usd = 100.01",
+        "budget_usd = inf",
+        "budget_usd = nan",
+        'enabled = "yes"',
+        'command = "claude --yolo"',
+        'command = "../claude"',
+        'command = ""',
+        'command = "/usr/bin/cl\\u0007ude"',
+    ],
+)
+def test_deleg_1_a_value_out_of_range_is_an_error_naming_the_key(line: str) -> None:
+    with pytest.raises(ConfigError, match=r"coding_agents\.claude\." + line.split(" ")[0]):
+        parse_config(MODEL + f"[coding_agents.claude]\n{line}\n")
+
+
+def test_deleg_1_a_program_can_be_a_bare_name_or_an_absolute_path() -> None:
+    text = MODEL + (
+        '[coding_agents.claude]\ncommand = "/opt/tools/claude"\n'
+        '[coding_agents.codex]\ncommand = "codex-2.1"\n'
+    )
+    agents = parse_config(text).coding_agents
+    assert (agents.claude.command, agents.codex.command) == ("/opt/tools/claude", "codex-2.1")
+
+
+def test_deleg_1_an_unknown_agent_name_is_an_error_naming_it() -> None:
+    with pytest.raises(ConfigError, match=r"coding_agents\.aider"):
+        parse_config(MODEL + "[coding_agents.aider]\nenabled = true\n")
+
+
+def test_deleg_1_an_unknown_key_is_an_error_naming_it() -> None:
+    with pytest.raises(ConfigError, match=r"coding_agents\.codex\.yolo"):
+        parse_config(MODEL + "[coding_agents.codex]\nyolo = true\n")

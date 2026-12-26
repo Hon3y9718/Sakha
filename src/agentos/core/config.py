@@ -298,6 +298,44 @@ class GrantsConfig(BaseModel):
     folder: tuple[object, ...] = ()
 
 
+_AGENT_PROGRAM = r"^([A-Za-z0-9._+-]+|/[^\x00-\x1f\x7f]*)$"
+
+
+class CodingAgentConfig(BaseModel):
+    """One coding agent: off until turned on, with its program and limits."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: Annotated[bool, Field(strict=True)] = False
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)]
+    timeout_secs: Annotated[int, Field(ge=60, le=7200, strict=True)] = 1800
+    max_turns: Annotated[int, Field(ge=1, le=200, strict=True)] = 50
+    budget_usd: Annotated[Decimal, Field(ge=Decimal("0.01"), le=100, allow_inf_nan=False)] = (
+        Decimal(2)
+    )
+
+
+class ClaudeAgentConfig(CodingAgentConfig):
+    """Claude Code."""
+
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)] = "claude"
+
+
+class CodexAgentConfig(CodingAgentConfig):
+    """Codex."""
+
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)] = "codex"
+
+
+class CodingAgentsConfig(BaseModel):
+    """The `[coding_agents]` section: the two agents AgentOS can hand coding tasks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    claude: ClaudeAgentConfig = ClaudeAgentConfig()
+    codex: CodexAgentConfig = CodexAgentConfig()
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -325,6 +363,7 @@ class Config(BaseModel):
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()
     prices: dict[ModelSpec, Price] = {}
+    coding_agents: CodingAgentsConfig = CodingAgentsConfig()
 
     @model_validator(mode="after")
     def _connector_folders_are_allowed(self) -> Config:
