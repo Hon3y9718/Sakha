@@ -280,6 +280,6 @@ Step branch `cli-help`.
 192. [ ] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
 193. [ ] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
 194. [ ] Access defaults: the refusal naming the exact command, repeat handling, system-prompt lines (ACD 6, 7). After 192 and 193.
-195. [ ] Access defaults: `agentos access` and `/access` with the `folders` alias (ACD 8).
+195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
 196. [ ] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
 197. [ ] Access defaults: eval cases (ACD 14). After 194.

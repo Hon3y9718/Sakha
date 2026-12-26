@@ -89,6 +89,7 @@ The box updates itself from `main`. GitHub never reaches the box, and GitHub hol
     trusts only green, fast-forward commits on `main`, which only the owner merges.
 
 ## What the agent may reach on the server (PLAN 25, proposed)
-- Default: the service user's workspace `~/AgentOS/` (read and write) and the folders the server owner lists with `agentos access add` or in `config.toml`. Nothing is asked; anything else is refused with its path and the command.
-- `[access] scope = "home"` (set by the server owner in `config.toml` only, never by chat, the API or `config set`) grants the service user's home. Use it only on the dedicated no-sudo service user.
-- Never included: `/` and system folders, other users' homes, the AgentOS home and its credentials folder, `/var/lib/agentos` and the deploy files, `.ssh`, `.gnupg`, `.env*`, cloud credential folders, an unsandboxed shell, `sudo`, and approving risky actions without a paired device.
+- Default: `[access] scope = "home"`: the service user's home, including its workspace `~/AgentOS/`, read and write, with nothing asked. The server owner narrows it in `config.toml` (never by chat, the API or `config set`) to `scope = "workspace"` or to a list of folders added with `agentos folders add`.
+- "Full access" means these limits still hold and no setting lifts them: the shell stays inside the srt sandbox; the deny list (`.env*`, `.ssh`, `.git/config`, keychains, credentials) applies; risky actions need approval from a paired device (none paired means refused); no self-approval; everything audited.
+- Never included: `/` and system folders, other users' homes, the AgentOS home and its credentials folder, `/var/lib/agentos` and the deploy files, `.ssh`, `.gnupg`, `.env*`, cloud credential folders, `sudo`.
+- Recommended setup: a dedicated service user with no sudo and no other use, so its home holds only AgentOS's work.
