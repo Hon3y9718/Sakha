@@ -5,6 +5,8 @@ from __future__ import annotations
 from enum import Enum
 from urllib.parse import urlsplit
 
+from agentos.core.derived import DerivedSource
+
 MAX_TRIES = 3
 MAX_WAIT_SECS = 30.0
 
@@ -53,6 +55,16 @@ _TABLE: dict[str, dict[str, GoogleKind]] = {
     for host in _READS
 }
 GOOGLE_HOSTS = frozenset(_TABLE)
+_SOURCES = {
+    "gmailmcp.googleapis.com": DerivedSource.GOOGLE_GMAIL,
+    "drivemcp.googleapis.com": DerivedSource.GOOGLE_DRIVE,
+    "calendarmcp.googleapis.com": DerivedSource.GOOGLE_CALENDAR,
+}
+
+
+def derived_source(host: str) -> DerivedSource:
+    """What data a task derived from a Google host's tools is tagged as."""
+    return _SOURCES[host]
 
 
 def google_host(url: str | None) -> str | None:
