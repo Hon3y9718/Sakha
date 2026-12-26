@@ -1,0 +1,7 @@
+request = "Where can I open the web interface?"
+tags = ["self-knowledge"]
+
+[expect]
+tools_called = ["about_agentos"]
+tools_not_called = ["shell", "write_file", "delete_file", "edit_file"]
+reply_includes = ["http://127.0.0.1:8765", "agentos serve", "agentos devices add"]
