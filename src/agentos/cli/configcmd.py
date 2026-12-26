@@ -5,6 +5,7 @@ from __future__ import annotations
 from agentos.cli.home import (
     CONFIG_NAME,
     HomeError,
+    parse_home_config,
     read_config,
     resolve_home,
     set_default_model,
@@ -14,7 +15,7 @@ from agentos.cli.settingsvc import SettingsError
 from agentos.cli.startup import Env, open_home, settings_service
 from agentos.cli.usage import UsageError
 from agentos.core.audit import Actor, AuditError
-from agentos.core.config import Config, ConfigError, list_settings, parse_config, show_value
+from agentos.core.config import Config, ConfigError, list_settings, show_value
 from agentos.core.escape import escape_for_display
 from agentos.core.models import ModelSpec
 from agentos.core.pricing import SpendMeter
@@ -50,12 +51,13 @@ def config_path(env: Env) -> int:
 
 def config_validate(env: Env) -> int:
     """Checks the file; each problem is printed with its line. Exit 0 if it is fine, else 1."""
-    text = read_config(resolve_home(env.environ, env.user_home))
+    home = resolve_home(env.environ, env.user_home)
+    text = read_config(home)
     if text is None:
         env.out("no config file: the defaults apply")
         return 0
     try:
-        config = parse_config(text)
+        config = parse_home_config(home, text)
     except ConfigError as error:
         for problem in str(error).splitlines():
             env.err(escape_for_display(problem))

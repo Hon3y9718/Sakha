@@ -19,6 +19,7 @@ from agentos.cli.home import (
     set_default_model,
 )
 from agentos.cli.keys import TRIES, add_key, choose_provider
+from agentos.cli.onboarding import colour_on
 from agentos.cli.runtime import StartupError, find_key
 from agentos.cli.startup import Env, load_config, open_home, secret_store, write_first_config
 from agentos.core.audit import Actor, AuditEvent, Outcome
@@ -41,6 +42,7 @@ from agentos.core.wizard import (
     run_wizard,
 )
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import saved_folders
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerError
 from agentos.tools.shell import start_shell
@@ -77,7 +79,7 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
     home = resolve_home(env.environ, env.user_home)
 
     def has_key() -> bool:
-        config = load_config(home)
+        config = load_config(home, env)
         try:
             find_key(config, secret_store(env, config))
         except StartupError:
@@ -91,7 +93,7 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
         return text
 
     def save_key() -> None:
-        config = load_config(home)
+        config = load_config(home, env)
         saved = add_key(
             secret_store(env, config),
             config.secrets,
@@ -100,6 +102,8 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
             say=lambda text: env.out(redactor.redact(text)),
             interactive=env.interactive,
             provider=config.model.provider,
+            model=config.model,
+            colour=colour_on(env.environ, env.interactive),
         )
         if saved is None:
             raise StepError("no key was saved")
@@ -220,7 +224,7 @@ def _folders_step(env: Env) -> Step:
             add_allowed_folder(home, folder)
 
     def done() -> bool:
-        return bool(load_config(home).files.allowed)
+        return bool(load_config(home, env).files.allowed or saved_folders(home, env.user_home))
 
     return Step(
         "allowed folders",
@@ -236,7 +240,7 @@ def _sandbox_step(env: Env) -> Step:
     home = resolve_home(env.environ, env.user_home)
 
     def problem() -> str | None:
-        config = load_config(home)
+        config = load_config(home, env)
         if not config.shell.enabled:
             return None
         folders = AllowedFolders([], env.user_home, home)
@@ -350,15 +354,18 @@ def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
     """The problems found, as lines (none when all is well); `skip` names steps to leave out."""
     lines: list[str] = []
     reported = set(skip)
-    for wizard in registry(env):
-        for step in check_wizard(wizard).steps:
-            if step.done or step.name in reported:
-                continue
-            reported.add(step.name)
-            lines.append(f"problem: {escape_for_display(step.name)}")
-            lines.append(f"  fix: {escape_for_display(step.fix)}")
-            if wizard.command:
-                lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    try:
+        for wizard in registry(env):
+            for step in check_wizard(wizard).steps:
+                if step.done or step.name in reported:
+                    continue
+                reported.add(step.name)
+                lines.append(f"problem: {escape_for_display(step.name)}")
+                lines.append(f"  fix: {escape_for_display(step.fix)}")
+                if wizard.command:
+                    lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    except ConfigError as error:
+        return [f"problem: {escape_for_display(line)}" for line in str(error).splitlines()]
     lines.extend(_price_lines(env))
     return lines
 

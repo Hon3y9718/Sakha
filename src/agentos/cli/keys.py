@@ -9,9 +9,10 @@ from collections.abc import Callable, Mapping, Sequence
 
 import keyring
 
+from agentos.cli.onboarding import key_question_lines
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.config import default_secret_name
-from agentos.core.models import Provider
+from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import Secret, SecretError, SecretNotFoundError
 
 TRIES = 3
@@ -66,11 +67,14 @@ def add_key(
     say: Callable[[str], None],
     interactive: bool,
     provider: Provider | None = None,
+    model: ModelSpec | None = None,
     may_skip: bool = False,
+    colour: bool = False,
 ) -> str | None:
     """Asks for a provider (unless given) and its key and saves it; returns its name, or None.
 
-    With `may_skip`, pressing Enter instead of a key gives up on this provider.
+    With `may_skip`, pressing Enter instead of a key gives up on this provider. `model` is what
+    the key is for (the provider's suggested model if not given).
     """
     if not interactive:
         say(
@@ -99,6 +103,9 @@ def add_key(
             return None
         if source != "keychain":
             say(f"The {source} is used first, so the new key is used only if that is removed.")
+    model = model or ModelSpec(provider, SUGGESTED_MODELS[provider][0])
+    for line in key_question_lines(provider, model, name, may_skip=may_skip, colour=colour):
+        say(line)
     secret = _ask_for_key(ask_secret, say, may_skip)
     if secret is None:
         say("Nothing was saved.")
