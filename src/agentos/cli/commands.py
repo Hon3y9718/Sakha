@@ -31,6 +31,7 @@ from agentos.cli.home import (
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
 from agentos.cli.orders import run_orders
+from agentos.cli.pair import pair
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve
@@ -251,6 +252,12 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return f"unknown option for setup: {first}"
         case "help", _:
             return "help takes at most one TOPIC"
+        case "pair", []:
+            return "pair needs a NAME"
+        case "pair", [_, *words] if any(w.startswith("--kind") for w in words):
+            return "pair makes codes for devices only; pair a program with agentos devices add NAME --kind client"  # noqa: E501
+        case "pair", _:
+            return "pair takes NAME and an optional --server URL"
         case "devices", []:
             return "devices needs add, list or revoke"
         case "devices", ["add", _, "--kind", kind] if len(rest) == 4:
@@ -348,6 +355,10 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return devices_list(env)
             case ["devices", "revoke", name]:
                 return devices_revoke(env, name)
+            case ["pair", name] if not name.startswith("-"):
+                return pair(env, name, None)
+            case ["pair", name, "--server", url] if not name.startswith("-"):
+                return pair(env, name, url)
             case ["monitor"]:
                 return monitor(env)
             case ["connectors", *words]:
