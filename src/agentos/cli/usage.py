@@ -91,6 +91,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos remote approvals",
     ),
     CliCommand(
+        "mcp",
+        "agentos mcp",
+        "let another agent use AgentOS over stdio (token in AGENTOS_CALLER_TOKEN)",
+        "agentos mcp",
+    ),
+    CliCommand(
         "orders",
         "agentos orders [list | add NAME SCHEDULE TEXT | pause NAME|--all | resume|delete NAME]",
         "list standing orders, add one (asks first), or pause, resume or remove",

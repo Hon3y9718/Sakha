@@ -248,6 +248,14 @@ class McpServerConfig(BaseModel):
         return self
 
 
+class McpConfig(BaseModel):
+    """`agentos mcp`: the headless server the pipe talks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    server: str = "http://127.0.0.1:8765"
+
+
 class ConnectorsConfig(BaseModel):
     """Outside tool sources. None are configured by default."""
 
@@ -325,6 +333,7 @@ class Config(BaseModel):
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()
+    mcp: McpConfig = McpConfig()
     prices: dict[ModelSpec, Price] = {}
 
     @model_validator(mode="after")
