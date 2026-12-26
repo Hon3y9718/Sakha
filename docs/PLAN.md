@@ -1916,7 +1916,7 @@ Items (numbers 170-172): 170 help flags, per-command help, version and the unkno
 
 **A. The workspace (point 1).**
 - A dedicated folder, `~/AgentOS/` (the owner suggested `~/.agentos/workspace/`; decision D-1 says why a sibling is safer), created 0700 on the first start (`agentos`, `setup`, `serve`) if missing, and granted **read and write** with channel `workspace`. In it the agent lists, reads, searches, creates, overwrites and edits files with no folder question. Approval rules are unchanged: a new file needs none, an overwrite or edit shows the change and asks, a delete goes to the Trash and asks, risky shell commands ask.
-- It is a normal grant: `agentos access remove ~/AgentOS` removes it. Inside it the file-tool deny list and the names srt protects (`.git/config`, `.git/hooks`, shell startup files, `.vscode`...) still refuse.
+- It is a normal grant: `agentos folders remove ~/AgentOS` removes it. Inside it the file-tool deny list and the names srt protects (`.git/config`, `.git/hooks`, shell startup files, `.vscode`...) still refuse.
 - How config, audit log, keys and grants stay unwritable: they live in the AgentOS home (`~/.agentos` or `$AGENTOS_HOME`), and the workspace is neither inside nor above it. ACC 4 and 6 are untouched: no file tool resolves a path under the AgentOS home (after `..`, links and case folding), the shell sandbox denies it for reads and writes, and a grant that is, holds or contains it is refused. The workspace is checked at every start: if `~/AgentOS` is a link, a file, or resolves into or above the AgentOS home, it is not granted and `doctor` says why.
 - The shell's default working directory with no project folder is the workspace; its sandbox write list is the write grants, so the workspace is writable from the shell and the AgentOS home is not.
 
@@ -1969,7 +1969,7 @@ Items (numbers 170-172): 170 help flags, per-command help, version and the unkno
 - D-1 (security) Workspace path: `~/AgentOS/` beside `~/.agentos`, not `~/.agentos/workspace/`. A writable subfolder inside the protected home needs an exception in the one rule that stops the agent editing its own grants, keys and audit log, and a link or `..` slip there would defeat it. A sibling needs no exception and shows in Finder. Alternative: the owner's path with a carve-out (more guard code and mutation tests, more risk).
 - D-2 Default reads: Desktop, Documents, Downloads, Pictures, Movies, Music, Public (recommended). Narrower: Desktop and Downloads only.
 - D-3 Keep the ACC 3 in-chat question in the terminal chat (recommended), or replace it with refusal-plus-command everywhere (an ACC 3 change that alters existing tests; needs the owner).
-- D-4 (decided by the owner 2026-12-26): the command stays `agentos folders` and `/folders`; no `agentos folders`, no alias.
+- D-4 (decided by the owner 2026-12-26): the command stays `agentos folders` and `/folders`; no `agentos access`, no alias.
 - D-5 (decided by the owner 2026-12-26): server default is `scope = "home"` (full access within the invariants); the owner narrows it to `workspace` or a list in `config.toml`.
 - D-6 Create `~/AgentOS` at 0700 on the first start in every mode, including `serve` (recommended).
 No new package, network host or credential.
