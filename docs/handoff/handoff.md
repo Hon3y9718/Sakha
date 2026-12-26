@@ -1,160 +1,137 @@
 # Handoff: start a fresh session here
 
-Written 2026-12-24 (updated at session end) by the previous top-level session (Claude Sonnet 5.5). Read this file first, then `CLAUDE.md`,
-`docs/STATE.md`, `docs/TODO.md`. After that you can act as the top-level coordinator without asking the owner to
-explain anything. The owner is called **Umesh** or **Boss** (chat only, never in code, commits or docs).
+Written 2026-12-26 (night, after the third usage-limit stop) by the previous top-level session (Claude Sonnet 5.5). It replaces the
+2026-12-24 handoff. Read this file, then `CLAUDE.md`, `docs/TRACKER.md`, `docs/STATE.md` and `docs/TODO.md`. After that you can act as
+the top-level coordinator without asking the owner to explain anything. The owner is called **Umesh** or **Boss** (chat only, never in
+code, commits or docs).
+
+**All PMs and workers are stopped on purpose** (the owner said "Stop", then "clear off all the PMs, I want to start fresh"). Nothing is
+running. No mutation run is alive and `/private/tmp/agentos-mutmut.lock` was removed. Unfinished work is saved in branches and worktrees.
+Old agent ids are gone: start NEW `pm` agents (section 6).
 
 ## 1. The owner and how to work with them
-- Plain language, short. Explain why a question matters and give a recommendation. Ask only about security, cost or
-  hard-to-undo things; decide the rest, record it in `docs/DECISIONS.md`, and keep going.
-- After each finished TODO item give a 3-line summary. Report news from agents in one or two lines, no recaps.
-- Wants speed: parallel agents (cap 15 at once), but we hit the **usage limit twice** (resets ~every 6 h). Keep load down:
-  paused steps stay paused until told. After a limit, resume agents from their state files (see section 7).
-- **Plan first for everything** (CLAUDE.md rule 4), including tooling and one-line requests. A late plan is not a plan.
-- Never read `.env` or print a key. Keys are only read by code through the secret store. Anthropic and Groq accounts have
-  **no credit**; Gemini, Together and OpenAI do (live checks only after the owner's yes and a named model).
-- No AI attribution anywhere (commits, PRs, docs). Commits use the GitHub no-reply email already set in this repo.
-- Never commit, merge or push on `main`; the owner merges PRs into `main`. Everything else you may commit and push.
-- Confirm with the owner before editing `CLAUDE.md`, `.claude/settings.json` or `.claude/hooks/` (show the exact text).
-- Memory files live in `/Users/umesh/.claude/projects/-Users-umesh-Desktop-AgentOS/memory/` (question policy, provider keys,
-  how to address the owner). They load automatically.
+- Short, plain messages. A recommendation with every question; questions go in their own last paragraph. Ask only about security, cost or
+  hard-to-undo things; decide the rest, record it in `docs/DECISIONS.md`. After each finished TODO item give a 3-line summary.
+- Wants speed ("finish it quickly") but the machine (8 cores, 8 GB) and the 5-hour usage limit are the real limits. The limit stopped every
+  agent three times. Keep **at most 2 PMs** at once to start, one worker per PM, one mutation run at a time across all PMs.
+- **Plan first for everything.** Never touch `main` (the owner merges every PR into it). Never read `.env` or print a key.
+- Anthropic and Groq have NO credit. Gemini, Together and OpenAI do. Live checks only after the owner's yes with a named model and budget
+  (approved so far: `openai:gpt-4.1-mini`, $5 for evals and live checks; proposed $0.50 per live check).
+- No AI attribution anywhere. Plain-English commit messages. Confirm before editing `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`.
+- Memory files: `/Users/umesh/.claude/projects/-Users-umesh-Desktop-AgentOS/memory/` (load automatically).
+- The guard `.claude/hooks/guard.py` blocks `main`, `gh api`, force pushes, remote branch deletion and tag pushes by agents. Never work
+  around it. If a call is blocked, tell the owner and give the command to run with `!`.
 
 ## 2. What AgentOS is
-Agent-first personal assistant runtime in Python 3.14 (uv, ruff, pyright strict, pytest, hypothesis, mutmut; Node only for
-`srt-runner/`). Apache-2.0, public repo `Hon3y9718/Sakha` (origin; local folder `/Users/umesh/Desktop/AgentOS`).
-Hard invariants (CLAUDE.md): agents act only on a user command or standing order; risky actions always need the user's
-approval; every action audited; secrets never in code, logs, docs or prompts; OS control only through the hands contract;
-brain gets text only; wake word on-device; approvals only from the user, never from any caller or sub-agent.
-One page per feature for users: `docs/features/` (index in `docs/features/README.md`).
+Agent-first personal assistant runtime in Python 3.14 (uv, ruff, pyright strict, pytest, hypothesis, mutmut; Node only for `srt-runner/`).
+Apache-2.0, repo `Hon3y9718/Sakha` (origin; local `/Users/umesh/Desktop/AgentOS`). The hard invariants are in `CLAUDE.md` (approvals only
+from the user, audit everything, no secrets anywhere, hands contract, text-only brain, on-device wake word). Feature pages: `docs/features/`.
 
-## 0. UPDATE AT SESSION END (read this first; it overrides older lines below)
-- **PR #2 (`cli` -> `main`) is READY FOR REVIEW.** One whole-suite pass on `cli` was green (2914 tests, pyright, ruff, format,
-  licenses, 31 runner tests). #62 (forbid wipe/shutdown commands), the chat extras (#56), the Gemini fix (#52) and all review fixes
-  are merged into `cli`. The owner reviews and merges PR #2; do nothing to it.
-- **Headless (`headless` branch):** merged: devices/tokens, spend limit, pending approvals, tasks API (#58), approvals and event stream
-  (#67). Open: metrics (#64, `headless-metrics`). Still to do: `serve`/`devices` commands, `agentos remote`, deployment, Linux sandbox on a VPS
-  (owner creates it).
-- **Headless detail (from its PM at session end, state in `docs/STATE-headless.md` on `headless`, tip e7f51a7):** merged PRs #51, #54, #57,
-  #58, #67, #64; full suite on `headless` 3155 passed, checks clean. In flight: item 70 (`agentos serve`, `devices`, `monitor`, spend limit
-  wiring) in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve` (barely started). Next: 75 (`agentos remote`),
-  76 (deployment). Items 58 (Linux sandbox) and 94 (live end-to-end) need the VPS the owner creates.
-- **Web interface PM was started** (branch `web`, cut from `origin/headless`, items 121-128, state in `docs/STATE-web.md`). Check
-  `git log origin/web` and `docs/STATE-web.md` and resume it with a new `pm` if it stopped.
-- All agents were stopped at session end. Unfinished work is in branches and worktrees (`git worktree list`); resume as in section 7.
-- Open questions waiting for the owner (ask, with a recommendation each):
-  1. CLAUDE.md lines proposed by the `cli` PM: Current stage ("step 1 (with 1b) built and in review as pull request #2; the full mutation sweep
-     runs at the end of the project."), Commands (`cd srt-runner && npm ci --ignore-scripts`; `uv run pytest -m live`), Layout (`scripts/`, `docs/`).
-  2. Plan a **safe git tool** (status, diff, log through our own code): read-only git cannot run in the sandbox because `.git/config` is
-     read-protected. Recommended: yes.
-  3. Plan **"tool logins"** (credentialed CLIs like `gh`, `vercel`): keychain token handed only to the exact registered command, only that
-     tool's hosts, subcommands sorted into free / ask / forbidden, scoped tokens recommended, never the whole login in the shell. Also a
-     GitHub MCP connector as the first-class alternative (connectors Part A). Recommended: plan both after the web interface.
-  4. Voice licenses (0BSD, 3 overrides, model hash look-up), hands driver spike yes, owner-created Google OAuth app and VPS.
-  5. A blind review of the gate, shell tool and agent loop with a stronger model was not possible (Gemini/OpenAI unusable); do later.
-- Known limits to tell the owner when relevant: `git log -p` with no path can show a committed `.env`; the guard treats a detached HEAD
-  (mid-rebase) as `main`.
+## 3. What is in `main` today
+Core, agent loop, gate, audit, chat CLI, file and shell tools, evals (recorded), web interface, setup wizards, standing orders,
+`agentos remote`, CI/releases, MCP client (`agentos connectors`, live-checked), `--help`/`--version`/typo suggestions, hosting runbooks,
+`docs/setup/` (Google OAuth steps), `docs/future-additions/`, `docs/TRACKER.md`. `main` does NOT have background `serve`, the first-run
+fixes, the MCP server, delegation or Google yet: those are in the four step branches below.
 
-## 3. Branch and PR map (as of this handoff; section 0 overrides)
-- `main`: only the owner merges into it (via PR). Has the Claude GitHub workflow files (owner installed `/install-github-app`).
-- `cli`: **step 1** branch. Contains: agent, gate, audit, logging, model adapters, `/model`, keys, file tools (list, read with
-  ranges, write, edit, delete, glob, search), shell tool + srt sandbox + risk tiers + trust, project notes, reply limit, the
-  four review fixes, guard hook, plans for all later steps, feature docs, and (merged 2026-12-24) the **chat extras**
-  (skills, agents panel, input extras). Draft **PR #2 `cli` -> `main`** is the owner's review target.
-- Open PRs at handoff: #2 (cli->main, READY), #64
-  (`headless-metrics` -> headless), #50 (`evals-grade` -> evals, paused), #44 (`orders-schedule` -> orders, paused),
-  #11 (`ci` -> cli, CI workflow, **left as is by the owner's order**, conflicting).
-- Step branches: `headless` (active), `evals`, `hands`, `voice`, `orders`, `connectors` (all five **paused**, state saved),
-  `chat` (finished, merged). Plan branches `plan-*` are stale (plans were merged into `cli`). `ci` holds the GitHub CI work.
-- Item branches are named `<step>-<number-or-name>` with a hyphen, never `<step>/<x>` (git cannot have both `cli` and `cli/29`).
+## 4. The four step branches (state when stopped)
+Each ends with ONE pull request into `main` for the owner. None is open yet. Workers: tests first, mutation per function on security code.
 
-## 4. Where each step stands
-| Step | Status |
-|---|---|
-| 1 `cli` | DONE: built, merged, PR #2 ready for the owner (see section 0). #62 forbid-wipe merged. Blind review (item 23) ran on Gemini flash (found and fixed a real Gemini bug; gate and shell areas not blind-reviewed because Gemini did not call the write tool; reported plainly). Item 24 (mutation sweep) moved to the very end of the whole project. |
-| Chat extras | Done and merged into `cli` (PR #56). |
-| 4 `headless` | Active. Merged: devices/tokens (#51), spend limit (#54), pending approvals (#57), HTTP API (#58). In flight: event stream (`headless-events`), metrics (#64). Next: approvals+stream routes, `serve`/`devices` commands, remote desktop client, deployment, Linux sandbox on a real VPS (needs the owner). Tell the owner when the tasks API and event stream are merged: then the web PM can start. |
-| 5 `evals` | Paused. Merged: case files, replay+recorder, report, first cases. Open: #50 grading (reviewed, fix pushed, needs full run + merge). Waiting: `agentos eval` command (also edits pyproject/commands), live recording (owner's yes, $5 budget). |
-| 8 `hands` | Paused. Merged: core rules (#45). Uncommitted MCP-client work in worktree `agent-ad13568a49e721381`. Waiting: owner's yes for the cua-driver spike (downloads from GitHub). |
-| 9 `voice` | Paused. Merged: audio interfaces, setup logic, core logic. Uncommitted push-to-talk session in worktree `agent-a9c67210ff7f74633`. Owner decisions pending: allow 0BSD license, approve 3 license metadata overrides (pywhispercpp, tqdm, charset-normalizer), let the PM look up model hashes (huggingface.co, alphacephei.com). |
-| 3 `orders` | Paused. PR #44 open; year-range fix (2000-2999 + never-raises property test) uncommitted in worktree `agent-a906dff8bfaf94e45`. Items touching `core/task.py`/`core/agent.py` now unblocked (chat is in cli). |
-| 2 `connectors` | Paused. Part A (MCP client) only: 3 workers' uncommitted work in worktrees `agent-ab630ed0431296da2` (rules, `core/connectors.py`), `agent-aa3f620ed29d87821` (`core/mcp.py` reader), `agent-af0b5d842b28e6163` (runner long-running mode). Parts B (Google) and C (MCP server) wait until after the web interface. |
-| Web interface | Plan merged (WEB 1-24, items 121-128). Not started: starts after headless API + event stream. Goes BEFORE Google connectors and the MCP server. |
-| 7 delegation, 10 mobile | Plans merged. No PM yet (need headless API / spike). |
-Numbering: TODO items 1-41 step 1 and review fixes; 42-43 CI (on branch `ci`); 44-99 the seven merged plans (build order at the top of that
-block in `docs/TODO.md`); 100-120 connectors+MCP (CONN); 121-128 web. Full per-plan summaries: `docs/PLANS-AT-A-GLANCE.md`.
+**`setup-ux`** (worktree `.claude/worktrees/setup-ux`, state in `docs/STATE.md` there). Merged into it: background server (#157),
+`serve`/`stop`/`status`/`--logs` (#160), any casing and `-v` (#162), settings registry and token budget (#163), settings service (#167),
+chat starts the server (#168), `agentos uninstall` (#171), `config diff`/`reset` and the full default file (#173), token budget end to end
+(#170, fixes the "no price" first-run failure).
+- **Open PR #174** (item 183: chat runs AgentOS's own jobs; 46 tests pass). Left: per-function mutation on `assess`, `_who`, `_action` in
+  `src/agentos/tools/agentos.py`.
+- **Open PR #180** (item 188: first-run fixes: complete config always written, plain config errors, key prompt names provider/key/page,
+  doctor counts folder grants). Left: per-function mutation on `key_question_lines`, `parse_home_config`, `starting_config`
+  (a runner script `scratchpad/mut188.sh` was killed; do not reuse it blindly).
+- Not built: **189** (AgentOS knows its own web address; read-only `server_status` tool; eval case). Worker stopped before any commit.
+- Moved to a second PR (re-ordering only, in TODO and DECISIONS): 177, 178, 179, 184, 185 (web Settings pages, pairing codes from chat, etc.).
+- Then: whole suite, ruff, pyright, license check, open the `setup-ux` PR into `main`.
+- **Owner must see these existing-test changes before the PR** (the PM listed them): in #180 two tests now expect the full default file
+  (`test_cfgx_7_set_with_no_config_file_...`, the no-file block of `test_net_9_a_config_that_is_already_invalid_...`);
+  `test_case_3_run_text_reaches_the_task_exactly_as_typed` now skips the text `-` (stdin); `tests/support/serve_process.py` runs
+  `serve --foreground`; the default dollar limit is now None in `tests/core/test_config.py`; three audit details in
+  `tests/cli/test_config_set.py` gain `from` (these last two were pre-approved exact-list updates). Rule: anything that loosens a test
+  comes to the owner; check each of these is only an exact update, say so plainly, ask.
+- Owner decisions pending: shorten `agentos setup` to two questions (changes pinned `test_wiz_5_*` tests; needs a yes); add `settings.md`
+  to the CLAUDE.md design-docs list (needs a yes; show the exact line); the optional CLAUDE.md Commands line for `--help`/`--version`.
 
-## 5. Approved decisions that matter (details in `docs/DECISIONS.md`)
-- All nine plans approved "as recommended", plus connectors reworked: **MCP client first** (any MCP server can be added),
-  Google (Gmail/Drive/Calendar) as connectors on top, MCP **server** last. Web interface before Google and MCP server.
-- Web interface: browser client of the headless API; one small hand-written script allowed (rule 9), no npm; voice in browser
-  out of scope; native Mac app is a later option.
-- Mutation testing (rule 7): per item only for security-critical code; the rest in the final sweep at the very end.
-- **Testing cadence** (CLAUDE.md Workflow): workers run only their item's tests + ruff + pyright; PM runs the whole suite once
-  per step branch; final test pass `docs/PLAN.md` TEST (gate: all merged, no PRs open, no agents running; static checks, full
-  suite, CI once, live checks, mutation sweep, owner's 10-minute hands-on list).
-- Live model calls approved: shell/coding live checks on OpenAI `gpt-4.1-mini` (done, passed), blind review on Gemini
-  `gemini-2.5-flash` (done). Budgets (owner approved as recommended): evals $5, hands live <$1, delegation 2 runs x $1 per agent,
-  connectors live ~ $1, daily spend limit default $1 on the server.
-- Packages approved: PyYAML (done), Starlette + uvicorn (for the HTTP API; headless PM added them), `sounddevice` and the voice
-  engines (whisper.cpp binding, Vosk 0.3.44) once license overrides are approved. Network hosts approved: api.github.com,
-  codeload.github.com, gitlab.com (+ any https host, asked on every install), and those listed in each plan.
-- Sandbox risk tiers: 0 read-only runs free; 1 asks once and can be trusted; 2 network, 3 destructive always ask; 4 refused.
-  Owner approved moving `rm -rf /`, home wipe, shutdown/reboot/halt/poweroff to tier 4 (PR #62). `chmod` and ordinary `rm` stay tier 3.
+**`mcp-server`** (state `docs/STATE-mcp-server.md` on the branch). Merged: 79 (#169), 116 (#175), 153 (#178), 134 `agentos pair` with QR (#182).
+Left: **117** (`agentos mcp` bridge and `POST /mcp`): code written, local only (not pushed), branch `mcp-server-117-bridge`, worktree
+`agent-a697b5285aa279d42`; needs one per-function mutation run, then a PR. Then whole suite and the `mcp-server` PR into `main`.
+Live check 120 (Claude Code as a caller) is prepared in the state file; needs the owner's yes ($0.50, `gpt-4.1-mini`).
 
-## 6. The owner's own to-do list (remind politely, never do for them)
-1. Turn on **GitHub branch protection for `main`** (require a PR, 0 approvals, no force pushes). The guard hook is only a guardrail.
-2. `! chmod 600 .env` (still outstanding).
-3. Before the connectors live check: create their own Google OAuth app (free, "In production"). Before the headless live check:
-   create the VPS themselves (agents never get its login). Before mobile release: pick the app id. Pick the push-to-talk key.
-4. Optional: a second GitHub account for real review approvals; decide whether to remove the old `thin-docs`/`license` worktree.
-5. Review and merge **PR #2** when it is marked ready. Later: PRs for each other step into `main`.
+**`delegation`** (state `docs/STATE-delegation.md`). Merged: 49 spike (#166), 67 core (no PR, remote was down). Item **50** (workspace copy
+safety fix; local WIP commit on `delegation-50-workspace`, worktree `agent-a66d086b6cd8b5191`): must end with a test that the host repo's
+config, remotes and branches are unchanged even if the folder argument is lost, and every git call uses an explicit absolute folder.
+Item **71** (Claude Code adapter; WIP a3f1c3e, worktree `agent-a34556d9375dbca11`): rerun tests, mutation on `_block_kind` only, PR.
+Then 72 (Codex; Codex is not installed), 73, 88, live 96 (needs the owner's yes and budget).
 
-## 7. How to run the team (what the previous session did)
-Roles: **you** = top-level coordinator (Sonnet). **PM** = one Opus agent per step branch (`subagent_type "pm"`). **worker** = one
-Sonnet agent per item in its own worktree (`subagent_type "worker"`, `isolation "worktree"`, run in background). **reviewer** =
-read-only Opus (`subagent_type "reviewer"`, independent deep reviews; found real security issues once, worth repeating before
-each step's PR to `main`). Definitions: `.claude/agents/{pm,worker,reviewer}.md`; the PM owns docs, workers never edit CLAUDE.md,
-`.claude/`, PLAN/TODO/DECISIONS/STATE, never read `.env`, make no real model/network calls, never change an existing test.
-Per-step flow: PM creates the step branch from `origin/cli` (or `main` after step 1 merges), splits into items, starts workers (max 3
-each), reviews each PR (rule 14), squash-merges with `gh pr merge N --squash --delete-branch "--subject=<plain English>"` (the
-`--subject=` form matters: the guard misreads a separate argument), keeps its own `docs/STATE-<step>.md`, runs the whole suite once, opens ONE PR
-for review. Escalations to the owner only: new package/host/credential, deleting data, anything touching `main`/hooks/settings/
-CLAUDE.md, license change, weakening an invariant, loosening an existing test, provider credit beyond the approved budget.
-**Resuming a paused or limit-stopped PM:** in a fresh session old agent ids are gone, so start a NEW `pm` with a brief that says:
-step name and branch, "read docs/STATE-<step>.md, `git log origin/<branch>`, `gh pr list`, `git worktree list`", the items and their
-plan section (`docs/PLAN.md`), the unfinished worktrees (section 4), the limits above, and the final-report format (max 25 lines).
-Workers with uncommitted work: new `worker` told to continue inside the existing worktree path.
-Agent limits: at most 15 at once; the previous session used about 8 PMs + 5 workers and still hit the usage limit; prefer 3-4 PMs.
-News watch: a Monitor running a 45-second poll loop printed one line per change (PR list via `gh pr list --state all`, new
-`origin/cli-*`/`origin/chat*` branches, `git worktree list`, new commits on origin/cli and origin/chat, state-file changes). Recreate it
-as a small bash script if wanted; the Monitor tool expires every 30 minutes and must be re-armed.
+**`connectors-b`** (state `docs/STATE-connectors.md` on the branch; runbook `docs/deploy/LIVE-147-GOOGLE.md`). Merged: 143 (#176 tool table),
+145 (#177), 145b (local), 146 (#179, 42 safety tests). Item **144a** (Google sign-in) is uncommitted in worktree
+`agent-ac1036d7df7ef4fb5`, branch `connectors-b-144a-google-signin`; its edits are all there (`googleauth.py`, tests, fixtures, small changes
+to `config.py`, `mcp_http.py`, `mcpservers.py`); it added tests only (no existing test changed). Left: finish, mutation, PR; then 144b
+(`connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical`), 174 (keep-this-host offer), whole suite, PR into `main`.
+The owner approved host `calendar.google.com` for `connect calendar-ical` ONLY (iCal feed the user pastes). Nothing has contacted Google.
+Live 147 needs the owner's OAuth app (`docs/setup/google-oauth.md`) and a yes.
 
-## 8. Tools, commands, traps (learned the hard way)
-- Checks: `uv run pytest -q` (live tests deselected; `-m live` uses real keys), `uv run ruff check`, `uv run ruff format --check`,
-  `uv run pyright`, `uv run python scripts/check_licenses.py`; runner tests `cd srt-runner && node --test`. **ruff caches hide errors:
-  use `--no-cache` before opening a PR.**
-- Mutation testing: whole-package `mutmut` runs crash (-11). Run per function/class: `uv run mutmut run --max-children 2 "agentos.x.xǁClass
-  ǁmethod*"` (module-level underscore functions are `x__name*`). Modules tests import but mutmut does not mutate must be in `also_copy`.
-- Guard hook `.claude/hooks/guard.py` (tests `tests/scripts/test_guard.py`): allows commit/merge/push off `main`; blocks main, force
-  pushes, deleting remote branches, unlisted `gh` commands, `gh pr merge` into main, secret-looking pushes, wildcard/renamed pushes
-  to main. It can mis-block a command that merely contains blocked text (split the command), and treats a detached HEAD as `main`
-  (check `git branch --show-current` first). `gh api` is blocked; `gh run view/list` is allowed.
-- If a PR into `cli` shows CONFLICTING because cli moved (docs files): create a worktree from `origin/cli`, cherry-pick the PR's own
-  commit(s), resolve doc conflicts by keeping both sides, push as a new branch, open a new PR, merge, close the old one. Done 4 times.
-- GitHub CI (`ci` branch / PR #11): Ubuntu Python checks pass; macOS runner jobs are slow or get cancelled; the runner tests fail one
-  test on GitHub macOS (sandbox violation report) and the Linux sandbox does not start on GitHub Ubuntu (plan CI 9, item 43). Owner
-  said leave CI as is; do not spend tokens on it unless asked.
-- Worktrees live under `.claude/worktrees/`. Stale ones are left for cleanup at the end (ask before deleting anything not yours).
-- Commit from inside a worktree with plain `git` (the `git -C` allow rules were never added; a classifier blocked worker commits twice
-  until the owner said "let agents commit").
-- The Claude Code usage limit stops all agents mid-work; their uncommitted work stays in their worktrees. Resume, do not redo.
+## 5. Not started (order: hands, voice, mobile, hosting, final sweep, then hosted accounts)
+Hands (step 8; owner installs the pinned cua-driver), voice (step 9; engine downloads and hosts need approval; microphone check by owner),
+Flutter mobile (step 10; Dart packages need approval; a real phone), hosting items 58, 76, 94, 162 (the owner must choose and create the
+host: recommended Hostinger KVM 2 Mumbai monthly, or a free Pi/Mac for a demo; AWS EC2 was NOT launched), final mutation sweep (item 24: one
+module at a time, nothing else running). **Hosted accounts spike (`docs/future-additions/`): only after every step above is done. The owner
+said "Not before".** Rough total: 3 to 5 weeks; see `docs/TRACKER.md`.
 
-## 9. First 10 minutes in the new session
-1. Read this file, `CLAUDE.md`, `docs/STATE.md`, `docs/STATE-chat.md`, the top of `docs/TODO.md`, last 60 lines of `docs/DECISIONS.md`.
-2. `git fetch origin; git branch -r; gh pr list --state open; git worktree list`; check which agents (if any) are alive with `ListAgents`.
-3. Step 1 needs no PM now: PR #2 is ready and the owner reviews it. After the owner merges it, new step branches may start from `main`.
-4. Start the `headless` PM again if it is not running (event stream, then routes, commands, deployment). When the tasks API and event
-   stream are in, start the web PM (items 121-128).
-5. Keep voice, hands, evals, orders and connectors paused until the owner says resume (then resume in this order: evals #50 and
-   `agentos eval`; orders; connectors Part A; hands spike yes; voice licenses). Ask for the owner's yes before any live call.
-6. Report to the owner in short plain messages, with a recommendation for every question.
+## 6. How to run the team
+Roles: you = coordinator (Sonnet); **PM** = one Opus agent per step branch (`subagent_type "pm"`); **worker** = Sonnet per item in its own
+worktree; **reviewer** = read-only, use before each step's PR into `main`. Definitions in `.claude/agents/`. PMs squash-merge item PRs into
+the step branch (never `main`), keep their own state file, run the whole suite once, then open ONE PR into `main`.
+**Resuming a step:** start a NEW `pm` with a brief: step and branch, "read the state file named above, `git log origin/<branch>`,
+`gh pr list`, `git worktree list`", the items left, the unfinished worktree paths, the limits (2 workers max at first, one mutation run at a
+time), and the report format (max 25 lines). Tell it which existing-test changes already need the owner's eye.
+**Suggested order:** wave 1 = `setup-ux` and `mcp-server` (closest to done, most useful to the owner); wave 2 = `connectors-b` and
+`delegation`; after each step PR is open, start the next unstarted step. Per-step checks before the PR: whole suite, `ruff check --no-cache`,
+`ruff format --check`, `pyright`, `uv run python scripts/check_licenses.py`, then a reviewer.
+**Mutation lock:** the shared folder `/private/tmp/agentos-mutmut.lock`; take it with `mkdir`, remove it with `rmdir` when done; if it is held
+and no `mutmut run` process is alive for 10 minutes, it is stale (check `pgrep -f "bin/mutmut run"`). Whole-package mutmut runs crash:
+run per function `uv run mutmut run --max-children 2 "agentos.x.xǁClassǁmethod*"`.
+
+## 7. Traps learned the hard way
+- **The `origin` remote vanished** once (2026-12-26 00:00): a mutation run of a test that calls `git remote remove` escaped its temp folder.
+  Tests that call git must use throwaway temp folders with explicit absolute paths; `uninstall` tests use temporary homes and the test
+  terminal refuses to run outside programs. Review every diff for this.
+- Two PRs merged separately can break `main` together (the `connectors` row missed `example` after #155 and #156): the owner was told to turn
+  on "Require branches to be up to date before merging" in GitHub. Check it is on.
+- macOS: `sed -i` and `timeout` do not work as on Linux; use python. `gh pr merge N --squash --delete-branch "--subject=<text>"` (the `--subject=`
+  form matters to the guard).
+- The usage limit stops all agents mid-work; their uncommitted work stays in their worktrees. Resume, do not redo. `ruff` caches hide errors:
+  use `--no-cache` before a PR. The harness "task failed: usage limit" notices mean exactly that.
+- A stash entry "handoff prompt, parked so main is clean" exists in the shared stash. It is obsolete (this handoff replaces it); ask the owner
+  before dropping it. Never use bare `git stash pop`.
+- There are about 100 old worktrees under `.claude/worktrees/` (merged or abandoned). Ask the owner before deleting any; some hold
+  unfinished work (listed in section 4).
+- A stale `.git/rebase-merge` record from an old `cli` rebase may remain. Do NOT run `git rebase --abort` (it would move `cli` back to
+  e91ce53). The owner has not answered whether to `rm -r .git/rebase-merge`.
+
+## 8. Machine and accounts (do not change without the owner)
+- **AWS:** only profile `UmeshsIAMAWSProfile` (IAM user `umesh-iam-user`, EC2-only, account 512873192584, ap-south-1). Never use root. No instance
+  exists. A key pair `agentos-ec2-setup` and security group `sg-0c408082c5aef978f` exist (free). The Agent Toolkit for AWS was NOT installed.
+- **Plugins:** Cloudflare and Hostinger are signed in for read-only use. Anything that changes an account (DNS, deploys, purchases, deletions)
+  goes to the owner first. The owner has no Hostinger VPS.
+- The owner's `~/.agentos/config.toml` was repaired by hand once (backup `config.toml.backup`); `~/.agentos/` and the keychain entry were
+  cleared earlier on purpose for first-run testing, and `agentos uninstall` now exists.
+
+## 9. The owner's own to-do list (remind politely, never do for them)
+1. Merge the step PRs when they arrive; keep GitHub branch protection on and add "require up to date".
+2. `chmod 600 .env`. 3. Create the Google OAuth client (`docs/setup/google-oauth.md`), then approve live 147.
+4. Approve live 120 and 96 with a model and budget. 5. Choose and create the host. 6. Decide Flutter and the voice engines (new packages/hosts).
+7. Create the GitHub `release` environment and the `v0.0.0.1` tag. 8. A microphone check when voice is ready. 9. In their own checkout:
+   `git pull --ff-only origin main` and `uv sync`.
+
+## 10. First 10 minutes in the new session
+1. Read this file, `CLAUDE.md`, `docs/TRACKER.md`, `docs/STATE.md`. Do not start agents yet.
+2. `git fetch origin`, `gh pr list --state open`, `git worktree list | wc -l`, `ListAgents` (expect none), `uptime`, `sysctl vm.swapusage`.
+3. Tell the owner, in a few lines, where things stand, then start wave 1 (two PMs) with the briefs in section 6. Ask only what is listed as
+   an owner decision.
+4. Keep `docs/TRACKER.md` current whenever a step merges or a decision changes.
