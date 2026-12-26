@@ -457,4 +457,5 @@ One line per decision, with the reason. Newest at the bottom.
 - 2026-12-25: 145 tags and expires the outcome of a task. Marking a task that used a Google tool, and a daily sweep while `serve` runs, follow as 145b; today the sweep runs at every start, and reads hide expired text at once.
 - 2026-12-25: mutmut's copy list gains the three command modules it missed (config, connectors, debug export), so a per-function run can collect the tests.
 - 2026-12-26: Item 145b was reviewed and squash-merged into `connectors-b` locally while the remote was missing, so it has no pull request of its own; the step's pull request into `main` carries it. A task that used tools of several Google servers is tagged with the first one used, because a task holds one tag.
+- 2026-12-26: The owner approved `calendar.google.com` for `agentos connect calendar-ical` only. It reads the iCal feed whose address the user pastes, with no OAuth and no Google API. It is not a Workspace REST host: the host test allows it for that command alone and says why.
 
