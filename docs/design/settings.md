@@ -49,3 +49,4 @@ listen address, port and tool settings need `agentos stop` and `agentos serve`.
 
 `agentos.cli.settingsvc.SettingsService` does every read and change for the CLI, the server API,
 the web, `agentos remote config` and the chat tools; each call names its actor for the audit.
+- `PROVIDER_PAGES` in `core/models.py` holds each provider's display name and key page; the web first-run page reuses it and `cli/onboarding.py`'s words.

@@ -426,11 +426,13 @@ def _allowed_folders(
         raise StartupError(str(error)) from None
 
 
-def _spent_today(logs: LogTable | None, now: Timestamp) -> Decimal:
+def _used_today(logs: LogTable | None, now: Timestamp) -> tuple[Decimal, int]:
+    """What the log says was spent and how many tokens were used since the UTC day began."""
     if logs is None:
-        return Decimal(0)
+        return Decimal(0), 0
+    midnight = Timestamp(now.millis - now.millis % DAY_MS)
     try:
-        return logs.handler.spend_since(Timestamp(now.millis - now.millis % DAY_MS))
+        return logs.handler.spend_since(midnight), logs.handler.tokens_since(midnight)
     except LogStoreError as error:
         raise StartupError(f"cannot read today's spend: {error}") from None
 
@@ -451,11 +453,12 @@ async def build_runtime(
     log_level: int = logging.INFO,
     spend_limit: Decimal | None = None,
     own_tools: OwnTools | None = None,
+    token_budget: int | None = None,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
 
-    With a `spend_limit`, model calls stop once today's spend (counted from the log, so a restart
-    does not reset it) reaches it.
+    With a `spend_limit` or a `token_budget`, model calls stop once today's spend or tokens (counted
+    from the log, so a restart does not reset them) reach it.
     """
     redactor = Redactor([key] if key else [])
     notices: list[str] = []
@@ -512,7 +515,8 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
-    meter = SpendMeter(config.prices, spend_limit, clock, _spent_today(logs, clock.now()))
+    spent, tokens = _used_today(logs, clock.now())
+    meter = SpendMeter(config.prices, spend_limit, clock, spent, token_budget, tokens)
     runtime: Runtime | None = None
     registry.register(
         UseSkillTool(

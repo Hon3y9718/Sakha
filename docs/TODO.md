@@ -208,8 +208,9 @@ Part C, the MCP server:
 117. [ ] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 
 Live (PM only, one at a time, after the user's yes):
-118. [ ] Step 2, live: one real MCP server through the chat (CONN 23).
+118. [x] Step 2, live: one real MCP server through the chat (CONN 23). Passed 2026-12-25 on `openai:gpt-4.1-mini` with the `npx` form, after 163 (first run found 163).
 119. [~] SUPERSEDED by 147 (2026-12-24): Step 2, live: the real Google account end to end (CONN 51).
+163. [x] Step 2, bug: `connectors add` caches only the named package, not its dependencies, so an `npx` server fails at its offline start ("ENOTCACHED", found by live 118). Start with a failing test, then fetch the whole dependency tree inside the sandbox at add time.
 120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.
 
 # TODO: web interface (draft, waiting for the user)
@@ -273,12 +274,14 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 Step branch `cli-help`.
 170. [x] `--help`, `-h`, `COMMAND --help`, `--version`, `-V`, and the closest-command suggestion for a typo (CLH 1-4, 6).
 171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
-172. [~] Handled by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
+172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
+173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).
+172. [x] Fixed by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 ## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
 173. [x] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
-174. [ ] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
+174. [x] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
 175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
-176. [ ] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
+176. [x] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
 177. [ ] Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
 178. [ ] Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
 179. [ ] `agentos remote config` (SET 16). After 177 and PR #156.
@@ -290,3 +293,5 @@ Step branch `cli-help`.
 185. [ ] Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
 187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
+189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.

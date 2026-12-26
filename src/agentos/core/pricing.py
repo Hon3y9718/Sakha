@@ -62,16 +62,23 @@ class SpendMeter:
         return self._tokens
 
     @property
+    def limit_reason(self) -> str | None:
+        """Why no new task may start (tokens or spend at their cap), or None when one may."""
+        if self._token_budget is not None and self.tokens_today >= self._token_budget:
+            return f"today's token budget of {self._token_budget} tokens is reached"
+        if self._limit is not None and self.spent_today >= self._limit:
+            return "today's spend limit is reached"
+        return None
+
+    @property
     def limit_reached(self) -> bool:
         """True when today's tokens or spend have reached their cap, so no new task may start."""
-        return (self._token_budget is not None and self.tokens_today >= self._token_budget) or (
-            self._limit is not None and self.spent_today >= self._limit
-        )
+        return self.limit_reason is not None
 
     def check(self, spec: ModelSpec) -> str | None:
         """Why a call to `spec` must not go ahead, or None when it may."""
         if self._token_budget is not None and self.tokens_today >= self._token_budget:
-            return f"today's token budget of {self._token_budget} tokens is reached"
+            return self.limit_reason
         if self._limit is not None and self.spent_today >= self._limit:
             return f"today's spend limit of ${self._limit} is reached"
         if self._limit is not None and spec not in self._prices:
