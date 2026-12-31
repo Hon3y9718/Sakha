@@ -353,3 +353,14 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 238. [ ] `server.public_url` setting; host guard, POST origin check and Secure cookie use it (PRX 1-5). After PR #241 merges.
 239. [ ] Static test and docs for the nginx site files; owner steps for DNS, certbot and reload (PRX 6, 7). After 238.
 240. [ ] Live check at https://access.sakha.dev (PRX 7). By hand, after DNS and the certificate.
+
+## Step: documentation site (PLAN 31, DOC; approved by the owner 2026-12-31; branch docs-site)
+241. [ ] Plan, TODO and DECISIONS for the docs site (docs only).
+242. [ ] Skeleton, sidebar, theme, workflow, CNAME, owner steps, npm license check, static tests (DOC 1, 2, 5, 7, 8, 10). After 241.
+243. [ ] Get started and install pages (DOC 2 to 7). After 242.
+244. [ ] Usage pages. After 242.
+245. [ ] Architecture and Safety pages (DOC 11). After 242.
+246. [ ] Networking, Connected devices and Workflows pages. After 242.
+247. [ ] Files and folders, Maintainers, known issues. After 242.
+248. [ ] Generated Reference, troubleshooting, glossary (DOC 9). After 242.
+249. [ ] Fill the "Arrives with v0.0.1" boxes (DOC 6). After the Docker, public URL, rename, folder-access and settings-over-server work merges.

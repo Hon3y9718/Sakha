@@ -2594,3 +2594,50 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 - 240. Live check on the VPS (PRX 7), by hand.
 
 **30.4 Decisions.** P-1. Explicit `public_url`, no trust in forwarded headers (recommended: simpler to reason about, no spoofing). P-2. Console-only (recommended). P-3. The host nginx and certbot are managed by whoever runs the VPS's proxy; this PR only provides the site files, and nothing on the server is changed until the owner says so.
+
+## 31. The documentation site: Astro Starlight on GitHub Pages at `docs.sakha.dev` (DOC), approved by the owner 2026-12-31
+
+**Why.** The owner wants to understand what has been built and improve it, and users need to install and use Sakha without help. The site must not block the v0.0.1 tag (3 January 2027): first version live before then, polish after. Facts come only from `origin/main` (code, `--help` output, the settings registry in `src/agentos/core/settings.py`, the design docs). Features not on `main` yet (Docker headless install, `server.public_url` and `access.sakha.dev`, the rename to `sakha`, folder-access workspace defaults, settings over the server) appear only in a marked "Arrives with v0.0.1" box and are filled in by the last item.
+
+**31.1 Two audiences, one structure** (Starlight sidebar, folder `docs-site/`)
+- Get started: what Sakha is; install on a Mac (PyPI, npm, Homebrew, `install.sh`, saying which exist yet); install on a VPS (Docker and host options, nginx and TLS, public URL); first run and the model key; connect a client.
+- Usage: terminal chat, web page, approvals, standing orders, connectors, the MCP server, config and settings, skills, debug and doctor, uninstall.
+- Architecture: big picture, one task end to end, agent loop, permission gate and risk tiers, audit log, shell sandbox, headless server, data and storage, model adapters, connectors and MCP, scheduler.
+- Networking: what listens where, localhost, SSH tunnel, nginx with TLS, pairing and device tokens, cookie sessions and two-step approvals, host and origin checks, one diagram per setup.
+- Connected devices and clients: terminal, web, remote CLI, MCP and API clients, phone (planned), what each may and may not do (invariant 8).
+- Workflows: ask and approve a risky action, nightly standing order, pair a device, update the server, back up and restore, add a Google account, add an MCP server, uninstall.
+- Files and folders: the data folder, allowed folders, skills folder, repository layout and each package's imports (the core no-I/O rule).
+- Safety: the eight invariants in plain words, each with the file that enforces it and the test that guards it; risk tiers; what the sandbox blocks and does not.
+- Maintainers: code map, how to add a tool, connector, setting, CLI command and eval case, testing rules, mutation testing on GitHub, the PM and worker workflow, release and tag rules, design-doc index, decision log, known issues and gaps, what to improve next.
+- Reference: every command and flag and every setting (both generated, so they cannot drift), troubleshooting, glossary.
+
+**31.2 Rules for every page.** Opens with a one-paragraph plain summary, short sentences, ends with "Next". Diagrams are Mermaid-free inline SVG or plain text unless a package is approved (see DOC-8). Sakha is never called a "personal assistant". No AI attribution.
+
+**31.3 Hosting.** `.github/workflows/docs.yml` builds on every pull request (no deploy) and deploys to GitHub Pages only on a push to `main` touching `docs-site/**`. Permissions `contents: read`, `pages: write`, `id-token: write`. Actions pinned by full commit SHA. `docs-site/public/CNAME` holds `docs.sakha.dev`; `site` and `base` are set for that domain. Node is used only to build in CI. The owner's steps (Cloudflare DNS CNAME `docs` to `sakha-ai.github.io`, DNS only; repository Settings, Pages, Source: GitHub Actions; enforce HTTPS) are written in `docs-site/README.md` and `docs/deploy/DOCS-SITE.md`.
+
+**31.4 Acceptance criteria** (static tests in `tests/docs_site/`, written first; the Astro build itself runs in the workflow)
+1. DOC-1. The workflow builds on pull requests without deploying, deploys only on push to `main` for `docs-site/**`, has exactly the three permissions above, every action is pinned by a 40-character SHA, and the CNAME file says `docs.sakha.dev`.
+2. DOC-2. Every internal link and every sidebar entry resolves to a page file.
+3. DOC-3. Every `agentos ...` command shown in a code block exists in the real `--help` output (command and subcommand names).
+4. DOC-4. Every setting key named in the docs exists in the settings registry.
+5. DOC-5. No page, config or script in `docs-site/` holds a secret-shaped string, `/Users/`, a personal email, or an invisible or bidi character.
+6. DOC-6. A page mentions a feature that is not on `main` only inside an "Arrives with v0.0.1" box.
+7. DOC-7. Every page starts with a summary paragraph and ends with a "Next" section; none says "personal assistant".
+8. DOC-8. `docs-site/package.json` lists only `astro` and `@astrojs/starlight`, both at exact versions, with a committed lockfile; `sharp` is not in the lockfile; the license check passes for all npm packages in the lockfile.
+9. DOC-9. The command and settings reference pages are generated by a script from `--help` and the registry; a check mode fails when the committed pages differ from the generated ones.
+10. DOC-10. Nothing from `docs-site/` is in the Python wheel or the npm launcher files.
+11. DOC-11. The Safety page names, for each of the eight invariants, a source file and a test file that both exist.
+
+**31.5 Items**
+- 241. This plan, TODO and DECISIONS lines (docs only).
+- 242. Skeleton, sidebar with every section stubbed, theme, workflow, CNAME, owner steps, license check for npm, static tests (DOC-1, 2, 5, 7, 8, 10). First of the build; the shared config file is owned by it.
+- 243. Get started and install pages (DOC-2 to 7).
+- 244. Usage pages.
+- 245. Architecture and Safety pages (DOC-11).
+- 246. Networking, Connected devices and Workflows pages.
+- 247. Files and folders, Maintainers and the known issues list.
+- 248. Generated Reference, troubleshooting, glossary (DOC-9).
+- 249. Fill the "Arrives" boxes after the features merge (DOC-6). Last.
+Items 243 to 248 run in parallel (at most 3 at once) once 242 is merged.
+
+**31.6 Decisions.** DOC-D1. Astro Starlight is approved by the owner as an exception to rule 9 (Node for the docs build only); CLAUDE.md is changed by the owner. DOC-D2. GitHub Pages at `docs.sakha.dev`. DOC-D3. Only `astro` and `@astrojs/starlight`; images served without `sharp` (LGPL libvips); any other package needs the owner's yes. DOC-D4. Diagrams are inline SVG (no package). DOC-D5. The reference is generated by a script, not typed.
