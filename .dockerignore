@@ -26,3 +26,5 @@ npm
 static
 target
 .DS_Store
+*.env
+agentos.env
