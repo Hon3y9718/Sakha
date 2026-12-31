@@ -4,7 +4,7 @@ A plain-language snapshot for the owner. The coordinator updates it; the PMs kee
 state in `docs/STATE.md` and `docs/TODO.md`, which are the lists of record. If they disagree with
 this page, they are right and this page is stale.
 
-**Last updated:** 2026-12-26.
+**Last updated:** 2026-12-26 (night). All PMs and workers are stopped on purpose for a fresh start; see `docs/handoff/handoff.md`.
 
 ## In `main` today (what you can test now)
 
@@ -22,10 +22,18 @@ this page, they are right and this page is stale.
 
 | Step branch | What it adds | Done | Left | Then you |
 |---|---|---|---|---|
-| `setup-ux` | Background `serve` and `stop`/`status`, server starts when chat opens, token budget instead of the $1 limit, `agentos uninstall`, `config diff` and `reset`, first-run key prompt that names the provider, assistant runs AgentOS's own jobs from chat, `-v` and any-casing | Background server, `serve` commands, auto-start, token budget, uninstall, config diff and reset | Chat tools (PR open), config file bug fix, onboarding look, doctor fix, `-v` and casing, server-status tool, pairing and settings from chat, web settings | Merge the step PR |
-| `mcp-server` | AgentOS as an MCP server for Claude Code and others, phone approvals, client tasks wait for your yes, debug download, `agentos pair` with QR | Phone approvals, client tasks waiting, debug download | `agentos mcp` bridge, `agentos pair` | Merge the step PR, then approve live check 120 |
-| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike, core request types | Project copy safety fix, Claude Code adapter, Codex adapter, the tool, chat view | Merge the step PR, then approve live check 96 |
-| `connectors-b` | Google (Gmail, Drive, Calendar) through Google's MCP servers | Tool table, drafts-only, 30-day data expiry, safety tests | Google sign-in, connect and disconnect commands, keep-this-host offer | Merge the step PR, create the OAuth client, approve live check 147 |
+| `setup-ux` | Background `serve`, server starts with chat, token budget, `agentos uninstall`, `config diff`/`reset`, first-run fixes, assistant runs AgentOS's own jobs from chat, `-v` and any casing | Background server, `serve` commands, auto-start, token budget, uninstall, config diff and reset, `-v` and casing | PR #174 and PR #180 (each needs one mutation run), item 189 (own web address, `server_status`), whole suite, then the PR into `main`; web Settings pages and pairing from chat go to a second PR | Merge the step PR; say yes or no to shortening `setup` to two questions |
+| `mcp-server` | AgentOS as an MCP server for Claude Code and others, phone approvals, client tasks wait for your yes, debug download, `agentos pair` with QR | Phone approvals, client tasks waiting, debug download, `agentos pair` (#182) | Item 117 (`agentos mcp` bridge: code written, needs one mutation run and a PR), whole suite, PR into `main` | Merge the step PR, then approve live check 120 |
+| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | Merge the step PR, then approve live check 96 |
+| `connectors-b` | Google (Gmail, Drive, Calendar) through Google's MCP servers | Tool table, drafts-only, 30-day data expiry, 42 safety tests | Google sign-in (144a, written, not pushed), connect and disconnect commands, keep-this-host offer, whole suite, PR into `main` | Merge the step PR, create the OAuth client, approve live check 147 |
+
+## Planned, waiting for you (docs only, nothing built)
+
+| Plan | What | Pull request |
+|---|---|---|
+| Folder access | Own workspace `~/AgentOS`, default read places, a confirm dialog for other folders, headless default scope | #188 |
+| Family of agents | Helpers and always-on members, cost limits built in code, per-agent prompts, memory (no graphs) | #191 |
+| Interactive onboarding | Two questions with arrow keys and mouse (inside `setup-ux`) | in `setup-ux` |
 
 ## Not started
 

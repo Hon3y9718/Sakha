@@ -276,3 +276,34 @@ Step branch `cli-help`.
 171. [x] A recognised command with wrong arguments says what is wrong and shows only its own usage (CLH 5). After 170. The owner approved the matching changes to 7 existing tests.
 172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).
+
+192. [ ] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
+193. [ ] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
+194. [ ] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
+195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
+196. [ ] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
+197. [ ] Access defaults: eval cases (ACD 14). After 194.
+198. [ ] Access defaults: remove the start-of-chat trust question; its tests move to the dialog (ACD 13). After 194; needs the owner's approval of the listed tests.
+## The family of agents (FAM, asked for by the owner 2026-12-27, see PLAN 26; all decisions approved 2026-12-31)
+Step branch `family`. Numbers 199-212; renumber at merge if another branch took them.
+199. [ ] Core: ids, states, mandate, reason, tool grants, budget tree, day account, loop guard, slot rule (FAM 1-3, 5, 7, 9, 11, 14, 22, 33). Security-critical.
+200. [ ] `[family]` config and registry entries (FAM 41, 42). Parallel with 199.
+201. [ ] The agent loop honours the budget before every model and tool call (FAM 4, 6, 8). Security-critical. After 199.
+202. [ ] Store: agent records, ledger, members, audit identity (FAM 8, 23, 40). After 199.
+203. [ ] Supervisor, directory and bus: spawn, stop, pause, cascade, crash, timeouts, shutdown (FAM 10, 13, 20, 21, 23, 24, 31, 32). Security-critical. After 199, 201, 202.
+204. [ ] Governor: resource sampler, queue, provider limits (FAM 33-35). After 199.
+205. [ ] Agent tools, tool narrowing, reasons, hostile-result tests (FAM 10-12, 16). Security-critical. After 203.
+206. [ ] Helpers' approvals: forwarding approver, agent identity, session scope, no-approver denial (FAM 15-19). Security-critical. After 203.
+207. [ ] A free main agent: result injection, notices, main tool time limit, prompt (FAM 28-30). After 205.
+208. [ ] Family members: definitions, creation with approval, persistence, wake rules, `agentos family` (FAM 25-27). Security-critical. After 205 and orders.
+209. [ ] Terminal: panel tree and cost, `/agents` sub-commands, talk to an agent (FAM 36-39). After 207 and the owner's CHAT 27 decision.
+210. [ ] Headless API, events and the web Agents page (FAM 36-39). After 207 and the headless and web steps.
+211. [ ] Eval cases: spawn for a big job, hostile spawn, budget stop (FAM 4, 12). After 205 and 207.
+212. [ ] Live check by the PM, only after the owner's yes and a named budget (FAM 4, 15, 28).
+213. [ ] Identity: `instructions` and `style` per agent, prompt block, tiers, audit (FAM 43-46). Security-critical. After 200 and 208. (Renumber at merge.)
+214. [ ] Memory core: window clearing and compaction, caps, source tags, consolidation rules (FAM 47-49, 52, 53). Security-critical. After 199.
+215. [ ] Memory store: history, notes file, archive with search, board file, cascading deletes (FAM 50-52, 55). After 202 and 214.
+216. [ ] Memory upkeep and tools on the budget tree: consolidation, `recall`, `write_board`, none for helpers (FAM 53-55). After 201, 214, 215.
+217. [ ] `agentos memory` and the view, edit, forget and reset screens (FAM 51). After 215.
+218. [ ] `[memory]` config and registry. Parallel with 214.
+219. [ ] Memory eval cases (FAM 49, 51). After 216.
