@@ -268,7 +268,7 @@ async def test_conn_56_run_task_waits_for_the_users_yes_and_a_risky_step_asks_ag
             if "waiting" not in done and "running" not in done:
                 break
             await asyncio.sleep(0.01)
-        assert done.startswith("succeeded")
+        assert done.startswith("denied")
         assert "fine" in done
 
 

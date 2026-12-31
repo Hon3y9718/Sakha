@@ -62,9 +62,10 @@ def test_conn_55_a_yes_lets_the_clients_task_start_and_the_user_sees_the_whole_p
     status, _, reporter = run(ScriptedModel(says("done")), approver)
     assert status == Succeeded("done")
     (asked,) = approver.requests
-    assert (asked.tool, asked.summary) == ("start_client_task", PROMPT)
+    shown = "Start a task from robot: " + escape_for_display(PROMPT)
+    assert (asked.tool, asked.summary) == ("start_client_task", shown)
     assert "robot" in asked.reason
-    assert [e.summary for e in reporter.events if isinstance(e, ApprovalAsked)] == [PROMPT]
+    assert [e.summary for e in reporter.events if isinstance(e, ApprovalAsked)] == [shown]
 
 
 @pytest.mark.parametrize(
@@ -110,7 +111,7 @@ def test_conn_56_inside_an_approved_client_task_a_risky_step_asks_again() -> Non
     model = ScriptedModel(calls(ToolCall("c1", "send_it", {})), says("done"))
     approver = ScriptedApprover(ApprovalAnswer.APPROVED, ApprovalAnswer.DENIED)
     status, _, _ = run(model, approver, tools=(tool,))
-    assert status == Succeeded("done")
+    assert status == Succeeded("done", "run send_it with {}")
     assert [r.tool for r in approver.requests] == ["start_client_task", "send_it"]
     assert tool.ran_with == []
 
