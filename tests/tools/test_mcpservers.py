@@ -1602,3 +1602,23 @@ async def test_gmcp_2_a_google_server_with_no_saved_sign_in_says_to_connect(
     notices = [str(e.detail) for e in r.audit.events]
     assert any("agentos connect google" in n for n in notices)
     await r.manager.stop()
+
+
+class SignInEnded(GoogleSignIn):
+    """Google accepts the first token, then refuses to renew it."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth2.googleapis.com" and self.refreshes:
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        return super().__call__(request)
+
+
+@sync
+async def test_gmcp_2_a_sign_in_google_will_not_renew_says_to_connect_again(
+    tmp_path: Path,
+) -> None:
+    r = signed_in_rig(tmp_path, SignInEnded(Google([READ_TOOL]), refuse=1))
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="no longer accepts this sign-in"):
+        await call(r, "google-gmail__get_message")
+    await r.manager.stop()

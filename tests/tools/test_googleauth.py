@@ -541,3 +541,116 @@ def test_gmcp_2_sign_in_with_google_is_refused_anywhere_but_a_google_mcp_https_a
 def test_gmcp_2_scopes_without_a_google_sign_in_are_refused() -> None:
     with pytest.raises(ValidationError):
         McpServerConfig.model_validate({"url": "https://mcp.example/api", "scopes": list(SCOPES)})
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        "https://127.0.0.1:5555",
+        "http://localhost:5555",
+        "http://127.0.0.1",
+        "http://evil.example",
+    ],
+)
+def test_gmcp_15_each_part_of_the_loopback_redirect_is_checked(redirect: str) -> None:
+    with pytest.raises(GoogleAuthError, match=r"127\.0\.0\.1"):
+        auth(Google())[0].begin_sign_in(SCOPES, redirect)
+
+
+@sync
+async def test_gmcp_2_a_token_is_renewed_from_the_last_minute_on() -> None:
+    google = Google(reply("refresh_response.json"), reply("refresh_response.json"))
+    client, _, _, clock = signed_in(google)
+    await client.access_token()
+    clock.advance(3_599_000 - 60_001)
+    await client.access_token()
+    assert len(google.requests) == 1
+    clock.advance(1)
+    await client.access_token()
+    assert len(google.requests) == 2
+
+
+@sync
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"expires_in": 3599},
+        {"access_token": "fake-access-token-DDDD4444"},
+        {"access_token": "fake-access-token-DDDD4444", "expires_in": "3599"},
+        {"access_token": "fake-access-token-DDDD4444", "expires_in": True},
+    ],
+)
+async def test_gmcp_2_an_answer_without_a_token_and_a_lifetime_is_refused(
+    answer: dict[str, object],
+) -> None:
+    client = signed_in(Google(httpx.Response(200, json=answer)))[0]
+    with pytest.raises(GoogleAuthError, match="not a token"):
+        await client.access_token()
+
+
+@sync
+async def test_gmcp_15_an_exchange_without_a_scope_list_reports_none_granted() -> None:
+    answer = json.loads(fixture("token_response.json"))
+    del answer["scope"]
+    client = auth(Google(httpx.Response(200, json=answer)))[0]
+    assert await client.exchange("code-123", "v" * 43, REDIRECT) == ()
+
+
+@sync
+async def test_gmcp_2_an_error_code_that_is_not_text_is_only_a_status() -> None:
+    client = signed_in(Google(httpx.Response(400, json={"error": ["invalid_grant"]})))[0]
+    with pytest.raises(GoogleAuthError) as caught:
+        await client.access_token()
+    assert str(caught.value) == "Google refused the request (status 400)"
+
+
+@sync
+async def test_gmcp_15_the_browser_is_told_plainly_whether_the_sign_in_was_taken() -> None:
+    async with LoopbackListener("state-ok") as listener:
+        taken, _ = await asyncio.gather(
+            visit(listener, "?code=code-123&state=state-ok"), listener.wait_for_code(5.0)
+        )
+    async with LoopbackListener("state-ok") as listener:
+        refused, _ = await asyncio.gather(
+            visit(listener, "?code=code-123&state=other"),
+            listener.wait_for_code(5.0),
+            return_exceptions=True,
+        )
+    assert isinstance(refused, bytes)
+    assert taken.startswith(b"HTTP/1.1 200 OK\r\n")
+    assert refused.startswith(b"HTTP/1.1 400 Bad Request\r\n")
+    for answer in (taken, refused):
+        head, _, body = answer.partition(b"\r\n\r\n")
+        assert f"Content-Length: {len(body)}".encode() in head
+
+
+@sync
+@pytest.mark.parametrize(
+    ("query", "reason"),
+    [
+        ("?code=code-123", "state"),
+        ("?state=state-ok", "code"),
+        ("?code=a%20b&state=state-ok", "code"),
+    ],
+)
+async def test_gmcp_15_a_redirect_missing_the_state_or_a_usable_code_is_refused_for_that_reason(
+    query: str, reason: str
+) -> None:
+    async with LoopbackListener("state-ok") as listener:
+        _, outcome = await asyncio.gather(
+            visit(listener, query), listener.wait_for_code(2.0), return_exceptions=True
+        )
+    assert isinstance(outcome, GoogleAuthError)
+    assert reason in str(outcome)
+
+
+@sync
+async def test_gmcp_15_a_request_that_is_not_a_redirect_is_refused_not_crashed() -> None:
+    async with LoopbackListener("state-ok") as listener:
+        reader, writer = await asyncio.open_connection("127.0.0.1", listener.port)
+        writer.write(b"garbage\r\n")
+        await writer.drain()
+        with pytest.raises(GoogleAuthError, match="state"):
+            await listener.wait_for_code(2.0)
+        writer.close()
+        await reader.read()
