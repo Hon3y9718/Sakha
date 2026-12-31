@@ -6,10 +6,10 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 
 | Item | Status |
 |---|---|
-| 192 workspace | merged (PR #197); mutation run pending the machine lock |
-| 193 default reads | built on branch access-defaults-193-default-reads (ec1360f), no PR: 9 existing fresh-home tests fail, awaiting approval to edit them |
-| 194 dialog | waiting on 193 |
-| 196 server scope | waiting on 193 |
+| 192 workspace | merged (#197); mutation done: 5 survivors, all equivalent or message wording |
+| 193 default reads | merged (#205); mutation queued |
+| 194 dialog | worker running in AgentOS-wt/ad-194 |
+| 196 server scope | worker running in AgentOS-wt/ad-196 |
 | 195 folders reset | waiting |
 | 198 remove start question | waiting |
 | 197 evals | waiting |

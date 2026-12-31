@@ -417,16 +417,38 @@ class Runtime:
 
 
 def _allowed_folders(
-    config: Config, home: Path, user_home: Path, grants: Sequence[Grant]
-) -> AllowedFolders:
-    paths = [
-        user_home / name[2:] if name.startswith("~/") else Path(name)
-        for name in config.files.allowed
-    ]
+    config: Config, home: Path, user_home: Path, grants: Sequence[Grant], *, server: bool
+) -> tuple[AllowedFolders, list[str]]:
+    """The folders the file tools may use, and a warning if `[access] scope` is set but unused."""
+    scope = config.access.scope
+    notes: list[str] = []
+    if not server:
+        if scope is not None:
+            notes.append("[access] scope is only used by `agentos serve`, so it is ignored here.")
+        scope = None
+    elif scope is None:
+        scope = "home"
+
+    def expand(name: str) -> Path:
+        return user_home / name[2:] if name.startswith("~/") else Path(name)
+
     try:
-        return AllowedFolders(paths, user_home, home, grants)
+        folders = AllowedFolders(
+            [expand(name) for name in config.files.allowed],
+            user_home,
+            home,
+            grants,
+            home_wide=scope == "home",
+        )
     except ToolError as error:
         raise StartupError(str(error)) from None
+    for name in scope if isinstance(scope, tuple) else ():
+        try:
+            folders.add(expand(name), "write")
+        except ToolError as error:
+            folders.close()
+            raise StartupError(f"[access] scope: {error}") from None
+    return folders, notes
 
 
 def _used_today(logs: LogTable | None, now: Timestamp) -> tuple[Decimal, int]:
@@ -457,11 +479,13 @@ async def build_runtime(
     spend_limit: Decimal | None = None,
     own_tools: OwnTools | None = None,
     token_budget: int | None = None,
+    server: bool = False,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
 
     With a `spend_limit` or a `token_budget`, model calls stop once today's spend or tokens (counted
-    from the log, so a restart does not reset them) reach it.
+    from the log, so a restart does not reset them) reach it. With `server`, `[access] scope`
+    applies: the whole home folder by default.
     """
     redactor = Redactor([key] if key else [])
     notices: list[str] = []
@@ -487,7 +511,8 @@ async def build_runtime(
         key=lambda grant: grant.channel != CHANNEL
     )  # a relative path starts in the workspace
     try:
-        folders = _allowed_folders(config, home, user_home, saved)
+        folders, scope_notes = _allowed_folders(config, home, user_home, saved, server=server)
+        notices.extend(scope_notes)
     except StartupError:
         audit.close()
         tasks.close()
