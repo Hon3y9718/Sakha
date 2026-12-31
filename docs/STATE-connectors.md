@@ -68,7 +68,7 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
 | 144a sign-in and tokens | connectors-b-144a-google-signin | #201 | merged 2026-12-31 (+17 tests, 175 in the three files; survivors wording, defaults, no-op casts) |
 | 146 invariant tests | connectors-b-146-google-invariants | #179 | merged 2026-12-26 (42 tests) |
 | 144b commands | connectors-b-144b-google-commands | #219 | merged 2026-12-31 (48 tests; first mutation pass done; second pass on disconnect, drive-folder, calendar-ical and a rerun pending until the lock frees) |
-| 174 keep a host for a connector | connectors-b-174-keep-host | | running |
+| 174 keep a host for a connector | connectors-b-174-keep-host | #222 | merged 2026-12-31 (14 tests; mutation owed, on GitHub) |
 | 147 live | | | the owner's OAuth app and yes; runbook only |
 
 2026-12-26: the `origin` remote is gone from the repository config (not removed by the coordinator or this PM). No push, PR or merge until the owner answers; work goes on locally.
@@ -94,3 +94,5 @@ Mutation targets owed, as a list for the GitHub workflow:
 ```
 (`src/agentos/cli/googlecmd.py` must be added to `source_paths` for the run.)
 
+
+Review fixes merged as #228 (expiry clears refused-step text; disconnect removes the calendar address). Left for the owner's decision (they touch existing tests): a wrong-state hit on the loopback port currently ends the sign-in (should keep waiting), and unknown Google tools are offered as write per GMCP 3 (reviewer would block names with send, share, permission, public, forward, reply). Low: the keep-host offer stores the escaped or truncated host text from the audit event.
