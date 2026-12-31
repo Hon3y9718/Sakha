@@ -2273,3 +2273,63 @@ Settings: `[memory]` with `window_tokens`, `summary_tokens`, `notes_chars`, `boa
 Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 last. 213 shares `core/prompt.py` with 207, so after it; 216 shares `core/agent.py` with 201, so after it.
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
+
+## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, awaiting approval
+
+**Why.** Today the only way to get the program is `git clone` and `uv sync` (`Readme.md`, Development), and the command is not on the user's PATH. The owner wants four ways to install it: a download, `pip`, Homebrew and npm. `docs/design/ci.md` already builds the wheel, the source archive and `SHA256SUMS` on a version tag and says publishing to a package index is "a later, separate decision": this is that decision.
+
+**27.1 Facts that shape every channel**
+- It needs Python 3.14 or newer (`requires-python`), which few machines have. `uv` installs it by itself, so the easy path for users is a `uv`-based install.
+- The shell sandbox needs Node and the pinned `srt-runner/` files (JS plus its `node_modules`). Today the runner lives in the repository, not in the wheel. Every channel must carry it (27.2 item A) or the shell tool does not work.
+- On Linux the sandbox also needs `bubblewrap`, `socat` and `ripgrep`; on macOS nothing more. `agentos doctor` already reports what is missing; no installer installs system packages with `sudo`.
+- v1 channels are macOS (arm64, x86_64) and Linux (x86_64, arm64). No Windows (CLAUDE.md: v2).
+- The package, command and module are still `agentos`; the product name is Sakha. A public name must be free on PyPI, npm and Homebrew. I cannot check this without calling those hosts (a new host, so it needs the owner's yes), and `agentos` is very likely taken. Decision I-1 below.
+- One version: `pyproject.toml` is the only place a version is written; every channel reads it from the built wheel. Tags are `v<version>`, built by the existing `release` job after the owner approves the `release` environment.
+
+**27.2 What each channel is (recommended design)**
+- **A. The wheel carries the runner (all channels).** The release wheel includes `srt-runner/` (sources and production `node_modules`, installed with `npm ci --ignore-scripts` at build time, the same pinned lock file). `agentos doctor` and the shell tool find it inside the installed package. Node itself is not bundled; `doctor` says how to get it.
+- **B. Downloadable.** The GitHub release already holds the wheel, the source archive and `SHA256SUMS`. Add `install.sh` to each release: it installs `uv` if missing (from `astral.sh`, already an approved host), then runs `uv tool install` on the release wheel after checking its SHA-256 against `SHA256SUMS` from the same release. It never uses `sudo`, never writes outside `~/.local`, prints what it will do first, and refuses on a checksum mismatch. The documented use is download, read, run (`curl ... -o install.sh`, then `sh install.sh`), not a blind pipe. A signed macOS `.pkg` or a single-file binary (PyInstaller or similar) is NOT planned: a binary adds a package and a fragile build around Textual and the keychain library, and an unsigned download is blocked by macOS Gatekeeper; signing needs an Apple Developer account (about $99 a year). Decision I-4.
+- **C. pip.** Publish the wheel and source archive to PyPI from the `release` job with **trusted publishing** (GitHub's identity token, no stored password or API token, so invariant 4 holds), after the owner approves the `release` environment. Users run `pipx install NAME` or `uv tool install NAME` (plain `pip install` works inside a virtual environment with Python 3.14). The README says `uv tool install` first because of the Python 3.14 requirement. New hosts: `pypi.org`, `upload.pypi.org`, `files.pythonhosted.org`.
+- **D. Homebrew.** The owner's own tap (a GitHub repository named `homebrew-NAME`). `brew install OWNER/NAME/NAME` uses a formula that depends on `uv` and `node`, creates a private environment from the release wheel (checked against the formula's SHA-256) and links `agentos`. A script `scripts/make_formula.py` prints the formula for a release (version, URL, SHA-256) and the owner copies it into the tap; no CI secret writes to the tap. Homebrew's own core repository is a later step, only if the project is well known enough. New host: none beyond `github.com`.
+- **E. npm.** A thin launcher package (about 50 lines of JS, no dependencies, **no install scripts**, since install scripts are the usual supply-chain attack). `npm i -g NAME` or `npx NAME` runs: find `agentos` on PATH; else find `uv` and run `uv tool install` of the release wheel (checksum checked as in B); else print how to install `uv`. It never downloads or runs anything that is not the checksum-verified release file. Published from the `release` job with npm trusted publishing and provenance (no stored token). New hosts: `registry.npmjs.org`. This is JavaScript outside `srt-runner/` and the web script, so CLAUDE.md rule 9 needs the owner's yes (decision I-5). Recommended last and optional: it adds no capability that B and C lack.
+
+**27.3 Rules for every channel**
+1. No installer needs `sudo`, runs a model, reads `.env`, sends data anywhere, or touches `~/.agentos` (the first run does that).
+2. Every download is checked against `SHA256SUMS` before it runs; a mismatch stops with a plain message and installs nothing.
+3. Each installer prints which version it installed and `agentos --version` prints the same one.
+4. Updating and removing use the channel's own command (`brew upgrade`, `uv tool upgrade`, `pipx upgrade`, `npm update -g`, or `install.sh` again). `agentos uninstall` detects how it was installed and prints the matching remove command; it still removes only `~/.agentos`-side data on the user's yes. The server updater (item 162) stays separate and is not affected.
+5. A release is not published to any channel unless the existing checks (tests, ruff, pyright, licenses, mutation state) passed on that tag and the owner approved the `release` environment.
+6. Release assets are given GitHub build attestations (`actions/attest-build-provenance`, pinned by hash) so anyone can verify who built them (decision I-6).
+
+**27.4 Acceptance criteria (tests come from these; CI scripts and installers get light tests, CLAUDE.md testing rule 13)**
+- INS-1. The built wheel contains `srt-runner/` (runner sources, lock file and production dependencies) and nothing from `.env`, `tests/`, `.claude/` or `docs/handoff/`; the license check covers the added files.
+- INS-2. Installing the wheel in a fresh environment with no repository present gives an `agentos` that prints the version in `pyproject.toml`, and `agentos doctor` finds the runner.
+- INS-3. `install.sh` with a good release folder installs and prints the version; with a changed wheel byte it installs nothing and exits non-zero naming the mismatch; it uses no `sudo` and writes only under `~/.local` (tested in a temporary home with an offline fixture release).
+- INS-4. `scripts/make_formula.py` output is deterministic for a given wheel, holds the right version, URL and SHA-256, and no key or token; property: any version string with a shell or Ruby metacharacter is refused.
+- INS-5. The npm launcher has no dependencies and no `preinstall`, `install` or `postinstall` script (checked from `package.json`), picks `agentos` on PATH first, refuses a file whose SHA-256 differs, and is licensed Apache-2.0 like the other manifests.
+- INS-6. The `release` job publishes only after the `release` environment approval, uses no stored token (trusted publishing only), and a tag whose version differs from `pyproject.toml` publishes nothing.
+- INS-7. All channels carry the same version, read from one place (`pyproject.toml`); a mismatch fails the release job.
+- INS-8. `agentos uninstall` names the right remove command for each way of installing (uv tool, pipx, Homebrew, npm launcher, none known) and never runs it itself.
+- INS-9. No installer path reads `.env` or prints a secret; the README install lines match the commands the tests run.
+
+**27.5 Items and order (numbers from 220; renumber at merge)**
+| Item | What | Criteria | After |
+|---|---|---|---|
+| 220 | Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy | INS-1, 2 | the setup-ux step is in `main` |
+| 221 | `install.sh`, release checks and attestations in the release workflow | INS-3, 7, 9 | 220 |
+| 222 | Trusted publishing to PyPI in the release job; README `uv tool install` lines | INS-6, 7 | 220, I-1 and I-2 decided, the owner's PyPI account |
+| 223 | `scripts/make_formula.py`, tap documented, `agentos uninstall` names the right command | INS-4, 8 | 221, the owner creates the tap repository |
+| 224 | npm launcher and its publish step | INS-5, 6 | 222, I-5 |
+| 225 | Install guide `docs/install.md` and a fresh-machine check by the owner on macOS and one Linux machine | INS-2, 9 | 221 to 224 |
+Workers must not publish anything or create accounts: pushing a tag and approving the `release` environment stay the owner's. A worker tests with local fixtures only.
+
+**27.6 Decisions for the owner (recommendations first)**
+- I-1. **Public name.** Recommended: choose the name first (`sakha` if free; the rename plan for the code is separate and not started), and check PyPI, npm and Homebrew for it. `agentos` is almost surely taken. Until chosen, items 222 to 224 wait.
+- I-2. **Publish to PyPI?** Recommended yes, with trusted publishing and no stored token. Needs your PyPI account and 2FA; new hosts listed in 27.2 C.
+- I-3. **Homebrew via your own tap first.** Recommended yes; you create the empty `homebrew-NAME` repository. Core Homebrew later.
+- I-4. **No signed `.pkg` or single-file binary for now.** Recommended yes (no new package, no $99 fee); revisit if non-technical users need a double-click installer.
+- I-5. **npm launcher (JavaScript outside `srt-runner/` and the web script).** Recommended yes but last and optional; no dependencies and no install scripts. Needs your yes under CLAUDE.md rule 9 and an npm account.
+- I-6. **GitHub build attestations on release files.** Recommended yes; free, no secret; one pinned action.
+- I-7. **Build timing.** Recommended: after wave 1 frees the machine and `setup-ux` is in `main`, because the first-run flow and `agentos uninstall` are being changed there.
+
+**27.7 Risks.** A name taken on a registry (I-1). Node and Linux packages are not installed for the user, so the first shell use can fail until `doctor`'s advice is followed. A formula or launcher that downloads code is a supply-chain risk: both only fetch the checksum-checked release file, and the npm launcher has no install script. A stale tap formula installs an old version; the release checklist includes updating it.

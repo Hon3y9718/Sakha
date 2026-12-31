@@ -307,3 +307,11 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 217. [ ] `agentos memory` and the view, edit, forget and reset screens (FAM 51). After 215.
 218. [ ] `[memory]` config and registry. Parallel with 214.
 219. [ ] Memory eval cases (FAM 49, 51). After 216.
+
+## Step: install channels (PLAN 27, INS; awaiting approval; numbers from 220, renumber at merge)
+220. [ ] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
+221. [ ] `install.sh`, release checks, attestations (INS 3, 7, 9). After 220.
+222. [ ] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
+223. [ ] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
+224. [ ] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
+225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
