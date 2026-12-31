@@ -13,8 +13,8 @@ from agentos.core.agent import AgentContext, ToolLoopAgent
 from agentos.core.approval import ApprovalAnswer
 from agentos.core.audit import Actor
 from agentos.core.config import PolicyConfig
-from agentos.core.devices import DeviceKind
-from agentos.core.gate import PermissionGate
+from agentos.core.devices import DeviceKind, DeviceNameError
+from agentos.core.gate import NeedsApproval, PermissionGate
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ToolCall
@@ -156,3 +156,64 @@ def test_self_3_a_code_is_in_the_shown_text_and_in_nothing_the_model_or_the_reco
     records = "\n".join(f"{e.kind} {e.detail} {e.actor}" for e in log.events)
     assert code not in seen
     assert code not in records
+
+
+def test_self_3_the_pairing_is_always_asked_even_when_the_tool_is_trusted_or_marked() -> None:
+    registry = ToolRegistry()
+    registry.register(AgentosPairTool(Pairs()))
+    policy = PolicyConfig(trusted_external=("agentos_pair",), always_risky=())
+    with running(CLI, []):
+        decision = PermissionGate(policy).decide(registry, ToolCall("c1", "agentos_pair", ARGS))
+    assert isinstance(decision, NeedsApproval)
+
+
+def test_self_3_what_the_user_is_asked_has_control_characters_escaped() -> None:
+    tool = AgentosPairTool(Pairs())
+    text = tool.describe({"name": "tab\x1b[31m\nlet", "kind": "device"})
+    assert "\x1b" not in text
+    assert "\n" not in text
+    assert text.startswith("pair a new device named tab")
+
+
+def test_self_3_each_refusal_says_who_may_not_pair() -> None:
+    tool = AgentosPairTool(Pairs())
+    reasons: dict[str, str] = {}
+    for label, origin, agent in (
+        ("client", ROBOT, "main"),
+        ("order", ORDER, "main"),
+        ("sub", CLI, "helper"),
+    ):
+        with running(origin, [], agent=agent):
+            refused = tool.assess(ARGS)
+            assert isinstance(refused, Refused)
+            reasons[label] = refused.reason
+    assert "client" in reasons["client"]
+    assert "standing order" in reasons["order"]
+    assert "sub-agent" in reasons["sub"]
+
+
+def test_self_3_a_phone_pairs_as_that_device_with_the_asked_kind_and_name() -> None:
+    pairs = Pairs()
+    shown: list[str] = []
+    with running(PHONE, shown):
+        asyncio.run(AgentosPairTool(pairs).run({"name": "bot", "kind": "client"}))
+    assert pairs.made == [(Actor("device", "phone"), "bot", DeviceKind.CLIENT)]
+    assert shown == ["pairing code for bot: K7Q2-M9XD-41", "it works once"]
+
+
+def test_self_3_a_name_the_store_refuses_is_an_error_and_shows_nothing() -> None:
+    def refuse(_actor: Actor, _name: str, _kind: DeviceKind) -> tuple[str, ...]:
+        raise DeviceNameError("that name is not allowed")
+
+    shown: list[str] = []
+    with running(CLI, shown), pytest.raises(ToolError, match="that name is not allowed"):
+        asyncio.run(AgentosPairTool(refuse).run(ARGS))
+    assert shown == []
+
+
+def test_self_3_the_result_the_model_gets_names_the_device_and_not_the_code() -> None:
+    with running(CLI, []):
+        out = asyncio.run(AgentosPairTool(Pairs("ZZ99-ZZ99-99")).run(ARGS))
+    assert "tablet" in out.for_model
+    assert "ZZ99" not in out.for_model
+    assert "ZZ99" not in out.for_audit

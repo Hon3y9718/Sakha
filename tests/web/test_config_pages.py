@@ -396,3 +396,178 @@ async def test_set_18_an_invalid_config_file_shows_the_plain_error_on_every_page
             page = await w.get(path)
             assert page.status_code < 500, path
             assert "the config file is not valid" in page.text
+
+
+def _row(page: str, name: str) -> str:
+    """The list item of one setting on the Settings page."""
+    [row] = [r for r in page.split("<li>") if f'<span class="n">{name}</span>' in r]
+    return row
+
+
+async def test_set_15_each_setting_says_when_it_applies_and_how_it_is_changed(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        page = (await w.get("/settings")).text
+        now = _row(page, "max_steps")
+        assert "Change: applies now." in now
+        assert 'action="/settings"' in now
+        assert ">Save<" in now
+        later = _row(page, "server.max_running_tasks")
+        assert "Change: after restart." in later
+        asks = _row(page, "files.allowed")
+        assert 'action="/settings/request"' in asks
+        assert ">Ask for approval<" in asks
+        assert 'name="value" value=""' in asks
+        secret = _row(page, "secrets")
+        assert "<form" not in secret
+        assert "Keys page" in secret
+        console = _row(page, "mode")
+        assert "<form" not in console
+        assert "agentos config set" in console
+
+
+async def test_set_15_the_keys_and_first_run_pages_list_every_provider_that_takes_a_key(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, config=False) as w:
+        for path in ("/first-run", "/settings/keys"):
+            text = (await w.get(path)).text
+            for provider in Provider:
+                present = f'name="provider" value="{provider.value}"' in text
+                assert present is (provider is not Provider.OLLAMA), (path, provider)
+            assert 'value="openai" checked' in text
+            assert text.count(" checked") == 1
+
+
+async def test_set_15_the_confirmation_page_is_never_cached_and_never_shows_the_key(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        begun = await w.post("/settings/keys", {"provider": "gemini", "key": KEY})
+        assert begun.status_code == 200
+        assert begun.headers["cache-control"] == "no-store"
+        assert KEY not in begun.text
+        fields = dict(Forms(begun.text).forms[0][2])
+        assert fields["from"] == "keys"
+        assert "Gemini" in begun.text
+        assert "/settings/keys" in begun.text
+        assert not w.reloads
+        assert (await w.get("/settings/keys")).text.count("not set") == len(Provider) - 1
+
+
+async def test_set_15_a_bad_key_or_provider_is_refused_on_the_page_it_came_from(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        for provider, key in (("nonsense", KEY), ("ollama", KEY), ("openai", "")):
+            keys = await w.post(
+                "/settings/keys", {"provider": provider, "key": key}, from_page="/settings/keys"
+            )
+            assert keys.status_code == 400, provider
+            assert "Nothing was saved" in keys.text
+            assert "Keys" in keys.text
+            assert "Welcome" not in keys.text
+            first = await w.post(
+                "/settings/keys",
+                {"provider": provider, "key": key, "from": "first-run"},
+                from_page="/settings/keys",
+            )
+            assert first.status_code == 400, provider
+            assert "Nothing was saved" in first.text
+            assert "Welcome" in first.text
+        assert not w.reloads
+
+
+async def test_set_15_a_confirmation_goes_back_to_the_page_it_came_from(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        token = await w.token("/settings/keys", "/settings/keys")
+        keys = await w.post(
+            "/settings/keys/confirm", {"confirmation": "x", "from": "keys"}, token=token
+        )
+        first = await w.post(
+            "/settings/keys/confirm", {"confirmation": "x", "from": "first-run"}, token=token
+        )
+        assert (keys.status_code, first.status_code) == (400, 400)
+        assert "Welcome" not in keys.text
+        assert "Welcome" in first.text
+        assert not w.reloads
+        done = await store_key(w)
+        assert (done.status_code, done.headers["location"]) == (303, "/settings/keys")
+        assert len(w.reloads) == 1
+
+
+async def test_set_15_every_page_post_refuses_an_unpaired_browser_a_bad_token_and_another_origin(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        bodies = {
+            "/settings": {"name": "max_steps", "value": "7"},
+            "/settings/request": {"name": "files.allowed", "value": str(tmp_path)},
+            "/settings/keys": {"provider": "openai", "key": KEY},
+            "/settings/keys/confirm": {"confirmation": "x"},
+        }
+        for path, fields in bodies.items():
+            content = urlencode({**fields, "form_token": "x"}).encode()
+            stranger = await w.server.request(
+                "POST", path, content=content, headers={**HEADERS, **FORM}
+            )
+            assert stranger.status_code == 403, path
+            wrong = await w.post(path, fields, token="wrong", from_page="/settings")
+            assert wrong.status_code == 403, path
+            token = await w.token("/settings", "/settings")
+            foreign = await w.post(
+                path,
+                fields,
+                token=token,
+                headers={**with_cookie(w.cookie), **FORM, "Origin": "http://evil.example"},
+            )
+            assert foreign.status_code == 403, path
+        assert w.config() == before
+        assert not w.reloads
+        assert not w.audit.events
+        phone = w.server.pair_directly("phone")
+        assert (await w.server.request("GET", "/approvals", phone)).json()["approvals"] == []
+
+
+async def test_set_15_the_pages_answer_only_the_methods_they_are_for(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        for method, path in (
+            ("POST", "/first-run"),
+            ("PUT", "/settings"),
+            ("GET", "/settings/request"),
+            ("PUT", "/settings/keys"),
+            ("GET", "/settings/keys/confirm"),
+        ):
+            response = await w.server.request(method, path, headers=with_cookie(w.cookie))
+            assert response.status_code == 405, (method, path)
+
+
+async def test_set_15_a_browser_that_is_not_paired_is_sent_home_from_every_page(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, config=False) as w:
+        for path in ("/first-run", "/settings", "/settings/keys"):
+            response = await w.server.request("GET", path, headers=HEADERS)
+            assert response.status_code == 303, path
+            assert response.headers["location"] == "/", path
+
+
+async def test_set_15_a_saved_key_means_no_first_run(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        assert (await w.get("/first-run")).status_code == 200
+        assert (await store_key(w)).status_code == 303
+        assert (await w.get("/first-run")).headers["location"] == "/"
+
+
+async def test_set_18_a_broken_config_file_is_a_400_with_its_plain_error_and_no_form(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, config=False) as w:
+        write_config(tmp_path, "model = [[[\n")
+        for path in ("/settings", "/settings/keys"):
+            page = await w.get(path)
+            assert page.status_code == 400, path
+            assert "the config file is not valid" in page.text
+            assert '<span class="n">' not in page.text

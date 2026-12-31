@@ -392,3 +392,233 @@ def test_set_12_a_key_set_through_the_api_appears_in_no_response_log_audit_row_o
 
     with tempfile.TemporaryDirectory() as raw:
         asyncio.run(go(Path(raw)))
+
+
+async def test_set_14_a_body_that_is_too_large_or_not_the_right_shape_is_refused(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        url = "/api/config/model"
+        big = await w.server.request(
+            "PUT", url, w.device, content=json.dumps({"value": "x" * 5000}).encode()
+        )
+        assert big.status_code == 413
+        for content in (b"[1]", b"not json", b'{"value": 3}', b"{}", b'{"other": "x"}'):
+            response = await w.server.request("PUT", url, w.device, content=content)
+            assert response.status_code == 400, content
+            assert "value" in response.json()["error"]
+        assert w.config() == before
+        assert not w.reloads
+
+
+async def test_set_14_each_call_names_the_fields_it_needs(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        both = await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted"}
+        )
+        assert both.status_code == 400
+        assert "name" in both.json()["error"]
+        assert "value" in both.json()["error"]
+        key = await w.server.request("POST", "/api/keys/openai", w.device, json={"value": SECRET})
+        assert key.status_code == 400
+        assert "key" in key.json()["error"]
+        assert SECRET not in key.text
+        confirm = await w.server.request(
+            "POST", "/api/keys/openai/confirm", w.device, json={"key": "x"}
+        )
+        assert confirm.status_code == 400
+        assert "confirmation" in confirm.json()["error"]
+
+
+async def test_set_14_the_reply_that_carries_a_confirmation_is_never_cached(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        response = await w.server.request(
+            "POST", "/api/keys/openai", w.device, json={"key": SECRET}
+        )
+        assert response.headers["cache-control"] == "no-store"
+        assert set(response.json()) == {"confirmation"}
+
+
+async def test_set_14_a_key_for_an_unknown_provider_or_a_bad_key_is_refused(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        for url, key in (
+            ("/api/keys/nonsense", SECRET),
+            ("/api/keys/ollama", SECRET),
+            ("/api/keys/openai", ""),
+        ):
+            response = await w.server.request("POST", url, w.device, json={"key": key})
+            assert response.status_code == 400, url
+            assert response.json()["error"]
+            assert SECRET not in response.text
+
+
+async def test_set_14_a_confirmed_key_says_which_provider_and_reloads(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        ident = (
+            await w.server.request("POST", "/api/keys/gemini", w.device, json={"key": SECRET})
+        ).json()["confirmation"]
+        wrong = await w.server.request(
+            "POST", "/api/keys/openai/confirm", w.device, json={"confirmation": ident}
+        )
+        assert wrong.status_code == 400
+        assert not w.reloads
+        right = await w.server.request(
+            "POST", "/api/keys/gemini/confirm", w.device, json={"confirmation": ident}
+        )
+        assert right.json() == {"provider": "gemini", "set": True}
+        assert len(w.reloads) == 1
+        again = await w.server.request(
+            "POST", "/api/keys/gemini/confirm", w.device, json={"confirmation": ident}
+        )
+        assert again.status_code == 400
+        assert len(w.reloads) == 1
+
+
+async def test_set_14_an_unknown_confirmation_is_refused_without_reloading(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        response = await w.server.request(
+            "POST", "/api/keys/openai/confirm", w.device, json={"confirmation": "nope"}
+        )
+        assert response.status_code == 400
+        assert not w.reloads
+
+
+async def test_set_14_the_config_lists_every_field_a_device_needs(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        body = (await w.server.request("GET", "/api/config", w.device)).json()
+        row = next(s for s in body["settings"] if s["name"] == "model")
+        assert set(row) == {
+            "name",
+            "value",
+            "default",
+            "source",
+            "tier",
+            "applies_now",
+            "description",
+        }
+        assert row["description"]
+        assert row["value"] == '"openai:gpt-4.1-mini"'
+        assert {s["tier"] for s in body["settings"]} > {"plain"}
+
+
+async def test_set_14_only_the_documented_methods_reach_each_config_route(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        for method, url in (
+            ("POST", "/api/config"),
+            ("GET", "/api/config/requests"),
+            ("GET", "/api/config/model"),
+            ("POST", "/api/config/model"),
+            ("GET", "/api/keys/openai"),
+            ("PUT", "/api/keys/openai"),
+            ("GET", "/api/keys/openai/confirm"),
+        ):
+            response = await w.server.request(method, url, w.device, json={})
+            assert response.status_code == 405, (method, url)
+
+
+async def test_set_14_a_waiting_request_shows_the_user_what_who_and_how(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        made = await w.server.request(
+            "POST",
+            "/api/config/requests",
+            w.device,
+            json={"name": "shell.trusted", "value": "make"},
+        )
+        assert made.status_code == 202
+        body = made.json()
+        assert set(body) == {"id", "status"}
+        assert body["status"] == "waiting for approval"
+        found = await _waiting(w)
+        assert found["id"] == body["id"]
+        assert found["tool"] == "change_config"
+        assert found["agent"] == "phone"
+        assert "make" in found["summary"]
+        assert found["reason"]
+
+
+async def test_set_14_a_bad_widening_request_is_refused_with_its_reason(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        response = await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "nonsense", "value": "x"}
+        )
+        assert response.status_code == 400
+        assert response.json()["error"]
+        assert not (await w.server.request("GET", "/approvals", w.device)).json()["approvals"]
+
+
+async def test_set_14_an_approved_widening_change_reloads_and_a_denied_one_does_not(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "deny", "channel": "phone"},
+        )
+        await _refused_rows(w)
+        await asyncio.sleep(0.05)
+        assert not w.reloads
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        for _ in range(300):
+            if w.reloads:
+                break
+            await asyncio.sleep(0.01)
+        assert len(w.reloads) == 1
+
+
+async def test_set_13_an_approved_change_that_cannot_be_audited_is_not_made_or_reloaded(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, fail_on="config_change_requested") as w:
+        before = w.config()
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        await asyncio.sleep(0.2)
+        assert w.config() == before
+        assert not w.reloads
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]
+
+
+async def test_set_13_a_timed_out_request_writes_nothing_and_does_not_reload(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, timeout=0.05) as w:
+        before = w.config()
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        await _refused_rows(w)
+        assert w.config() == before
+        assert not w.reloads
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]
