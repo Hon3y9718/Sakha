@@ -133,3 +133,113 @@ def test_acc_6_the_shell_sandbox_never_lets_a_command_write_the_agentos_home() -
     )  # fmt: skip
     assert "/h/.agentos" in rules["filesystem"]["denyWrite"]
     assert "/h/.agentos" not in rules["filesystem"]["allowWrite"]
+
+
+def _deny(root: Path, **more: Any) -> tuple[list[str], list[str]]:
+    rules: Any = sandbox_config(
+        roots=[str(root)], scratch="/s", home="/h", agentos_home="/ah", read_only=[],
+        allowed_domains=[], **more,
+    )  # fmt: skip
+    return rules["filesystem"]["denyRead"], rules["filesystem"]["denyWrite"]
+
+
+def test_linux_deny_existing_protected_files_are_named_for_reading_and_writing(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "id_rsa").write_text("k")
+    (tmp_path / ".env.local").write_text("k")
+    (tmp_path / "sub" / ".ssh").mkdir(parents=True)
+    (tmp_path / "sub" / "client_secret_x.json").write_text("k")
+    (tmp_path / "a" / ".aws").mkdir(parents=True)
+    (tmp_path / "a" / ".aws" / "credentials").write_text("k")
+    (tmp_path / "a" / "credentials").write_text("not protected")
+    (tmp_path / "r" / ".git" / "hooks").mkdir(parents=True)
+    (tmp_path / "r" / ".git" / "config").write_text("k")
+    (tmp_path / "r" / ".git" / "HEAD").write_text("ok")
+    expected = [
+        tmp_path / "id_rsa",
+        tmp_path / ".env.local",
+        tmp_path / "sub" / ".ssh",
+        tmp_path / "sub" / "client_secret_x.json",
+        tmp_path / "a" / ".aws" / "credentials",
+        tmp_path / "r" / ".git" / "hooks",
+        tmp_path / "r" / ".git" / "config",
+    ]
+    for listed in _deny(tmp_path):
+        for path in expected:
+            assert str(path) in listed
+        assert str(tmp_path / "a" / "credentials") not in listed
+        assert str(tmp_path / "r" / ".git" / "HEAD") not in listed
+        assert f"{tmp_path}/**/.env*" in listed or f"{tmp_path}/**/.ssh" in listed
+
+
+def test_linux_deny_leaves_harmless_names_out(tmp_path: Path) -> None:
+    for name in ("id_rsa.pub", "ok.txt", "notes.md"):
+        (tmp_path / name).write_text("x")
+    for listed in _deny(tmp_path):
+        assert not any(str(tmp_path / name) in listed for name in ("id_rsa.pub", "ok.txt"))
+        assert str(tmp_path / "notes.md") not in listed
+
+
+def test_linux_deny_keeps_the_glob_entries_for_macos(tmp_path: Path) -> None:
+    read, write = _deny(tmp_path)
+    for listed in (read, write):
+        assert f"{tmp_path}/**/.env*" in listed
+        assert "/**/id_rsa" in listed
+    assert f"{tmp_path}/**/.git/hooks" in write
+
+
+def test_linux_deny_does_not_follow_symlinked_folders(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "id_rsa").write_text("k")
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "link").symlink_to(outside, target_is_directory=True)
+    read, write = _deny(root)
+    for listed in (read, write):
+        assert not any("id_rsa" in entry and "/**/" not in entry for entry in listed)
+
+
+def test_linux_deny_skips_vendored_folders(tmp_path: Path) -> None:
+    for folder in ("node_modules/pkg", ".venv/lib"):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "id_rsa").write_text("k")
+    read, _ = _deny(tmp_path)
+    assert not any("id_rsa" in entry and "/**/" not in entry for entry in read)
+
+
+def test_linux_deny_stops_at_eight_levels_down(tmp_path: Path) -> None:
+    near = tmp_path.joinpath(*"abcdefg")
+    far = tmp_path.joinpath(*"abcdefghij")
+    far.mkdir(parents=True)
+    (near / "id_rsa").write_text("k")
+    (far / "id_rsa").write_text("k")
+    read, _ = _deny(tmp_path)
+    assert str(near / "id_rsa") in read
+    assert str(far / "id_rsa") not in read
+
+
+def test_linux_deny_over_the_entry_cap_still_returns_a_config(tmp_path: Path) -> None:
+    for number in range(210):
+        folder = tmp_path / f"d{number:03}"
+        folder.mkdir()
+        for file in range(110):
+            (folder / f"f{file}.txt").write_text("x")
+    (tmp_path / "zzz").mkdir()
+    (tmp_path / "zzz" / "id_rsa").write_text("k")
+    read, write = _deny(tmp_path)
+    assert f"{tmp_path}/**/.env*" in read
+    assert str(tmp_path / "zzz" / "id_rsa") not in read
+    assert len(read) < 500 and len(write) < 500
+
+
+def test_linux_deny_is_sorted_and_the_same_every_time(tmp_path: Path) -> None:
+    for name in ("id_rsa", "b.pem", "a.key", ".netrc"):
+        (tmp_path / name).write_text("k")
+    first = _deny(tmp_path)
+    assert first == _deny(tmp_path)
+    found = [entry for entry in first[0] if entry.startswith(str(tmp_path / ""))]
+    concrete = [entry for entry in found if "*" not in entry]
+    assert concrete == sorted(concrete)
+    assert len(concrete) == len(set(concrete)) == 4
