@@ -14,9 +14,9 @@ import webbrowser
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
-from functools import partial, wraps
+from functools import partial
 from pathlib import Path
-from typing import Concatenate, cast
+from typing import cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -73,22 +73,6 @@ _SHOWN_CHARS = 200
 # Split so the scan for Workspace REST hosts does not take a scope name for an address.
 _SCOPE = "https://www." + "googleapis.com/auth/"
 _TARGETS = "google, drive-folder or calendar-ical"
-
-
-def _plainly[**P](
-    command: Callable[Concatenate[Env, P], int],
-) -> Callable[Concatenate[Env, P], int]:
-    """Makes a command that cannot go on say why in one line and exit 1."""
-
-    @wraps(command)
-    def run(env: Env, *args: P.args, **kwargs: P.kwargs) -> int:
-        try:
-            return command(env, *args, **kwargs)
-        except ConnectorsCommandError as error:
-            env.err(str(error))
-            return 1
-
-    return run
 
 
 def _host(url: str) -> str:
@@ -426,9 +410,16 @@ def connect_google(
     return run_wizard_command(wizard, env, [], redactor)
 
 
-@_plainly
 def disconnect_google(env: Env, *, http: httpx.AsyncBaseTransport | None = None) -> int:
     """Revokes the sign-in at Google and deletes its three secrets, whatever Google answers."""
+    try:
+        return _disconnect(env, http)
+    except ConnectorsCommandError as error:
+        env.err(str(error))
+        return 1
+
+
+def _disconnect(env: Env, http: httpx.AsyncBaseTransport | None) -> int:
     if not env.interactive:
         raise ConnectorsCommandError("this needs a terminal to ask you, so nothing was changed")
     home = open_home(env)
@@ -476,11 +467,20 @@ def disconnect_google(env: Env, *, http: httpx.AsyncBaseTransport | None = None)
     return 0
 
 
-@_plainly
 def connect_drive_folder(
     env: Env, words: Sequence[str], add_folder: Callable[[Env, Sequence[str]], int]
 ) -> int:
     """Lets AgentOS read a Drive folder synced to this computer; no Google call is made."""
+    try:
+        return _drive_folder(env, words, add_folder)
+    except ConnectorsCommandError as error:
+        env.err(str(error))
+        return 1
+
+
+def _drive_folder(
+    env: Env, words: Sequence[str], add_folder: Callable[[Env, Sequence[str]], int]
+) -> int:
     if len(words) > 1:
         raise UsageError("connect", "connect drive-folder takes at most one PATH")
     if not env.interactive:
@@ -506,15 +506,12 @@ def _feed_address(text: str) -> str:
     )
     try:
         parts = urlsplit(text)
-        port = parts.port
     except ValueError:
         raise refusal from None
     if not (
         _ICAL_ADDRESS.fullmatch(text)
         and parts.scheme == "https"
-        and parts.hostname == ICAL_HOST
         and parts.netloc == ICAL_HOST
-        and port is None
         and parts.path.startswith(_ICAL_PATH)
         and not parts.fragment
     ):
@@ -542,11 +539,18 @@ async def _read_feed(address: str, http: httpx.AsyncBaseTransport | None) -> byt
     return body
 
 
-@_plainly
 def connect_calendar_ical(
     env: Env, words: Sequence[str], *, http: httpx.AsyncBaseTransport | None = None
 ) -> int:
     """Reads a calendar from its private iCal address; no sign-in, `calendar.google.com` only."""
+    try:
+        return _calendar_ical(env, words, http)
+    except ConnectorsCommandError as error:
+        env.err(str(error))
+        return 1
+
+
+def _calendar_ical(env: Env, words: Sequence[str], http: httpx.AsyncBaseTransport | None) -> int:
     if words:
         raise UsageError(
             "connect", "connect calendar-ical takes no arguments (it asks for the address)"

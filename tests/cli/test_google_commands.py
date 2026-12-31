@@ -2,10 +2,13 @@
 `connect calendar-ical` (docs/PLAN.md, GMCP 10, 11, 12, 13)."""
 
 import asyncio
+import base64
+import hashlib
 import json
 import sqlite3
 import tempfile
 import tomllib
+from collections.abc import AsyncIterator
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -50,6 +53,9 @@ class FakeGoogle:
         self.revoke_status = revoke_status
         self.revoked: list[str] = []
         self.calls: list[tuple[str, str]] = []  # host, tool
+        self.client = (CLIENT_ID_TEXT, CLIENT_SECRET_TEXT)
+        self.challenge = ""
+        self.redirect = ""
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         host = request.url.host
@@ -58,6 +64,20 @@ class FakeGoogle:
             if request.url.path == "/revoke":
                 self.revoked.append(request.content.decode())
                 return httpx.Response(self.revoke_status, json={})
+            form = parse_qs(request.content.decode())
+            verifier = form.get("code_verifier", [""])[0].encode()
+            challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier).digest()).rstrip(b"=")
+            right = {
+                "grant_type": ["authorization_code"],
+                "code": ["4/code-1"],
+                "redirect_uri": [self.redirect],
+                "client_id": [self.client[0]],
+                "client_secret": [self.client[1]],
+            }
+            if challenge.decode() != self.challenge or any(
+                form.get(k) != v for k, v in right.items()
+            ):
+                return httpx.Response(400, json={"error": "invalid_grant"})
             granted = self.requested if self.grant is None else self.grant
             return httpx.Response(
                 200,
@@ -68,6 +88,8 @@ class FakeGoogle:
                     "scope": " ".join(granted),
                 },
             )
+        if request.headers.get("authorization") != f"Bearer {ACCESS_TEXT}":
+            return httpx.Response(401)
         message = json.loads(request.content)
         if "id" not in message:
             return httpx.Response(202)
@@ -87,6 +109,7 @@ class FakeGoogle:
                     ]
                 }
             case _:
+                assert message["params"]["arguments"] == {}
                 self.calls.append((host, message["params"]["name"]))
                 result = {"content": [{"type": "text", "text": f"result from {host}"}]}
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": message["id"], "result": result})
@@ -105,6 +128,8 @@ class Browser:
         query = parse_qs(urlsplit(url).query)
         self.opened.append(url)
         self.google.requested = query["scope"][0].split()
+        self.google.challenge = query["code_challenge"][0]
+        self.google.redirect = query["redirect_uri"][0]
         port = urlsplit(query["redirect_uri"][0]).port
         state = self.state or query["state"][0]
         self.tasks.append(asyncio.get_running_loop().create_task(self._visit(port or 0, state)))
@@ -308,13 +333,120 @@ def test_gmcp_10_the_secret_typed_is_never_in_output_logs_audit_or_config(
         return
     with tempfile.TemporaryDirectory() as folder:
         term = home(Path(folder), "y", "gmail", "n", "y", client_id, client_secret, "y")
-        code, _ = connect(term, FakeGoogle())
+        google = FakeGoogle()
+        google.client = (client_id, client_secret)
+        code, _ = connect(term, google)
         assert code == 0
         for secret in (client_secret, REFRESH_TEXT, ACCESS_TEXT):
             assert secret not in term.printed
             assert secret not in audit_text(term)
             assert secret not in everything_on_disk(term)
         assert client_id not in term.printed.replace(client_secret, "")
+
+
+def test_gmcp_10_allowing_changes_asks_for_the_write_scopes_too(tmp_path: Path) -> None:
+    term = home(tmp_path, "y", "gmail", "y", "y", CLIENT_ID_TEXT, CLIENT_SECRET_TEXT, "y")
+    code, _ = connect(term, FakeGoogle())
+    assert code == 0, term.printed
+    chosen = servers(term)["google-gmail"]
+    assert chosen["scopes"] == [GMAIL_READ, SCOPE + "gmail.compose"]
+    assert chosen["enabled"] is True
+
+
+def test_gmcp_10_all_three_services_can_be_named_and_a_wrong_name_is_asked_again(
+    tmp_path: Path,
+) -> None:
+    term = home(tmp_path, "y", "mail", "gmail, drive calendar", "n", "y", "x" * 9, "y" * 9, "y")
+    google = FakeGoogle()
+    google.client = ("x" * 9, "y" * 9)
+    code, _ = connect(term, google)
+    assert code == 0, term.printed
+    assert set(servers(term)) == {"google-gmail", "google-drive", "google-calendar"}
+    assert "Pick from" in term.printed
+
+
+def test_gmcp_10_a_value_that_cannot_be_a_secret_is_asked_for_again(tmp_path: Path) -> None:
+    term = home(tmp_path, "y", "gmail", "n", "y", "short", CLIENT_ID_TEXT, CLIENT_SECRET_TEXT, "y")
+    code, _ = connect(term, FakeGoogle())
+    assert code == 0, term.printed
+    assert secret_in_store(term, CLIENT_ID) == CLIENT_ID_TEXT
+
+
+def test_gmcp_10_a_second_run_does_not_ask_for_the_client_again_or_rewrite_a_server(
+    tmp_path: Path,
+) -> None:
+    term = home(tmp_path, *WALK)
+    google = FakeGoogle()
+    assert connect(term, google)[0] == 0
+    term.answers = ["y", "gmail", "n", "y"]
+    assert connect(term, google)[0] == 0, term.printed
+    assert "already in the config" in term.printed
+
+
+def client_file(tmp_path: Path, content: object, name: str = "client.json") -> Path:
+    path = tmp_path / name
+    path.write_text(content if isinstance(content, str) else json.dumps(content))
+    return path
+
+
+def test_gmcp_10_a_client_file_replaces_a_client_already_saved_and_may_be_a_relative_path(
+    tmp_path: Path,
+) -> None:
+    term = home(tmp_path, "y", "gmail", "n", "y", "y")
+    term.keychain.items[("agentos", CLIENT_ID)] = "old-client-id-0000"
+    term.keychain.items[("agentos", CLIENT_SECRET)] = "old-client-secret-0000"
+    client_file(
+        tmp_path, {"installed": {"client_id": CLIENT_ID_TEXT, "client_secret": CLIENT_SECRET_TEXT}}
+    )
+    code, _ = connect(term, FakeGoogle(), ["--client-file", "client.json"])
+    assert code == 0, term.printed
+    assert secret_in_store(term, CLIENT_ID) == CLIENT_ID_TEXT
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        {"installed": {"client_id": "a", "client_secret": "b"}},
+        {"installed": {"client_id": CLIENT_ID_TEXT, "client_secret": 12345678}},
+        {"installed": {"client_id": 12345678, "client_secret": CLIENT_SECRET_TEXT}},
+        {"installed": {"client_id": CLIENT_ID_TEXT}},
+        ["installed"],
+    ],
+    ids=["too short", "number secret", "number id", "no secret", "a list"],
+)
+def test_gmcp_10_a_client_file_with_values_that_cannot_be_used_is_refused(
+    tmp_path: Path, content: object
+) -> None:
+    path = client_file(tmp_path, content)
+    term = home(tmp_path, "y", "gmail", "n", "y")
+    code, _ = connect(term, FakeGoogle(), ["--client-file", str(path)])
+    assert code == 1
+    assert secret_in_store(term, CLIENT_ID) is None
+
+
+@pytest.mark.parametrize(("size", "code"), [(64 * 1024, 0), (64 * 1024 + 1, 1)])
+def test_gmcp_10_a_client_file_is_read_up_to_64_kib_and_no_further(
+    tmp_path: Path, size: int, code: int
+) -> None:
+    body = json.dumps({"web": {"client_id": CLIENT_ID_TEXT, "client_secret": CLIENT_SECRET_TEXT}})
+    path = client_file(tmp_path, body + " " * (size - len(body)))
+    term = home(tmp_path, "y", "gmail", "n", "y", "y")
+    assert connect(term, FakeGoogle(), ["--client-file", str(path)])[0] == code
+
+
+def test_gmcp_10_connect_google_with_an_unknown_option_is_a_usage_error(tmp_path: Path) -> None:
+    term = home(tmp_path)
+    assert term.run("connect", "google", "--bogus") == 2
+    assert term.out == []
+
+
+def test_gmcp_10_adding_a_server_is_audited_with_its_scopes_and_host(tmp_path: Path) -> None:
+    term = home(tmp_path, *WALK)
+    connect(term, FakeGoogle())
+    text = audit_text(term)
+    assert "connector_added" in text
+    assert GMAIL_READ in text
+    assert "gmailmcp.googleapis.com" in text
 
 
 # GMCP 12
@@ -420,14 +552,24 @@ def test_gmcp_13_drive_folder_declined_changes_nothing(tmp_path: Path) -> None:
 
 
 def ical(
-    tmp_path: Path, *answers: str, status: int = 200, body: str = ICS
+    tmp_path: Path,
+    *answers: str,
+    status: int = 200,
+    body: str | list[bytes] = ICS,
+    headers: dict[str, str] | None = None,
 ) -> tuple[int, Terminal, list[httpx.Request]]:
     term = home(tmp_path, *answers)
     seen: list[httpx.Request] = []
 
+    async def pieces() -> AsyncIterator[bytes]:
+        for piece in body:
+            yield piece if isinstance(piece, bytes) else piece.encode()
+
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(status, text=body)
+        if isinstance(body, str):
+            return httpx.Response(status, text=body, headers=headers)
+        return httpx.Response(status, content=pieces(), headers=headers)
 
     code = connect_calendar_ical(term.env(), [], http=httpx.MockTransport(handler))
     return code, term, seen
@@ -496,3 +638,27 @@ def test_gmcp_13_connect_with_an_unknown_target_says_what_is_allowed(tmp_path: P
     assert term.run("connect", "frobnicate") == 2
     assert "google" in term.printed
     assert "calendar-ical" in term.printed
+
+
+def test_gmcp_13_calendar_ical_does_not_follow_a_redirect_to_another_host(tmp_path: Path) -> None:
+    code, _, seen = ical(
+        tmp_path, "y", ICAL, status=302, headers={"location": "https://evil.example/steal"}
+    )
+    assert code == 1
+    assert [r.url.host for r in seen] == ["calendar.google.com"]
+
+
+def test_gmcp_13_calendar_ical_reads_a_feed_that_arrives_in_pieces(tmp_path: Path) -> None:
+    event = b"BEGIN:VEVENT\r\nEND:VEVENT\r\n"
+    code, term, _ = ical(
+        tmp_path, "y", ICAL, body=[b"BEGIN:VCALENDAR\r\n", event, event, b"END:VCALENDAR"]
+    )
+    assert code == 0, term.printed
+    assert "2 event(s)" in term.printed
+
+
+@pytest.mark.parametrize(("size", "code"), [(8 * 1024 * 1024, 0), (8 * 1024 * 1024 + 1, 1)])
+def test_gmcp_13_calendar_ical_reads_at_most_8_mib(tmp_path: Path, size: int, code: int) -> None:
+    head = b"BEGIN:VCALENDAR\r\n"
+    result, _, _ = ical(tmp_path, "y", ICAL, body=[head, b" " * (size - len(head))])
+    assert result == code
