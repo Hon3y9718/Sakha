@@ -75,10 +75,8 @@ class TaskReader(Protocol):
 
 def can_see(viewer: Sender, origin: Origin) -> bool:
     """A device sees every task of the user; a client only the tasks it sent itself."""
-    return (
-        viewer.kind is DeviceKind.DEVICE
-        or (origin.sender is not None
-        and origin.sender.is_same_device(viewer))
+    return viewer.kind is DeviceKind.DEVICE or (
+        origin.sender is not None and origin.sender.is_same_device(viewer)
     )
 
 

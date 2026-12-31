@@ -29,3 +29,13 @@ The `origin` remote vanished for a while (a mutation worker of another step remo
 3. In Claude Code ask: "use agentos run_task to list the files in my notes folder"; expect the task id and "waiting for the user's yes"; approve the start from `agentos remote approvals` (desktop) or the web page; then a step that deletes a scratch file: deny it, and expect `task_status` to come back failed/denied, the file still there.
 4. Check: `agentos audit <task id>` shows the client as the actor, the start question, the denial with the device; `task_status` of a chat task says "not found"; no token in `agentos logs`.
 Model and spend: one task with an approved start and one with a denied step, about 6 model calls; propose `openai:gpt-4.1-mini` (the model the owner has approved) with a $0.50 cap; waits for the owner's yes.
+
+## Live 120 steps for the owner (not run; owner said yes on openai:gpt-4.1-mini, $1 total cap)
+Run these yourself, in this order. Nothing here reads .env; the key is already set up for agentos.
+1. Terminal A: `agentos serve` (stays at 127.0.0.1:8765).
+2. Terminal B: `agentos devices add claude-code --kind client` and note the code. Then `curl -s -X POST http://127.0.0.1:8765/pair -d '{"code":"CODE"}'` and keep the token it prints (shell only, not in files).
+3. `claude mcp add agentos --env AGENTOS_CALLER_TOKEN=TOKEN -- agentos mcp`
+4. In Claude Code: "use agentos run_task to list the files in my notes folder". Expect a task id and "waiting for the user's yes". Approve the start with `agentos remote approvals` or the web page. Then ask it to run a task that deletes a scratch file and DENY that step: `task_status` must say failed/denied and the file must still exist.
+5. Check: `agentos audit TASK_ID` shows the client as actor, the start question and the denial; `task_status` for a chat task says "task not found"; `agentos logs` has no token.
+6. Clean up: `claude mcp remove agentos` and `agentos devices revoke claude-code`.
+Stop if the model cost nears $1 (about 6 calls expected).
