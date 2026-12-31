@@ -142,7 +142,7 @@ class SqliteTaskStore:
         try:
             with self._db:
                 return self._db.execute(
-                    "UPDATE tasks SET outcome = NULL "
+                    "UPDATE tasks SET outcome = NULL, denied = NULL "
                     "WHERE derived_expires_at <= ? AND outcome IS NOT NULL",
                     (now.millis,),
                 ).rowcount
@@ -231,7 +231,7 @@ class SqliteTaskStore:
                     EXPIRED_NOTE
                     if expiry is not None and is_expired(Timestamp(expiry), now)
                     else outcome,
-                    denied,
+                    None if expiry is not None and is_expired(Timestamp(expiry), now) else denied,
                 ),
                 created_at=Timestamp(created_at),
                 finished_at=Timestamp(finished_at) if finished_at is not None else None,

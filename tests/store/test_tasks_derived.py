@@ -205,3 +205,21 @@ def test_gmcp_8_after_the_sweep_no_table_holds_the_text(tmp_path: Path) -> None:
     store.sweep(clock.now())
     store.close()
     assert b"Dana" not in path.read_bytes()
+
+
+def test_gmcp_7_an_expired_task_does_not_show_what_was_refused(tmp_path: Path) -> None:
+    path = tmp_path / "a.db"
+    clock = FixedClock(Timestamp(T0))
+    store = open_store(path, clock)
+    task = Task.new(ALICE, UserCommand(Channel.CLI), "read my mail", clock)
+    store.insert(task)
+    store.finish(task.finish(Succeeded(REPLY, "the user refused sending Dana's budget"), clock))
+    store.mark_derived(task.id, DerivedSource.GOOGLE_GMAIL)
+    clock.advance(DERIVED_TTL_MILLIS)
+
+    for listed in (store.get(ALICE, task.id), *store.recent(ALICE, 5)):
+        assert listed is not None
+        assert isinstance(listed.status, Succeeded)
+        assert listed.status.denied is None
+    store.sweep(clock.now())
+    assert sqlite3.connect(path).execute("SELECT denied FROM tasks").fetchone() == (None,)
