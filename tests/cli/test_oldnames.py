@@ -13,7 +13,9 @@ from hypothesis import strategies as st
 
 from agentos.cli.oldnames import (
     HomeOutcome,
+    HomeResult,
     KeychainOutcome,
+    KeychainResult,
     migrate_home,
     migrate_keychain,
     old_server_message,
@@ -317,3 +319,112 @@ def test_ren_4_unreadable_pid_file_is_tolerated(tmp_path: Path) -> None:
     (tmp_path / "server.pid").mkdir()
     assert old_server_message(tmp_path, lambda _: True) is None
     assert os.path.isdir(tmp_path / "server.pid")
+
+
+def test_ren_4_control_characters_become_visible_escapes(tmp_path: Path) -> None:
+    old = tmp_path / ".agentos\x1b"
+    old.mkdir()
+    ask = Answers(False)
+    migrate_home(old, tmp_path / "n", ask)
+    assert ".agentos\\u001b" in ask.asked[0]
+
+
+def test_ren_4_questions_and_messages_name_both_folders(tmp_path: Path) -> None:
+    old, new = make_old(tmp_path)
+    ask = Answers(True)
+    moved = migrate_home(old, new, ask)
+    assert str(old) in ask.asked[0]
+    assert str(new) in ask.asked[0]
+    assert moved.message is not None
+    assert str(old) in moved.message
+    assert str(new) in moved.message
+
+
+def test_ren_4_both_exist_message_names_both_folders(tmp_path: Path) -> None:
+    old, new = make_old(tmp_path)
+    new.mkdir()
+    message = migrate_home(old, new, Answers(True)).message
+    assert message is not None
+    assert str(old) in message
+    assert str(new) in message
+
+
+def test_ren_4_link_message_names_the_old_folder(tmp_path: Path) -> None:
+    old = tmp_path / ".agentos"
+    old.symlink_to(tmp_path)
+    message = migrate_home(old, tmp_path / ".sakha", Answers(True)).message
+    assert message is not None
+    assert str(old) in message
+
+
+def test_ren_4_old_path_that_is_a_file_is_ignored(tmp_path: Path) -> None:
+    old = tmp_path / ".agentos"
+    old.write_text("not a folder")
+    ask = Answers(True)
+    result = migrate_home(old, tmp_path / ".sakha", ask)
+    assert result == HomeResult(HomeOutcome.NOTHING)
+    assert not ask.asked
+    assert old.read_text() == "not a folder"
+
+
+def test_ren_4_failed_move_message_names_both_folders_and_the_reason(tmp_path: Path) -> None:
+    old, _ = make_old(tmp_path)
+    new = tmp_path / "missing-parent" / ".sakha"
+    message = migrate_home(old, new, Answers(True)).message
+    assert message is not None
+    assert str(old) in message
+    assert str(new) in message
+    assert "No such file" in message
+
+
+def test_ren_5_question_lists_the_entries_found() -> None:
+    kc = stored("a", "b")
+    ask = Answers(False)
+    migrate_keychain(kc, OLD, NEW, ["a", "missing", "b"], ask)
+    assert "a, b" in ask.asked[0]
+    assert "missing" not in ask.asked[0]
+
+
+def test_ren_5_unreadable_old_entry_is_named() -> None:
+    class Broken(FakeKeychain):
+        def get_password(self, service: str, username: str, /) -> str | None:
+            raise RuntimeError(SECRET)
+
+    result = migrate_keychain(Broken(), OLD, NEW, ["entry1"], Answers(True))
+    assert result.messages
+    assert "entry1" in result.messages[0]
+
+
+def test_ren_5_failed_copy_names_the_entry() -> None:
+    kc = stored("entry1")
+    kc.corrupt = True
+    result = migrate_keychain(kc, OLD, NEW, ["entry1"], Answers(True))
+    assert len(result.messages) == 1
+    assert "entry1" in result.messages[0]
+
+
+def test_ren_5_failed_delete_is_reported_by_name_and_not_called_moved() -> None:
+    class StuckDelete(FakeKeychain):
+        def delete_password(self, service: str, username: str, /) -> None:
+            if username == "b":
+                raise RuntimeError(SECRET)
+            super().delete_password(service, username)
+
+    kc = StuckDelete({(OLD, n): f"{SECRET}-{n}" for n in ("a", "b")})
+    result = migrate_keychain(kc, OLD, NEW, ["a", "b"], Answers(True, True))
+    assert result.outcome is KeychainOutcome.FAILED
+    assert len(result.messages) == 1
+    assert "b" in result.messages[0]
+    assert SECRET not in result.messages[0]
+    assert (OLD, "b") in kc.entries
+
+
+def test_ren_5_clean_move_has_no_messages() -> None:
+    result = migrate_keychain(stored("a"), OLD, NEW, ["a"], Answers(True, True))
+    assert result == KeychainResult(KeychainOutcome.MOVED, ())
+
+
+@pytest.mark.parametrize(("pid", "expected"), [(1, True), (0, False)])
+def test_ren_4_pid_boundaries(tmp_path: Path, pid: int, expected: bool) -> None:
+    write_pid(tmp_path, json.dumps({"pid": pid}))
+    assert (old_server_message(tmp_path, lambda _: True) is not None) is expected
