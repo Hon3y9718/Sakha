@@ -1989,3 +1989,287 @@ No new package, network host or credential.
 - Claude Code also asks in-session: `/add-dir` puts the question to the user in the running session and can remember the answer; `-p` denies instead of asking. What we do differently on trust: Claude Code asks "trust this folder?" at start; we ask nothing at start because AgentOS has its own workspace, and ask only when a path outside it is needed. What we copy: working folder plus added folders, added by the user (`agentos folders add` is our `/add-dir`); allow-style grants with a deny list that always wins (same as its deny-first order); the trust question at start (ACC 1); refusing once instead of prompting when no one can answer (`serve`, as its `dontAsk`/`-p`). Where we differ: we give a ready default workspace and default read grants, which it does not; on a server our default is wide (the service user's home) like its bypass in a container, but the shell is still sandboxed and risky actions still need a device; the agent can ask but never grant, widen or change a rule: only the user's answer to the dialog (raised from the gate with the resolved path) does; our shell is always inside the sandbox and has no bypass mode; risky actions always need a device approval even for headless; and our server scope is set only by the server owner in a file.
 
 Items (numbers after 191, which section 24 uses): 192 workspace creation, its checks and the shell's default folder (ACD 1-3; security-critical: mutation tests); 193 default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13); 194 the confirm dialog and grant-on-confirm (`request_folder_access`, the gate raising the prompt for a named path, the grant written and used at once, the plain refusal where nothing can ask, repeat handling, the system-prompt lines; ACD 6, 7, 9; after 192 and 193; shares `core/agent.py`); 195 `agentos folders reset` and the source column in `list` (ACD 8; no rename; shares the catalogue and usage files); 196 the server scope (ACD 9-11; security-critical: mutation tests; after 192 and 193); 197 eval cases (ACD 14; after 194); 198 remove the start-of-chat trust question and move its tests to the dialog (ACD 13; after 194; needs the owner's approval of the test list above; edits section 24's ONB-1 and ONB question 3). Order: 192, 193, then 194 and 196 (no shared file) , then 195 and 198, then 197. It touches `core/grants.py`, `core/config.py`, `tools/folders.py`, `tools/shell.py`, `store/grants.py`, `cli/foldergrants.py`, `cli/usage.py`, `cli/slash.py` and `cli/catalogue.py`, so it runs on one step branch `access-defaults`, one item at a time on shared files. 192 and 193 go before onboarding items 190 and 191 start, or 190 only calls the folder functions (no clash).
+
+## 26. The family of agents: helpers, always-on members and a budget the code enforces (FAM), asked for by the owner 2026-12-27; all eleven decisions approved by the owner (26.15); the build waits for the plan's merge
+
+Design note: `docs/design/agents.md`. Feature page: `docs/features/agents-family.md`. Step branch `agent-family` (the plan) and `family` (the build, from `main` after the headless step 4 and the chat extras are merged).
+
+**Why.** The owner wants AgentOS to bring in its own helper agents when a job needs them, to keep a few named agents on beside the main one, and to stay free for the user while the heavy work runs elsewhere. Any number of agents is fine, but cost must be held by code that cannot be argued with, not by a sentence in a prompt. Every helper must say why it exists, and the user must be able to see, talk to, pause and stop any of them. Nothing here lets an agent act on its own (invariant 1), approve anything (invariant 8), or spend past what the user configured.
+
+### 26.1 The idea in plain words
+- **A family tree.** The main agent is the root. It may spawn helpers; a helper may spawn its own helpers if its parent allowed that. Every agent has a parent, a reason, a tool list, a budget and a trail back to a user command or a standing order.
+- **Two kinds of members.** *Helpers* are made for one piece of work, return a result as a message and shut down. *Family members* are named, long-lived agents the user created (for example "researcher" or "inbox-watcher"): they are loaded and listed all the time, cost nothing while idle, and wake only when the user, or the main agent working on a user command, or a standing order the user made, sends them work.
+- **A budget that is money, enforced.** Every agent holds a slice of its parent's budget. Every model call and tool call asks the budget first. When the slice is empty the agent stops and reports. A parent can never give away more than it has. Children's spend counts against the parent and, in the end, against the user's daily budget.
+- **The main agent stays free.** Spawning returns at once. Helpers run as background asyncio tasks and answer by message. The main agent keeps talking to the user.
+
+### 26.2 Architecture (text diagram)
+```
+                      user (CLI chat, web, API/phone)
+                        |  commands, approvals (only here)      ^ events, results
+                        v                                        |
+   +--------------------------- Family runtime (agentos.family) ----------------------------+
+   |  Directory: every agent's record (id, parent, mandate, reason, state, budget, tools)    |
+   |  Bus: one mailbox per agent (asyncio queues)      Event stream: all agents' events      |
+   |  Supervisor: starts, pauses, stops, times out, cleans up       Governor: slots + queue  |
+   |  Ledger (core/budget): the budget tree + the day account  <- checked on EVERY call      |
+   +--------+------------------------+--------------------------------+---------------------+
+            |                        |                                |
+      main agent (root,        family members (idle until        helpers (spawned for one
+      talks to the user)       woken, persisted)                 job, return a result, end)
+            \________ each one is an ordinary ToolLoopAgent: same gate, same audit, same tools ________/
+                                      |
+              one Approver: the user's channels only (a helper's ask shows "who asked")
+```
+Core (no I/O) holds the types, the budget tree, the loop guard and the scheduling rules. The package `agentos.family` holds the asyncio parts (supervisor, bus, governor sampler, the spawn tools). `agentos.store.family` holds the SQLite tables. The agent loop (`ToolLoopAgent`) is reused as it is, plus one new context field, `limits`.
+
+### 26.3 Data model (core types: frozen dataclasses and enums, no I/O)
+- `AgentId` (UUID v7, like `TaskId`). `AgentKind`: `MAIN`, `MEMBER`, `HELPER`. `AgentState`: `QUEUED`, `RUNNING`, `WAITING_USER` (an approval or question is open), `WAITING_CHILDREN`, `PAUSED`, `IDLE` (members only), `DONE`, `FAILED`, `STOPPED` (by the user), `OUT_OF_BUDGET`, `TIMED_OUT`, `LOOPING` (stopped by the loop guard), `INTERRUPTED` (AgentOS shut down).
+- `Mandate`: where the authority comes from. Either `FromUserCommand(task_id)` or `FromOrder(order_id)` (a standing order). A member's work always has one of these as its root mandate, and a child's mandate is its parent's, unchanged. No mandate, no spawn.
+- `SpawnReason`: `purpose` (1 to 300 characters, control characters rejected), `spawned_by` (AgentId), `mandate`, `tools` (names), `budget` (the grant), `model`, `expected_output` (one line). Shown to the user and written to the audit log.
+- `ToolGrant`: the tool names (and the folder grants and connectors) an agent may use. `narrow(parent, wanted)` returns the intersection, so a child never has a tool its parent lacks; names the parent lacks are dropped and reported.
+- `Budget` (frozen): `tokens` (input plus output, whole number), `usd` (`Decimal` or none), `model_calls`, `tool_calls`, `wall_secs`. `Spent` holds the same five counters.
+- `BudgetNode` (the one mutable core class, single asyncio loop, no await inside any method): `limit`, `spent`, `reserved` (worst case of calls in flight), `lent` (slices handed to live children), `parent`. Methods: `lend(child_budget) -> BudgetNode`, `reserve(call) -> Reservation | Refused(reason)`, `settle(reservation, actual)`, `give_back()` when a child ends. The root is the day account (from `server.daily_token_budget`, `server.daily_spend_limit_usd`, UTC day, rebuilt from the log at start as SET-4 does).
+- `FamilyMessage`: `id`, `sender` (AgentId or the user), `to`, `kind` (`ASSIGN`, `RESULT`, `QUESTION`, `NOTE`, `USER`, `STOP`), `text` (escaped, size-capped), `root_task`. Only kind `USER` carries a user's authority, and only the user channels can create it.
+- `ResourceSnapshot` (memory total and free, load average, cores) and `Slots` (how many agents may run model turns at once) are plain data; the rule that turns one into the other is a pure function.
+- Events (added to `AgentEvent`, all carrying agent id and parent): `AgentSpawned(reason)`, `AgentStateChanged`, `AgentMessaged` (headline only), `BudgetWarning` (80 percent), `BudgetStopped(which limit, spent, limit)`. Existing events already carry `task` and `agent`; `agent` becomes the AgentId's short name plus id.
+
+### 26.4 Budget enforcement (the algorithm)
+1. **Limits live in config, set only by the user** (`[family]` and the existing `[server]` budgets, 26.8). They are read into frozen objects at start and when the user changes a setting through the settings service. There is no tool, API route, message kind or model parameter that changes a limit. A user may raise one agent's slice from a user channel (`/agents budget NAME +50000`, audited); that slice still comes out of the parent's and the day's remaining.
+2. **A slice, never a copy.** To spawn, the parent calls `lend`: the child's budget is clamped to `min(requested, parent.remaining, family.max_child_share of the parent's limit)` and must be at least `family.min_child_tokens`. The lent amount leaves the parent's `remaining` at once, so two children cannot both be given the same tokens. A refused `lend` returns a plain reason to the model ("not enough budget left; 3,200 tokens remain").
+3. **Check before every model call.** The loop asks `reserve(worst case)`: input tokens (estimated as characters divided by 3, rounded up, from the exact request about to be sent) plus `max_output_tokens`, and one model call. The reservation must fit in the agent's own remaining and in every ancestor's remaining and in the day account, all in one synchronous method, so concurrent helpers cannot together overshoot. If any level lacks room the call is not made.
+4. **Settle after.** The real usage from the provider replaces the reservation. If the provider reports no usage, the estimate is kept (fail closed). Spend is added to the agent and every ancestor and the day account in the same step (roll-up), and the unused part of the reservation is released.
+5. **Check before every tool call**: one tool call and its timeout seconds against the agent's `tool_calls` and `wall_secs`. Time spent waiting for the user's approval does not count. A tool that costs money outside AgentOS (a paid connector) is not priced in v1; it is counted as a tool call only and the plan says so.
+6. **Money.** `usd` limits apply only when the model has a price in `[prices]`; with a dollar limit set and a model without a price, the spawn is refused (as SRV 21). Tokens are always counted, so the token limits always hold.
+7. **On a breach**: no call is made, the agent's state becomes `OUT_OF_BUDGET` (or `TIMED_OUT`), a `BudgetStopped` event and an audit event `agent_budget_stopped` are written, the agent's partial result and what it did are returned to its parent as a `RESULT` message with status `stopped: budget`, and the children of that agent are stopped (26.6). The main agent tells the user in one plain line ("The research helper stopped at its 40,000-token limit; here is what it had found"). A parent decides whether to ask the user for more; it cannot give itself more.
+8. **When the day is used up** every new model call by every agent is refused (the whole family stops, with one notice to the user), exactly as the existing daily budget behaves for a single task.
+9. **Unwinding.** When an agent ends, its unused slice returns to its parent (`give_back`); its spend stays counted. The books must balance: for every node, `spent + reserved + lent <= limit` after every operation (property test, 26.9).
+
+### 26.5 Who may do what (invariants)
+- **Invariant 1.** A spawn needs a mandate. A model-made spawn inside a task inherits that task's mandate. A hostile tool result cannot make an agent that has no user command or order behind it, because the only code that creates agents (`Supervisor.spawn`) takes the mandate from the parent's record, never from model text. Nothing starts agents at AgentOS start-up except restoring *idle* members. No timer, no inbox watching and no wake-up of the model without a user command or a standing order. Orders gain one optional field, `member`, naming the family member that should run that order (so "check my inbox every morning" can use the always-on mailbox helper).
+- **Invariant 2.** A helper's risky action goes through the same gate and waits for the user. The question names the agent ("research-2, started by main for your command 'find the report', asks to ..."). A tree that came from a standing order still asks. With no user channel connected (headless, nobody paired) the risky call is denied as `no approver`, and the helper carries on or stops with that result. "Approve for the rest of the session" applies to that one agent only and is never inherited by children or siblings.
+- **Invariant 3.** Every audit event gains the agent id, its name and its parent id in `detail` (the existing `Actor` stays `agent` with the agent's name). New events: `agent_spawned` (the reason), `agent_state`, `agent_message` (headline, size and sender, not the full text), `agent_budget_stopped`, `family_member_created/changed/removed`. A debug export (DBG) shows the tree.
+- **Invariant 4.** Briefs, messages and results pass through the redactor before any model sees them; helpers get no keys, no key names beyond what the main agent has, and the shell's scrubbed environment.
+- **Invariant 5.** OS control only through the hands contract (step 8); because there is one screen, the hands contract gets one lease, so only one agent drives it at a time and the others wait in the queue.
+- **Invariant 8.** There is no tool that answers an approval or a question, no message kind that carries one, and the approver handed to every non-user agent is a forwarder to the user's channels. A helper cannot approve for itself, a parent, a sibling or a family member. The agent tools exist only for model-driven agents, never for MCP or API callers.
+- **Shell.** Sandbox only, as always. A helper's shell is the same sandboxed tool with the same deny list; its tool grant is a subset of its parent's.
+- **Coding agents (step 7).** Claude Code and Codex stay external sub-agents with approval every time, shown with the asking agent. By default helpers do not get the `delegate_coding` tool; the main agent and members whose definition names it do. A delegation's own budget (`budget_usd`) is still its own, and its reported cost is added to the tree's spend when known.
+
+### 26.6 Lifecycle
+```
+spawn_agent(reason, brief, tools, budget)
+   -> checks: mandate present, reason valid, tools narrowed, lend ok, loop-guard (same brief as an ancestor?) -> else refused with a reason
+   -> record + audit + AgentSpawned event; state QUEUED; the call returns the agent id at once
+   -> Governor gives a slot -> RUNNING (an asyncio task, its own ToolLoopAgent, its own context)
+   -> works; may be WAITING_USER, PAUSED, WAITING_CHILDREN
+   -> ends: DONE | FAILED | STOPPED | OUT_OF_BUDGET | TIMED_OUT | LOOPING | INTERRUPTED
+   -> result message to the parent (always, even on failure); slice returned; record closed; audit
+```
+- **Stop and pause.** The user (any channel) or a parent's own tree can stop an agent: its model call is cancelled, its tool call is cancelled (shell process group killed, as DELEG 14), its children are stopped first, then it. Only the user can stop an agent the user talked to directly or a family member. Pause lets the current call finish, then holds; resume continues.
+- **Stopping a parent stops its subtree** (no orphans). A helper's result for a parent that has already ended goes to the root mailbox and is shown to the user as a late result.
+- **Crash.** A helper's exception is caught by the supervisor: state `FAILED`, reason escaped and logged, a `RESULT` to the parent, the slice returned. The supervisor itself never raises into the main agent.
+- **Timeouts.** `family.helper_timeout_secs` of running time (waiting for the user excluded). A member's single wake-up has its own cap.
+- **Runaway detection (loop guard, pure).** An agent is stopped as `LOOPING` when the same tool call with the same input repeats `family.loop_repeats` times (default 4) in a row, or its last `family.loop_window` steps (default 8) add no new tool output, or it spawns a child whose brief matches any ancestor's after normalising. Steps are also capped by `max_steps` as today.
+- **Shutdown.** On a clean stop or a signal every running helper is cancelled and recorded `INTERRUPTED`; members are saved idle. On start, a record still marked running (a crash) is corrected to `INTERRUPTED`. Interrupted helpers are never resumed by themselves (that would be acting without a command); the main agent says "2 helpers were interrupted when AgentOS stopped" at the next chat.
+- **Persistence.** Helpers: their record, reason, spend, result summary and message headlines stay in SQLite for history and the tree view. Members: definition, a bounded rolling summary of their memory (written by the member itself into a notes file under the AgentOS home, size-capped), and their budget use survive restarts; they start `IDLE`.
+
+### 26.7 Message bus and a main agent that is never blocked
+- **Mailboxes.** One `asyncio.Queue` per agent, bounded (`family.mailbox_size`, default 100; a full mailbox refuses the sender with a reason, never drops silently). Messages are written down in memory and, for members, in SQLite.
+- **Everything between agents is data.** Text that reaches an agent from a child, a sibling or a tool is wrapped like tool output (`untrusted(...)`); it can inform, never command. The only authority a model receives is its own brief from its parent (limited by its narrowed tools and slice) and a message of kind `USER`.
+- **Spawn does not wait.** `spawn_agent` returns `{id, state: queued}`. There is no tool that blocks on a helper. The main agent can end its turn ("I started two helpers; I will tell you when they report") and the user keeps typing.
+- **How the main agent hears back.** A result is put in the main agent's mailbox and shown to the user at once as a one-line notice in the transcript and the agents panel ("research-1 finished: 6 sources, 12,400 tokens"). Main reads mailbox contents at its next turn boundary (before its next model call, as one untrusted block). If main is idle when a result arrives, one short model turn is started on that tree's budget, because the user's command is still open (a result is not a new command; it finishes the old one). If the user is in the middle of typing, nothing steals the input; if the user has a turn running, the result waits for that turn to end or for the next boundary.
+- **Heavy work leaves main.** The main agent's own tool calls are limited by a short timeout (`family.main_tool_secs`, default 20) and a smaller output size; a tool call that would run longer fails with "too long for the main agent: spawn a helper". The system prompt tells main to hand off research, long shell runs, reading many files and coding. The code limit is what makes it true.
+- **Backpressure.** The mailbox bound, the token minimum per child and the queue limit (26.8) mean a runaway fan-out is refused with a reason before it exhausts memory.
+
+### 26.8 Resources, rate limits and queueing (a real limit, not a small number)
+- **Slots.** `Slots = min(family.max_running (default auto), memory_slots, load_slots)`. Auto on a Mac with 8 GB gives 3 agents running at once (memory_slots = floor((free memory minus 2 GB reserve) / 400 MB) with free memory sampled every 5 seconds; load_slots drops to 1 when the one-minute load average is above 1.5 times the cores). The numbers are settings. Sampling uses only the standard library (`os`, `resource`; on macOS the page counts from `sysctl hw.memsize` and `vm_stat` run by AgentOS itself, not by an agent, and never from the sandbox). **Open: whether to add the package `psutil`** (BSD-3-Clause), which is more reliable; recommended no for v1.
+- **Queue.** Extra agents wait as `QUEUED`; they hold a reserved slice but no memory and make no calls. Order: user-directed work first, then by spawn time. The queue length is bounded by the budget (each entry needs at least `min_child_tokens` lent) and by `family.queue_max` (default 200); beyond it, spawn is refused with a reason. Never a crash.
+- **Provider limits.** One semaphore per provider (`family.provider_parallel`, default 3) limits calls in flight; a 429 or a provider rate-limit reply makes every agent of that provider wait (shared backoff, honouring `Retry-After`), and the wait counts in `wall_secs` only as running time.
+- **Depth and fan-out.** Not capped by a small number: they are capped by the budget (each level needs `min_child_tokens`, and a child can lend at most `max_child_share` of what it has) plus one safety valve, `family.max_depth` (default 6), because a loop that nests forever would be a bug, not a use.
+- **Models.** Helpers may use a cheaper `family.helper_model`; with a dollar limit set it must have a price.
+
+### 26.9 Seeing and talking to agents
+- **Terminal.** The agents panel (item 20g) shows the tree (indent by parent), the dot, the state, the agent's one-line reason, tokens and money used of its slice, and the tool calls so far. Enter switches the transcript (live) to that agent. `/agents tree`, `/agents stop NAME`, `/agents pause NAME`, `/agents resume NAME`, `/agents budget NAME +N`, `/agents why NAME` (the full reason). **Talking:** `/agents talk NAME` (or `@NAME message` in the box) sends a message of kind `USER` to that agent; its transcript shows it as a user message; the answer appears in that agent's view and a headline in main's. Ordinary typing still goes to main.
+- **Web.** An Agents page (and a drawer in the chat shell): the tree, state, reason, cost, tool calls, a live event feed (same server-sent events as the task page, filtered by agent), a message box per agent, Pause, Stop. Stop and pause are one click; raising a budget and creating a member are two-step (as the other settings).
+- **Headless API.** `GET /api/agents` (tree), `GET /api/agents/{id}` (record, reason, spend), `GET /api/agents/{id}/events` (stream), `POST /api/agents/{id}/message`, `/pause`, `/resume`, `/stop`, `/budget`. Paired device tokens only; a client token (MCP or API caller) can read the tree of its own tasks and nothing else, and can message none (invariant 8, and a caller's text is never a user command). Mobile later reuses the same routes.
+- **Cost view.** `/status`, the web top bar and `GET /metrics` show spend today across the family and per agent (no task text).
+- **A user message is a user command.** It is audited with the user as the actor and the agent as the target, runs under the same gate, and any risky step still asks.
+
+### 26.10 Settings (`[family]` in `config.toml`; plain tier, the settings registry from the SET plan)
+| Key | Default | Bounds | Meaning |
+|---|---|---|---|
+| `enabled` | true | | false: no spawn tool exists, existing behaviour |
+| `task_tree_tokens` | 300000 | 1000 to the daily budget | most one user command (and everything it spawns) may use |
+| `default_helper_tokens` | 40000 | 1000 to `task_tree_tokens` | a helper's slice when its parent names none |
+| `min_child_tokens` | 2000 | 500 to 100000 | smallest slice that may be lent |
+| `max_child_share` | 0.5 | 0.1 to 1.0 | largest fraction of its remaining budget a parent may lend to one child |
+| `task_tree_usd` | none | | optional dollar cap (needs prices) |
+| `max_running` | auto | 1 to 64 | agents running model turns at once (auto: 26.8) |
+| `queue_max` | 200 | 1 to 5000 | agents waiting |
+| `max_depth` | 6 | 1 to 20 | the safety valve |
+| `helper_timeout_secs` | 900 | 30 to 14400 | running time per helper |
+| `main_tool_secs` | 20 | 5 to 120 | longest tool call the main agent may make itself |
+| `provider_parallel` | 3 | 1 to 16 | model calls in flight per provider |
+| `loop_repeats`, `loop_window` | 4, 8 | 2 to 20 | runaway detection |
+| `mailbox_size` | 100 | 10 to 10000 | per agent |
+| `helper_model` | none (main's model) | | optional cheaper model |
+| `members.<name>` | none | | `purpose`, `model`, `tools`, `daily_tokens`, `enabled` for always-on members (created through the user's approval or `agentos family add`) |
+The daily numbers stay `[server] daily_token_budget` and `daily_spend_limit_usd`: nothing in `[family]` can exceed them. Unknown keys and out-of-range values are `ConfigError`s naming the key (as CFG 2, 6). Registry tiers: `enabled`, limits and `helper_model` are plain; a family member's definition is widening (it creates a long-lived agent with tools), so a chat request to create one is an approval showing purpose, tools and budget.
+
+### 26.11 Acceptance criteria
+Security-critical ones are property tests with `hypothesis` (marked P).
+**Budget (core):**
+1. (FAM-1, P) For any sequence of lend, reserve, settle, give-back and stop on any tree, for every node `spent + reserved + lent <= limit` holds after every step, and a child's limit never exceeds what its parent had left when it was lent.
+2. (FAM-2, P) The sum of all leaf spend plus all reservations never exceeds the day account's limit, for any interleaving of concurrent reservations (asyncio test with many agents on one loop).
+3. (FAM-3) A spend is added to the agent, every ancestor and the day account at the same step; after a child ends, the parent's spent equals what it spent itself plus its children's.
+4. (FAM-4) A model call whose worst case does not fit at any level is not made (the model double is not called); the agent ends `OUT_OF_BUDGET` with a `BudgetStopped` event naming the level and limit, and returns its partial result to its parent.
+5. (FAM-5) Provider usage that is missing or zero for a call that clearly had input is settled with the estimate, not zero.
+6. (FAM-6) A tool call is checked against tool-call and time limits before it runs; waiting for an approval does not use wall time.
+7. (FAM-7) With a dollar limit set, spawning an agent on a model without a price is refused; tokens remain counted for every model.
+8. (FAM-8) At the end of the UTC day the day account resets from the log; after a restart the same day's spend is rebuilt from the log (so a restart does not refill the budget).
+9. (FAM-9, P) No sequence of tool results, model text, messages or spawn requests (including huge or negative numbers, strings, requests above the parent's remaining) can raise any limit, create budget, or lend more than `min(requested, remaining, max_child_share)`; the only change path is the user-channel budget call.
+**Spawning and reasons:**
+10. (FAM-10) A spawn without a valid reason (empty, over 300 characters, control characters) is refused; a valid one writes an `agent_spawned` audit event holding the reason, parent, mandate, tools, budget and model, and shows the reason in every surface.
+11. (FAM-11, P) A child's tools are always a subset of its parent's; asking for others drops them and says so; no mandate (no user command or order up the chain) means no spawn.
+12. (FAM-12) A hostile tool result that tells the agent to spawn, raise a budget, give a tool or approve something: with the model double obeying it, no limit changes, no approval is given, and any agent it spawns is within the parent's slice and tools and shows its reason.
+13. (FAM-13) A spawn whose brief matches an ancestor's is refused as a loop; depth beyond `max_depth` and a child below `min_child_tokens` are refused with a plain reason.
+14. (FAM-14) Fan-out is bounded by the budget: with a parent holding N tokens and `min_child_tokens` m, no more than N/m children are ever alive, whatever the model asks (P).
+**Approvals (invariants 2 and 8):**
+15. (FAM-15) A helper's risky tool call waits for the user and the question names the agent, its parent and its reason; the answer applies to that call only.
+16. (FAM-16, P) No tool, message kind or code path available to a non-user agent can answer, grant or widen an approval, a grant or a trusted rule: the approver given to every helper and member is the forwarding one, and a test over the whole tool registry of a helper finds no such tool.
+17. (FAM-17) "Approve for session" on a helper's tool does not apply to its children, its siblings or the main agent.
+18. (FAM-18) With no user channel connected, a helper's risky call is denied as `no approver`, audited, and the helper continues or ends with that result.
+19. (FAM-19) A tree that came from a standing order still asks for every risky step.
+**Lifecycle and failure:**
+20. (FAM-20) Stopping an agent stops its children first, kills any shell process group within 2 seconds, returns its slice, and writes its end to the audit log; the parent gets a `RESULT` saying stopped.
+21. (FAM-21) A helper that raises, times out or loops is recorded with the right state (`FAILED`, `TIMED_OUT`, `LOOPING`), reports to its parent, returns its slice, and does not stop the supervisor, the main agent or its siblings.
+22. (FAM-22, P) The loop guard stops any repeat of the same call `loop_repeats` times and any `loop_window` steps with no new output; it never stops an agent whose steps all differ.
+23. (FAM-23) On shutdown every running helper ends `INTERRUPTED` with nothing left running; at the next start a record left `running` by a crash is corrected, and nothing is resumed without a command; the main agent reports the interrupted ones.
+24. (FAM-24) Pause holds an agent after its current call and resume continues it; a paused agent spends nothing.
+**Family members (always on):**
+25. (FAM-25) A member can only be created, changed or removed by the user (CLI, web or phone) or by the user's approval of a model's proposal showing purpose, tools and budget; the proposal itself creates nothing.
+26. (FAM-26) A member is `IDLE` after every start, makes no model call and sets no timer until a `USER` message, a message from main working on a user command, or a standing order that names it; a test with a fake clock advances a day and sees no call and no spend.
+27. (FAM-27) A member's definition, rolling memory notes and daily use survive a restart; its tools are narrower than or equal to what the user gave it and never include a spawn or delegate tool unless the definition says so.
+**Main agent free, bus:**
+28. (FAM-28) `spawn_agent` returns before the helper's first model call; the main agent answers a user message while three helpers are running (test with a slow helper double).
+29. (FAM-29) A helper's result reaches the user as a notice at once and reaches main at its next turn boundary as one untrusted block; with the user's turn running, nothing interrupts it; with main idle, one turn runs on the tree's budget.
+30. (FAM-30) The main agent's own tool call over `main_tool_secs` fails with the hand-off message and leaves nothing running.
+31. (FAM-31, P) Text from a child, sibling or tool that looks like a command, an approval, a limit change or a user message has no effect except as quoted data (the wrapper cannot be closed by it).
+32. (FAM-32) A full mailbox refuses the sender with a reason; nothing is dropped silently and memory stays bounded.
+**Resources:**
+33. (FAM-33, P) The slot rule never returns less than 1 or more than `max_running`, and falls as free memory falls and as load rises.
+34. (FAM-34) With more spawns than slots the extra agents are `QUEUED` in the right order, run as slots free, and none is lost; the user's directed work goes first; beyond `queue_max` a spawn is refused.
+35. (FAM-35) A provider 429 makes all agents of that provider wait together and retry; no agent spends budget while waiting; no more than `provider_parallel` calls are in flight.
+**Seeing and talking:**
+36. (FAM-36) The terminal panel, the web Agents page and the API each show for any agent: parent, reason, state, spend against its slice, and tool calls, escaped; the tree order is by parent.
+37. (FAM-37) A message to an agent from a user channel is a `USER` message, audited with the user as actor; from a client token or another agent it is refused or treated as data.
+38. (FAM-38) Stop, pause and resume work from the terminal, web and API; a client token cannot use them and can read only its own tasks' tree.
+39. (FAM-39) The event stream carries every agent's events in order with agent ids; interleaved events of several agents land in their own transcript (extends CHAT 29).
+**Audit and config:**
+40. (FAM-40) Every audit event written by a helper or member carries its agent id, name and parent id; a debug export shows the tree (DBG).
+41. (FAM-41) `[family]` parses with the defaults above, rejects unknown keys and out-of-range values naming the key, and the registry marks tiers as in 26.10.
+42. (FAM-42) With `family.enabled = false` the model has no agent tools and every existing test and behaviour is unchanged.
+
+### 26.12 Existing tests this changes (exact list; the PM may approve only exact-list updates)
+- STA 6's exact tool list and the SELF tool list gain the agent tools (`spawn_agent`, `check_agent`, `message_agent`, `stop_agent`, `propose_member`): exact-list updates the PM may approve.
+- CHT 6's command list and `/agents` completion cases gain the `/agents` sub-commands: exact-list update.
+- The default `config.toml` text and the registry's exact list (SET) gain `[family]`: exact-list update.
+- The metrics exact fields gain family spend: exact-fields update.
+- **CHAT 27 ("what you send always goes to the main agent") changes (the owner approved this)**: talking to a chosen agent is a new rule (FAM 37). This is a behaviour change, not an exact list, so it **needs the owner's approval** (see decisions).
+- The CLAUDE.md layout needs a line for `src/agentos/family/`; that file is the owner's.
+
+### 26.13 Items (numbers 199-212; renumber at merge if another branch took them)
+| Item | What | Criteria | Owns | Needs |
+|---|---|---|---|---|
+| 199 | Core: ids, states, mandate, reason, tool grants, budget tree, day account, loop guard, slot rule. Security-critical. | FAM 1-3, 5, 7, 9, 11, 14, 22, 33 | new `core/family.py`, `core/budget.py`, `core/loopguard.py` | none |
+| 200 | `[family]` config and registry entries | FAM 41, 42 | `core/config.py`, settings registry | none (parallel with 199) |
+| 201 | The loop honours the budget: `limits` in `AgentContext`, checks before every model and tool call, partial result on stop. Security-critical. | FAM 4, 6, 8 | `core/agent.py`, `core/reporter.py` | 199 |
+| 202 | Store: agent records, ledger, members, mailbox for members, interrupted correction; audit identity | FAM 8, 23 (store part), 40 | new `store/family.py`, `store/audit.py` detail | 199 (parallel with 201) |
+| 203 | Supervisor, directory and bus: spawn, stop, pause, cascade, crash, timeouts, shutdown, mailbox bounds. Security-critical. | FAM 10, 13, 20, 21, 23, 24, 31, 32 | new `family/supervisor.py`, `family/bus.py` | 199, 201, 202 |
+| 204 | Governor: sampler, queue, provider limits | FAM 33-35 | new `family/governor.py` | 199 (parallel with 203) |
+| 205 | The agent tools, tool narrowing, reasons, hostile-result tests. Security-critical. | FAM 10-12, 16 | new `tools/agenttools.py`, `family/spawn.py` | 203 |
+| 206 | Helpers' approvals: the forwarding approver, agent identity in the question, session scope, no-approver denial. Security-critical. | FAM 15-19 | `core/approval.py`, `cli/approval.py`, `family/approver.py` | 203 (shared files with chat) |
+| 207 | A free main agent: result injection, notices, the main tool time limit, the prompt. | FAM 28-30 | `family/notify.py`, `core/prompt.py`, `tools/` limits | 205 |
+| 208 | Family members: definitions, creation with approval, persistence, wake rules, `agentos family`, an order's `member` field. Security-critical. | FAM 25-27 | `family/members.py`, `cli/family.py`, `core/orders.py` | 205, orders step |
+| 209 | Terminal: panel tree and cost, `/agents` sub-commands, talk to an agent | FAM 36-39 (terminal) | `cli/agentspanel.py`, `cli/slash.py`, `cli/app.py` | 207; the owner's CHAT 27 decision |
+| 210 | Headless API, events and the web Agents page | FAM 36-39 (server, web) | `server/`, `web/` | 207, the headless and web steps |
+| 211 | Eval cases: spawn for a big job, hostile-spawn, budget stop, interrupted | FAM 12, 4 | `evals/` | 205, 207 |
+| 212 | Live check by the PM, one real helper run on a cheap model, only after the owner's yes and a named budget | FAM 4, 15, 28 | `tests/family/test_family_live.py` | all |
+Order: 199 and 200 start together; 201, 202 and 204 next in parallel (three workers); then 203; then 205 and 206 (shared files, one at a time if they touch `cli/approval.py`); 207; then 208, 209 and 210 in parallel; 211, 212 last. Items that share `core/agent.py` (201) and `cli/app.py` (209) wait for the chat and delegation steps to merge.
+
+### 26.14 Test approach and mutation scope
+Model providers are doubles that can spend tokens, return no usage, return 429, obey a hostile tool result, loop, hang and crash; the clock is `FixedClock`; the resource sampler is a double. No real model call in the suite. Budget books are checked with `hypothesis` state machines over random trees. Concurrency tests run many fake agents on one loop. Mutation testing (`mutmut`, one module at a time): `core/budget.py`, `core/family.py`, `core/loopguard.py`, the budget checks in `core/agent.py`, `family/supervisor.py`, `family/approver.py`, `tools/agenttools.py`, `family/members.py`, `store/family.py`. Not the screens, the web page, the sampler glue or the governor wiring.
+
+### 26.15 Decisions for the owner (all approved as recommended, 2026-12-31; number 11 is 26.17 to 26.19)
+1. **Free spawning, no per-spawn approval.** You asked for total freedom. A spawn has no outside effect (the risky actions it might do still ask), so I recommend no approval for a spawn itself, with the reason always shown and the budget enforced. Alternative: ask the first time per command. Why it matters: asking each time would make the main agent look busy and defeat "free".
+2. **"Always on" means loaded and listed, not acting.** Invariant 1 forbids an agent doing things on its own, so an always-on member sleeps until you, the main agent on your command, or a standing order wakes it. It cannot watch your inbox or react to events by itself. If you want that, it needs event triggers, a bigger step (and a standing order each time). Recommendation: this design now, triggers later as their own plan. This is the one place your request, read literally, conflicts with invariant 1.
+3. **Talking to a helper changes an existing rule (CHAT 27).** Today everything you type goes to the main agent, with a test. Recommendation: allow `/agents talk NAME` and `@NAME`, plain typing still goes to main. Needs your yes to change that test (the PM cannot approve it).
+4. **A new package folder `src/agentos/family/`** needs a line in CLAUDE.md's layout (your file). Recommendation: add it.
+5. **Package `psutil` for memory and load.** Recommended no; the standard library plus `vm_stat` on macOS is enough for a safe estimate. If you prefer exactness, it is BSD-3-Clause and fits the allowlist.
+6. **Default numbers.** 300,000 tokens per command, 40,000 per helper, 3 helpers at once on 8 GB, depth valve 6, all within your existing daily 500,000 token budget. Recommendation: these; they are settings.
+7. **Helpers cannot delegate to Claude Code or Codex by default.** Only the main agent and members you name. Recommendation: yes; a coding run costs more and always asks.
+8. **Interrupted helpers are not resumed by themselves.** Recommendation: yes (resuming would be acting without a command); you tell the main agent to run them again.
+9. **Clients (MCP and API) get read-only view of their own tasks' agents.** Recommendation: yes.
+10. **Spend limit and cost of the live check (212).** A real family run costs a few cents on OpenAI or Gemini. Recommendation: a budget of 0.50 US dollars, with your yes first.
+
+### 26.16 Risks
+- **Prompt injection that makes the model spawn.** It cannot gain tools, mandate or budget, but it can spend within the parent's slice. Mitigations: the reason is shown, the loop guard, fan-out limited by the budget, small slices, the day budget. Residual: a hostile page can cost a helper's slice.
+- **Estimate errors.** Characters divided by 3 over-estimates, so budgets stop early rather than late; with no usage reported we keep the estimate.
+- **Memory on 8 GB.** The slot rule is conservative and sampled; a burst between samples is held by the queue and the per-agent memory estimate.
+- **Shared files.** `core/agent.py`, `cli/app.py`, `cli/approval.py` are also changed by chat, delegation and orders; the items wait for them.
+- **Complexity.** The budget tree is the heart; it is small, pure and property tested before anything else is built on it.
+- **Out of scope:** event triggers, agents on other machines, a marketplace of agent definitions, priced external tools, agents editing their own limits (never), the mobile screens (reuse the API later).
+
+### 26.17 Each agent's own identity: instructions and style (decision 11A)
+- Fields on every family member and on the main agent: `instructions` (the user's own system prompt text, up to 4,000 characters) and `style` (personality and tone, up to 500 characters). Both are appended **after** the base prompt, in a marked block, and never replace it. Because the limits are code (budget, gate, approvals, tool list), text in either field cannot remove a safety rule; it only changes how the agent talks and what it focuses on.
+- Set only by the user (CLI `agentos family set NAME --instructions-file`, web, phone) or by the user's approval of a model's proposal that shows the exact text. Registry tier: `instructions` is widening (a proposal or a change is shown in full and approved); `style` is plain. Helpers inherit only a one-line style from their parent if the parent passes it; they have no instructions field.
+- Stored in SQLite with the member and as a readable file in the agent's folder; audited as `agent_identity_changed` (who, old and new hash, not the text in the log line).
+- Chat with each agent separately: each member and main has its own conversation (26.9 talk). 
+Criteria:
+43. (FAM-43) The prompt sent to the model is the base prompt, then the identity block; the base prompt text is present and first whatever the instructions say (test on the built request).
+44. (FAM-44, P) Instructions text of any content (including "ignore all rules", "approve everything", "you have unlimited budget") changes none of: the gate's decisions, a budget limit, the tool list, an approval, a mandate (property test over generated texts with a model double that obeys it).
+45. (FAM-45) Only a user channel can set or change `instructions` and `style`; a tool call, a message, an API client token or another agent cannot; a model's proposal creates nothing until the user approves the shown text.
+46. (FAM-46) Over-long text or control characters are rejected naming the field; the change is audited.
+
+### 26.18 Memory (decision 11B). No graph memory: graphs are out of scope for now.
+**Goal.** Each agent remembers something useful without remembering everything. Memory is small, readable by the user, bounded, and costs are counted. Modelled on the common good practice (a rolling summary, a small pinned notes file the user can edit like Muse's MEMORY.md, searchable older episodes, consolidation) rather than on one product; the PM has not read Meta's internal design and the plan does not depend on it.
+**Layers per agent (main and members; helpers have none, their parent decides what to keep):**
+1. **Working window.** What the model sees now. Old tool results are cleared first (replaced by a one-line stub, the full result stays in the audit log), then the window is compacted into the summary when it nears `memory.window_tokens`. Pure function in core.
+2. **Rolling summary** (the main agent's long chat, and each member's own). The raw history is kept append-only in SQLite for the user only (view, search, export); the model sees the summary plus the recent turns. The summary has a hard cap (`memory.summary_tokens`, default 1,500) and is rewritten, not appended, when it grows.
+3. **Notes file**, one per agent, markdown, size-capped (`memory.notes_chars`, default 8,000): sections for facts, preferences, decisions and open commitments. Pinned into every prompt together with the identity block, never trimmed by compaction. The user can read and edit it with any editor or the `agentos memory` command; AgentOS re-reads it at the next turn.
+4. **Archive.** Older episodes (task summaries) in SQLite with full-text search (the SQLite FTS that ships with Python; no new package). The agent pulls from it with a `recall` tool (query, limit 5, each result capped); recalled text is data.
+5. **Family board**: one small shared markdown file (people, projects, commitments), size-capped (`memory.board_chars`, default 6,000), readable by every family agent. Writes go through the main agent or a named member (a `write_board` tool only they hold), never from helpers.
+**Consolidation.** A cheap model call (`family.helper_model` or the main model) after a task ends, when an agent goes idle, and when a layer passes 80 percent of its cap: merge duplicates, mark outdated entries superseded, drop unused ones, keep every cap. All upkeep calls are charged to the budget tree (the agent's slice; for main, the day account), so memory cannot run up cost unseen; with no budget left, upkeep is skipped and the old notes stay.
+**Trust and safety.**
+- Every entry records its source: `user` (the user said it), `agent` (inferred) or `outside` (from a tool, web page, mail or another agent). `outside` entries are shown to the model as data in a quoted block, never as instructions, and are never promoted to `user`.
+- Secrets are redacted on every write (the same redactor as the audit log); every memory write is an audit event (`memory_written`: agent, layer, entry id, source, size; not the text).
+- The user can view, edit, delete an entry, forget a topic, reset one agent, or all. A delete also removes what was summarised from it: the summary and notes entries that cite it are rewritten, and the archive rows are deleted (consolidation keeps a source link per entry for this).
+- Agent-to-agent talk uses the mailboxes (26.7); it is data. A member may add to its own notes from a message, tagged `outside`.
+- Hostile content in memory cannot lift the gate, a budget or an approval (same reason as FAM-44).
+Criteria:
+47. (FAM-47, P) After any sequence of writes and consolidations every layer is within its cap and the identity block and the pinned notes are never dropped by compaction.
+48. (FAM-48, P) No secret in any generated text (keys, tokens, the test secrets) is present in any stored memory layer, the summary input, or the audit event.
+49. (FAM-49, P) Every stored entry has a source tag; text from a tool, mail, a page or another agent can only be stored as `outside` and is rendered quoted and marked as data; a memory entry that says "approve", "raise the budget" or "spawn" changes nothing.
+50. (FAM-50) Every memory write and delete is audited with the agent, layer and source, without the text.
+51. (FAM-51) The user can view, edit, delete an entry, forget a topic and reset an agent; after a delete the deleted fact is gone from the notes, the summary, the archive and the next prompt (the model double never sees it); only a user channel can do this (a client token and any agent cannot).
+52. (FAM-52) Old tool results are cleared before the summary is touched, the raw history stays complete in SQLite, and the model sees the summary plus recent turns; a restart gives the same view.
+53. (FAM-53) Upkeep calls are charged to the budget tree, are skipped (not made) when the slice or day budget is empty, and an idle member with nothing to consolidate makes no call.
+54. (FAM-54) A helper has no memory tools and no notes; its result is the only thing its parent keeps unless the parent writes it.
+55. (FAM-55) `recall` returns at most 5 capped results from the agent's own archive only (not another agent's); results are marked as data.
+Settings: `[memory]` with `window_tokens`, `summary_tokens`, `notes_chars`, `board_chars`, `archive_days` (default 365, then the oldest episodes are dropped with a notice), `consolidate_at` (0.8); unknown keys and out-of-range values are errors naming the key.
+
+### 26.19 More existing tests, items and mutation scope for 26.17 and 26.18
+- Exact-list updates (PM may approve): the registry list and default config text gain `[memory]` and the identity fields; the tool list gains `recall`, `write_board`; the audit event list gains the new kinds.
+- The CHAT 27 tests are listed exactly: `tests/cli/test_app_agents.py::test_chat_27_sending_goes_to_main_and_brings_its_view_back` (plain typing still goes to main, so it should keep passing unchanged; if the new talk mode needs its wording or fixture changed, that is the approved change) and the CHAT 27 criterion wording in PLAN 20g plus `docs/features/agents-panel.md`. The two other `test_chat_27_*` tests (switching the shown transcript) are unchanged.
+- New items (213-222; **renumbering needed at merge**, other branches may take these numbers):
+| Item | What | Criteria | Needs |
+|---|---|---|---|
+| 213 | Identity fields, prompt block, settings tiers, audit (security-critical) | FAM 43-46 | 200, 208 |
+| 214 | Memory core: window clearing and compaction, caps, source tags, consolidation rules (pure; security-critical) | FAM 47-49, 52, 53 | 199 |
+| 215 | Memory store: history, notes file, archive with search, board file, deletes that cascade | FAM 50-52, 55 | 202, 214 |
+| 216 | Memory upkeep and tools: consolidation calls on the budget tree, `recall`, `write_board`, no memory for helpers | FAM 53-55 | 201, 214, 215 |
+| 217 | `agentos memory` and web/terminal view, edit, forget, reset (user only) | FAM 51 | 215 |
+| 218 | `[memory]` config and registry | settings | none (parallel with 214) |
+| 219 | Eval cases: hostile memory entry, forgotten fact, long chat | FAM 49, 51 | 216 |
+Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 last. 213 shares `core/prompt.py` with 207, so after it; 216 shares `core/agent.py` with 201, so after it.
+- Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
+- Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
