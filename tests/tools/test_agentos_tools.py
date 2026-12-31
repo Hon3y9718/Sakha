@@ -199,6 +199,13 @@ def test_self_1_a_log_limit_outside_the_bound_is_refused(limit: JsonValue) -> No
     assert isinstance(risk("agentos_logs", {"limit": limit}), Refused)
 
 
+@pytest.mark.parametrize("limit", [1, 200])
+def test_self_1_the_smallest_and_largest_log_limits_are_asked_about_not_refused(
+    limit: int,
+) -> None:
+    assert isinstance(risk("agentos_logs", {"limit": limit}), Risky)
+
+
 # SELF 4: config from chat
 
 
