@@ -32,13 +32,25 @@ class Sessions:
     """Who a browser is: the device its cookie holds, if that device is still paired."""
 
     def __init__(
-        self, devices: SqliteDeviceStore, auth: Authenticator, audit: ApiAudit, shell: Shell
+        self,
+        devices: SqliteDeviceStore,
+        auth: Authenticator,
+        audit: ApiAudit,
+        shell: Shell,
+        public: bool = False,
     ) -> None:
         self._devices = devices
         self._auth = auth
         self._audit = audit
         self.shell = shell
+        self._public = public
         self.tokens = FormTokens()
+
+    def forget(self, response: Response) -> None:
+        """Tells the browser to drop its session cookie."""
+        response.delete_cookie(
+            COOKIE, path="/", secure=self._public, httponly=True, samesite="strict"
+        )
 
     def device(self, request: Request) -> Device | None:
         """The paired `device`-kind device this request's cookie holds; a client never is one."""
@@ -66,7 +78,7 @@ class Sessions:
             ended = COOKIE in request.cookies
             response = self._pairing_page(_SESSION_ENDED if ended else "")
             if ended:
-                response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+                self.forget(response)
             return response
         return self.chat_page(device, request, "home")
 
@@ -118,7 +130,7 @@ class Sessions:
             paired.token,
             max_age=_COOKIE_LIFETIME,
             path="/",
-            secure=request.url.scheme == "https",
+            secure=self._public or request.url.scheme == "https",
             httponly=True,
             samesite="strict",
         )
@@ -140,5 +152,5 @@ class Sessions:
             Sender(device.name, device.kind), "device_signed_out", None, {"channel": "web"}
         )
         response = Response(status_code=303, headers={"Location": "/", "Cache-Control": "no-store"})
-        response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+        self.forget(response)
         return response

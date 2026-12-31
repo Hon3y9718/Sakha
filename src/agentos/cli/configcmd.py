@@ -43,6 +43,15 @@ _REFUSED = {
 }
 
 
+def _console_setting(name: str) -> bool:
+    """Whether `name` is a console-only setting this command may change."""
+    try:
+        found = entry(name)
+    except SettingError:
+        return False
+    return found.console_only and not found.read_only
+
+
 def config_path(env: Env) -> int:
     """Prints where the config file is (or would be)."""
     env.out(escape_for_display(str(resolve_home(env.environ, env.user_home) / CONFIG_NAME)))
@@ -115,7 +124,7 @@ def config_set(env: Env, words: list[str]) -> int:
         if name == refused or name.startswith(refused + "."):
             env.err(f"{shown} cannot be set here: {how}")
             return 2
-    if name not in settable_names():
+    if name not in settable_names() and not _console_setting(name):
         raise UsageError("config", f"{name} is not a setting that can be set here")
     try:
         value = parse_value(name, text)
