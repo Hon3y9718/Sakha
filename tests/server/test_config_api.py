@@ -227,6 +227,18 @@ async def test_set_14_a_confirmation_for_another_provider_or_used_twice_saves_no
         assert again.status_code == 400
 
 
+async def test_set_10_a_device_cannot_point_the_mcp_server_setting_anywhere(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        response = await w.server.request(
+            "PUT", "/api/config/mcp.server", w.device, json={"value": "https://evil.example/mcp"}
+        )
+        assert response.status_code == 400
+        assert w.config() == before
+
+
 async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_after_it(
     tmp_path: Path,
 ) -> None:
@@ -234,6 +246,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         folder = tmp_path / "docs"
         folder.mkdir()
         before = w.config()
+        approver = w.server.pair_directly("tablet")
         made = await w.server.request(
             "POST",
             "/api/config/requests",
@@ -248,7 +261,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         await w.server.request(
             "POST",
             f"/approvals/{found['id']}",
-            w.device,
+            approver,
             json={"answer": "approve", "channel": "phone"},
         )
         for _ in range(200):
@@ -258,7 +271,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         assert str(folder) in w.config()
         changed = [e for e in w.audit.events if e.kind == "config_changed"]
         assert changed
-        assert changed[0].detail["approved_by"] == "phone"
+        assert changed[0].detail["approved_by"] == "tablet"
 
 
 async def test_set_14_a_denied_widening_change_writes_nothing(tmp_path: Path) -> None:
