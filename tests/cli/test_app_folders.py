@@ -411,16 +411,21 @@ def test_acc_8_a_refused_place_is_refused_in_the_chat_with_the_reason(tmp_path: 
     no_trust_chat(tmp_path, scenario)
 
 
+def hold_session_folder(chat: Chat, folder: Path) -> None:
+    """Allows a folder for this session only, the way a session grant does."""
+    chat.runtime.grant_store.hold(folder, "write", "cli")
+    chat.runtime.folders.add(folder, "write")
+
+
 def test_acc_8_a_session_only_folder_is_listed_and_can_be_removed(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
-        await waiting_question(chat)
-        await chat.press("2")
+        hold_session_folder(chat, (tmp_path / "work").resolve())
         await chat.send("/folders")
         assert "read and write  this session only" in notices(chat)
         await chat.send(f"/folders remove {tmp_path / 'work'}")
         assert folder_paths(chat) == ()
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario)
 
 
 def test_acc_8_a_folder_in_config_cannot_be_removed_in_the_chat(tmp_path: Path) -> None:
@@ -467,14 +472,13 @@ def test_acc_8_the_home_folder_is_never_a_suggested_place(tmp_path: Path) -> Non
 
 def test_acc_8_removing_a_session_only_folder_is_audited(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
-        await waiting_question(chat)
-        await chat.press("2")
+        hold_session_folder(chat, (tmp_path / "work").resolve())
         await chat.send(f"/folders remove {tmp_path / 'work'}")
         (event,) = audit_of(chat, "grant_removed")
         assert event.detail["saved"] is False
         assert event.detail["path"] == str((tmp_path / "work").resolve())
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario)
 
 
 def test_acc_8_adding_a_config_folder_as_read_only_changes_nothing(tmp_path: Path) -> None:
