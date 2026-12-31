@@ -404,6 +404,14 @@ def test_deleg_5_finish_refuses_a_copy_that_is_on_another_branch(world: World) -
         run(finish(copy, branch=BRANCH))
 
 
+def test_deleg_5_finish_and_bring_back_refuse_a_folder_that_does_not_exist(world: World) -> None:
+    missing = world.parent / "missing"
+    with pytest.raises(WorkspaceError):
+        run(finish(missing, branch=BRANCH))
+    with pytest.raises(WorkspaceError):
+        run(bring_back(missing, world.project, branch=BRANCH))
+
+
 def test_deleg_5_remove_copy_deletes_a_copy_even_with_locked_folders(world: World) -> None:
     copy = run(make_copy(world.project, parent=world.parent, branch=BRANCH))
     (copy / "sub").chmod(0o000)

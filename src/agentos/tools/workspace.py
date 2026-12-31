@@ -120,8 +120,8 @@ def _check_branch(branch: str) -> None:
 
 async def _git(folder: Path, *args: str, identity: bool = False) -> str:
     """Runs one git command in `folder` with the hardened settings; returns its output as text."""
-    if not folder.is_absolute():
-        raise WorkspaceError("git needs an absolute folder")
+    if not folder.is_absolute() or not folder.is_dir():
+        raise WorkspaceError("git needs an absolute folder that exists")
     env = {
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": "/nonexistent",
