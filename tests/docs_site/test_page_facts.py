@@ -1,4 +1,4 @@
-"""Commands, settings and unmerged features named on the pages (docs/PLAN.md, DOC-3, DOC-4, DOC-6)."""
+"""Commands, settings and unmerged features named on the pages (PLAN 31: DOC-3, DOC-4, DOC-6)."""
 
 import re
 
@@ -67,9 +67,9 @@ def unknown_settings(text: str) -> list[str]:
     """Backticked dotted names in a known settings section that the registry does not have."""
     bad: list[str] = []
     for span in BACKTICKS.findall(text):
-        if re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", span) and span.split(".")[0] in SECTIONS:
-            if span.rsplit(".", 1)[1] not in FILE_ENDINGS and span not in SETTING_NAMES:
-                bad.append(span)
+        is_key = re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", span) and span.split(".")[0] in SECTIONS
+        if is_key and span.rsplit(".", 1)[1] not in FILE_ENDINGS and span not in SETTING_NAMES:
+            bad.append(span)
     return bad
 
 
