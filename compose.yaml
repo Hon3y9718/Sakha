@@ -1,0 +1,45 @@
+# AgentOS headless server. Start: docker compose up -d --build
+# Keys go in ./agentos.env (chmod 0600, made by you), never in this file.
+name: agentos
+
+services:
+  agentos:
+    build: .
+    image: agentos-local
+    container_name: agentos-server
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default profile plus what bubblewrap needs for user namespaces.
+      # Add apparmor=unconfined only if the live test on the VPS shows it is needed.
+      - seccomp=./deploy/docker/seccomp.json
+    mem_limit: 1g
+    pids_limit: 256
+    # Writable scratch; the shell sandbox's per-run scratch dirs live under /tmp.
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    env_file:
+      - path: ./agentos.env
+        required: false
+    # Localhost only, never 80 or 443.
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [agentos-net]
+    volumes:
+      - agentos-data:/data
+      # Host data folder instead of the volume (chown it to 10001:10001):
+      #   - /var/lib/agentos:/data
+      # A folder the agent may read (use :rw to let it write):
+      #   - /home/you/projects:/mnt/projects:ro
+
+networks:
+  agentos-net:
+    name: agentos-net
+
+volumes:
+  agentos-data:
+    name: agentos-data
