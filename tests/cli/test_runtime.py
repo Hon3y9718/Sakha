@@ -178,10 +178,14 @@ def test_sta_6_with_allowed_folders_the_file_tools_are_there_and_the_shell_if_it
 def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_one_is_granted(
     tmp_path: Path,
 ) -> None:
-    (tmp_path / "Projects").mkdir()
-    (tmp_path / "Projects" / "a.txt").write_text("quarterly numbers")
+    (tmp_path / "Downloads").mkdir()
+    (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
     transport = InOrder(
-        tool_call_reply("read_file", path=str(tmp_path / "Projects" / "a.txt")), fixture("openai")
+        tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+    )
+    prepare_home(tmp_path / "home")  # a home with no workspace grant and no default reads
+    (tmp_path / "home" / "config.toml").write_text(
+        'model = "openai:g"\n[access]\nworkspace_created = true\ndefault_reads = false\n'
     )
 
     async def go() -> Runtime:
@@ -194,9 +198,9 @@ def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_
 
     runtime = asyncio.run(go())
     assert set(FILE_TOOLS) <= set(runtime.tool_names)
-    assert not any("[files]" in notice for notice in runtime.notices)  # the workspace is granted
+    assert any("[files]" in notice and "allowed" in notice for notice in runtime.notices)
     seen = json.dumps(transport.sent[1].body)
-    assert "allowed folders" in seen
+    assert "/folders" in seen
     assert "quarterly numbers" not in seen
 
 

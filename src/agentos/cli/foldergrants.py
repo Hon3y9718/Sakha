@@ -10,7 +10,7 @@ from pathlib import Path
 
 from textual.app import App
 
-from agentos.cli.defaultreads import reset_default_reads
+from agentos.cli.defaultreads import default_reads_off, reset_default_reads
 from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.core.approval import GrantAnswer, GrantRequest
 from agentos.core.escape import escape_for_display
@@ -259,6 +259,10 @@ class FolderCommand:
 
     def reset(self) -> tuple[bool, list[str]]:
         """Grants read again on the default folders that are missing; others stay as they are."""
+        if default_reads_off(self._home):
+            return True, [
+                "Default folders are turned off: [access] default_reads is false in config.toml."
+            ]
         added, problems = reset_default_reads(self._store, self._home, self._user_home)
         if problems:
             return False, problems

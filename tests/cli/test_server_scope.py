@@ -197,3 +197,18 @@ async def test_acd_9_the_home_scope_applies_before_any_refusal_for_a_missing_gra
         assert isinstance(gate.decide(registry, call), Allow)
     finally:
         runtime.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("scope", ['"workspace"', '["~/projects"]'])
+async def test_acd_10_a_narrowed_server_scope_does_not_add_the_default_read_folders(
+    tmp_path: Path, scope: str
+) -> None:
+    (tmp_path / "projects").mkdir()
+    (tmp_path / "Desktop").mkdir()
+    (tmp_path / "Desktop" / "a.txt").write_text("x")
+    runtime = await start(tmp_path, f"[access]\nscope = {scope}\n", server=True)
+    try:
+        assert not reaches(runtime, "~/Desktop/a.txt")
+    finally:
+        runtime.close()

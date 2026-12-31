@@ -56,11 +56,12 @@ def test_app_2_what_startup_noticed_is_in_the_welcome(tmp_path: Path) -> None:
     drive(tmp_path, scenario, runner="check_old")
 
     async def no_folder(chat: Chat) -> None:
-        assert "No folder is allowed" not in chat.blocks()[0][1]  # the workspace is ready
+        assert "No folder is allowed" in chat.blocks()[0][1]
 
     second = tmp_path / "second"
     second.mkdir()
-    drive(second, no_folder, config='model = "openai:gpt-test"\n')
+    no_grants = "[access]\nworkspace_created = true\ndefault_reads = false\n"
+    drive(second, no_folder, config='model = "openai:gpt-test"\n' + no_grants)
 
 
 # APP 3: typing

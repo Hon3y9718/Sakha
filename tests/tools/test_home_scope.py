@@ -7,6 +7,7 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
@@ -291,3 +292,69 @@ def test_acd_11_every_readable_place_around_the_refused_ones_is_in_the_read_list
     allowed = sandbox_of(world, str(world.home / "docs"))["allowRead"]
     for name in ("alpha", "beta", "docs", "AgentOS", ".config/other"):
         assert str(world.home / name) in allowed
+
+
+CREDENTIAL_FILES = [
+    ".netrc",
+    ".npmrc",
+    ".git-credentials",
+    ".pypirc",
+    ".docker/config.json",
+    ".config/gh/hosts.yml",
+    ".local/share/keyrings/login.keyring",
+    ".password-store/mail.gpg",
+    ".gem/credentials",
+    ".cargo/credentials.toml",
+    ".terraform.d/credentials.tfrc.json",
+    ".bash_history",
+    ".zsh_history",
+    ".psql_history",
+    ".python_history",
+    ".node_repl_history",
+    ".lesshst",
+    ".mysql_history",
+    ".sqlite_history",
+]
+
+
+@pytest.mark.parametrize("name", CREDENTIAL_FILES)
+@pytest.mark.parametrize("write", [False, True])
+def test_acd_10_credential_and_history_files_in_the_home_stay_refused(
+    world: World, name: str, write: bool
+) -> None:
+    (world.home / name).parent.mkdir(parents=True, exist_ok=True)
+    (world.home / name).write_text("secret")
+    for spelling in (name, name.upper()):
+        with pytest.raises(ToolError, match="protected"):
+            world.folders.resolve(f"~/{spelling}", write=write)
+
+
+def test_acd_11_the_sandbox_denies_and_never_re_allows_the_credential_and_history_files(
+    world: World,
+) -> None:
+    for name in CREDENTIAL_FILES:
+        (world.home / name).parent.mkdir(parents=True, exist_ok=True)
+        (world.home / name).write_text("secret")
+    rules = sandbox_of(world, str(world.home / "docs"))
+
+    def covers(entries: list[str], place: str) -> bool:
+        return any(
+            place == entry or place.startswith(entry + "/") or fnmatch(place, entry)
+            for entry in entries
+        )
+
+    for name in CREDENTIAL_FILES:
+        place = str(world.home / name)
+        assert covers(rules["denyRead"], place), name
+        assert covers(rules["denyWrite"], place), name
+        assert not covers(rules["allowRead"], place), name
+
+
+@pytest.mark.parametrize("name", ["*", "a?b", "x[1]", "{a,b}"])
+def test_acd_11_a_file_named_with_pattern_characters_is_left_out_of_the_read_list(
+    world: World, name: str
+) -> None:
+    (world.home / name).write_text("x")
+    rules = sandbox_of(world, str(world.home / "docs"))
+    assert not any(any(c in entry for c in "*?[]{}") for entry in rules["allowRead"])
+    assert str(world.home / "docs") in rules["allowRead"]
