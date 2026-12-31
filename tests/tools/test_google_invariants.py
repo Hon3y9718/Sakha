@@ -48,6 +48,7 @@ ALLOWED_GOOGLE_HOSTS = {
     "drivemcp.googleapis.com",
     "calendarmcp.googleapis.com",
     "calendar.google.com",  # only `connect calendar-ical` reads it (owner-approved 2026-12-31)
+    "aistudio.google.com",  # Gemini key page link shown to the user, never contacted
 }
 GEMINI_MODEL_HOST = "generativelanguage.googleapis.com"  # the model adapter, not Workspace
 GOOGLE_HOST = re.compile(r"(?:[a-z0-9-]+\.)+(?:googleapis\.com|google\.com)", re.IGNORECASE)
