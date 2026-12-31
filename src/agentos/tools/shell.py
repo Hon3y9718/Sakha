@@ -30,7 +30,7 @@ from agentos.core.tools import (
     ToolSource,
     network_asker,
 )
-from agentos.tools.folders import SRT_PROTECTED, AllowedFolders
+from agentos.tools.folders import HOME_REFUSED, SRT_PROTECTED, AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
@@ -65,11 +65,14 @@ def sandbox_config(
     allowed_domains: Sequence[str],
     skill_folders: Sequence[str] = (),
     write_roots: Sequence[str] | None = None,
+    wide_home: str | None = None,
 ) -> JsonObject:
     """The srt rules for one run, from absolute paths.
 
     Every root can be read; only `write_roots` (all of them if not given) can be written.
-    `skill_folders` can be read, so their scripts run, but are never writable.
+    `skill_folders` can be read, so their scripts run, but are never writable. When `wide_home`
+    (a root) is the whole home folder, the places that stay refused in it are denied for both,
+    and the home is allowed for reading around them, since srt lets an allow beat a deny.
     """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
@@ -81,10 +84,21 @@ def sandbox_config(
         for tail in ("", "/**")
     ]
     plantable += [f"{root}/**/.git" for root in roots]
+    readable = list(roots)
+    if wide_home is not None:
+        refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_REFUSED]
+        protected += [*refused, *(f"{wide_home}/{name}" for name in _PROTECTED)]
+        readable = [
+            path
+            for root in roots
+            for path in (
+                _readable_around(root, [*refused, agentos_home]) if root == wide_home else [root]
+            )
+        ]
     return {
         "filesystem": {
             "denyRead": [home, *protected],
-            "allowRead": [*roots, scratch, *read_only, *skill_folders],
+            "allowRead": [*readable, scratch, *read_only, *skill_folders],
             "allowWrite": [*(roots if write_roots is None else write_roots), scratch],
             "denyWrite": [
                 *protected,
@@ -96,6 +110,24 @@ def sandbox_config(
         },
         "network": {"allowedDomains": list(allowed_domains)},
     }
+
+
+def _readable_around(folder: str, refused: Sequence[str]) -> list[str]:
+    """The folder, or what is in it, left out wherever a refused place is (and not a link)."""
+    below = [place for place in refused if place.casefold().startswith(folder.casefold() + "/")]
+    if not below:
+        return [folder]
+    paths: list[str] = []
+    try:
+        entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+    except OSError:
+        return []
+    for entry in entries:
+        if entry.path.casefold() not in {place.casefold() for place in refused} and (
+            not entry.is_symlink()
+        ):
+            paths += _readable_around(entry.path, below)
+    return paths
 
 
 def run_env(*, path: str, scratch: str, home: str) -> dict[str, str]:
@@ -364,6 +396,7 @@ class ShellTool:
                 config=sandbox_config(
                     roots=self._folders.paths,
                     write_roots=self._folders.write_paths,
+                    wide_home=self._folders.wide_home,
                     scratch=scratch,
                     home=self._home,
                     agentos_home=self._agentos_home,

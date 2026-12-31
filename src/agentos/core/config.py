@@ -310,6 +310,8 @@ class AccessConfig(BaseModel):
     workspace_created: Annotated[bool, Field(strict=True)] = False
     default_reads: Annotated[bool, Field(strict=True)] = True
     defaults_applied: Annotated[bool, Field(strict=True)] = False
+    # `agentos serve` only: "home" (the default there), "workspace", or a list of folders.
+    scope: Literal["home", "workspace"] | tuple[str, ...] | None = None
 
 
 def default_secret_name(provider: Provider) -> str:

@@ -176,6 +176,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             ),
         ),
         token_budget=limits.daily_token_budget,
+        server=True,
     )
     with ExitStack() as stack:
         stack.callback(runtime.close)
