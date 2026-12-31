@@ -8,23 +8,25 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
+from agentos.cli.configcmd import price_problem
 from agentos.cli.home import (
     CONFIG_NAME,
     DATABASE_NAME,
-    add_allowed_folder,
     prepare_home,
     read_config,
     resolve_home,
     set_default_model,
 )
 from agentos.cli.keys import TRIES, add_key, choose_provider
+from agentos.cli.onboarding import colour_on, done_line
 from agentos.cli.runtime import StartupError, find_key
-from agentos.cli.startup import Env, load_config, open_home, secret_store
+from agentos.cli.startup import Env, load_config, open_home, secret_store, write_first_config
 from agentos.core.audit import Actor, AuditEvent, Outcome
+from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
+from agentos.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import Redactor, Secret, SecretError
 from agentos.core.time import SystemClock
 from agentos.core.wizard import (
@@ -70,38 +72,78 @@ def _home_wizard(env: Env) -> Wizard:
     return Wizard("home", None, (step,))
 
 
-def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
+def _ask_provider(env: Env) -> Provider | None:
+    """The first question: which provider; Enter takes the default and its suggested model."""
+    default = DEFAULT_MODEL
+    heading = f"Which provider will you use? Enter for {default.provider.value} ({default.model})."
+    if env.prompts is not None:
+        return env.prompts.provider(heading, list(Provider), default.provider)
+    return choose_provider(
+        env.ask,
+        env.out,
+        list(Provider),
+        heading,
+        "Which provider? (number or name, Enter for the default, q to quit): ",
+        default.provider,
+    )
+
+
+def _use_provider(env: Env, home: Path, provider: Provider) -> None:
+    """Writes the default config for the provider (or points an existing one at it)."""
+    write_first_config(env, home, provider)
+    spec = ModelSpec(provider, SUGGESTED_MODELS[provider][0])
+    if load_config(home, env).model != spec:
+        set_default_model(home, spec)
+
+
+def _key_step(env: Env, redactor: Redactor, *, may_skip: bool) -> Step:
+    """The key step; with `may_skip`, Enter instead of a key goes back to the provider question."""
     home = resolve_home(env.environ, env.user_home)
 
     def has_key() -> bool:
-        config = load_config(home)
+        config = load_config(home, env)
         try:
             find_key(config, secret_store(env, config))
         except StartupError:
             return False
         return True
 
+    pressed_enter = False
+
     def ask_secret(prompt: str) -> str:
-        text = env.ask_secret(prompt)
+        nonlocal pressed_enter
+        text = (env.prompts.secret if env.prompts else env.ask_secret)(prompt)
+        pressed_enter = not text.strip()
         with contextlib.suppress(SecretError):  # add_key refuses the same text and asks again
             redactor.add(Secret(text))
         return text
 
     def save_key() -> None:
-        config = load_config(home)
-        saved = add_key(
-            secret_store(env, config),
-            config.secrets,
-            ask=env.ask,
-            ask_secret=ask_secret,
-            say=lambda text: env.out(redactor.redact(text)),
-            interactive=env.interactive,
-            provider=config.model.provider,
-        )
-        if saved is None:
-            raise StepError("no key was saved")
+        for _ in range(TRIES):
+            config = load_config(home, env)
+            saved = add_key(
+                secret_store(env, config),
+                config.secrets,
+                ask=env.ask,
+                ask_secret=ask_secret,
+                say=lambda text: env.out(redactor.redact(text)),
+                interactive=env.interactive,
+                provider=config.model.provider,
+                model=config.model,
+                may_skip=may_skip,
+                colour=colour_on(env.environ, env.interactive),
+            )
+            if saved is not None:
+                return
+            provider = _ask_provider(env) if may_skip and pressed_enter else None
+            if provider is None:
+                break
+            _use_provider(env, home, provider)
+            if has_key():
+                return
+        raise StepError("no key was saved")
 
-    step = Step(
+    return Step(
         "key",
         "The model you use needs an API key, which is kept in your keychain.",
         "add the key for the configured model",
@@ -111,115 +153,30 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
         Risk.SAVES_SECRET,
         "save the key you type in your keychain",
     )
-    return Wizard("key", "agentos keys", (step,))
 
 
-def _agrees(env: Env, question: str) -> bool:
-    return env.interactive and env.ask(f"{question} [y/N]: ").strip().lower() in ("y", "yes")
+def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
+    return Wizard("key", "agentos keys", (_key_step(env, redactor, may_skip=False),))
 
 
-def _model_step(env: Env) -> Step:
+def _provider_step(env: Env) -> Step:
     home = resolve_home(env.environ, env.user_home)
     fix = f'write model = "provider:model" in {home / CONFIG_NAME}'
-
-    def choose_model(provider: Provider) -> ModelSpec:
-        names = SUGGESTED_MODELS[provider]
-        env.out(f"Which {provider.value} model?")
-        for number, name in enumerate(names, start=1):
-            env.out(f"  {number}. {name}")
-        for _ in range(TRIES):
-            answer = env.ask("Number (Enter for the first): ").strip()
-            if not answer:
-                return ModelSpec(provider, names[0])
-            if answer.isdecimal() and 1 <= int(answer) <= len(names):
-                return ModelSpec(provider, names[int(answer) - 1])
-            env.out("That is not one of the models listed.")
-        raise StepError(fix)
 
     def do() -> None:
         if not env.interactive:
             raise StepError(fix)
-        provider = choose_provider(
-            env.ask,
-            env.out,
-            list(Provider),
-            "Which provider will you use?",
-            "Which provider? (number or name, q to quit): ",
-        )
+        provider = _ask_provider(env)
         if provider is None:
             raise StepError(fix)
-        spec = choose_model(provider)
-        if not _agrees(env, f"This will write model = {spec} to {home / CONFIG_NAME}. Go ahead?"):
-            raise StepError(fix)
-        set_default_model(home, spec)
+        _use_provider(env, home, provider)
 
     def done() -> bool:
         return read_config(home) is not None
 
     return Step(
-        "model",
-        "AgentOS needs to know which provider and model to talk to.",
-        fix,
-        done,
-        do,
-        done,
-    )
-
-
-def _folder(env: Env, text: str) -> str | None:
-    """The folder typed, made absolute; None (after saying why) when it may not be allowed."""
-    path = Path(text).expanduser()
-    path = (path if path.is_absolute() else env.cwd / path).resolve()
-    shown = escape_for_display(str(path))
-    if path in (env.user_home.resolve(), Path(path.anchor)):
-        env.out(
-            f"{shown} is too wide: it is your home folder or the whole disk. Pick a folder in it."
-        )
-    elif not path.is_dir():
-        env.out(f"{shown} is not a folder.")
-    else:
-        return str(path)
-    return None
-
-
-def _folders_step(env: Env) -> Step:
-    home = resolve_home(env.environ, env.user_home)
-    fix = f"add the folders under [files] allowed in {home / CONFIG_NAME}"
-
-    def ask_folders() -> list[str]:
-        folders: list[str] = []
-        for _ in range(TRIES * 4):
-            if not folders:
-                text = env.ask(
-                    f"Folder the agent may use (Enter for {escape_for_display(str(env.cwd))}): "
-                ).strip()
-            else:
-                text = env.ask("Another folder (Enter when done): ").strip()
-                if not text:
-                    return folders
-            folder = _folder(env, text or str(env.cwd))
-            if folder is not None and folder not in folders:
-                folders.append(folder)
-        raise StepError(fix)
-
-    def do() -> None:
-        if not env.interactive:
-            raise StepError(fix)
-        folders = ask_folders()
-        shown = ", ".join(escape_for_display(folder) for folder in folders)
-        if not _agrees(
-            env, f"This will allow these folders in {home / CONFIG_NAME}: {shown}. Go ahead?"
-        ):
-            raise StepError(fix)
-        for folder in folders:
-            add_allowed_folder(home, folder)
-
-    def done() -> bool:
-        return bool(load_config(home).files.allowed)
-
-    return Step(
-        "allowed folders",
-        "The agent can read and change files only in the folders you allow.",
+        "provider",
+        "AgentOS needs to know which provider to talk to.",
         fix,
         done,
         do,
@@ -231,7 +188,7 @@ def _sandbox_step(env: Env) -> Step:
     home = resolve_home(env.environ, env.user_home)
 
     def problem() -> str | None:
-        config = load_config(home)
+        config = load_config(home, env)
         if not config.shell.enabled:
             return None
         folders = AllowedFolders([], env.user_home, home)
@@ -270,11 +227,20 @@ def _sandbox_step(env: Env) -> Step:
 
 
 def setup_wizard(env: Env, redactor: Redactor | None = None) -> Wizard:
-    """The first-run wizard: model, key, allowed folders, then the sandbox check."""
-    key = _key_wizard(env, redactor or Redactor([])).steps[0]
-    return Wizard(
-        "setup", "agentos setup", (_model_step(env), key, _folders_step(env), _sandbox_step(env))
-    )
+    """The first-run wizard: provider, key, then the sandbox check (reported, never asked)."""
+    key = _key_step(env, redactor or Redactor([]), may_skip=True)
+    return Wizard("setup", "agentos setup", (_provider_step(env), key, _sandbox_step(env)))
+
+
+def run_setup(env: Env, options: Sequence[str], redactor: Redactor) -> int:
+    """Runs the setup wizard (or only its checks with `--check`) and returns the exit code."""
+    return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
+
+
+def defaults_line(env: Env) -> str:
+    """The last line of a setup: the model and the defaults in use, and what to type next."""
+    model = load_config(resolve_home(env.environ, env.user_home), env).model
+    return done_line(model, colour=colour_on(env.environ, env.interactive))
 
 
 def registry(env: Env, redactor: Redactor | None = None) -> list[Wizard]:
@@ -293,6 +259,8 @@ class _EnvScreen:
     def confirm(self, question: str) -> bool:
         if not self._env.interactive:
             return False
+        if self._env.prompts is not None:
+            return self._env.prompts.confirm(question)
         return self._env.ask(f"{question} [y/N]: ").strip().lower() in ("y", "yes")
 
 
@@ -345,16 +313,29 @@ def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
     """The problems found, as lines (none when all is well); `skip` names steps to leave out."""
     lines: list[str] = []
     reported = set(skip)
-    for wizard in registry(env):
-        for step in check_wizard(wizard).steps:
-            if step.done or step.name in reported:
-                continue
-            reported.add(step.name)
-            lines.append(f"problem: {escape_for_display(step.name)}")
-            lines.append(f"  fix: {escape_for_display(step.fix)}")
-            if wizard.command:
-                lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    try:
+        for wizard in registry(env):
+            for step in check_wizard(wizard).steps:
+                if step.done or step.name in reported:
+                    continue
+                reported.add(step.name)
+                lines.append(f"problem: {escape_for_display(step.name)}")
+                lines.append(f"  fix: {escape_for_display(step.fix)}")
+                if wizard.command:
+                    lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    except ConfigError as error:
+        return [f"problem: {escape_for_display(line)}" for line in str(error).splitlines()]
+    lines.extend(_price_lines(env))
     return lines
+
+
+def _price_lines(env: Env) -> list[str]:
+    text = read_config(resolve_home(env.environ, env.user_home))
+    try:
+        problem = price_problem(parse_config(text)) if text is not None else None
+    except ConfigError:
+        return []  # `agentos config validate` reports a broken file
+    return [] if problem is None else [f"problem: {escape_for_display(problem)}"]
 
 
 def doctor(env: Env) -> int:

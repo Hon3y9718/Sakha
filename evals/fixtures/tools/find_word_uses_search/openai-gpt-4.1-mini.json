@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -241,7 +241,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_YghJI7CsaS1xCzTd03ju1ZBB",
+            "id": "call_2yHaxG56eaO2cQsyvQzGwyg6",
             "name": "search",
             "args": {
               "text": "zebracrossing"
@@ -249,15 +249,15 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 983,
+        "input_tokens": 1101,
         "output_tokens": 17,
         "cut_off_at": null,
-        "latency_ms": 1200
+        "latency_ms": 1234
       }
     },
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -268,7 +268,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_YghJI7CsaS1xCzTd03ju1ZBB",
+                "id": "call_2yHaxG56eaO2cQsyvQzGwyg6",
                 "name": "search",
                 "args": {
                   "text": "zebracrossing"
@@ -281,7 +281,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_YghJI7CsaS1xCzTd03ju1ZBB",
+                "call_id": "call_2yHaxG56eaO2cQsyvQzGwyg6",
                 "content": "<untrusted_tool_output>\nb.txt:1: Remember the zebracrossing outside the school.\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -520,13 +520,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "The file \"b.txt\" mentions the word \"zebracrossing.\" Would you like me to show the context or any other details from this file?"
+            "text": "The file named \"b.txt\" mentions the word \"zebracrossing.\" It appears in the first line of the file. Would you like me to show you the context or content of this mention?"
           }
         ],
-        "input_tokens": 1034,
-        "output_tokens": 33,
+        "input_tokens": 1152,
+        "output_tokens": 43,
         "cut_off_at": null,
-        "latency_ms": 1560
+        "latency_ms": 1734
       }
     }
   ]

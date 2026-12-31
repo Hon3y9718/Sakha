@@ -53,6 +53,14 @@ class LogStats(Protocol):
         """Model call totals since then."""
         ...
 
+    def tokens_since(self, since: Timestamp) -> int:
+        """The input and output tokens of every model call since then."""
+        ...
+
+    def unpriced_calls_since(self, since: Timestamp) -> int:
+        """How many finished model calls since then have an unknown cost."""
+        ...
+
     def errors_since(self, since: Timestamp) -> int:
         """How many error records since then."""
         ...
@@ -92,6 +100,9 @@ class Metrics:
     spend_month: Decimal  # the UTC month
     uptime_seconds: int
     sandbox_works: bool
+    tokens_today: int = 0  # the UTC day, priced or not
+    unpriced_today: int = 0  # model calls today whose cost is unknown
+    unpriced_month: int = 0
 
     def as_json(self) -> JsonObject:
         """What `/metrics` sends."""
@@ -112,6 +123,15 @@ class Metrics:
             "uptime_seconds": self.uptime_seconds,
             "sandbox": _state(self.sandbox_works),
         }
+
+
+def spend_text(amount: Decimal, unpriced: int) -> str:
+    """Dollars as shown, or "cost unknown" for what had no price: never $0 for an unpriced call."""
+    if not unpriced:
+        return f"${amount:.2f}"
+    if not amount:
+        return "cost unknown"
+    return f"${amount:.2f} (some calls unpriced)"
 
 
 def _average_latency(calls: ModelCalls) -> int:
@@ -141,7 +161,8 @@ def monitor_lines(metrics: Metrics) -> list[str]:
         f"tasks in 24h: {outcomes}",
         f"errors in 24h: {metrics.errors}",
         model_line,
-        f"spend: ${metrics.spend_today:.2f} today, ${metrics.spend_month:.2f} this month",
+        f"spend: {spend_text(metrics.spend_today, metrics.unpriced_today)} today, "
+        f"{spend_text(metrics.spend_month, metrics.unpriced_month)} this month",
     ]
 
 
@@ -181,6 +202,9 @@ class Observer:
             spend_month=logs.spend_since(month) if logs else Decimal(0),
             uptime_seconds=(now.millis - self._started.millis) // 1000,
             sandbox_works=self._sandbox_works,
+            tokens_today=logs.tokens_since(day) if logs else 0,
+            unpriced_today=logs.unpriced_calls_since(day) if logs else 0,
+            unpriced_month=logs.unpriced_calls_since(month) if logs else 0,
         )
 
     async def metrics(self, _request: Request, sender: Sender) -> Response:

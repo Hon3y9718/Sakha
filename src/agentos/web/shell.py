@@ -18,7 +18,7 @@ from agentos.core.devices import THEMES as THEMES
 from agentos.core.ids import TaskId, UserId
 from agentos.core.task import Cancelled, Failed, Running, Succeeded, Task
 from agentos.core.time import Clock
-from agentos.server.metrics import DAY_MS, Observer, PendingList
+from agentos.server.metrics import DAY_MS, Observer, PendingList, spend_text
 from agentos.server.tasks import TaskReader
 from agentos.store.devices import Device
 from agentos.web.app import page
@@ -106,6 +106,11 @@ def character(look: Look, pose: str = "", *, bob: bool = False) -> Fragment:
 def money(amount: Decimal) -> str:
     """Dollars as the pages show them."""
     return f"${amount:.2f}"
+
+
+def tokens_today(tokens: int, budget: int | None) -> str:
+    """Today's tokens as the pages show them, against the daily budget when there is one."""
+    return f"{tokens} tokens today" + ("" if budget is None else f" of {budget}")
 
 
 def shortened(text: str) -> str:
@@ -226,16 +231,22 @@ class Shell:
         )
 
     def _top(self, look: Look, title: str, details: bool) -> Fragment:
-        today = money(self._observer.collect().spend_today)
-        if (limit := self._status.daily_limit) is not None:
-            today += f" of {money(limit)}"
+        figures = self._observer.collect()
+        info = self._status
+        shown: list[str] = []
+        if info.daily_limit is not None or figures.spend_today or figures.unpriced_today:
+            today = spend_text(figures.spend_today, figures.unpriced_today)
+            if info.daily_limit is not None and not figures.unpriced_today:
+                today += f" of {money(info.daily_limit)}"
+            shown.append(f"{today} today")
+        shown.append(tokens_today(figures.tokens_today, info.token_budget))
         toggles = "shell_chats" if look.layout == "rail" else "shell_toggles"
         return render(
             "shell_top",
             toggles=render(toggles),
             title=title,
             model=self._status.model,
-            spend=f"{today} today",
+            spend=" \u00b7 ".join(shown),
             details=render("shell_details") if details else EMPTY,
         )
 

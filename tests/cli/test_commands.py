@@ -239,7 +239,7 @@ def test_sta_5_a_missing_key_on_a_terminal_is_asked_for_and_the_run_goes_on(
 ) -> None:
     term = configured(tmp_path)
     term.environ = {}
-    term.answers = [KEY]
+    term.answers = ["y", KEY]
     assert term.run("run", "hi") == 0
     assert term.keychain.items  # saved for next time
     assert KEY not in term.printed

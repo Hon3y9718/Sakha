@@ -179,3 +179,44 @@ def test_acc_12_chat_setup_keeps_its_lines_and_adds_the_doctor_findings(tmp_path
     assert "Tools on:" in shown
     assert "problem: the key" in shown
     assert "agentos keys" in shown
+
+
+def test_self_6_the_web_topic_gives_address_start_pairing_and_the_commands() -> None:
+    shown = about_text("web")
+    assert "http://127.0.0.1:8765" in shown
+    assert "agentos serve" in shown
+    assert "agentos devices add NAME --kind device" in shown
+    assert "pairing page" in shown
+    assert all(
+        c in shown
+        for c in ("agentos stop", "agentos status", "agentos serve --logs", "agentos remote")
+    )
+
+
+def test_self_6_the_web_topic_shows_the_configured_address() -> None:
+    config = parse_config(
+        'model = "openai:gpt-test"\n[server]\nlisten = "127.0.0.2"\nport = 9100\n'
+    )
+    shown = about_text("web", server=config.server)
+    assert "http://127.0.0.2:9100" in shown
+    assert "8765" not in shown
+
+
+def test_self_6_the_web_topic_is_listed_as_a_topic() -> None:
+    assert "web" in about_text("nonsense")
+
+
+def test_self_6_the_system_prompt_describes_the_browser_interface(tmp_path: Path) -> None:
+    transport = FixtureTransport(reply=fixture("openai"))
+
+    async def go() -> None:
+        runtime = await _started(tmp_path, transport)
+        try:
+            await runtime.run_task("hi", approver=ScriptedApprover())
+        finally:
+            runtime.close()
+
+    asyncio.run(go())
+    sent = str(transport.sent[0].body)
+    assert "http://127.0.0.1:8765" in sent
+    assert "agentos devices add NAME --kind device" in sent

@@ -197,25 +197,23 @@ def test_wiz_16_doctor_writes_out_control_characters_in_the_folder_name(tmp_path
 
 # WIZ 5
 
-FRESH_ANSWERS = ["openai", "", "y", "y", KEY, "WORK", "", "y"]
+FRESH_ANSWERS = ["openai", "y", KEY]
 
 
 def fresh_setup(tmp_path: Path, *answers: str) -> Terminal:
-    """A machine with no setup, no key anywhere and an empty folder to allow."""
-    (tmp_path / "work").mkdir()
-    term = Terminal(tmp_path, *[a.replace("WORK", str(tmp_path / "work")) for a in answers])
+    """A machine with no setup and no key anywhere."""
+    term = Terminal(tmp_path, *answers)
     term.environ = {}
     return term
 
 
-def test_wiz_5_setup_on_a_fresh_home_saves_the_model_key_and_folder_and_checks_the_sandbox(
+def test_wiz_5_setup_on_a_fresh_home_saves_the_model_and_key_and_checks_the_sandbox(
     tmp_path: Path,
 ) -> None:
     term = fresh_setup(tmp_path, *FRESH_ANSWERS)
     assert term.run("setup") == 0
     config = parse_config((term.agentos / "config.toml").read_text())
     assert str(config.model) == "openai:gpt-4.1-mini"
-    assert config.files.allowed == (str(tmp_path / "work"),)
     assert KEY in term.keychain.items.values()
     assert stat.S_IMODE(term.agentos.stat().st_mode) == 0o700
     assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
@@ -262,31 +260,6 @@ def test_wiz_5_the_typed_key_never_reaches_the_screen_or_the_audit_log(tmp_path:
     assert KEY.encode() not in (term.agentos / DATABASE_NAME).read_bytes()
 
 
-def test_wiz_5_the_home_folder_and_root_are_refused_as_allowed_folders(tmp_path: Path) -> None:
-    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, str(tmp_path), "/", "WORK", "", "y")
-    assert term.run("setup") == 0
-    config = parse_config((term.agentos / "config.toml").read_text())
-    assert config.files.allowed == (str(tmp_path / "work"),)
-    assert "your home folder" in term.printed
-
-
-def test_wiz_5_a_folder_name_with_control_characters_is_written_out_when_shown(
-    tmp_path: Path,
-) -> None:
-    odd = tmp_path / "a\x1b[31mb"
-    odd.mkdir()
-    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, str(odd), "", "n")
-    term.run("setup")
-    assert "\x1b" not in term.printed
-
-
-def test_wiz_5_a_declined_folder_change_writes_nothing_to_the_config(tmp_path: Path) -> None:
-    term = fresh_setup(tmp_path, "openai", "", "y", "y", KEY, "WORK", "", "n")
-    assert term.run("setup") == 1
-    config = parse_config((term.agentos / "config.toml").read_text())
-    assert config.files.allowed == ()
-
-
 def test_wiz_5_a_sandbox_that_does_not_work_fails_the_setup_with_the_reason(
     tmp_path: Path,
 ) -> None:
@@ -317,3 +290,76 @@ def test_wiz_5_doctor_names_agentos_setup_for_what_setup_fixes(tmp_path: Path) -
 
 def test_wiz_5_setup_is_in_the_usage() -> None:
     assert "agentos setup" in USAGE
+
+
+# ONB 1, 3, 4, 7, 8
+
+
+def test_onb_1_setup_asks_only_the_provider_and_the_key_and_enter_takes_the_default(
+    tmp_path: Path,
+) -> None:
+    term = fresh_setup(tmp_path, "", "y", KEY)  # a third question would run out of answers
+    assert term.run("setup") == 0
+    config = parse_config((term.agentos / "config.toml").read_text())
+    assert str(config.model) == "openai:gpt-4.1-mini"
+    assert config.files.allowed == ()
+    assert term.answers == []
+
+
+def test_onb_1_enter_instead_of_a_key_goes_back_to_the_provider_question(tmp_path: Path) -> None:
+    term = fresh_setup(tmp_path, "", "y", "", "gemini", KEY)
+    assert term.run("setup") == 0
+    config = parse_config((term.agentos / "config.toml").read_text())
+    assert config.model.provider.value == "gemini"
+    assert KEY in term.keychain.items.values()
+    assert KEY not in (term.agentos / "config.toml").read_text()
+
+
+def test_onb_1_a_key_that_is_already_found_is_not_asked_for(tmp_path: Path) -> None:
+    term = fresh_setup(tmp_path, "")
+    term.environ = {"OPENAI_API_KEY": KEY}
+    assert term.run("setup") == 0
+    assert term.keychain.items == {}
+
+
+def test_onb_4_a_home_with_a_config_and_no_key_asks_only_for_the_key(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.environ = {}
+    term.answers = ["y", KEY]
+    assert term.run("setup") == 0
+    assert term.answers == []
+    assert KEY in term.keychain.items.values()
+
+
+def test_onb_3_a_finished_home_asks_nothing_and_changes_nothing(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    before = (term.agentos / "config.toml").read_text()
+    assert term.run("setup") == 0
+    assert (term.agentos / "config.toml").read_text() == before
+    assert term.keychain.items == {}
+
+
+def test_onb_7_the_last_line_names_the_defaults_and_the_audit_log_has_one_run(
+    tmp_path: Path,
+) -> None:
+    term = fresh_setup(tmp_path, *FRESH_ANSWERS)
+    assert term.run("setup") == 0
+    last = term.out[-1]
+    for fact in ("openai:gpt-4.1-mini", "shell commands ask first", "agentos --help"):
+        assert fact in last
+    kinds = [kind for kind, _ in events(term)]
+    assert kinds.count("wizard_started") == kinds.count("wizard_finished") == 1
+
+
+def test_onb_1_doctor_never_reports_a_folder_problem_on_a_home_with_no_folders(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, 'model = "openai:gpt-test"\n')
+    assert term.run("doctor") == 0
+
+
+def test_onb_8_a_sandbox_problem_is_a_report_line_not_a_question(tmp_path: Path) -> None:
+    term = configured(tmp_path)
+    term.runner = [sys.executable, FAKE_RUNNER, "check_bad"]
+    assert term.run("setup") == 1
+    assert "bwrap is missing" in term.printed

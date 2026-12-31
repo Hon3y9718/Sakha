@@ -23,7 +23,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_core import InitErrorDetails
+from pydantic_core import ErrorDetails, InitErrorDetails
 
 from agentos.core.connectors import ConnectorError, check_connector_name, check_launcher
 from agentos.core.models import (
@@ -36,6 +36,7 @@ from agentos.core.models import (
 )
 from agentos.core.shellrisk import MAX_RULE_CHARS, RULE_PATTERN
 
+CONFIG_VERSION = 1
 MAX_STEPS_LIMIT = 100
 DEFAULT_MAX_STEPS = 20
 MAX_READ_BYTES_LIMIT = 4 * 1024 * 1024
@@ -134,7 +135,9 @@ class ServerConfig(BaseModel):
 
     listen: str = "127.0.0.1"
     port: Annotated[int, Field(ge=1024, le=65535, strict=True)] = 8765
-    daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] = Decimal("1.00")
+    daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
+    daily_token_budget: Annotated[int, Field(ge=1000, le=100_000_000, strict=True)] = 500_000
+    start_with_chat: Annotated[bool, Field(strict=True)] = True
     max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     max_tasks_per_client: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     approval_timeout_secs: Annotated[
@@ -317,6 +320,7 @@ class Config(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    config_version: Annotated[int, Field(ge=1, strict=True)] = 1
     mode: Literal["production", "development"] = "production"
     model: ModelSpec
     max_steps: Annotated[int, Field(ge=1, le=MAX_STEPS_LIMIT, strict=True)] = DEFAULT_MAX_STEPS
@@ -369,6 +373,13 @@ class Config(BaseModel):
                     "{ input = 0.4, output = 1.6 } (dollars per million tokens, not negative)"
                 ) from None
         return parsed
+
+    @field_validator("config_version")
+    @classmethod
+    def _not_from_the_future(cls, value: int) -> int:
+        if value > CONFIG_VERSION:
+            raise ValueError("this file was written by a newer AgentOS; update AgentOS to use it")
+        return value
 
     @field_validator("model", mode="before")
     @classmethod
@@ -427,8 +438,31 @@ def parse_config(text: str) -> Config:
     try:
         return Config.model_validate(data)
     except ValidationError as error:
-        problems = (_problem(lines, p["loc"], p["msg"]) for p in error.errors())
+        problems = (_problem(lines, p["loc"], _plain(p)) for p in error.errors())
         raise ConfigError("\n".join(problems)) from None
+
+
+_PLAIN_KINDS = {
+    "extra_forbidden": "is not a setting AgentOS knows: remove the line or fix its spelling",
+    "int_parsing": "must be a whole number",
+    "int_type": "must be a whole number",
+    "bool_parsing": "must be true or false",
+    "bool_type": "must be true or false",
+    "string_type": "must be text",
+    "list_type": 'must be a list written like ["a", "b"]',
+    "decimal_parsing": "must be a number like 2.5",
+    "decimal_type": "must be a number like 2.5",
+}
+
+
+def _plain(problem: ErrorDetails) -> str:
+    """One validation problem in plain words, with what to add or change."""
+    kind = problem["type"]
+    if kind == "missing":
+        if problem["loc"] == ("model",):
+            return f'is missing: add the line model = "{DEFAULT_MODEL}" to the file'
+        return "is missing: add it to the file"
+    return _PLAIN_KINDS.get(kind) or problem["msg"].removeprefix("Value error, ")
 
 
 def list_settings(text: str | None) -> tuple[Setting, ...]:
@@ -461,14 +495,17 @@ def _settings(
             yield from _settings(value, (*path, name), None, True)
     else:
         source = "file" if written or data is not _MISSING else "default"
-        yield Setting(".".join(path), _show(node), source)
+        yield Setting(".".join(path), show_value(node), source)
 
 
-def _show(value: object) -> str:
+def show_value(value: object) -> str:
+    """A setting's value as `config show` prints it."""
+    if value is None:
+        return "not set"
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, tuple):
-        return "[" + ", ".join(_show(v) for v in cast("tuple[object, ...]", value)) + "]"
+        return "[" + ", ".join(show_value(v) for v in cast("tuple[object, ...]", value)) + "]"
     if isinstance(value, (int, Decimal)):
         return str(value)
     return json.dumps(str(value), ensure_ascii=False)
