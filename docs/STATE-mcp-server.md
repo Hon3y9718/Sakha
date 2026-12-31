@@ -8,7 +8,7 @@ At most 2 workers at once; one mutation run at a time, per function.
 |---|---|---|---|---|
 | 79 | late approval answers name the channel or say expired; `remote approvals` shows it | mcp-server-79-late-answers | #169 | merged |
 | 116 | client tasks wait for the user's yes, per-client limit, `waiting` in the task view | mcp-server-116-client-tasks | #175 | merged |
-| 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | | running locally (no push until the remote is back) |
+| 117 | `POST /mcp` on the server, `GET /me`, the `agentos mcp` pipe | mcp-server-117-bridge | #184 | merged |
 | 153 | debug zip over the API and the web button | mcp-server-153-debug-route | #178 | merged |
 | 134 | `agentos pair` with code and QR | mcp-server-134-pair | #182 | merged |
 | 120 | live: Claude Code as a caller | | | prepared only; waits for the owner's yes, model and budget |

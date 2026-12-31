@@ -205,7 +205,7 @@ Part B, finishing:
 
 Part C, the MCP server:
 116. [x] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
-117. [ ] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
+117. [x] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 
 Live (PM only, one at a time, after the user's yes):
 118. [x] Step 2, live: one real MCP server through the chat (CONN 23). Passed 2026-12-25 on `openai:gpt-4.1-mini` with the `npx` form, after 163 (first run found 163).
