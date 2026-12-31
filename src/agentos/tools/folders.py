@@ -44,8 +44,23 @@ HOME_REFUSED = (
     (".bash_login",),
     (".zshenv",),
     (".zlogin",),
+    (".netrc",),
+    (".npmrc",),
+    (".git-credentials",),
+    (".pypirc",),
+    (".docker",),
+    (".config", "gh"),
+    (".local", "share", "keyrings"),
+    (".password-store",),
+    (".gem", "credentials"),
+    (".cargo", "credentials"),
+    (".cargo", "credentials.toml"),
+    (".terraform.d",),
+    (".lesshst",),
     *((name,) for name in SRT_PROTECTED if "/" not in name),
 )
+# Any file directly in the home whose name ends like this (shell and database histories).
+HOME_REFUSED_SUFFIX = "_history"
 # The argument that names a path, and whether the tool writes, for the tools that take one.
 _PATH_ARGS = {
     "list_dir": ("path", False),
@@ -247,8 +262,9 @@ class AllowedFolders:
     def _home_refused(self, full: tuple[str, ...]) -> bool:
         home = fold(self._real_home)
         below = fold(full)[len(home) :]
-        return fold(full)[: len(home)] == home and any(
-            below[: len(place)] == fold(place) for place in HOME_REFUSED
+        return fold(full)[: len(home)] == home and (
+            any(below[: len(place)] == fold(place) for place in HOME_REFUSED)
+            or (below[:1] != () and below[0].endswith(HOME_REFUSED_SUFFIX))
         )
 
     def _locate(self, names: tuple[str, ...], write: bool) -> tuple[_Root, tuple[str, ...]]:

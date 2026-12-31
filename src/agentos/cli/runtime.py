@@ -506,7 +506,11 @@ async def build_runtime(
     notices.extend(problems)
     if workspace is not None:
         saved.append(workspace)
-    defaults, problems = apply_default_reads(grant_store, home, user_home)
+    narrowed = server and config.access.scope not in (
+        None,
+        "home",
+    )  # a narrowed server has no extras
+    defaults, problems = ([], []) if narrowed else apply_default_reads(grant_store, home, user_home)
     notices.extend((*problems, *default_notice(defaults)))
     saved.extend(defaults)
     saved.sort(

@@ -317,3 +317,29 @@ def test_acd_4_a_default_folder_the_rules_refuse_does_not_stop_the_ones_after_it
     term = terminal(tmp_path, make=(".ssh", "Documents", "Downloads"))
     start(term)
     assert granted(term) == {"Documents", "Downloads"}
+
+
+def test_acd_4_a_default_folder_that_resolves_to_a_credential_place_is_not_granted(
+    tmp_path: Path,
+) -> None:
+    user_dirs(
+        tmp_path,
+        'XDG_DESKTOP_DIR="$HOME/.docker"',
+        'XDG_DOCUMENTS_DIR="$HOME/.config/gh"',
+        'XDG_PICTURES_DIR="$HOME/.password-store"',
+        'XDG_MUSIC_DIR="$HOME/.local/share/keyrings"',
+    )
+    make = (".docker", ".config/gh", ".password-store", ".local/share/keyrings", "Downloads")
+    for name in make:
+        (tmp_path / name).mkdir(parents=True)
+    term = terminal(tmp_path, make=())
+    start(term)
+    assert granted(term) == {"Downloads"}
+
+
+def test_acd_4_reset_says_when_default_reads_are_turned_off_in_config(tmp_path: Path) -> None:
+    term = terminal(tmp_path, config=CONFIG + "[access]\ndefault_reads = false\n")
+    start(term)
+    assert term.run("folders", "reset") == 0
+    assert "default_reads" in term.printed
+    assert "already allowed" not in term.printed

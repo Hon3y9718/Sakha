@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from agentos.core.config import ShellConfig
@@ -30,7 +31,12 @@ from agentos.core.tools import (
     ToolSource,
     network_asker,
 )
-from agentos.tools.folders import HOME_REFUSED, SRT_PROTECTED, AllowedFolders
+from agentos.tools.folders import (
+    HOME_REFUSED,
+    HOME_REFUSED_SUFFIX,
+    SRT_PROTECTED,
+    AllowedFolders,
+)
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
@@ -87,6 +93,7 @@ def sandbox_config(
     readable = list(roots)
     if wide_home is not None:
         refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_REFUSED]
+        refused.append(f"{wide_home}/*{HOME_REFUSED_SUFFIX}")
         protected += [*refused, *(f"{wide_home}/{name}" for name in _PROTECTED)]
         readable = [
             path
@@ -112,6 +119,16 @@ def sandbox_config(
     }
 
 
+_PATTERN_CHARS = "*?[]{}"  # a name with these would act as a pattern in the sandbox rules
+
+
+def _is_refused(path: str, place: str) -> bool:
+    """Whether the path is the refused place (a place with a `*` is a pattern)."""
+    if "*" in place:
+        return fnmatchcase(path.casefold(), place.casefold())
+    return path.casefold() == place.casefold()
+
+
 def _readable_around(folder: str, refused: Sequence[str]) -> list[str]:
     """The folder, or what is in it, left out wherever a refused place is (and not a link)."""
     below = [place for place in refused if place.casefold().startswith(folder.casefold() + "/")]
@@ -123,8 +140,10 @@ def _readable_around(folder: str, refused: Sequence[str]) -> list[str]:
     except OSError:
         return []
     for entry in entries:
-        if entry.path.casefold() not in {place.casefold() for place in refused} and (
-            not entry.is_symlink()
+        if (
+            not any(_is_refused(entry.path, place) for place in refused)
+            and not entry.is_symlink()
+            and not any(char in entry.name for char in _PATTERN_CHARS)
         ):
             paths += _readable_around(entry.path, below)
     return paths

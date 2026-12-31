@@ -10,8 +10,9 @@ from pathlib import Path
 from agentos.cli.home import HomeError, mark_defaults_applied, read_config
 from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
-from agentos.core.grants import Grant
+from agentos.core.grants import Grant, fold
 from agentos.store.grants import GrantError, GrantStore
+from agentos.tools.folders import HOME_REFUSED
 
 CHANNEL = "default"
 # Folder name, and the key Linux desktops use for it in ~/.config/user-dirs.dirs.
@@ -40,7 +41,7 @@ def default_places(user_home: Path) -> list[Path]:
     places: list[Path] = []
     for name, key in _PLACES:
         path = user_home / renamed.get(key, name)
-        if ".." in path.parts:
+        if ".." in path.parts or _refused_place(path, user_home):
             continue
         try:
             if stat.S_ISDIR(os.lstat(path).st_mode):
@@ -48,6 +49,25 @@ def default_places(user_home: Path) -> list[Path]:
         except OSError:
             continue
     return places
+
+
+def _refused_place(path: Path, user_home: Path) -> bool:
+    """Whether the folder, once links are followed, is a place the server home also refuses."""
+    real = fold(Path(os.path.realpath(path)).parts)
+    home = fold(Path(os.path.realpath(user_home)).parts)
+    below = real[len(home) :]
+    return real[: len(home)] == home and any(
+        below[: len(place)] == fold(place) for place in HOME_REFUSED
+    )
+
+
+def default_reads_off(home: Path) -> bool:
+    """Whether config.toml turns the default read folders off."""
+    try:
+        text = read_config(home)
+        return text is not None and not parse_config(text).access.default_reads
+    except OSError, HomeError, ConfigError:
+        return False
 
 
 def apply_default_reads(
