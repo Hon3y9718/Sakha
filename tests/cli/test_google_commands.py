@@ -20,7 +20,7 @@ from hypothesis import strategies as st
 from agentos.cli.googlecmd import connect_calendar_ical, connect_google, disconnect_google
 from agentos.tools.googleauth import CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN
 from tests.support.keychain import FakeKeychain
-from tests.support.terminal import Terminal, configured
+from tests.support.terminal import DEVELOPMENT, Terminal, configured
 
 # Scope names are written here (tests are not scanned) and never in src or the fixtures.
 SCOPE = "https://www.googleapis.com/auth/"
@@ -673,3 +673,173 @@ def test_gmcp_12_disconnect_also_deletes_the_saved_calendar_feed_address(tmp_pat
     assert secret_in_store(term, "AGENTOS_GOOGLE_ICAL_URL") is None
     assert "calendar feed address" in term.printed
     assert "private-abc123token" not in term.printed
+
+
+def audit_rows(term: Terminal, kind: str) -> list[tuple[str, dict[str, object]]]:
+    with sqlite3.connect(term.agentos / "agentos.db") as db:
+        found = db.execute(
+            "SELECT outcome, detail FROM audit_events WHERE kind = ? ORDER BY seq", (kind,)
+        ).fetchall()
+    return [(outcome, json.loads(detail)) for outcome, detail in found]
+
+
+def test_gmcp_10_a_second_run_adds_the_servers_that_are_missing_and_keeps_the_ones_there(
+    tmp_path: Path,
+) -> None:
+    term = home(tmp_path, *WALK[:1], "gmail", "n", "y", CLIENT_ID_TEXT, CLIENT_SECRET_TEXT, "y")
+    google = FakeGoogle()
+    assert connect(term, google)[0] == 0, term.printed
+    term.answers = ["y", "gmail calendar", "n", "y"]
+    assert connect(term, google)[0] == 0, term.printed
+    assert set(servers(term)) == {"google-gmail", "google-calendar"}
+
+
+def test_gmcp_10_each_server_added_is_audited_with_its_host_and_scopes(tmp_path: Path) -> None:
+    term = home(tmp_path, *WALK)
+    connect(term, FakeGoogle())
+    rows = audit_rows(term, "connector_added")
+    assert [outcome for outcome, _ in rows] == ["ok", "ok"]
+    gmail = rows[0][1]
+    assert gmail == {
+        "connector": "google-gmail",
+        "kind": "url",
+        "hosts": ["gmailmcp.googleapis.com"],
+        "scopes": [GMAIL_READ],
+    }
+
+
+def test_gmcp_11_a_server_that_cannot_be_checked_fails_the_run_and_the_others_are_still_checked(
+    tmp_path: Path,
+) -> None:
+    google = FakeGoogle()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "gmailmcp.googleapis.com" and request.url.path.startswith("/mcp"):
+            return httpx.Response(500)
+        return google(request)
+
+    term = home(tmp_path, *WALK)
+    browser = Browser(google)
+    code = connect_google(term.env(), [], opener=browser, http=httpx.MockTransport(handler))
+    assert code == 1
+    assert "google-gmail: could not be checked" in term.printed
+    assert "google-calendar: " in term.printed
+    assert ("calendarmcp.googleapis.com", "list_calendars") in google.calls
+
+
+def test_gmcp_12_a_secret_that_cannot_be_deleted_does_not_stop_the_others_being_deleted(
+    tmp_path: Path,
+) -> None:
+    google = FakeGoogle()
+    term = connected(tmp_path, google)
+
+    class Stubborn(FakeKeychain):
+        def delete_password(self, service: str, username: str, /) -> None:
+            if username == CLIENT_ID:
+                raise RuntimeError("keychain says no")
+            super().delete_password(service, username)
+
+    term.keychain = Stubborn(term.keychain.items)
+    term.answers = ["y"]
+    disconnect_google(term.env(), http=httpx.MockTransport(google))
+    assert secret_in_store(term, REFRESH_TOKEN) is None
+    assert secret_in_store(term, CLIENT_SECRET) is None
+    assert "keychain says no" not in term.printed
+
+
+def test_gmcp_12_a_secret_that_comes_from_a_dotenv_file_is_not_deleted_and_is_said_so(
+    tmp_path: Path,
+) -> None:
+    google = FakeGoogle()
+    term = home(tmp_path, *WALK)
+    (term.agentos / "config.toml").write_text(DEVELOPMENT)
+    (tmp_path / ".env").write_text("AGENTOS_GOOGLE_ICAL_URL=" + ICAL + "\n")
+    assert connect(term, google)[0] == 0
+    term.out.clear()
+    term.answers = ["y"]
+    disconnect_google(term.env(), http=httpx.MockTransport(google))
+    assert "AGENTOS_GOOGLE_ICAL_URL comes from your environment or a .env file" in term.printed
+    assert "private-abc123token" not in term.printed
+
+
+def test_gmcp_12_disconnect_audits_the_names_it_deletes_and_a_failed_revoke(
+    tmp_path: Path,
+) -> None:
+    google = FakeGoogle(revoke_status=400)
+    term = connected(tmp_path, google)
+    term.answers = ["y"]
+    disconnect_google(term.env(), http=httpx.MockTransport(google))
+    (outcome, detail), *_ = audit_rows(term, "google_disconnected")
+    assert outcome == "ok"
+    assert detail == {
+        "secrets": [CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, "AGENTOS_GOOGLE_ICAL_URL"]
+    }
+    assert audit_rows(term, "google_revoke_failed") == [("error", {})]
+
+
+def test_gmcp_13_drive_folder_asks_for_the_folder_when_none_is_given(tmp_path: Path) -> None:
+    term = home(tmp_path, str(tmp_path / "work" / "Drive"), "y")
+    (tmp_path / "work" / "Drive").mkdir()
+    assert term.run("connect", "drive-folder") == 0, term.printed
+    assert "Drive" in term.printed
+
+
+def test_gmcp_13_drive_folder_takes_one_path_and_a_wrong_one_is_refused(tmp_path: Path) -> None:
+    term = home(tmp_path)
+    assert term.run("connect", "drive-folder", "a", "b") == 2
+    assert term.run("connect", "drive-folder", str(tmp_path / "missing")) == 1
+    assert "is not a folder" in term.printed
+
+
+def test_gmcp_13_calendar_ical_says_what_was_wrong_with_an_address_and_asks_again(
+    tmp_path: Path,
+) -> None:
+    code, term, _ = ical(tmp_path, "y", "https://example.org/" + "x" * 30, ICAL)
+    assert code == 0, term.printed
+    assert "not a private iCal address" in term.printed
+
+
+def test_gmcp_13_calendar_ical_reads_a_feed_that_starts_with_blank_space(tmp_path: Path) -> None:
+    code, term, _ = ical(tmp_path, "y", ICAL, body="\r\n  " + ICS)
+    assert code == 0, term.printed
+
+
+def test_gmcp_13_calendar_ical_says_the_status_google_gave_and_audits_the_host(
+    tmp_path: Path,
+) -> None:
+    code, term, _ = ical(tmp_path, "y", ICAL, status=503)
+    assert code == 1
+    assert "status 503" in term.printed
+    assert audit_rows(term, "calendar_ical_added") == [
+        ("ok", {"host": "calendar.google.com"}),
+        ("error", {"host": "calendar.google.com"}),
+    ]
+
+
+def test_gmcp_13_calendar_ical_says_when_google_cannot_be_reached(tmp_path: Path) -> None:
+    term = home(tmp_path, "y", ICAL)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    code = connect_calendar_ical(term.env(), [], http=httpx.MockTransport(handler))
+    assert code == 1
+    assert "could not reach Google (ConnectError)" in term.printed
+
+
+def test_gmcp_13_calendar_ical_reads_the_feed_with_one_get_of_the_address_given(
+    tmp_path: Path,
+) -> None:
+    _, _, seen = ical(tmp_path, "y", ICAL)
+    assert [(r.method, str(r.url)) for r in seen] == [("GET", ICAL)]
+
+
+def test_gmcp_10_a_client_kept_in_a_dotenv_file_is_not_asked_for_again(tmp_path: Path) -> None:
+    google = FakeGoogle()
+    term = home(tmp_path, "y", "gmail", "n", "y")
+    (term.agentos / "config.toml").write_text(DEVELOPMENT)
+    (tmp_path / ".env").write_text(
+        f"{CLIENT_ID}={CLIENT_ID_TEXT}\n{CLIENT_SECRET}={CLIENT_SECRET_TEXT}\n"
+    )
+    assert connect(term, google)[0] == 0, term.printed
+    assert term.answers == []
