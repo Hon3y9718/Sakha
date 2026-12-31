@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agentos.cli.slash import COMMANDS, WIZARDS
 from agentos.cli.usage import CLI_COMMANDS
+from agentos.core.config import ServerConfig
 from agentos.core.escape import escape_for_display
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
@@ -33,7 +34,8 @@ BUILT_IN_TOOLS = (
     AboutTool,
 )
 FEATURES_DIR = Path(__file__).resolve().parents[3] / "docs" / "features"
-TOPICS = ("commands", "wizards", "tools", "features", "setup")
+DEFAULT_SERVER = ServerConfig()
+TOPICS = ("commands", "wizards", "tools", "features", "setup", "web")
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,9 +101,41 @@ def _line(entry: Entry) -> str:
     return f"{entry.name}: {entry.text}"
 
 
-def about_text(topic: str, setup: str = "", features_dir: Path = FEATURES_DIR) -> str:
+def _usage(name: str, word: str = "") -> str:
+    """The usage of the first command called `name` whose usage has `word`, from the table."""
+    return next(c.usage for c in CLI_COMMANDS if c.name == name and word in c.usage)
+
+
+def _example(name: str, word: str) -> str:
+    """The example of the first command called `name` whose example has `word`."""
+    return next(c.example for c in CLI_COMMANDS if c.name == name and word in c.example)
+
+
+def web_summary(server: ServerConfig = DEFAULT_SERVER) -> str:
+    """The short text about the browser interface, from the command table and the config."""
+    host = f"[{server.listen}]" if ":" in server.listen else server.listen
+    pair = _usage("devices", "add").split(" | ")[0].replace("|client", "")
+    return (
+        f"The AgentOS server runs in the background: `agentos serve`, or opening the chat, starts "
+        f"it. The web interface is at http://{host}:{server.port}. To open it in a browser or "
+        f"phone, run `{pair}` and type the code it prints into the pairing page. Manage the "
+        f"server with `{_usage('stop')}`, `{_usage('status')}` and "
+        f"`{_example('serve', '--logs')}`; "
+        f"`{_usage('remote', 'add')}` pairs this computer with another server. Ask the server's "
+        "state with agentos_server status."
+    )
+
+
+def about_text(
+    topic: str,
+    setup: str = "",
+    features_dir: Path = FEATURES_DIR,
+    server: ServerConfig = DEFAULT_SERVER,
+) -> str:
     """The catalogue entries for `topic` (a kind, `setup` or a name); the tool and help share it."""
     topic = topic.strip()
+    if topic.lower() == "web":
+        return web_summary(server)
     if topic.lower() == "setup":
         return setup or "setup is shown in the chat: type /status."
     everything = entries(features_dir)

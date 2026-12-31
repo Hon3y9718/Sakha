@@ -61,7 +61,7 @@ def test_model_2_a_config_that_exists_still_decides_the_model(tmp_path: Path) ->
 def test_model_3_enter_instead_of_a_key_then_a_provider_runs_on_that_providers_suggestion(
     tmp_path: Path,
 ) -> None:
-    term = Terminal(tmp_path, "", "gemini", KEY)
+    term = Terminal(tmp_path, "", "y", "", "gemini", KEY)
     started = start_up(term.env())
     assert started.config.model == ModelSpec(Provider.GEMINI, SUGGESTED_MODELS[Provider.GEMINI][0])
     assert started.key is not None
@@ -72,7 +72,7 @@ def test_model_3_enter_instead_of_a_key_then_a_provider_runs_on_that_providers_s
 def test_model_3_a_provider_whose_key_is_already_there_needs_no_second_key(
     tmp_path: Path,
 ) -> None:
-    term = Terminal(tmp_path, "", "2")  # Enter, then the second provider in the list
+    term = Terminal(tmp_path, "", "y", "", "2")  # then Enter, then the second provider in the list
     chosen = list(Provider)[1]
     term.environ = {f"{chosen.value.upper()}_API_KEY": KEY}
     started = start_up(term.env())
@@ -81,7 +81,7 @@ def test_model_3_a_provider_whose_key_is_already_there_needs_no_second_key(
 
 
 def test_model_3_quitting_the_provider_list_exits_with_no_key_added(tmp_path: Path) -> None:
-    term = Terminal(tmp_path, "", "q")
+    term = Terminal(tmp_path, "", "y", "", "q")
     with pytest.raises(StartupError, match="no key was added"):
         start_up(term.env())
 
@@ -89,7 +89,7 @@ def test_model_3_quitting_the_provider_list_exits_with_no_key_added(tmp_path: Pa
 def test_model_3_a_key_pasted_at_the_prompt_is_used_for_the_default_provider(
     tmp_path: Path,
 ) -> None:
-    term = Terminal(tmp_path, KEY)
+    term = Terminal(tmp_path, "", "y", KEY)
     started = start_up(term.env())
     assert started.config.model == DEFAULT_MODEL
     assert ("agentos", "OPENAI_API_KEY") in term.keychain.items

@@ -74,7 +74,7 @@ class Authenticator:
             device = self._devices.lookup(token) if token is not None else None
             if device is None:
                 return self.failed(address, "auth_failed")
-            return await handler(request, Sender(device.name, device.kind))
+            return await handler(request, Sender(device.name, device.kind, device.id))
 
         return route
 

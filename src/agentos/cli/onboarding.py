@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from io import StringIO
+from typing import Protocol
 
 from rich.console import Console
 from rich.text import Text
@@ -12,6 +13,7 @@ from agentos.core.escape import escape_for_display
 from agentos.core.models import PROVIDER_PAGES, ModelSpec, Provider
 
 __all__ = [
+    "Prompts",
     "colour_on",
     "done_line",
     "key_question_lines",
@@ -19,6 +21,26 @@ __all__ = [
     "provider_name",
     "welcome_lines",
 ]
+
+
+class Prompts(Protocol):
+    """The onboarding questions asked some other way than line prompts (a screen).
+
+    Escape or Ctrl-C raises `KeyboardInterrupt`: the wizard ends with nothing more saved.
+    """
+
+    def provider(self, heading: str, providers: Sequence[Provider], default: Provider) -> Provider:
+        """Which provider; the default is highlighted."""
+        ...
+
+    def confirm(self, question: str) -> bool:
+        """Yes or No; a third choice, skip, makes the next `secret` answer empty."""
+        ...
+
+    def secret(self, prompt: str) -> str:
+        """The hidden key; empty means pick another provider."""
+        ...
+
 
 _NEXT = (
     "Next: `agentos` to chat, `agentos serve` for the server, `agentos --help` for every command."
@@ -85,8 +107,8 @@ def key_question_lines(
 def done_line(model: ModelSpec, *, colour: bool) -> str:
     """The last line: the defaults that are set and what to type next."""
     return _styled(
-        f"Step 3 of 3: done. Using {escape_for_display(str(model))}; files only in folders you "
-        f"allow, shell commands ask first. {_NEXT}",
+        f"Step 3 of 3: done. Using {escape_for_display(str(model))}; files in the AgentOS folder "
+        f"(other folders are asked for when needed), shell commands ask first. {_NEXT}",
         "green",
         colour,
     )

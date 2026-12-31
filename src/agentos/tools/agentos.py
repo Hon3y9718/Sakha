@@ -220,7 +220,8 @@ class AgentosConfigTool(_BuiltInTool):
         if not isinstance(name, str) or not isinstance(value, str):
             return Refused("set needs a name and a value, both text")
         shown = escape_for_display(name)
-        if name == "secrets" or name.startswith("secrets.") or _KEY_WORDS.search(name):
+        keyish = name == "secrets" or name.startswith("secrets.")
+        if keyish or (name not in settable_names() and _KEY_WORDS.search(name)):
             return Refused(KEYS_REFUSAL)
         try:
             found = entry(name)

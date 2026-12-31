@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 
-from agentos.cli.catalogue import about_text, setup_text
+from agentos.cli.catalogue import about_text, setup_text, web_summary
 from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.defaultreads import apply_default_reads, default_notice
 from agentos.cli.errors import StartupError
@@ -24,6 +24,7 @@ from agentos.core.config import (
     Config,
     OrdersConfig,
     PolicyConfig,
+    ServerConfig,
     SkillsConfig,
     default_secret_name,
 )
@@ -235,6 +236,7 @@ class Runtime:
     git: GitSandbox | None = None  # how to clone inside the shell's sandbox; None: shell is off
     meter: SpendMeter | None = None  # counts what model calls cost; the server's holds the limit
     orders: OrdersConfig = field(default_factory=OrdersConfig)
+    server: ServerConfig = field(default_factory=ServerConfig)
     findings: Callable[[], list[str]] | None = None  # the doctor's lines, set by the chat
     always_yes: dict[str, str | None] = field(default_factory=dict[str, str | None])  # this session
     servers: ServerManager | None = None  # the outside servers of this chat, once started
@@ -300,7 +302,7 @@ class Runtime:
         """
 
         async def work(task: Task) -> TaskStatus:
-            base = f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}"
+            base = f"{SYSTEM_PROMPT}\n\n{ABOUT_AGENTOS}\n\n{web_summary(self.server)}"
             if self.servers is not None:
                 base += f"\n\n{connector_line(self.servers.deleted_tools())}"
             agent = self.agent.with_system_prompt(
@@ -569,7 +571,11 @@ async def build_runtime(
     )
     registry.register(ProposeSkillTool(home))
     registry.register(
-        AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
+        AboutTool(
+            lambda topic: about_text(
+                topic, runtime.setup() if runtime else "", server=config.server
+            )
+        )
     )
     for own in own_tools(audit, clock) if own_tools else ():
         registry.register(own)
@@ -607,5 +613,6 @@ async def build_runtime(
         git=GitSandbox(shell.runner, shell.path, user_home) if shell else None,
         meter=meter,
         orders=config.orders,
+        server=config.server,
     )
     return runtime

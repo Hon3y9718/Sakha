@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from agentos.cli import daemon
 from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
 from agentos.cli.devices import CONSOLE, DEVICES_NAME
-from agentos.cli.home import DATABASE_NAME
+from agentos.cli.home import DATABASE_NAME, read_config
 from agentos.cli.runtime import Runtime, StartupError, build_runtime
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
@@ -199,9 +199,11 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             clock=runtime.clock,
             limiter=FailureLimiter(runtime.clock),
             max_running_tasks=limits.max_running_tasks,
+            max_tasks_per_client=limits.max_tasks_per_client,
             pending=pending,
             approval_timeout_secs=limits.approval_timeout_secs,
             logs=runtime.logs.handler if runtime.logs else None,
+            config_text=lambda: read_config(started.home),
             sandbox_works=runtime.shell is not None,
             spend=runtime.meter,
             web=WebSettings(limits.listen, limits.port),

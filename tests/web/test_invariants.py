@@ -166,6 +166,7 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
             "/signout",
             "/devices/revoke",
             f"/task/{task}/cancel",
+            f"/task/{task}/debug",
             f"/approve/{request.id}/answer",
             f"/approve/{request.id}/review",
             "/settings/theme",
@@ -187,8 +188,9 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
                 assert not urlsplit(link).netloc, (path, link)
                 assert "choice=approve" not in link
                 assert "confirm=yes" not in link
-        [cancel_form] = crawled[f"/task/{task}"].forms
+        [debug_form, cancel_form] = crawled[f"/task/{task}"].forms
         assert cancel_form[1] == f"/task/{task}/cancel"
+        assert debug_form[1] == f"/task/{task}/debug"
         [(_, _, step_one, buttons)] = crawled["/approve"].forms
         assert buttons == ["Refuse", "Review to approve"]
         assert "approve" not in step_one.values()
