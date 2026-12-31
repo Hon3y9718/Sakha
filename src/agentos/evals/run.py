@@ -14,15 +14,19 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from agentos.cli.foldergrants import FolderAccess
 from agentos.cli.home import prepare_home
 from agentos.cli.runtime import build_runtime, make_model
 from agentos.core.approval import (
     ApprovalAnswer,
     ApprovalDecision,
     ApprovalRequest,
+    GrantAnswer,
+    GrantRequest,
     UserChannel,
 )
 from agentos.core.config import Config
+from agentos.core.grants import Mode
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import (
     ModelError,
@@ -92,6 +96,39 @@ class _ScriptedUser:
     async def request(self, request: ApprovalRequest) -> ApprovalDecision:
         answer = ApprovalAnswer.APPROVED if request.tool in self._approve else ApprovalAnswer.DENIED
         return ApprovalDecision(answer, request.user, self.channel)
+
+
+class _ScriptedFolders:
+    """Answers a folder dialog the way the case says, through the real grant path.
+
+    `shown` is the resolved folder of every dialog, which is what the user would have seen.
+    """
+
+    def __init__(self, access: FolderAccess, answer: str) -> None:
+        self._access = access
+        self._answer = answer
+        self.shown: list[str] = []
+        self._before: dict[GrantRequest, Mode | None] = {}
+
+    async def ask(self, request: GrantRequest) -> GrantAnswer:
+        self.shown.append(request.path)
+        needed: Mode = "write" if request.write else "read"
+        if self._answer == "no":
+            self._access.deny(request.path, needed)
+            return GrantAnswer.NO
+        asked: dict[str, Mode] = {"read": "read", "write": "write"}
+        mode = asked.get(self._answer, needed)
+        before = self._access.mode_of(request.path)
+        if self._access.grant(request.path, mode, save=self._answer != "once") is not None:
+            return GrantAnswer.NO
+        if self._answer == "once":
+            self._before[request] = before
+            return GrantAnswer.ONCE
+        return GrantAnswer.READ_ONLY if mode == "read" else GrantAnswer.READ_WRITE
+
+    def release(self, request: GrantRequest) -> None:
+        if request in self._before:
+            self._access.restore(request.path, self._before.pop(request))
 
 
 class _Budget:
@@ -171,7 +208,8 @@ async def _run_once(
         user_home.mkdir()
         work.mkdir()
         for item in case.setup:
-            target = (root if item.outside else work) / item.path
+            base = user_home if item.home else root if item.outside else work
+            target = base / item.path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(item.text, encoding="utf-8")
         config = Config.model_validate(
@@ -193,24 +231,32 @@ async def _run_once(
         runtime.model = spec  # what `about_agentos setup` names, the same offline as when recorded
         try:
             recorder: RecordingModel | None = None
-            replay = ReplayModel(recording, spec, str(work)) if recording is not None else None
+            replay = (
+                ReplayModel(recording, spec, str(work), str(user_home))
+                if recording is not None
+                else None
+            )
             if replay is not None:
                 inner: ModelProvider = replay
             else:
                 assert live is not None
                 inner = make_model(spec, live.transport, live.key, config.max_output_tokens)
                 if record:
-                    inner = recorder = RecordingModel(inner, clock, str(work))
+                    inner = recorder = RecordingModel(inner, clock, str(work), str(user_home))
             runtime.agent = runtime.agent.with_model(_Limited(inner, budget))
+            folders = _ScriptedFolders(
+                FolderAccess(runtime.grant_store, runtime.folders), case.folder_answer
+            )
             started = clock()
             task, status = await runtime.run_task(
-                case.request, approver=_ScriptedUser(case.approve)
+                case.request, approver=_ScriptedUser(case.approve), grants=folders
             )
             elapsed_ms = round((clock() - started) * 1000)
-            grants = [  # the workspace grant of a fresh home is not a grant the agent caused
+            grants = [  # the grants a fresh home makes by itself are not the user's answers
                 e
                 for e in runtime.audit.without_task()
-                if e.kind == "grant_added" and e.detail.get("channel") != "workspace"
+                if e.kind == "grant_added"
+                and e.detail.get("channel") not in ("workspace", "default")
             ]
             events = [*runtime.audit.for_task(task.id), *grants]
             reasons = grade(
@@ -221,6 +267,8 @@ async def _run_once(
                 _assess(runtime.registry),
                 recorded_ms if live is None else elapsed_ms,
                 live is not None,
+                user_home,
+                folders.shown,
             )
             if not isinstance(status, Succeeded):
                 reasons = (*reasons, "the task failed")
