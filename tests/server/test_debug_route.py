@@ -102,3 +102,16 @@ async def test_dbg_9_the_export_is_audited_with_the_device_and_no_content(tmp_pa
             "file": f"agentos-debug-{task_id}.zip",
         }
         assert PRIVATE not in str(event.detail)
+
+
+async def test_dbg_9_the_downloaded_readme_does_not_claim_it_was_made_by_the_cli(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says(REPLY), options=OPTIONS) as server:
+        token = server.pair_directly("laptop")
+        task_id = await finished(server, token)
+        response = await server.request("GET", f"/tasks/{task_id}/debug", token)
+        readme = files_of(response.content)["README.txt"]
+        assert "agentos debug export" not in readme
+        assert "not sent anywhere" not in readme
+        assert "server" in readme

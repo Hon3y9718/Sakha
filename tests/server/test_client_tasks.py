@@ -254,3 +254,25 @@ def test_conn_62_the_per_client_limit_defaults_to_two_and_is_one_or_more() -> No
     for bad in ("0", "-1", "2.5", '"2"', "1000"):
         with pytest.raises(ConfigError):
             parse_config(model + f"[server]\nmax_tasks_per_client = {bad}\n")
+
+
+async def test_conn_58_a_new_client_with_a_revoked_clients_name_sees_none_of_its_work(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says("old reply"), says("new reply")) as s:
+        old = s.pair_directly("bot", DeviceKind.CLIENT)
+        device = s.pair_directly("phone")
+        task_id = await s.send(old, "old work")
+        await s.ended(old, task_id)
+        stream = await s.stream(old)
+        assert s.devices.revoke("bot")
+        new = s.pair_directly("bot", DeviceKind.CLIENT)
+        assert (await s.request("GET", "/tasks", new)).json()["tasks"] == []
+        assert (await s.request("GET", f"/tasks/{task_id}", new)).status_code == 404
+        assert (await s.request("POST", f"/tasks/{task_id}/cancel", new)).status_code == 404
+        # the user's device still sees it
+        assert (await s.request("GET", f"/tasks/{task_id}", device)).status_code == 200
+        await stream.close()
+        own = await s.send(new, "new work")
+        listed = (await s.request("GET", "/tasks", new)).json()["tasks"]
+        assert [t["id"] for t in listed] == [own]
