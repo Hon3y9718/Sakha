@@ -358,3 +358,71 @@ def test_acd_11_a_file_named_with_pattern_characters_is_left_out_of_the_read_lis
     rules = sandbox_of(world, str(world.home / "docs"))
     assert not any(any(c in entry for c in "*?[]{}") for entry in rules["allowRead"])
     assert str(world.home / "docs") in rules["allowRead"]
+
+
+LINUX_REFUSED = [
+    ".config/autostart/evil.desktop",
+    ".config/systemd/user/evil.service",
+    ".config/google-chrome/Default/Cookies",
+    ".config/chromium/Default/Cookies",
+    ".mozilla/firefox/profile/logins.json",
+    ".config/rclone/rclone.conf",
+    ".config/gcloud/credentials.db",
+    ".config/gh/hosts.yml",
+    ".aws/credentials",
+    ".azure/token",
+    ".kube/config",
+]
+
+
+@pytest.mark.parametrize("name", LINUX_REFUSED)
+@pytest.mark.parametrize("write", [False, True])
+def test_acd_10_linux_credential_and_autostart_places_stay_refused_in_the_home(
+    world: World, name: str, write: bool
+) -> None:
+    with pytest.raises(ToolError):
+        world.folders.resolve(f"~/{name}", write=write)
+
+
+def test_acd_10_the_user_bin_folder_can_be_read_but_not_written(world: World) -> None:
+    (world.home / ".local" / "bin").mkdir(parents=True)
+    (world.home / ".local" / "bin" / "tool").write_text("x")
+    with world.folders.resolve("~/.local/bin/tool") as target:
+        assert target.path == str(world.home / ".local" / "bin" / "tool")
+    with pytest.raises(ToolError):
+        world.folders.resolve("~/.local/bin/tool", write=True)
+    with pytest.raises(ToolError):
+        world.folders.resolve("~/.local/bin/new", write=True)
+
+
+@pytest.mark.parametrize("name", ["docs/id_rsa", "docs/key.pem", "docs/client_secret_1.json"])
+def test_acd_10_credential_names_stay_refused_anywhere_in_the_home(world: World, name: str) -> None:
+    for write in (False, True):
+        with pytest.raises(ToolError):
+            world.folders.resolve(f"~/{name}", write=write)
+
+
+def test_acd_11_the_sandbox_denies_linux_places_and_the_user_bin_for_writing(
+    world: World,
+) -> None:
+    rules = sandbox_of(world, str(world.home / "docs"))
+    for name in LINUX_REFUSED:
+        top = (
+            name.split("/")[0]
+            if name.startswith((".aws", ".azure", ".kube", ".mozilla"))
+            else ("/".join(name.split("/")[:2]))
+        )
+        assert str(world.home / top) in rules["denyRead"]
+        assert str(world.home / top) in rules["denyWrite"]
+    assert str(world.home / ".local" / "bin") in rules["denyWrite"]
+    assert str(world.home / ".local" / "bin") not in rules["denyRead"]
+
+
+def test_acd_11_the_sandbox_denies_credential_names_for_reading_and_writing(
+    world: World,
+) -> None:
+    rules = sandbox_of(world, str(world.home / "docs"))
+    for pattern in ("id_rsa", "*.pem", "client_secret*.json", "*.kdbx", ".aws/credentials"):
+        entry = f"/**/{pattern}"
+        assert entry in rules["denyRead"]
+        assert entry in rules["denyWrite"]
