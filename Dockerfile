@@ -35,6 +35,7 @@ ARG PORT=8765
 ENV HOME=${DATA_DIR} \
     AGENTOS_HOME=${DATA_DIR}/.agentos \
     PATH=/opt/agentos/bin:/usr/local/bin:/usr/bin:/bin \
+    AGENTOS_IN_CONTAINER=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 RUN apt-get update \

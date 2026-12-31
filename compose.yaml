@@ -15,8 +15,11 @@ services:
     security_opt:
       - no-new-privileges:true
       # Allow by default with a deny list of risky calls; user namespaces stay allowed for bubblewrap.
-      # Add apparmor=unconfined only if the live test on the VPS shows it is needed.
       - seccomp=./deploy/docker/seccomp.json
+      # Docker's default AppArmor profile blocks bubblewrap from making / a slave mount.
+      - apparmor=unconfined
+      # The masked /proc stops bubblewrap mounting its own /proc.
+      - systempaths=unconfined
     mem_limit: 1g
     pids_limit: 256
     # Writable scratch; the shell sandbox's per-run scratch dirs live under /tmp.

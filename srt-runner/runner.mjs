@@ -10,6 +10,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { SandboxManager } from '@anthropic-ai/sandbox-runtime';
 
 import { deniedReads } from './denials.mjs';
+import { networkConfig } from './network.mjs';
 import { MAX_LINE_BYTES, MAX_PROGRAM_LINE_BYTES, ProtocolError, VERSION, parseMessage } from './protocol.mjs';
 
 const VIOLATION_WAIT_MS = 300; // the macOS log reports a violation a moment after it happens
@@ -96,7 +97,7 @@ function main() {
     process.env.CLAUDE_CODE_TMPDIR = run.env.TMPDIR; // srt otherwise picks its own TMPDIR
     const config = {
       filesystem: run.config.filesystem,
-      network: { allowedDomains: run.config.network.allowedDomains, deniedDomains: [] },
+      network: networkConfig(run.config.network.allowedDomains, process.env),
     };
     const ask = ({ host, port }) =>
       new Promise((resolve) => {

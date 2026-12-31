@@ -18,7 +18,12 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   - Hardening: read-only root with a tmpfs `/tmp`, `cap_drop: ALL`, `no-new-privileges`, no
     privileged, no host network, no docker socket, memory and pids limits, a custom seccomp
     profile (`deploy/docker/seccomp.json`, allow by default with a deny list; the shell sandbox
-    needs user namespaces). `apparmor=unconfined` only if the live test shows it is needed.
+    needs user namespaces).
+  - Relaxed for the shell sandbox only, approved by the owner 2026-12-31 after the live test on
+    the VPS: `apparmor=unconfined` (Docker's profile stops bubblewrap making `/` a slave mount),
+    `systempaths=unconfined` (the masked `/proc` stops it mounting its own), and the runner allows
+    unix sockets when `AGENTOS_IN_CONTAINER=1` (srt's socket filter needs CAP_SYS_ADMIN). No
+    `cap_add`, no `privileged`, no Docker socket, seccomp never `unconfined`.
   - The server refuses 0.0.0.0, so the entrypoint sets `[server] listen` to the container's own
     private address on each start; compose publishes it on `127.0.0.1:8765` only, never 80/443.
   - Keys come through a `0600` env file (`agentos.env`); the app reads keys from the environment,
