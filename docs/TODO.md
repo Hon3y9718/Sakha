@@ -282,15 +282,15 @@ Step branch `cli-help`.
 174. [x] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
 175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
 176. [x] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
-177. [ ] (second PR) Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
-178. [ ] (second PR) Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
-179. [ ] (second PR) `agentos remote config` (SET 16). After 177 and PR #156.
+177. [x] (second PR) Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
+178. [x] (second PR) Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
+179. [x] (second PR) `agentos remote config` (SET 16). After 177 and PR #156.
 180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
 182. [x] The chat starts the background server (BGS 7, 8). After 180.
 183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
-184. [ ] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
-185. [ ] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
+184. [x] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
+185. [x] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
 187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
 188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
