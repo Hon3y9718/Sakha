@@ -277,3 +277,12 @@ def test_self_2_the_runtime_registers_the_tools_for_every_channel(tmp_path: Path
         "agentos_logs",
     } <= names
     assert not any(n.startswith("agentos_") for n in asyncio.run(build(False)))
+
+
+def test_self_6_status_when_not_running_says_how_to_start_and_offers_to(tmp_path: Path) -> None:
+    chat = Chat(tmp_path)
+    text, approver, _ = chat.ask("agentos_server", {"action": "status"}, CLI)
+    assert "not running" in text
+    assert "agentos serve" in text
+    assert "start it for you" in text
+    assert approver.requests == []
