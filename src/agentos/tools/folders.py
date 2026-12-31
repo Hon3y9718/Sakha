@@ -32,6 +32,20 @@ SRT_PROTECTED = (
     ".claude/commands",
     ".claude/agents",
 )
+# Below the home folder, when the whole home is allowed (server scope), these stay refused.
+HOME_REFUSED = (
+    (".ssh",),
+    (".gnupg",),
+    (".aws",),
+    (".azure",),
+    (".kube",),
+    (".config", "gcloud"),
+    ("Library",),
+    (".bash_login",),
+    (".zshenv",),
+    (".zlogin",),
+    *((name,) for name in SRT_PROTECTED if "/" not in name),
+)
 # The argument that names a path, and whether the tool writes, for the tools that take one.
 _PATH_ARGS = {
     "list_dir": ("path", False),
@@ -127,9 +141,12 @@ class AllowedFolders:
         home: Path,
         agentos_home: Path,
         grants: Sequence[Grant] = (),
+        *,
+        home_wide: bool = False,
     ) -> None:
         self._home = _parts(str(home))
         self._real_home = _parts(os.path.realpath(home))
+        self._wide = home_wide
         self._agentos = fold(_parts(os.path.realpath(agentos_home)))
         self._roots: list[_Root] = []
         try:
@@ -138,6 +155,10 @@ class AllowedFolders:
             for grant in grants:
                 if grant.path not in self.paths:
                     self.add(Path(grant.path), grant.mode)
+            if (
+                home_wide
+            ):  # the one place the home folder itself is allowed, last so it is not first
+                self._roots.append(self._open_root(home, "write"))
         except ToolError:
             self.close()
             raise
@@ -219,7 +240,15 @@ class AllowedFolders:
         )
 
     def _protected(self, root: _Root, rest: tuple[str, ...]) -> bool:
-        return _denied(rest) or self._in_agentos(root.real + rest)
+        full = root.real + rest
+        return _denied(rest) or self._in_agentos(full) or (self._wide and self._home_refused(full))
+
+    def _home_refused(self, full: tuple[str, ...]) -> bool:
+        home = fold(self._real_home)
+        below = fold(full)[len(home) :]
+        return fold(full)[: len(home)] == home and any(
+            below[: len(place)] == fold(place) for place in HOME_REFUSED
+        )
 
     def _locate(self, names: tuple[str, ...], write: bool) -> tuple[_Root, tuple[str, ...]]:
         read_only = False
@@ -236,6 +265,11 @@ class AllowedFolders:
     def paths(self) -> tuple[str, ...]:
         """The real absolute path of each allowed folder."""
         return tuple("/" + "/".join(root.real) for root in self._roots)
+
+    @property
+    def wide_home(self) -> str | None:
+        """The real home folder when the whole of it is allowed, else None."""
+        return "/" + "/".join(self._real_home) if self._wide else None
 
     @property
     def write_paths(self) -> tuple[str, ...]:
