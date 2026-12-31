@@ -7,11 +7,12 @@ import os
 import stat
 from pathlib import Path
 
-from agentos.cli.home import HomeError, mark_workspace_created, read_config, set_default_model
+from agentos.cli.home import HomeError, mark_workspace_created, read_config, write_config
 from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
 from agentos.core.grants import Grant, refusal
 from agentos.core.models import DEFAULT_MODEL
+from agentos.core.settings import default_config_text
 from agentos.store.grants import GrantError, GrantStore
 from agentos.tools.folders import DIR_FLAGS
 
@@ -72,8 +73,8 @@ def ensure_workspace(
             path.mkdir(mode=0o700)
         if (problem := workspace_problem(user_home, home)) is not None:
             return None, [problem]
-        if text is None:  # a config with no model would not load again
-            set_default_model(home, DEFAULT_MODEL)
+        if text is None:
+            write_config(home, default_config_text(DEFAULT_MODEL.provider))
         grant = store.add(path, "write", CHANNEL)
         mark_workspace_created(home)
     except (OSError, HomeError, GrantError, ConfigError) as error:

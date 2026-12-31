@@ -29,7 +29,7 @@ def main(home: Path) -> int:
         trash=lambda _path: None,
         runner_command=[sys.executable, FAKE_RUNNER, "check_ok"],
     )
-    return run_cli(["serve"], env)
+    return run_cli(["serve", "--foreground"], env)
 
 
 if __name__ == "__main__":

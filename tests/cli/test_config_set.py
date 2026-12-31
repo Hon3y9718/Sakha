@@ -11,6 +11,7 @@ from agentos.cli.usage import command_usage
 from agentos.core.audit import Actor
 from agentos.core.config import parse_config
 from agentos.core.secrets import Redactor
+from agentos.core.settings import differences
 from agentos.store.audit import SqliteAuditLog
 from tests.support.terminal import Terminal, configured
 
@@ -124,8 +125,8 @@ def test_cfgx_7_a_change_is_audited_before_and_after_it_is_made(tmp_path: Path) 
     assert term.run("config", "set", "max_steps", "7") == 0
     user = Actor("user", "cli")
     assert events(term) == [
-        ("config_change_requested", "ok", {"setting": "max_steps", "to": "7"}, user),
-        ("config_changed", "ok", {"setting": "max_steps", "to": "7"}, user),
+        ("config_change_requested", "ok", {"setting": "max_steps", "from": "20", "to": "7"}, user),
+        ("config_changed", "ok", {"setting": "max_steps", "from": "20", "to": "7"}, user),
     ]
 
 
@@ -201,7 +202,9 @@ def test_cfgx_7_set_with_no_config_file_creates_none_unless_it_sets_the_model(
     assert term.run("config", "set", "max_steps", "7") == 2
     assert not file_of(term).exists()
     assert term.run("config", "set", "model", "openai:gpt-test") == 0
-    assert file_of(term).read_text() == 'model = "openai:gpt-test"\n'
+    config = parse_config(file_of(term).read_text())
+    assert str(config.model) == "openai:gpt-test"
+    assert [name for name, _, _ in differences(config)] == ["model"]
     assert stat.S_IMODE(file_of(term).stat().st_mode) == 0o600
 
 
@@ -258,5 +261,10 @@ def test_cfgx_5_a_file_that_cannot_be_replaced_is_reported_audited_and_left_as_i
     assert file_of(term).read_text() == FILE
     kind, outcome, detail, _actor = events(term)[-1]
     assert (kind, outcome) == ("config_changed", "error")
-    assert detail == {"setting": "max_steps", "to": "8", "reason": "No space left on device"}
+    assert detail == {
+        "setting": "max_steps",
+        "from": "20",
+        "to": "8",
+        "reason": "No space left on device",
+    }
     assert [p.name for p in term.agentos.iterdir() if p.name.startswith(".")] == []

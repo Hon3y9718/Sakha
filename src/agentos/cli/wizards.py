@@ -8,6 +8,7 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 
+from agentos.cli.configcmd import price_problem
 from agentos.cli.home import (
     CONFIG_NAME,
     DATABASE_NAME,
@@ -18,15 +19,18 @@ from agentos.cli.home import (
     set_default_model,
 )
 from agentos.cli.keys import TRIES, add_key, choose_provider
+from agentos.cli.onboarding import colour_on
 from agentos.cli.runtime import StartupError, find_key
-from agentos.cli.startup import Env, load_config, open_home, secret_store
+from agentos.cli.startup import Env, load_config, open_home, secret_store, write_first_config
 from agentos.cli.workspace import workspace_problem
 from agentos.core.audit import Actor, AuditEvent, Outcome
+from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import Redactor, Secret, SecretError
+from agentos.core.settings import default_model
 from agentos.core.time import SystemClock
 from agentos.core.wizard import (
     Recorder,
@@ -39,6 +43,7 @@ from agentos.core.wizard import (
     run_wizard,
 )
 from agentos.store.audit import SqliteAuditLog
+from agentos.store.grants import saved_folders
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerError
 from agentos.tools.shell import start_shell
@@ -75,7 +80,7 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
     home = resolve_home(env.environ, env.user_home)
 
     def has_key() -> bool:
-        config = load_config(home)
+        config = load_config(home, env)
         try:
             find_key(config, secret_store(env, config))
         except StartupError:
@@ -89,7 +94,7 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
         return text
 
     def save_key() -> None:
-        config = load_config(home)
+        config = load_config(home, env)
         saved = add_key(
             secret_store(env, config),
             config.secrets,
@@ -98,6 +103,8 @@ def _key_wizard(env: Env, redactor: Redactor) -> Wizard:
             say=lambda text: env.out(redactor.redact(text)),
             interactive=env.interactive,
             provider=config.model.provider,
+            model=config.model,
+            colour=colour_on(env.environ, env.interactive),
         )
         if saved is None:
             raise StepError("no key was saved")
@@ -152,7 +159,9 @@ def _model_step(env: Env) -> Step:
         spec = choose_model(provider)
         if not _agrees(env, f"This will write model = {spec} to {home / CONFIG_NAME}. Go ahead?"):
             raise StepError(fix)
-        set_default_model(home, spec)
+        write_first_config(env, home, spec.provider)
+        if spec != default_model(spec.provider):
+            set_default_model(home, spec)
 
     def done() -> bool:
         return read_config(home) is not None
@@ -216,7 +225,7 @@ def _folders_step(env: Env) -> Step:
             add_allowed_folder(home, folder)
 
     def done() -> bool:
-        return bool(load_config(home).files.allowed)
+        return bool(load_config(home, env).files.allowed or saved_folders(home, env.user_home))
 
     return Step(
         "allowed folders",
@@ -232,7 +241,7 @@ def _sandbox_step(env: Env) -> Step:
     home = resolve_home(env.environ, env.user_home)
 
     def problem() -> str | None:
-        config = load_config(home)
+        config = load_config(home, env)
         if not config.shell.enabled:
             return None
         folders = AllowedFolders([], env.user_home, home)
@@ -348,16 +357,29 @@ def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
     reported = set(skip)
     if problem := workspace_problem(env.user_home, resolve_home(env.environ, env.user_home)):
         lines.append(f"problem: {problem}")
-    for wizard in registry(env):
-        for step in check_wizard(wizard).steps:
-            if step.done or step.name in reported:
-                continue
-            reported.add(step.name)
-            lines.append(f"problem: {escape_for_display(step.name)}")
-            lines.append(f"  fix: {escape_for_display(step.fix)}")
-            if wizard.command:
-                lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    try:
+        for wizard in registry(env):
+            for step in check_wizard(wizard).steps:
+                if step.done or step.name in reported:
+                    continue
+                reported.add(step.name)
+                lines.append(f"problem: {escape_for_display(step.name)}")
+                lines.append(f"  fix: {escape_for_display(step.fix)}")
+                if wizard.command:
+                    lines.append(f"  or run: {escape_for_display(wizard.command)}")
+    except ConfigError as error:
+        return [f"problem: {escape_for_display(line)}" for line in str(error).splitlines()]
+    lines.extend(_price_lines(env))
     return lines
+
+
+def _price_lines(env: Env) -> list[str]:
+    text = read_config(resolve_home(env.environ, env.user_home))
+    try:
+        problem = price_problem(parse_config(text)) if text is not None else None
+    except ConfigError:
+        return []  # `agentos config validate` reports a broken file
+    return [] if problem is None else [f"problem: {escape_for_display(problem)}"]
 
 
 def doctor(env: Env) -> int:
