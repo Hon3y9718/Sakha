@@ -19,6 +19,8 @@ from pathlib import Path
 
 _GUARD = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "guard.py"
 _RELEASE = re.compile(r"\d+(\.\d+){2,3}")
+# The only files the packaged shell runner may hold besides its installed dependencies.
+_RUNNER = {"runner.mjs", "denials.mjs", "protocol.mjs", "package.json", "package-lock.json"}
 
 
 def _guard_patterns() -> tuple[re.Pattern[str], re.Pattern[str]]:
@@ -50,13 +52,23 @@ def _members(path: Path) -> Iterator[tuple[str, bytes]]:
                 yield info.name, b""
 
 
+def _runner_file_ok(name: str) -> bool:
+    """A file under `agentos/` is fine unless it sits in the runner folder and is not allowed."""
+    _, found, inner = name.partition("agentos/srt-runner/")
+    return not found or inner in _RUNNER or inner.startswith("node_modules/")
+
+
 def _allowed(name: str, version: str, wheel: bool) -> bool:
     if wheel:
-        return name.startswith(("agentos/", f"agentos-{version}.dist-info/"))
+        return name.startswith(f"agentos-{version}.dist-info/") or (
+            name.startswith("agentos/") and _runner_file_ok(name)
+        )
     root = f"agentos-{version}/"
     inner = name.removeprefix(root)
     top = {"PKG-INFO", "pyproject.toml", "pyproject.toml.orig", "LICENSE", "Readme.md"}
-    return name.startswith(root) and (inner in top or inner.startswith("src/agentos/"))
+    return name.startswith(root) and (
+        inner in top or (inner.startswith("src/agentos/") and _runner_file_ok(inner))
+    )
 
 
 def archive_problems(path: Path, version: str) -> list[str]:

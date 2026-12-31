@@ -51,7 +51,7 @@ from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
 from agentos.tools.googleauth import REFRESH_TOKEN
 from agentos.tools.mcpservers import connector_state_folder
 from agentos.tools.runner import RunnerClient, RunnerError, RunRequest
-from agentos.tools.shell import _RUNNER_SCRIPT  # pyright: ignore[reportPrivateUsage]
+from agentos.tools.shell import RUNNER_SCRIPT
 
 USAGE = (
     "usage: connectors [list | add NAME [--host H] [--read DIR] [--write DIR] [--secret NAME=VAR]"
@@ -467,7 +467,7 @@ async def _run_fetch(env: Env, path: str, request: RunRequest):  # noqa: ANN202
         node = shutil.which("node", path=path)
         if node is None:
             raise ConnectorsCommandError("node was not found, so nothing was fetched or added")
-        command = [node, str(_RUNNER_SCRIPT)]
+        command = [node, str(RUNNER_SCRIPT)]
     runner = RunnerClient(command, {"PATH": path, "HOME": os.path.realpath(env.user_home)})
 
     async def refuse(_host: str, _port: int | None) -> bool:

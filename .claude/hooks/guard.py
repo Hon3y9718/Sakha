@@ -25,7 +25,10 @@ GH_ALLOWED = {
     ("pr", "comment"), ("pr", "checks"), ("pr", "status"), ("pr", "edit"), ("pr", "ready"),
     ("pr", "close"), ("pr", "merge"), ("repo", "view"), ("auth", "status"),
     ("issue", "view"), ("issue", "list"), ("run", "view"), ("run", "list"),
+    ("workflow", "run"),
 }
+MUTATION_INPUTS = {"ref", "targets", "max_children", "os"}
+MUTATION_RUNS_AT_ONCE = 3
 SHELLS = {"sh", "bash", "zsh"}
 WRAPPERS = {"env", "command", "exec", "nohup", "time", "nice"}  # run the next word as a command
 KEY_TEXT = re.compile(
@@ -68,10 +71,12 @@ def check(
     pr_base: Callable[[list[str]], str | None] = lambda args: None,
     pushed: Callable[[], str | None] = lambda: None,
     branch_of: Callable[[str], str] | None = None,
+    live_runs: Callable[[], int | None] = lambda: None,
 ) -> str | None:
     """Why the command is refused, or None. `branch` is the checked-out branch.
 
     `branch_of(path)` names the branch checked out in another folder (after `cd` or `git -C`).
+    `live_runs()` counts the mutation runs queued or running on GitHub, or None if unknown.
     """
     here = branch
     for part in words(command):
@@ -84,11 +89,11 @@ def check(
             here = branch_of(part[1])
             reason = None
         elif program in SHELLS and flags and flags[0] + 1 < len(part):
-            reason = check(part[flags[0] + 1], here, pr_base, pushed, branch_of)
+            reason = check(part[flags[0] + 1], here, pr_base, pushed, branch_of, live_runs)
         elif program == "git":
             reason = git(part[1:], here, pushed, branch_of)
         elif program == "gh":
-            reason = gh(part[1:], pr_base)
+            reason = gh(part[1:], pr_base, live_runs)
         else:
             reason = None
         if reason:
@@ -168,10 +173,34 @@ def push(args: list[str], branch: str) -> str | None:
     return None
 
 
-def gh(args: list[str], pr_base: Callable[[list[str]], str | None]) -> str | None:
+def mutation_run(args: list[str], live_runs: Callable[[], int | None]) -> str | None:
+    """Only `gh workflow run mutation.yml -f key=value ...` with known keys, 3 runs at most."""
+    if args[:3] != ["workflow", "run", "mutation.yml"]:
+        return "only the mutation.yml workflow may be started"
+    rest = args[3:]
+    for flag, pair in zip(rest[0::2], rest[1::2], strict=False):
+        if flag not in {"-f", "--raw-field"} or pair.partition("=")[0] not in MUTATION_INPUTS:
+            return f"mutation.yml takes only -f with {', '.join(sorted(MUTATION_INPUTS))}"
+    if len(rest) % 2:
+        return "mutation.yml takes only -f key=value pairs"
+    live = live_runs()
+    if live is None:
+        return "could not count the mutation runs on GitHub"
+    if live >= MUTATION_RUNS_AT_ONCE:
+        return f"{live} mutation runs are already queued or running (3 at most)"
+    return None
+
+
+def gh(
+    args: list[str],
+    pr_base: Callable[[list[str]], str | None],
+    live_runs: Callable[[], int | None] = lambda: None,
+) -> str | None:
     plain = [a for a in args if not a.startswith("-")]
     if tuple(plain[:2]) not in GH_ALLOWED:
         return f"gh {' '.join(plain[:2])} is not on the allowed list"
+    if plain[:2] == ["workflow", "run"]:
+        return mutation_run(args, live_runs)
     if plain[:2] == ["auth", "status"] and ("-t" in args or "--show-token" in args):
         return "do not print the token"
     if plain[:2] == ["pr", "merge"]:
@@ -225,6 +254,18 @@ def main() -> None:
             print(f"gh could not read the pull request: {view.stderr.strip()[:200]}", file=sys.stderr)
         return view.stdout.strip() if view.returncode == 0 and view.stdout.strip() else None
 
+    def live_runs() -> int | None:
+        program = shutil.which("gh") or "/opt/homebrew/bin/gh"
+        try:
+            listed = subprocess.run(
+                [program, "run", "list", "--workflow", "mutation.yml", "--limit", "30",
+                 "--json", "status", "--jq", '[.[] | select(.status != "completed")] | length'],
+                cwd=cwd, capture_output=True, text=True, check=False,
+            )
+        except OSError:
+            return None
+        return int(listed.stdout) if listed.returncode == 0 and listed.stdout.strip().isdigit() else None
+
     def branch_of(path: str) -> str:
         found = subprocess.run(
             ["git", "-C", os.path.join(cwd, os.path.expanduser(path)), "rev-parse", "--abbrev-ref", "HEAD"],
@@ -232,7 +273,7 @@ def main() -> None:
         ).stdout.strip()
         return found if found and found != "HEAD" else "main"  # unknown counts as main
 
-    reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd), branch_of)
+    reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd), branch_of, live_runs)
     if reason:
         print(f"Blocked by AgentOS guard: {reason}.", file=sys.stderr)
         sys.exit(2)
