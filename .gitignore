@@ -19,3 +19,6 @@ target/
 
 # Design mockup screenshots stay local (regenerate with design/mockups/shoot_d.sh)
 design/mockups/shots/
+
+# The runner copied in at build time (scripts/stage_runner.py)
+src/agentos/srt-runner/

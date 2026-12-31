@@ -1,0 +1,20 @@
+{
+  "name": "@sakha-ai/sakha",
+  "version": "0.0.1",
+  "description": "Launcher for Sakha, an agent-first runtime: finds or installs the checksum-verified release.",
+  "license": "Apache-2.0",
+  "repository": "github:Sakha-AI/Sakha",
+  "homepage": "https://github.com/Sakha-AI/Sakha",
+  "type": "module",
+  "bin": {
+    "sakha": "bin/sakha.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
