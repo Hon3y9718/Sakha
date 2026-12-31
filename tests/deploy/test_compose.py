@@ -14,6 +14,8 @@ from hypothesis import strategies as st
 ROOT = Path(__file__).resolve().parents[2]
 PREFIX = "agentos-"
 BAD_MOUNTS = ("/", "/etc", "/var/run", "/run", "/var/run/docker.sock")
+# The only relaxations the owner approved, for the shell sandbox inside the container.
+ALLOWED_UNCONFINED = ("apparmor=unconfined", "systempaths=unconfined")
 KEY_LIKE = re.compile(r"sk-|gsk_|AIza|[A-Za-z0-9_\-]{32,}")
 SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.I)
 NEEDED_BY_BWRAP = {"unshare", "clone", "clone3", "setns", "mount", "umount2", "pivot_root"}
@@ -75,6 +77,9 @@ def check_compose(data: dict[str, Any]) -> list[str]:
         seccomp = [o for o in opts if o.startswith("seccomp")]
         if not seccomp or any("unconfined" in o for o in seccomp):
             problems.append(f"{svc_name}: a seccomp profile is required, not unconfined")
+        for o in opts:
+            if "unconfined" in o.lower() and o not in ALLOWED_UNCONFINED:
+                problems.append(f"{svc_name}: {o} is not an accepted relaxation")
         if svc.get("privileged"):
             problems.append(f"{svc_name}: privileged is forbidden")
         if svc.get("network_mode") == "host":
@@ -162,6 +167,9 @@ def test_dkr_3_checker_rejects_weakened_settings() -> None:
         "unconfined": lambda s: s.update(
             security_opt=["no-new-privileges:true", "seccomp=unconfined"]
         ),
+        "unconfined with a spelling twist": lambda s: s["security_opt"].append(
+            "apparmor=Unconfined"
+        ),
         "no seccomp": lambda s: s.update(security_opt=["no-new-privileges:true"]),
         "socket": lambda s: s["volumes"].append("/var/run/docker.sock:/var/run/docker.sock"),
         "host root": lambda s: s["volumes"].append(
@@ -227,3 +235,14 @@ def test_dkr_5_seccomp_leaves_what_bubblewrap_needs() -> None:
     assert profile["defaultAction"] == "SCMP_ACT_ALLOW"
     for name in NEEDED_BY_BWRAP:
         assert actions.get(name) != "SCMP_ACT_ERRNO", name
+
+
+def test_dkr_5_compose_relaxes_only_apparmor_and_systempaths_for_the_sandbox() -> None:
+    opts = real()["services"]["agentos"]["security_opt"]
+    assert {o for o in opts if "unconfined" in o} == set(ALLOWED_UNCONFINED)
+    assert "seccomp=./deploy/docker/seccomp.json" in opts
+
+
+def test_dkr_5_dockerfile_tells_the_runner_it_is_in_a_container() -> None:
+    text = (ROOT / "Dockerfile").read_text()
+    assert "AGENTOS_IN_CONTAINER=1" in text
