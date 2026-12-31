@@ -297,7 +297,9 @@ def test_set_10_a_key_for_an_unknown_provider_or_one_that_needs_none_or_too_shor
 
 def test_set_10_the_key_is_saved_under_the_name_the_config_gives_it(s: Setup) -> None:
     (s.home / "config.toml").write_text(
-        (s.home / "config.toml").read_text() + '\n[secrets]\nopenai = "MY_OPENAI_KEY"\n'
+        (s.home / "config.toml")
+        .read_text()
+        .replace("[secrets]\n", '[secrets]\nopenai = "MY_OPENAI_KEY"\n')
     )
     s.service.confirm_key(DEVICE, s.service.begin_key(DEVICE, "openai", KEY))
     assert s.store.get("MY_OPENAI_KEY").reveal() == KEY
@@ -486,7 +488,9 @@ def test_set_10_a_table_in_the_file_shows_as_coming_from_the_file(s: Setup) -> N
 def test_set_10_key_status_covers_every_provider_that_needs_a_key_and_follows_the_config_name(
     s: Setup,
 ) -> None:
-    (s.home / "config.toml").write_text(s.config() + '\n[secrets]\nopenai = "MY_OPENAI_KEY"\n')
+    (s.home / "config.toml").write_text(
+        s.config().replace("[secrets]\n", '[secrets]\nopenai = "MY_OPENAI_KEY"\n')
+    )
     s.service.confirm_key(DEVICE, s.service.begin_key(DEVICE, "openai", KEY))
     keys = s.service.read(DEVICE).keys
     assert keys == {p.value: p is Provider.OPENAI for p in Provider if p is not Provider.OLLAMA}

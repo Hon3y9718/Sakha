@@ -1916,7 +1916,7 @@ Items (numbers 170-172): 170 help flags, per-command help, version and the unkno
 
 **Criteria.**
 1. (SET-1) Fresh install: with no config file and no key, `agentos` (chat), `agentos setup` and the web first-run page ask only which provider (OpenAI, Anthropic, Gemini, Groq, Together, Ollama, or another known provider) and its key, typed in a hidden input (Ollama asks no key). Once the key is saved, AgentOS writes `config.toml` (mode 0600, created exclusively, never replacing a file) and the first task can run with no other question. Allowed folders are still asked only when first needed.
-2. (SET-2) The written file holds every plain setting at its medium default with a one-line comment each, `config_version = 1`, and `model` set to the chosen provider's default model name. It parses, `agentos config diff` on it prints nothing, and it contains no key, secret value or price: the dollar-limit and `[prices]` lines are present only as comments. Tier-3 lists (allowed folders, trusted shell rules, allowed domains, connectors) start empty. Property: for every provider the written text parses and matches the defaults.
+2. (SET-2) The written file holds every plain setting at its medium default with a one-line comment each, `config_version = 1`, and `model` set to the chosen provider's default model name. It parses, `agentos config diff` on it prints nothing, and it contains no key, secret value or price: the dollar-limit line is only a comment. Every section that exists is written and empty where nothing is set (`[grants]`, `[connectors]`, `[secrets]`, `[prices]` with no prices, `policy.always_risky`, `policy.trusted_external`, `files.allowed`, the shell lists, `skills.folders`); sections of features not built yet are added by their own steps (owner decision 2026-12-31). Property: for every provider the written text parses and matches the defaults.
 3. (SET-3) No built-in price table. By default no dollar limit is set. A task on a model with no price runs to the end; its cost is recorded as unknown and shown as "cost unknown" (web, `agentos tasks`/status, logs), never as $0. Regression for item 172: on the default config with `openai:gpt-4.1-mini` and no prices, a server task (fake model) finishes.
 4. (SET-4) `[server] daily_token_budget`, default 500000 (bounds 1000 to 100000000). Today's tokens (input plus output of every model call on the server, priced or not, UTC day) are counted from the log, so a restart does not reset them. Once reached, a new server task is refused (HTTP 429, "today's token budget of N tokens is reached") and a running task stops before its next model call with the same reason. The web shows "N tokens today of M".
 5. (SET-5) The dollar limit is optional: it applies only when `server.daily_spend_limit_usd` is set. With it set, a call to a model lacking either price is refused before the call with a message naming the model and saying to add its input and output prices under `[prices]` or remove the limit; `agentos config validate` and `agentos doctor` report the same for the configured model. With the limit and both prices it works as SRV 21 says.
@@ -2006,7 +2006,7 @@ There is no folder question: AgentOS has its own workspace folder that needs no 
 **Re-run.** Steps whose check passes are skipped, so a finished setup asks nothing and changes nothing (the current second-run behaviour). `agentos setup` on a partly done home asks only the missing questions. Changing an answer later is `agentos config set` and `agentos keys` (no new path).
 
 **Acceptance criteria (proposed).**
-1. (ONB-1) `agentos setup` on a fresh home asks at most the two questions above (provider, then key), in that order, and nothing else, and never asks about folders; the provider has a default that Enter accepts.
+1. (ONB-1) `agentos setup` on a fresh home asks at most the two questions above (provider, then key; the engine's yes/no confirm before saving the key counts as part of the key question, owner 2026-12-26), in that order, and nothing else, and never asks about folders; the provider has a default that Enter accepts.
 2. (ONB-2) The first run of `agentos` on a fresh home with a terminal runs the same wizard (same questions, same words), then opens the chat; it never asks a question that setup would not.
 3. (ONB-3) A finished home: both entry points ask nothing and change nothing.
 4. (ONB-4) A partly done home asks only the unfinished questions.
@@ -2024,5 +2024,25 @@ There is no folder question: AgentOS has its own workspace folder that needs no 
 - Keep the sandbox check inside the wizard? Recommend yes, as a report line, not a question.
 
 Items (numbers after 189): 190 the shared two-question onboarding flow and `agentos setup`, with the folder step removed (ONB 1, 3, 4, 5, 7, 8; reuses `onboarding.py` from item 188); 191 the first run calls it (ONB 2, 6; after 190). No code until the owner approves this plan.
+
+### 24b. The onboarding questions on an interactive screen (ONB-S), asked for by the owner 2026-12-26; PLAN ONLY, awaiting approval
+
+**Why.** The two onboarding questions are plain line prompts. The owner wants the Claude Code feel: a screen where the provider is picked from a list with the arrow keys or the mouse, the key goes into a hidden field, and the confirm is a pair of choices. No new package: Textual is already a dependency and already runs `keyscreen.py`, `modelscreen.py` and `grantscreen.py`; this reuses their patterns (`OptionList` for the list, `Input(password=True)` for the key, mouse support is on by default in Textual).
+
+**Shape.** One screen module (`onboardingscreen.py`) used by the one wizard (section 24), so `agentos setup` and the first run look the same. The wizard engine already takes its questions from a `Screen` object (`say`, `confirm`, `ask`, `ask_secret`); the new screen is a second implementation of it, chosen when stdin and stdout are a terminal, `TERM` is not `dumb` or empty and `NO_COLOR`/`CI` are not forcing plain output. Otherwise the existing plain prompts run unchanged.
+
+**Acceptance criteria (proposed).**
+1. (ONBS-1) With a terminal, the provider question is a list: arrow keys and Enter pick, a mouse click picks, the default (OpenAI) is highlighted and Enter alone accepts it.
+2. (ONBS-2) The key question is a hidden field (password mode): the typed characters are never drawn, never kept in the screen's text, and the screen's saved transcript, if any, holds no key.
+3. (ONBS-3) The confirm and the skip are choices (Yes, No, Skip this provider) that work by key and by click; Escape or Ctrl-C ends the wizard with nothing saved.
+4. (ONBS-4) With no terminal, a dumb TERM, piped output or `NO_COLOR`/`CI` set, the plain prompts run and behave exactly as in section 24 (all ONB criteria hold on both paths).
+5. (ONBS-5) The key reaches only the secret store: not the screen text, the logs, the audit log, the config, an exception message or the debug export.
+6. (ONBS-6) Provider names, key page URLs and any text from the environment shown on the screen are escaped (no raw control characters).
+7. (ONBS-7) The screen answers the same questions in the same order as the plain path, so a scripted run of the pilot (Textual's test driver) with the same answers produces the same config and keychain as the plain path.
+8. (ONBS-8) The first run opens the screen in place of the plain questions and then continues into the chat; the screen is closed before the chat draws.
+
+**Tests it changes.** None of the existing tests change: they run without a terminal, so they use the plain path. New tests drive the screen with Textual's pilot (key presses and a mouse click) and run the same scenarios on the plain path. Terminal screens are covered by headless driving and screenshots, not mutation (CLAUDE.md Testing 7), except the choice of path and the key handling, which are small functions and get mutation.
+
+**Items and recommendation.** 200 the onboarding screen and the path choice (ONBS 1-7); 201 the first run uses it (ONBS 8; after 200 and 191). Recommend yes: it reuses Textual, keeps the plain path as the tested fallback, and costs one new module of about 150 lines. Open point: Textual's mouse reporting does not work over some SSH or tmux setups; the arrow keys always work, so no question depends on the mouse. No code until the owner approves.
 
 Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.md`.

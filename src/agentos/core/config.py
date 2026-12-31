@@ -23,7 +23,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_core import InitErrorDetails
+from pydantic_core import ErrorDetails, InitErrorDetails
 
 from agentos.core.connectors import ConnectorError, check_connector_name, check_launcher
 from agentos.core.models import (
@@ -428,8 +428,31 @@ def parse_config(text: str) -> Config:
     try:
         return Config.model_validate(data)
     except ValidationError as error:
-        problems = (_problem(lines, p["loc"], p["msg"]) for p in error.errors())
+        problems = (_problem(lines, p["loc"], _plain(p)) for p in error.errors())
         raise ConfigError("\n".join(problems)) from None
+
+
+_PLAIN_KINDS = {
+    "extra_forbidden": "is not a setting AgentOS knows: remove the line or fix its spelling",
+    "int_parsing": "must be a whole number",
+    "int_type": "must be a whole number",
+    "bool_parsing": "must be true or false",
+    "bool_type": "must be true or false",
+    "string_type": "must be text",
+    "list_type": 'must be a list written like ["a", "b"]',
+    "decimal_parsing": "must be a number like 2.5",
+    "decimal_type": "must be a number like 2.5",
+}
+
+
+def _plain(problem: ErrorDetails) -> str:
+    """One validation problem in plain words, with what to add or change."""
+    kind = problem["type"]
+    if kind == "missing":
+        if problem["loc"] == ("model",):
+            return f'is missing: add the line model = "{DEFAULT_MODEL}" to the file'
+        return "is missing: add it to the file"
+    return _PLAIN_KINDS.get(kind) or problem["msg"].removeprefix("Value error, ")
 
 
 def list_settings(text: str | None) -> tuple[Setting, ...]:

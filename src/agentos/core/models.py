@@ -83,6 +83,26 @@ SUGGESTED_MODELS: Mapping[Provider, tuple[str, ...]] = {
 
 
 @dataclass(frozen=True, slots=True)
+class ProviderPage:
+    """How a provider is named to the user and where they get a key; text only, never fetched."""
+
+    display_name: str
+    key_page: str
+
+
+PROVIDER_PAGES: Mapping[Provider, ProviderPage] = {
+    Provider.OPENAI: ProviderPage("OpenAI", "https://platform.openai.com/api-keys"),
+    Provider.ANTHROPIC: ProviderPage("Anthropic", "https://console.anthropic.com/settings/keys"),
+    Provider.GEMINI: ProviderPage("Google Gemini", "https://aistudio.google.com/apikey"),
+    Provider.TOGETHER: ProviderPage("Together AI", "https://api.together.ai/settings/api-keys"),
+    Provider.GROQ: ProviderPage("Groq", "https://console.groq.com/keys"),
+    Provider.DEEPSEEK: ProviderPage("DeepSeek", "https://platform.deepseek.com/api_keys"),
+    Provider.QWEN: ProviderPage("Qwen (Alibaba Cloud)", "https://bailian.console.aliyun.com/"),
+    Provider.DEEPINFRA: ProviderPage("DeepInfra", "https://deepinfra.com/dash/api_keys"),
+}
+
+
+@dataclass(frozen=True, slots=True)
 class ToolCall:
     """The model's request to run a tool."""
 
