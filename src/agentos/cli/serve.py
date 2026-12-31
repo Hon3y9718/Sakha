@@ -23,6 +23,7 @@ from agentos.cli.devices import CONSOLE, DEVICES_NAME
 from agentos.cli.home import DATABASE_NAME, read_config
 from agentos.cli.runtime import Runtime, StartupError, build_runtime
 from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.settingsvc import SettingsService
 from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
 from agentos.core.approval import Approver
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
@@ -157,6 +158,10 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
 
     config = started.config
     limits = config.server
+    # A server's secrets come from the keychain only, never from the environment or `.env`.
+    store = LayeredSecretStore(
+        environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
+    )
     runtime = await build_runtime(
         config,
         home=started.home,
@@ -167,14 +172,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         runner_command=env.runner_command,
         log_level=started.log_level,
         spend_limit=limits.daily_spend_limit_usd,
-        own_tools=own_tools(
-            env,
-            started.home,
-            # A server's secrets come from the keychain only, never from the environment or `.env`.
-            LayeredSecretStore(
-                environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
-            ),
-        ),
+        own_tools=own_tools(env, started.home, store),
         token_budget=limits.daily_token_budget,
     )
     with ExitStack() as stack:
@@ -205,6 +203,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             config_text=lambda: read_config(started.home),
             sandbox_works=runtime.shell is not None,
             spend=runtime.meter,
+            settings=SettingsService(started.home, runtime.audit, store, runtime.clock),
             web=WebSettings(limits.listen, limits.port),
             status=StatusInfo(
                 model=str(config.model),

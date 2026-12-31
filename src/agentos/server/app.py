@@ -8,6 +8,7 @@ from collections.abc import Callable
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 
+from agentos.cli.settingsvc import SettingsService
 from agentos.core.approval import Approver
 from agentos.core.audit import AuditLog
 from agentos.core.devices import FailureLimiter
@@ -18,6 +19,7 @@ from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
+from agentos.server.config import config_routes
 from agentos.server.debug import DebugFiles, DebugLogs
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, Events
 from agentos.server.mcp import McpServer
@@ -63,6 +65,8 @@ def create_app(
     spend: SpendMeter | None = None,
     sleep: Sleep = asyncio.sleep,
     web: WebSettings | None = None,
+    settings: SettingsService | None = None,
+    reload: Callable[[], None] = lambda: None,
     status: StatusInfo = StatusInfo(),  # noqa: B008 - a frozen value
 ) -> Starlette:
     """The API for paired devices and clients. It listens on nothing; the caller serves it.
@@ -71,7 +75,8 @@ def create_app(
     approval wait; devices answer what is on `pending` through the API. With `web` (the listen
     address and port) the web interface is served too and every request is host-checked;
     `status` is what its status page shows besides the figures; `config_text` gives the config
-    file's text for the debug file.
+    file's text for the debug file. With `settings` the config and key routes are served, and
+    `reload` is called after a change that applies to the next task.
     """
     pending = pending if pending is not None else PendingApprovals(clock)
     approver = approver or ServerApprover(pending, approval_timeout_secs)
@@ -107,6 +112,13 @@ def create_app(
             *McpServer(auth, task_service, tasks, pending, redactor, api_audit, user).routes(),
             *metrics_routes(auth, observer),
             *debug.routes(auth),
+            *(
+                config_routes(
+                    auth, settings, pending, user, reload, approval_timeout_secs, max_body_bytes
+                )
+                if settings
+                else []
+            ),
             *(
                 web_routes(
                     sessions,
