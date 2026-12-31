@@ -10,6 +10,7 @@ from agentos.cli.home import (
     add_allowed_domain,
     add_allowed_folder,
     add_trusted_command,
+    parse_home_config,
     set_default_model,
 )
 from agentos.cli.runtime import build_runtime
@@ -190,3 +191,29 @@ def test_set_20_a_config_error_in_the_chat_checks_is_one_plain_sentence(tmp_path
     assert "max_steps" in lines
     assert "line 2" in lines
     assert "Input should" not in lines
+
+
+def test_set_18_a_file_without_a_model_and_with_another_problem_names_the_file_on_every_line(
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    text = 'max_steps = "many"\nmax_output = "lots"\n'
+    with pytest.raises(ConfigError) as caught:
+        parse_home_config(home, text, lambda: ModelSpec(Provider.OPENAI, "gpt-4.1-mini"))
+    lines = str(caught.value).splitlines()
+    assert len(lines) >= 2
+    assert all(line.startswith(f"{home / 'config.toml'}: ") for line in lines)
+
+
+def test_set_18_a_file_that_is_not_valid_toml_is_reported_not_given_a_model(
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    notices: list[str] = []
+    with pytest.raises(ConfigError):
+        parse_home_config(
+            home, "this is = = not toml", lambda: ModelSpec(Provider.OPENAI, "x"), notices.append
+        )
+    assert notices == []

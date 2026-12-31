@@ -6,10 +6,11 @@ from pathlib import Path
 import pytest
 
 from agentos.cli.keys import add_key
+from agentos.cli.onboarding import key_question_lines
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.startup import start_up
 from agentos.core.config import default_secret_name
-from agentos.core.models import PROVIDER_PAGES, SUGGESTED_MODELS, Provider
+from agentos.core.models import PROVIDER_PAGES, SUGGESTED_MODELS, ModelSpec, Provider
 from tests.support.keychain import FakeKeychain
 from tests.support.terminal import KEY, Terminal
 
@@ -117,3 +118,25 @@ def test_set_19_with_no_terminal_it_prints_the_plain_steps_and_exits_2(tmp_path:
     assert "agentos keys" in shown
     assert "\x1b" not in shown
     assert "Field required" not in shown
+
+
+@pytest.mark.parametrize(("may_skip", "words"), [(True, "press Enter"), (False, "agentos keys")])
+def test_set_19_the_last_line_says_how_to_use_another_provider_for_this_kind_of_prompt(
+    may_skip: bool, words: str
+) -> None:
+    model = ModelSpec(Provider.OPENAI, "gpt-4.1-mini")
+    lines = key_question_lines(
+        Provider.OPENAI, model, "OPENAI_API_KEY", may_skip=may_skip, colour=False
+    )
+    assert words in lines[-1]
+    assert "\x1b[" not in "".join(lines)
+
+
+def test_set_19_with_colour_the_heading_is_bold_and_the_key_page_is_underlined() -> None:
+    model = ModelSpec(Provider.OPENAI, "gpt-4.1-mini")
+    lines = key_question_lines(Provider.OPENAI, model, "OPENAI_API_KEY", may_skip=True, colour=True)
+    assert lines[0].startswith("\x1b[1m")
+    assert "Step 2 of 3: paste the key" in lines[0]
+    page = next(line for line in lines if line.startswith("Get one at "))
+    assert page.startswith("Get one at \x1b[")
+    assert PROVIDER_PAGES[Provider.OPENAI].key_page in page
