@@ -51,6 +51,7 @@ FILE_TOOLS = (
     "glob",
     "list_dir",
     "read_file",
+    "request_folder_access",
     "search",
     "write_file",
 )

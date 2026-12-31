@@ -143,7 +143,9 @@ class TerminalGrantAsker:
     async def _choose(self, request: GrantRequest) -> str:
         choices = [] if request.write else [("read", "Read only")]
         choices += [("write", "Read and write"), ("once", "Once"), (NO, "No (esc)")]
-        screen = GrantScreen("Folder access", f"Allow {escape_for_display(request.path)}?", choices)
+        shown = escape_for_display(request.path)
+        question = f"Allow writing in {shown}?" if request.write else f"Allow {shown}?"
+        screen = GrantScreen("Folder access", question, choices)
         answered: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
         def done(choice: str | None) -> None:

@@ -446,3 +446,53 @@ def test_acc_8_adding_a_config_folder_as_read_only_changes_nothing(tmp_path: Pat
         assert saved_modes(chat) == {}
 
     drive(tmp_path, scenario, config='model = "openai:gpt-test"\n[files]\nallowed = ["{work}"]\n')
+
+
+# ACD 6: a named folder raises the dialog on the terminal chat
+
+
+def test_acd_6_a_named_folder_shows_the_resolved_path_and_a_yes_is_used_without_a_restart(
+    tmp_path: Path,
+) -> None:
+    downloads, _ = outside_read(tmp_path)
+    spelled = f"{tmp_path}/Downloads/../Downloads"
+    replies = InOrder(
+        tool_call_reply("request_folder_access", path=spelled, mode="read"),
+        tool_call_reply("read_file", path=str(downloads / "report.txt")),
+        text_reply("Done."),
+    )
+
+    async def scenario(chat: Chat) -> None:
+        await start(chat, "you can access my Downloads")
+        words = await waiting_question(chat)
+        assert f"Allow {downloads}?" in words
+        assert ".." not in words
+        await chat.press("1")  # read only
+        await chat.settle()
+        assert "quarterly numbers" in json.dumps(replies.sent[2].body)
+        assert saved_modes(chat) == {str(downloads): "read"}
+        assert len(audit_of(chat, "grant_added")) == 1
+
+    in_chat_no_defaults(tmp_path, scenario, replies)
+
+
+def test_acd_6_a_write_to_a_default_read_place_asks_and_a_yes_makes_it_read_and_write_for_good(
+    tmp_path: Path,
+) -> None:
+    downloads, _ = outside_read(tmp_path)
+    replies = InOrder(
+        tool_call_reply("write_file", path=str(downloads / "new.txt"), content="x"),
+        text_reply("Done."),
+    )
+
+    async def scenario(chat: Chat) -> None:
+        await start(chat, "save a file in Downloads")
+        words = await waiting_question(chat)
+        assert f"Allow writing in {downloads}?" in words
+        assert saved_modes(chat)[str(downloads)] == "read"  # the default grant
+        await chat.press("1")  # read and write
+        await chat.settle()
+        assert (downloads / "new.txt").read_text() == "x"
+        assert saved_modes(chat)[str(downloads)] == "write"
+
+    in_chat(tmp_path, scenario, replies)
