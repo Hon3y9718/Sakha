@@ -2274,7 +2274,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
 
-## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, awaiting approval (written with the old name `agentos`; after section 28 read it as `sakha`)
+## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, approved by the owner 2026-12-31 as recommended (written with the old name `agentos`; after section 28 read it as `sakha`)
 
 **Why.** Today the only way to get the program is `git clone` and `uv sync` (`Readme.md`, Development), and the command is not on the user's PATH. The owner wants four ways to install it: a download, `pip`, Homebrew and npm. `docs/design/ci.md` already builds the wheel, the source archive and `SHA256SUMS` on a version tag and says publishing to a package index is "a later, separate decision": this is that decision.
 
@@ -2324,7 +2324,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 Workers must not publish anything or create accounts: pushing a tag and approving the `release` environment stay the owner's. A worker tests with local fixtures only.
 
 **27.6 Decisions for the owner (recommendations first)**
-- I-1. **Public name: DECIDED by the owner 2026-12-31: `sakha`, and everything is renamed (section 28).** Still to do: check that `sakha` is free on PyPI, npm and Homebrew (needs the owner's yes for those hosts). Items 222 to 224 wait for that check and for the rename.
+- I-1. **Public name: DECIDED by the owner 2026-12-31: `sakha`, and everything is renamed (section 28).** Checked 2026-12-31 with the owner's yes (read-only lookups): `sakha` is not registered on PyPI, npm, Homebrew formulae or casks (all returned not found). The name is only held once the first package is published, so register it early. Items 222 to 224 wait for that check and for the rename.
 - I-2. **Publish to PyPI?** Recommended yes, with trusted publishing and no stored token. Needs your PyPI account and 2FA; new hosts listed in 27.2 C.
 - I-3. **Homebrew via your own tap first.** Recommended yes; you create the empty `homebrew-NAME` repository. Core Homebrew later.
 - I-4. **No signed `.pkg` or single-file binary for now.** Recommended yes (no new package, no $99 fee); revisit if non-technical users need a double-click installer.
@@ -2334,7 +2334,7 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 
 **27.7 Risks.** A name taken on a registry (I-1). Node and Linux packages are not installed for the user, so the first shell use can fail until `doctor`'s advice is followed. A formula or launcher that downloads code is a supply-chain risk: both only fetch the checksum-checked release file, and the npm launcher has no install script. A stale tap formula installs an old version; the release checklist includes updating it.
 
-## 28. Rename everything from `agentos` to `sakha` (REN), ordered by the owner 2026-12-31; PLAN ONLY, awaiting approval
+## 28. Rename everything from `agentos` to `sakha` (REN), ordered by the owner 2026-12-31; plan approved by the owner 2026-12-31 (R-1 to R-5 as recommended); the build waits until wave 1's step pull requests are merged
 
 **Why.** The product is Sakha, but the command, package, folder, environment variables and text still say `agentos`. The owner decided on 2026-12-31: use `sakha` as the name and replace `agentos` with `sakha` everywhere. Nobody has started this.
 
