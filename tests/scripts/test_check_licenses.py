@@ -376,6 +376,10 @@ def test_lic_4_every_license_on_the_allowlist_passes() -> None:
     assert check([pkg(spdx, f"p{i}") for i, spdx in enumerate(RULE_13)], []) == []
 
 
+def test_lic_4_blue_oak_and_zero_clause_bsd_pass_as_the_owner_approved() -> None:
+    assert check([pkg("BlueOak-1.0.0", "a"), pkg("0BSD", "b")], []) == []
+
+
 @pytest.mark.parametrize(
     "spdx",
     ["GPL-2.0-only", "LGPL-2.1-only", "AGPL-3.0-only", "SSPL-1.0", "BSD-4-Clause", "Proprietary"],
@@ -709,3 +713,11 @@ def test_lic_7_an_unreadable_vendored_list_is_an_error(tmp_path: Path, text: str
     (tmp_path / VENDORED).write_text(text)
     with pytest.raises(LicenseError):
         vendor_findings(tmp_path)
+
+
+def test_lic_1_run_also_checks_the_documentation_site_lock_file(tmp_path: Path) -> None:
+    (tmp_path / "uv.lock").write_text(UV_LOCK)
+    (tmp_path / "docs-site").mkdir()
+    (tmp_path / "docs-site" / "package-lock.json").write_text(NPM_LOCK)
+    (finding,) = run(tmp_path, lambda name, version: metadata("MIT"))
+    assert "mystery" in finding
