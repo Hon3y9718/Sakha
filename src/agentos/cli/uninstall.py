@@ -117,12 +117,11 @@ def _is_uv_tool(prefix: str, env: Env) -> bool:
 _OTHER_WAYS = (
     (("pipx", "venvs", "agentos"), "pipx uninstall agentos"),
     (("Cellar", "agentos"), "brew uninstall agentos"),
-    (("node_modules", "@sakha-ai", "sakha"), "npm uninstall -g @sakha-ai/sakha"),
 )
 
 
 def other_remove_command(prefix: str) -> str | None:
-    """The remove command for pipx, Homebrew or the npm launcher, from the install path."""
+    """The remove command for pipx or Homebrew, from the install path."""
     parts = Path(prefix).resolve().parts
     for marks, command in _OTHER_WAYS:
         if any(parts[i : i + len(marks)] == marks for i in range(len(parts))):
@@ -248,6 +247,10 @@ def _list(env: Env, plan: _Plan) -> None:
         env.out(f"  the running server: process {info.pid} on {info.address}:{info.port}")
     if plan.uv_tool:
         env.out("  the program: removed with `uv tool uninstall agentos`")
+        env.out(
+            "  if it was installed through the npm launcher, also run "
+            "`npm uninstall -g @sakha-ai/sakha`"
+        )
     elif plan.other_command:
         env.out(f"  the program: left where it is; remove it yourself with `{plan.other_command}`")
     else:

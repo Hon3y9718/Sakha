@@ -44,18 +44,16 @@ loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
     "loaded_skill_folders", default=None
 )
 _PACKAGE = Path(__file__).resolve().parents[1]
-# An installed copy carries the runner inside the package; a checkout has it beside `src/`.
-RUNNER_SCRIPT = next(
-    (
-        script
-        for script in (
-            _PACKAGE / "srt-runner" / "runner.mjs",
-            _PACKAGE.parents[1] / "srt-runner" / "runner.mjs",
-        )
-        if script.is_file()
-    ),
-    _PACKAGE / "srt-runner" / "runner.mjs",
-)
+
+
+def find_runner_script(package: Path) -> Path:
+    """The checkout's runner beside `src/` when there is one, else the copy inside the package."""
+    packaged = package / "srt-runner" / "runner.mjs"
+    checkout = package.parents[1] / "srt-runner" / "runner.mjs"
+    return checkout if checkout.is_file() else packaged
+
+
+RUNNER_SCRIPT = find_runner_script(_PACKAGE)
 
 _DESCRIPTION = (
     "Run a shell command in an allowed folder, inside a sandbox. The user is asked before any "
