@@ -18,3 +18,8 @@ The package is still called `agentos` (pyproject, wheel file name, `install.sh`,
 
 ## Mutation
 Scripts need none. `src/agentos/cli/uninstall.py` changed (item 223) and `src/agentos/tools/shell.py` (item 220, one constant): the owner starts the GitHub mutation run for those two if wanted.
+
+## Known risk (not fixed)
+On Linux the shell sandbox hides the home folder, and an installed copy keeps the runner under `~/.local/share/uv/tools/...`, so the shell tool may fail there (docs/design/ci.md says the runner must live outside the home folder). The reviewer worked this out from the code; no Linux run was done. Check it in the fresh-machine test on Linux (step 8); if it fails, the fix is a separate item (let the sandbox read the runner folder, or install it outside home).
+## Homebrew
+The formula's copy of the wheel under its real name was not run against real Homebrew; check it on the first `brew install`.
