@@ -19,3 +19,6 @@ target/
 
 # Design mockup screenshots stay local (regenerate with design/mockups/shoot_d.sh)
 design/mockups/shots/
+
+# Local tool state
+.local/
