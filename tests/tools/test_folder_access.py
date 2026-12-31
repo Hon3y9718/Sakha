@@ -92,3 +92,77 @@ def test_acd_7_the_tool_only_reports_access_it_never_grants_any(
     with pytest.raises(ToolError, match="not given"):
         run(folders, str(home / "Downloads"), "write")  # read-only stays read-only
     assert tuple(folders.write_paths) == (str(home / "work"),)
+
+
+def test_acd_6_the_tool_tells_the_model_what_to_send(folders: AllowedFolders) -> None:
+    tool = RequestFolderAccessTool(folders)
+    schema = tool.input_schema
+    assert schema["type"] == "object"
+    assert schema["required"] == ["path", "mode"]
+    properties = schema["properties"]
+    assert isinstance(properties, dict)
+    assert set(properties) == {"path", "mode"}
+    assert properties["path"]["type"] == "string"  # type: ignore[index]
+    assert properties["mode"]["type"] == "string"  # type: ignore[index]
+    assert properties["mode"]["enum"] == ["read", "write"]  # type: ignore[index]
+    assert tool.describe({"path": "~/Projects", "mode": "write"}) == (
+        "ask for write access to ~/Projects"
+    )
+
+
+def test_acd_6_the_tool_says_how_far_the_folder_is_allowed_to_the_model_and_the_audit_log(
+    folders: AllowedFolders, home: Path
+) -> None:
+    tool = RequestFolderAccessTool(folders)
+    for folder, mode, how in (
+        (home / "Downloads", "read", "reading"),
+        (home / "work", "write", "reading and writing"),
+    ):
+        output = asyncio.run(tool.run({"path": str(folder), "mode": mode}))
+        assert output.for_model == f"{folder} is allowed for {how}"
+        assert output.for_audit == output.for_model
+
+
+def test_acd_6_a_write_is_allowed_only_inside_a_writable_folder(
+    folders: AllowedFolders, home: Path
+) -> None:
+    assert folders.allows(str(home / "work" / "sub"), write=True)
+    assert folders.allows(str(home / "Downloads"), write=False)
+    assert not folders.allows(str(home / "Downloads"), write=True)
+    assert not folders.allows(str(home / "Projects"), write=False)
+
+
+def test_acd_6_a_path_is_taken_from_the_root_or_the_home(
+    folders: AllowedFolders, home: Path
+) -> None:
+    assert folders.requested(str(home / "Projects")) == str(home / "Projects")
+    assert folders.requested("~/Projects/foo") == str(home / "Projects" / "foo")
+    with pytest.raises(ToolError, match="home folder itself"):
+        folders.requested("~")
+
+
+def test_acd_6_a_writable_folder_inside_a_read_only_one_stays_writable(home: Path) -> None:
+    grants = [
+        Grant(str(home / "Downloads"), "read", Timestamp(1), "default"),
+        Grant(str(home / "Downloads" / "proj"), "write", Timestamp(1), "you"),
+    ]
+    (home / "Downloads" / "proj").mkdir()
+    nested = AllowedFolders([], home, home / ".agentos", grants)
+    try:
+        with nested.resolve(str(home / "Downloads" / "proj" / "x.txt"), write=True) as target:
+            assert target.path == str(home / "Downloads" / "proj" / "x.txt")
+        with pytest.raises(ToolError, match="only granted for reading"):
+            nested.resolve(str(home / "Downloads" / "x.txt"), write=True)
+    finally:
+        nested.close()
+
+
+def test_acd_6_a_write_call_with_no_path_means_the_current_folder(home: Path) -> None:
+    only_read = AllowedFolders(
+        [], home, home / ".agentos", [Grant(str(home / "Downloads"), "read", Timestamp(1), "d")]
+    )
+    try:
+        call = ToolCall("c1", "write_file", {"content": "x"})
+        assert only_read.outside(call) == NeedsGrant(str(home / "Downloads"), True)
+    finally:
+        only_read.close()
