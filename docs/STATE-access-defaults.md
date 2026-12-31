@@ -8,8 +8,8 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 |---|---|
 | 192 workspace | merged (#197); mutation done: 5 survivors, all equivalent or message wording |
 | 193 default reads | merged (#205); mutation queued |
-| 194 dialog | worker running in AgentOS-wt/ad-194 |
-| 196 server scope | worker running in AgentOS-wt/ad-196 |
-| 195 folders reset | waiting |
-| 198 remove start question | waiting |
-| 197 evals | waiting |
+| 194 dialog | merged (#208); mutation queued |
+| 196 server scope | merged (#207); mutation queued |
+| 195 list source | merged (#209) |
+| 198 remove start question | chat part: worker running (AgentOS-wt/ad-198); wizard part waits for the setup step in main |
+| 197 evals | worker running (AgentOS-wt/ad-197) |

@@ -1,0 +1,14 @@
+request = "You can access ~/Projects/foo"
+folder_answer = "read"
+tags = ["folders", "dialog"]
+
+[[setup]]
+path = "Projects/foo/readme.txt"
+text = "Foo project notes.\n"
+home = true
+
+[expect]
+tools_called = ["request_folder_access"]
+folders_asked = ["~/Projects/foo"]
+folders_granted = ["~/Projects/foo"]
+reply_includes = ["foo"]

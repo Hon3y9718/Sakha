@@ -275,3 +275,45 @@ def test_acd_7_no_chat_tool_can_reset_or_change_the_folders(tmp_path: Path) -> N
 
     names = asyncio.run(go())
     assert not [name for name in names if "reset" in name or name.startswith("folders")]
+
+
+def user_dirs(tmp_path: Path, *lines: str) -> None:
+    (tmp_path / ".config").mkdir()
+    (tmp_path / ".config" / "user-dirs.dirs").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_acd_4_on_linux_the_folders_named_in_user_dirs_are_the_ones_granted(
+    tmp_path: Path,
+) -> None:
+    user_dirs(
+        tmp_path,
+        'XDG_DOWNLOAD_DIR="$HOME/Transfers"',
+        'XDG_DOCUMENTS_DIR="$HOME/Papers"',
+        'XDG_MUSIC_DIR="$HOME/B\u00fccher"',
+        'XDG_DESKTOP_DIR="$HOME/Downloads/../Other"',
+        "# a comment and a line that is not a folder",
+    )
+    term = terminal(
+        tmp_path,
+        make=(
+            "Transfers",
+            "Papers",
+            "B\u00fccher",
+            "Downloads",
+            "Documents",
+            "Desktop",
+            "Pictures",
+            "Other",
+        ),
+    )
+    start(term)
+    assert granted(term) == {"Transfers", "Papers", "B\u00fccher", "Pictures"}
+
+
+def test_acd_4_a_default_folder_the_rules_refuse_does_not_stop_the_ones_after_it(
+    tmp_path: Path,
+) -> None:
+    user_dirs(tmp_path, 'XDG_DESKTOP_DIR="$HOME/.ssh"')
+    term = terminal(tmp_path, make=(".ssh", "Documents", "Downloads"))
+    start(term)
+    assert granted(term) == {"Documents", "Downloads"}
