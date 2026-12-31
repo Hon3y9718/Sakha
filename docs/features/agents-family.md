@@ -12,3 +12,7 @@
 - A helper stops when its slice of tokens, calls or time is used, and reports what it had. It can never raise its own limit.
 - Everything spent counts toward the daily budget. When it is used up, every agent stops.
 - Helpers interrupted by a shutdown are not resumed by themselves.
+
+**Identity and memory (planned, PLAN 26.17 and 26.18)**
+- Each member and the main agent can have your own `instructions` and `style`, added after the base rules; they cannot change any limit.
+- Each keeps a short summary and a notes file you can read and edit, and can look up older work; helpers keep nothing. `agentos memory` lets you view, edit, forget or reset. A shared family board holds people, projects and commitments.

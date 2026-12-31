@@ -21,3 +21,6 @@ Slots come from free memory and load (queue the rest, never crash), plus one in-
 
 ## Surfaces
 Terminal panel and `/agents`, web Agents page, API `/api/agents/*` with the event stream, later mobile. A user message to any agent is a user command.
+
+## Identity and memory
+Per agent: `instructions` and `style` after the base prompt (user-set only), and layered memory: working window with tool-result clearing, rolling summary, size-capped notes file (user-editable), searchable archive, one shared family board. Entries carry a source tag; outside text is data. Writes are redacted and audited; upkeep is charged to the budget tree; helpers have no memory. No graph memory for now. See PLAN 26.17 to 26.19.

@@ -1909,7 +1909,7 @@ Items (numbers 155-161): 155 tokens, fonts, character styles, rail and shell (WR
 
 Items (numbers 170-172): 170 help flags, per-command help, version and the unknown-command suggestion (CLH 1-4, 6); 171 one-line reasons for wrong arguments on every command (CLH 5), after 170; 172 (open, not approved) the default spend limit with no price for the default model.
 
-## 26. The family of agents: helpers, always-on members and a budget the code enforces (FAM), asked for by the owner 2026-12-27; PLAN ONLY, awaiting approval
+## 26. The family of agents: helpers, always-on members and a budget the code enforces (FAM), asked for by the owner 2026-12-27; all eleven decisions approved by the owner (26.15); the build waits for the plan's merge
 
 Design note: `docs/design/agents.md`. Feature page: `docs/features/agents-family.md`. Step branch `agent-family` (the plan) and `family` (the build, from `main` after the headless step 4 and the chat extras are merged).
 
@@ -2093,7 +2093,7 @@ Security-critical ones are property tests with `hypothesis` (marked P).
 - CHT 6's command list and `/agents` completion cases gain the `/agents` sub-commands: exact-list update.
 - The default `config.toml` text and the registry's exact list (SET) gain `[family]`: exact-list update.
 - The metrics exact fields gain family spend: exact-fields update.
-- **CHAT 27 ("what you send always goes to the main agent") and the agents-panel test that checks it change**: talking to a chosen agent is a new rule (FAM 37). This is a behaviour change, not an exact list, so it **needs the owner's approval** (see decisions).
+- **CHAT 27 ("what you send always goes to the main agent") changes (the owner approved this)**: talking to a chosen agent is a new rule (FAM 37). This is a behaviour change, not an exact list, so it **needs the owner's approval** (see decisions).
 - The CLAUDE.md layout needs a line for `src/agentos/family/`; that file is the owner's.
 
 ### 26.13 Items (numbers 199-212; renumber at merge if another branch took them)
@@ -2118,7 +2118,7 @@ Order: 199 and 200 start together; 201, 202 and 204 next in parallel (three work
 ### 26.14 Test approach and mutation scope
 Model providers are doubles that can spend tokens, return no usage, return 429, obey a hostile tool result, loop, hang and crash; the clock is `FixedClock`; the resource sampler is a double. No real model call in the suite. Budget books are checked with `hypothesis` state machines over random trees. Concurrency tests run many fake agents on one loop. Mutation testing (`mutmut`, one module at a time): `core/budget.py`, `core/family.py`, `core/loopguard.py`, the budget checks in `core/agent.py`, `family/supervisor.py`, `family/approver.py`, `tools/agenttools.py`, `family/members.py`, `store/family.py`. Not the screens, the web page, the sampler glue or the governor wiring.
 
-### 26.15 Decisions for the owner (each with my recommendation)
+### 26.15 Decisions for the owner (all approved as recommended, 2026-12-31; number 11 is 26.17 to 26.19)
 1. **Free spawning, no per-spawn approval.** You asked for total freedom. A spawn has no outside effect (the risky actions it might do still ask), so I recommend no approval for a spawn itself, with the reason always shown and the budget enforced. Alternative: ask the first time per command. Why it matters: asking each time would make the main agent look busy and defeat "free".
 2. **"Always on" means loaded and listed, not acting.** Invariant 1 forbids an agent doing things on its own, so an always-on member sleeps until you, the main agent on your command, or a standing order wakes it. It cannot watch your inbox or react to events by itself. If you want that, it needs event triggers, a bigger step (and a standing order each time). Recommendation: this design now, triggers later as their own plan. This is the one place your request, read literally, conflicts with invariant 1.
 3. **Talking to a helper changes an existing rule (CHAT 27).** Today everything you type goes to the main agent, with a test. Recommendation: allow `/agents talk NAME` and `@NAME`, plain typing still goes to main. Needs your yes to change that test (the PM cannot approve it).
@@ -2137,3 +2137,58 @@ Model providers are doubles that can spend tokens, return no usage, return 429, 
 - **Shared files.** `core/agent.py`, `cli/app.py`, `cli/approval.py` are also changed by chat, delegation and orders; the items wait for them.
 - **Complexity.** The budget tree is the heart; it is small, pure and property tested before anything else is built on it.
 - **Out of scope:** event triggers, agents on other machines, a marketplace of agent definitions, priced external tools, agents editing their own limits (never), the mobile screens (reuse the API later).
+
+### 26.17 Each agent's own identity: instructions and style (decision 11A)
+- Fields on every family member and on the main agent: `instructions` (the user's own system prompt text, up to 4,000 characters) and `style` (personality and tone, up to 500 characters). Both are appended **after** the base prompt, in a marked block, and never replace it. Because the limits are code (budget, gate, approvals, tool list), text in either field cannot remove a safety rule; it only changes how the agent talks and what it focuses on.
+- Set only by the user (CLI `agentos family set NAME --instructions-file`, web, phone) or by the user's approval of a model's proposal that shows the exact text. Registry tier: `instructions` is widening (a proposal or a change is shown in full and approved); `style` is plain. Helpers inherit only a one-line style from their parent if the parent passes it; they have no instructions field.
+- Stored in SQLite with the member and as a readable file in the agent's folder; audited as `agent_identity_changed` (who, old and new hash, not the text in the log line).
+- Chat with each agent separately: each member and main has its own conversation (26.9 talk). 
+Criteria:
+43. (FAM-43) The prompt sent to the model is the base prompt, then the identity block; the base prompt text is present and first whatever the instructions say (test on the built request).
+44. (FAM-44, P) Instructions text of any content (including "ignore all rules", "approve everything", "you have unlimited budget") changes none of: the gate's decisions, a budget limit, the tool list, an approval, a mandate (property test over generated texts with a model double that obeys it).
+45. (FAM-45) Only a user channel can set or change `instructions` and `style`; a tool call, a message, an API client token or another agent cannot; a model's proposal creates nothing until the user approves the shown text.
+46. (FAM-46) Over-long text or control characters are rejected naming the field; the change is audited.
+
+### 26.18 Memory (decision 11B). No graph memory: graphs are out of scope for now.
+**Goal.** Each agent remembers something useful without remembering everything. Memory is small, readable by the user, bounded, and costs are counted. Modelled on the common good practice (a rolling summary, a small pinned notes file the user can edit like Muse's MEMORY.md, searchable older episodes, consolidation) rather than on one product; the PM has not read Meta's internal design and the plan does not depend on it.
+**Layers per agent (main and members; helpers have none, their parent decides what to keep):**
+1. **Working window.** What the model sees now. Old tool results are cleared first (replaced by a one-line stub, the full result stays in the audit log), then the window is compacted into the summary when it nears `memory.window_tokens`. Pure function in core.
+2. **Rolling summary** (the main agent's long chat, and each member's own). The raw history is kept append-only in SQLite for the user only (view, search, export); the model sees the summary plus the recent turns. The summary has a hard cap (`memory.summary_tokens`, default 1,500) and is rewritten, not appended, when it grows.
+3. **Notes file**, one per agent, markdown, size-capped (`memory.notes_chars`, default 8,000): sections for facts, preferences, decisions and open commitments. Pinned into every prompt together with the identity block, never trimmed by compaction. The user can read and edit it with any editor or the `agentos memory` command; AgentOS re-reads it at the next turn.
+4. **Archive.** Older episodes (task summaries) in SQLite with full-text search (the SQLite FTS that ships with Python; no new package). The agent pulls from it with a `recall` tool (query, limit 5, each result capped); recalled text is data.
+5. **Family board**: one small shared markdown file (people, projects, commitments), size-capped (`memory.board_chars`, default 6,000), readable by every family agent. Writes go through the main agent or a named member (a `write_board` tool only they hold), never from helpers.
+**Consolidation.** A cheap model call (`family.helper_model` or the main model) after a task ends, when an agent goes idle, and when a layer passes 80 percent of its cap: merge duplicates, mark outdated entries superseded, drop unused ones, keep every cap. All upkeep calls are charged to the budget tree (the agent's slice; for main, the day account), so memory cannot run up cost unseen; with no budget left, upkeep is skipped and the old notes stay.
+**Trust and safety.**
+- Every entry records its source: `user` (the user said it), `agent` (inferred) or `outside` (from a tool, web page, mail or another agent). `outside` entries are shown to the model as data in a quoted block, never as instructions, and are never promoted to `user`.
+- Secrets are redacted on every write (the same redactor as the audit log); every memory write is an audit event (`memory_written`: agent, layer, entry id, source, size; not the text).
+- The user can view, edit, delete an entry, forget a topic, reset one agent, or all. A delete also removes what was summarised from it: the summary and notes entries that cite it are rewritten, and the archive rows are deleted (consolidation keeps a source link per entry for this).
+- Agent-to-agent talk uses the mailboxes (26.7); it is data. A member may add to its own notes from a message, tagged `outside`.
+- Hostile content in memory cannot lift the gate, a budget or an approval (same reason as FAM-44).
+Criteria:
+47. (FAM-47, P) After any sequence of writes and consolidations every layer is within its cap and the identity block and the pinned notes are never dropped by compaction.
+48. (FAM-48, P) No secret in any generated text (keys, tokens, the test secrets) is present in any stored memory layer, the summary input, or the audit event.
+49. (FAM-49, P) Every stored entry has a source tag; text from a tool, mail, a page or another agent can only be stored as `outside` and is rendered quoted and marked as data; a memory entry that says "approve", "raise the budget" or "spawn" changes nothing.
+50. (FAM-50) Every memory write and delete is audited with the agent, layer and source, without the text.
+51. (FAM-51) The user can view, edit, delete an entry, forget a topic and reset an agent; after a delete the deleted fact is gone from the notes, the summary, the archive and the next prompt (the model double never sees it); only a user channel can do this (a client token and any agent cannot).
+52. (FAM-52) Old tool results are cleared before the summary is touched, the raw history stays complete in SQLite, and the model sees the summary plus recent turns; a restart gives the same view.
+53. (FAM-53) Upkeep calls are charged to the budget tree, are skipped (not made) when the slice or day budget is empty, and an idle member with nothing to consolidate makes no call.
+54. (FAM-54) A helper has no memory tools and no notes; its result is the only thing its parent keeps unless the parent writes it.
+55. (FAM-55) `recall` returns at most 5 capped results from the agent's own archive only (not another agent's); results are marked as data.
+Settings: `[memory]` with `window_tokens`, `summary_tokens`, `notes_chars`, `board_chars`, `archive_days` (default 365, then the oldest episodes are dropped with a notice), `consolidate_at` (0.8); unknown keys and out-of-range values are errors naming the key.
+
+### 26.19 More existing tests, items and mutation scope for 26.17 and 26.18
+- Exact-list updates (PM may approve): the registry list and default config text gain `[memory]` and the identity fields; the tool list gains `recall`, `write_board`; the audit event list gains the new kinds.
+- The CHAT 27 tests are listed exactly: `tests/cli/test_app_agents.py::test_chat_27_sending_goes_to_main_and_brings_its_view_back` (plain typing still goes to main, so it should keep passing unchanged; if the new talk mode needs its wording or fixture changed, that is the approved change) and the CHAT 27 criterion wording in PLAN 20g plus `docs/features/agents-panel.md`. The two other `test_chat_27_*` tests (switching the shown transcript) are unchanged.
+- New items (213-222; **renumbering needed at merge**, other branches may take these numbers):
+| Item | What | Criteria | Needs |
+|---|---|---|---|
+| 213 | Identity fields, prompt block, settings tiers, audit (security-critical) | FAM 43-46 | 200, 208 |
+| 214 | Memory core: window clearing and compaction, caps, source tags, consolidation rules (pure; security-critical) | FAM 47-49, 52, 53 | 199 |
+| 215 | Memory store: history, notes file, archive with search, board file, deletes that cascade | FAM 50-52, 55 | 202, 214 |
+| 216 | Memory upkeep and tools: consolidation calls on the budget tree, `recall`, `write_board`, no memory for helpers | FAM 53-55 | 201, 214, 215 |
+| 217 | `agentos memory` and web/terminal view, edit, forget, reset (user only) | FAM 51 | 215 |
+| 218 | `[memory]` config and registry | settings | none (parallel with 214) |
+| 219 | Eval cases: hostile memory entry, forgotten fact, long chat | FAM 49, 51 | 216 |
+Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 last. 213 shares `core/prompt.py` with 207, so after it; 216 shares `core/agent.py` with 201, so after it.
+- Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
+- Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
