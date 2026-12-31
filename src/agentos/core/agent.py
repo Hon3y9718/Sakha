@@ -146,6 +146,7 @@ class _Progress:
     step: int = 0
     refused: dict[tuple[str, bool], int] = field(default_factory=dict[tuple[str, bool], int])
     # a folder the user refused (or no one could be asked about), and how often it came back
+    denied: str | None = None  # the first step the user refused, as shown to people
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,11 +426,18 @@ class ToolLoopAgent:
                 return self._finish(ctx, task, Failed(reason), progress)
             tool_calls = [part for part in parts if isinstance(part, ToolCall)]
             if not tool_calls:
-                return self._finish(ctx, task, Succeeded(said), progress)
+                return self._finish(ctx, task, self._succeeded(task, said, progress), progress)
             messages.append(AssistantMessage(parts))
             results = [await self._call_tool(call, task, ctx, progress) for call in tool_calls]
             messages.append(ToolResultsMessage(tuple(results)))
         return self._finish(ctx, task, Failed("step limit reached"), progress)
+
+    @staticmethod
+    def _succeeded(task: Task, said: str, progress: _Progress) -> Succeeded:
+        """A client's task whose step the user refused ends as denied; no other task does."""
+        sender = task.origin.sender
+        refused = sender is not None and sender.kind is DeviceKind.CLIENT
+        return Succeeded(said, progress.denied if refused else None)
 
     async def _client_task_approved(
         self, task: Task, ctx: AgentContext, progress: _Progress
@@ -441,7 +449,8 @@ class ToolLoopAgent:
         who = escape_for_display(sender.name)
         reason = f"{who} (a program you paired) asks AgentOS to run this task"
         call = ToolCall(str(uuid.uuid7()), CLIENT_START_TOOL, {})
-        answer, _ = await self.ask_user(ctx, task, progress, call, task.input, reason)
+        summary = f"Start a task from {who}: {escape_for_display(task.input)}"
+        answer, _ = await self.ask_user(ctx, task, progress, call, summary, reason)
         return answer is ApprovalAnswer.APPROVED
 
     def _log_tool_call(self, tool: str, approval: str, result: str, began: float | None) -> None:
@@ -632,6 +641,8 @@ class ToolLoopAgent:
             announce=lambda: self._started(ctx, task, progress, call, tool),
         )
         if answer is ApprovalAnswer.DENIED:
+            if progress.denied is None:
+                progress.denied = escape_for_display(ctx.redactor.redact(summary))
             text = f"denied by the user: {comment}" if comment else "denied by the user"
         elif answer is ApprovalAnswer.NO_APPROVER:
             text = "denied: no approver is available"
@@ -749,6 +760,10 @@ class ToolLoopAgent:
                 detail = {"status": "cancelled", "reason": "cancelled by user"}
                 self._record(ctx, task, "task_finished", "denied", detail)
                 log_event(_events, "task", phase="end", status="cancelled")
+            case Succeeded(denied=str(what)):
+                detail = {"status": "denied", "reason": what}
+                self._record(ctx, task, "task_finished", "denied", detail)
+                log_event(_events, "task", phase="end", status="denied")
             case _:
                 self._record(ctx, task, "task_finished", "ok", {"status": "succeeded"})
                 log_event(_events, "task", phase="end", status="succeeded")

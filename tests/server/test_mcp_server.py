@@ -268,8 +268,41 @@ async def test_conn_56_run_task_waits_for_the_users_yes_and_a_risky_step_asks_ag
             if "waiting" not in done and "running" not in done:
                 break
             await asyncio.sleep(0.01)
-        assert done.startswith("succeeded")
+        assert done.startswith("denied")
         assert "fine" in done
+
+
+async def test_conn_56_a_step_the_user_refused_is_reported_denied_not_succeeded(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "work" / "old.txt"
+    target.parent.mkdir()
+    target.write_text("x")
+    reply = "I need your confirmation, please confirm"
+    script = (calls(ToolCall("c1", "delete_file", {"path": str(target)})), says(reply))
+    async with serving(tmp_path / "home", *script, approvals=True, allowed=target.parent) as s:
+        client, device = s.pair_directly("robot", DeviceKind.CLIENT), s.pair_directly("phone")
+        session = await opened(s, client)
+        task = task_id_in(await call(s, client, session, "run_task", {"prompt": "clean up"}))
+        await answer(s, device, START, "approve")
+        await answer(s, device, "delete_file", "deny")
+        done = ""
+        for _ in range(500):
+            done = text_of(await call(s, client, session, "task_status", {"id": task}))
+            if done.startswith("denied"):
+                break
+            await asyncio.sleep(0.01)
+        first, _, rest = done.partition("\n")
+        assert first.startswith("denied: the user said no to ")
+        assert str(target) in first
+        assert rest == reply
+        listed = text_of(await call(s, client, session, "list_tasks"))
+        assert listed.startswith(f"{task} denied")
+        finish = [
+            e for e in s.runtime.audit.for_task(TaskId.parse(task)) if e.kind == "task_finished"
+        ]
+        assert finish[0].detail["status"] == "denied"
+        assert str(target) in str(finish[0].detail["reason"])
 
 
 async def test_conn_59_a_caller_sees_only_its_own_tasks_and_every_miss_reads_the_same(

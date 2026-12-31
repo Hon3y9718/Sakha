@@ -56,7 +56,7 @@ async def test_conn_55_a_client_task_waits_for_the_user_and_its_prompt_is_shown_
         (seen,) = await waiting(s, device)
         assert (seen["tool"], seen["task"]) == (START, task_id)
         summary = str(seen["summary"])
-        assert summary.startswith("send the report ")
+        assert summary.startswith("Start a task from robot: send the report ")
         assert summary.endswith("z" * 300)
         assert KEY not in summary
         assert "robot" in str(seen["reason"])

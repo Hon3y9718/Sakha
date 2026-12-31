@@ -348,7 +348,7 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 
 ## Step: install channels (PLAN 27, INS; awaiting approval; numbers from 220, renumber at merge)
 220. [ ] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
-221. [ ] `install.sh`, release checks, attestations (INS 3, 7, 9). After 220.
+221. [ ] `install.sh`, release checks, attestations, link check and the owner's redirect rule (INS 3, 7, 9, 10). After 220; the short link also waits for decision I-8 (the owner's domain).
 222. [ ] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
 223. [ ] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
 224. [ ] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.

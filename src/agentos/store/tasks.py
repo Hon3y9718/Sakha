@@ -40,11 +40,17 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_by_user ON tasks (user, created_at, seq);
 """
-# Added after the first release: who sent the task through the API. Older files get them on open.
-_SENDER_COLUMNS = {"sender_name": "TEXT", "sender_kind": "TEXT", "sender_device": "INTEGER"}
+# Added after the first release: who sent the task through the API, and what the user refused.
+# Older files get them on open.
+_SENDER_COLUMNS = {
+    "sender_name": "TEXT",
+    "sender_kind": "TEXT",
+    "sender_device": "INTEGER",
+    "denied": "TEXT",
+}
 _SELECT = (
     "SELECT id, origin, sender_name, sender_kind, sender_device, input, status, outcome, "
-    "created_at, finished_at "
+    "created_at, finished_at, denied "
     "FROM tasks"
 )
 
@@ -92,12 +98,14 @@ class SqliteTaskStore:
         if isinstance(status, Running) or finished_at is None:
             raise TaskStoreError("the task is not finished")
         kind, outcome = self._encode(status)
+        refused = status.denied if isinstance(status, Succeeded) else None
+        denied = None if refused is None else self._redactor.redact(refused)
         try:
             with self._db:
                 changed = self._db.execute(
-                    "UPDATE tasks SET status = ?, outcome = ?, finished_at = ? "
+                    "UPDATE tasks SET status = ?, outcome = ?, finished_at = ?, denied = ? "
                     "WHERE id = ? AND finished_at IS NULL",
-                    (kind, outcome, finished_at.millis, str(task.id)),
+                    (kind, outcome, finished_at.millis, denied, str(task.id)),
                 ).rowcount
         except sqlite3.Error as error:
             raise TaskStoreError(f"cannot record the outcome: {error}") from None
@@ -180,7 +188,7 @@ class SqliteTaskStore:
                     else Sender(sender_name, DeviceKind(sender_kind), sender_device),
                 ),
                 input=text,
-                status=_decode_status(status, outcome),
+                status=_decode_status(status, outcome, denied),
                 created_at=Timestamp(created_at),
                 finished_at=Timestamp(finished_at) if finished_at is not None else None,
             )
@@ -195,6 +203,7 @@ class SqliteTaskStore:
                 outcome,
                 created_at,
                 finished_at,
+                denied,
             ) in rows
         ]
 
@@ -219,12 +228,12 @@ class SqliteTaskStore:
                 return "cancelled", None
 
 
-def _decode_status(kind: str, outcome: str | None) -> TaskStatus:
+def _decode_status(kind: str, outcome: str | None, denied: str | None) -> TaskStatus:
     match kind:
         case "running":
             return Running()
         case "succeeded":
-            return Succeeded(outcome or "")
+            return Succeeded(outcome or "", denied)
         case "failed":
             return Failed(outcome or "")
         case "cancelled":
