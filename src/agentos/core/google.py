@@ -46,6 +46,8 @@ _BLOCKED = {
     "calendarmcp.googleapis.com": "respond_to_event delete_event",
 }
 
+_NEVER_WORDS = ("send", "share", "permission", "public", "forward", "reply")
+
 _TABLE: dict[str, dict[str, GoogleKind]] = {
     host: {
         **dict.fromkeys(_READS[host].split(), GoogleKind.READ),
@@ -77,8 +79,16 @@ def google_host(url: str | None) -> str | None:
 
 
 def google_kind(host: str, tool: str) -> GoogleKind:
-    """How AgentOS treats a tool of a Google host; one not in the table is a write."""
-    return _TABLE[host].get(tool, GoogleKind.WRITE)
+    """How AgentOS treats a tool of a Google host; one not in the table is a write.
+
+    A new tool whose name says it sends, shares or makes things public is blocked, not a write.
+    """
+    known = _TABLE[host].get(tool)
+    if known is not None:
+        return known
+    if any(word in tool for word in _NEVER_WORDS):
+        return GoogleKind.BLOCKED
+    return GoogleKind.WRITE
 
 
 def retry_wait(attempt: int, retry_after: float | None) -> float:

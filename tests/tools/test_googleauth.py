@@ -175,26 +175,19 @@ async def test_gmcp_15_the_listener_gives_the_code_when_the_state_matches() -> N
 
 
 @sync
-async def test_gmcp_15_a_state_that_does_not_match_is_refused() -> None:
+@pytest.mark.parametrize("query", ["?code=code-123&state=other", "?code=code-123"])
+async def test_gmcp_15_a_wrong_or_missing_state_is_refused_but_the_listener_keeps_waiting(
+    query: str,
+) -> None:
     async with LoopbackListener("state-ok") as listener:
-        answer, outcome = await asyncio.gather(
-            visit(listener, "?code=code-123&state=other"),
-            listener.wait_for_code(5.0),
-            return_exceptions=True,
-        )
-    assert isinstance(outcome, GoogleAuthError)
-    assert "code-123" not in str(outcome)
-    assert isinstance(answer, bytes)
-    assert b"200" not in answer.split(b"\r\n")[0]
-
-
-@sync
-async def test_gmcp_15_a_redirect_with_no_state_is_refused() -> None:
-    async with LoopbackListener("state-ok") as listener:
-        _, outcome = await asyncio.gather(
-            visit(listener, "?code=code-123"), listener.wait_for_code(5.0), return_exceptions=True
-        )
-    assert isinstance(outcome, GoogleAuthError)
+        wait = asyncio.create_task(listener.wait_for_code(5.0))
+        answer = await visit(listener, query)
+        assert answer.startswith(b"HTTP/1.1 400 Bad Request\r\n")
+        assert b"code-123" not in answer
+        await asyncio.sleep(0.05)
+        assert not wait.done()
+        await visit(listener, "?code=real-code&state=state-ok")
+        assert await wait == "real-code"
 
 
 @sync
@@ -611,12 +604,7 @@ async def test_gmcp_15_the_browser_is_told_plainly_whether_the_sign_in_was_taken
             visit(listener, "?code=code-123&state=state-ok"), listener.wait_for_code(5.0)
         )
     async with LoopbackListener("state-ok") as listener:
-        refused, _ = await asyncio.gather(
-            visit(listener, "?code=code-123&state=other"),
-            listener.wait_for_code(5.0),
-            return_exceptions=True,
-        )
-    assert isinstance(refused, bytes)
+        refused = await visit(listener, "?code=code-123&state=other")
     assert taken.startswith(b"HTTP/1.1 200 OK\r\n")
     assert refused.startswith(b"HTTP/1.1 400 Bad Request\r\n")
     for answer in (taken, refused):
@@ -628,12 +616,11 @@ async def test_gmcp_15_the_browser_is_told_plainly_whether_the_sign_in_was_taken
 @pytest.mark.parametrize(
     ("query", "reason"),
     [
-        ("?code=code-123", "state"),
         ("?state=state-ok", "code"),
         ("?code=a%20b&state=state-ok", "code"),
     ],
 )
-async def test_gmcp_15_a_redirect_missing_the_state_or_a_usable_code_is_refused_for_that_reason(
+async def test_gmcp_15_a_redirect_with_no_usable_code_is_refused_for_that_reason(
     query: str, reason: str
 ) -> None:
     async with LoopbackListener("state-ok") as listener:
@@ -650,7 +637,7 @@ async def test_gmcp_15_a_request_that_is_not_a_redirect_is_refused_not_crashed()
         reader, writer = await asyncio.open_connection("127.0.0.1", listener.port)
         writer.write(b"garbage\r\n")
         await writer.drain()
-        with pytest.raises(GoogleAuthError, match="state"):
-            await listener.wait_for_code(2.0)
+        assert (await reader.read()).startswith(b"HTTP/1.1 400 Bad Request\r\n")
         writer.close()
-        await reader.read()
+        with pytest.raises(GoogleAuthError, match="no answer"):
+            await listener.wait_for_code(0.1)
