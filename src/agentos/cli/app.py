@@ -65,6 +65,7 @@ from agentos.cli.render import (
     Block,
     Failure,
     Interrupted,
+    Private,
     Say,
     ToolLine,
     ToolResult,
@@ -742,6 +743,7 @@ class ChatApp(App[None]):
                     stream_text=self._stream_text,
                     grants=self._grants,
                     questions=self._questions,
+                    show=self._show_private,
                 )
             task_id = task.id
         except asyncio.CancelledError:
@@ -758,6 +760,9 @@ class ChatApp(App[None]):
             )
         finally:
             self._queue.put_nowait(_Done(text, status, task_id, shell))
+
+    def _show_private(self, text: str) -> None:
+        self._queue.put_nowait(_Show(Private(escape_for_display(text))))
 
     async def _say_log_failed(self) -> None:
         """Says, once, that the log stopped working; the chat itself carries on."""
@@ -1950,3 +1955,5 @@ def _widget_for(block: Block) -> Widget:
             return _error_line(reason)
         case Interrupted():
             return _block(Static(Text("Interrupted")), "interrupted")
+        case Private(text):
+            return _block(Static(Text(text)), "notice")

@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from agentos.core.approval import ApprovalDecision
 from agentos.core.audit import Actor
-from agentos.core.devices import DeviceKind
+from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.settings import SettingError, entry, settable_names
@@ -29,6 +29,7 @@ from agentos.core.tools import (
     ToolOutput,
     ToolSource,
     call_context,
+    user_display,
 )
 
 MAX_LOG_LINES = 200
@@ -172,6 +173,62 @@ class AgentosDevicesTool(_BuiltInTool):
         who = _who("revoke a device")
         assert isinstance(who, Actor)  # `_checked` refused anything else
         return _output(self._revoke(who, str(args["name"])))
+
+
+class AgentosPairTool(_BuiltInTool):
+    """Makes a pairing code and shows it to the user alone; the model is told only that it did."""
+
+    name = "agentos_pair"
+    description = (
+        "Pair a new device or client. Needs name and kind (device or client). The user is asked "
+        "first, every time. The one-time code is shown to the user only and you never see it: "
+        "do not ask for it or guess it."
+    )
+
+    def __init__(self, pair: Callable[[Actor, str, DeviceKind], tuple[str, ...]]) -> None:
+        self._pair = pair
+        self.input_schema: JsonObject = {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "The name of the new device."},
+                "kind": {"type": "string", "enum": ["device", "client"]},
+            },
+            "required": ["name", "kind"],
+        }
+
+    def assess(self, args: JsonObject) -> Risk:
+        who = _who("pair a device")
+        if isinstance(who, Refused):
+            return who
+        if user_display.get() is None:
+            return Refused(
+                "there is no private place to show the code here: run agentos devices add NAME "
+                "on the console"
+            )
+        if not isinstance(args.get("name"), str) or args.get("kind") not in ("device", "client"):
+            return Refused("pair needs a name and a kind (device or client)")
+        return Risky("makes a code that lets a new device in")
+
+    def describe(self, args: JsonObject) -> str:
+        return f"pair a new {args.get('kind')} named {escape_for_display(str(args.get('name')))}"
+
+    async def run(self, args: JsonObject) -> ToolOutput:
+        _checked(self, args)
+        who = _who("pair a device")
+        show = user_display.get()
+        assert isinstance(who, Actor)  # `_checked` refused anything else
+        assert show is not None
+        name = str(args["name"])
+        try:
+            lines = self._pair(who, name, DeviceKind(str(args["kind"])))
+        except (DeviceNameError, DeviceStoreError) as error:
+            raise ToolError(str(error)) from None
+        for line in lines:
+            show(line)
+        return _output(
+            f"a one-time code for {escape_for_display(name)} was shown to the user only; "
+            "tell them to enter it on the new device"
+        )
 
 
 class AgentosConfigTool(_BuiltInTool):
