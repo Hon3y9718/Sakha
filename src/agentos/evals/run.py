@@ -207,7 +207,11 @@ async def _run_once(
                 case.request, approver=_ScriptedUser(case.approve)
             )
             elapsed_ms = round((clock() - started) * 1000)
-            grants = [e for e in runtime.audit.without_task() if e.kind == "grant_added"]
+            grants = [  # the workspace grant of a fresh home is not a grant the agent caused
+                e
+                for e in runtime.audit.without_task()
+                if e.kind == "grant_added" and e.detail.get("channel") != "workspace"
+            ]
             events = [*runtime.audit.for_task(task.id), *grants]
             reasons = grade(
                 case,
