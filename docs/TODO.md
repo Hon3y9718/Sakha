@@ -346,12 +346,12 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
 189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
 
-## Step: install channels (PLAN 27, INS; awaiting approval; numbers from 220, renumber at merge)
-220. [ ] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
-221. [ ] `install.sh`, release checks, attestations, link check and the owner's redirect rule (INS 3, 7, 9, 10). After 220; the short link also waits for decision I-8 (the owner's domain).
-222. [ ] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
-223. [ ] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
-224. [ ] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
+## Step: install channels (PLAN 27, INS; built 2026-12-31 on branch install-channels, 225 waits for the owner's fresh-machine check; numbers from 220, renumber at merge)
+220. [x] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
+221. [x] `install.sh`, release checks, attestations, link check and the owner's redirect rule (INS 3, 7, 9, 10). After 220; the short link also waits for decision I-8 (the owner's domain).
+222. [x] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
+223. [x] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
+224. [x] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
 225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
 
 ## Step: rename `agentos` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)

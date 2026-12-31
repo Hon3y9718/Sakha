@@ -29,7 +29,7 @@ from agentos.core.tools import (
 )
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError
-from agentos.tools.shell import ShellTool, run_env, sandbox_config, start_shell
+from agentos.tools.shell import ShellTool, find_runner_script, run_env, sandbox_config, start_shell
 from tests.support.asker import Asker
 from tests.support.schema import argument_types
 
@@ -905,3 +905,18 @@ def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
     assert isinstance(decision, NeedsApproval)
     assert decision.reason.startswith(start)
     assert len(decision.reason) > len(start) + 2
+
+
+def test_ins_runner_script_prefers_the_checkout_copy_over_a_packaged_one(tmp_path: Path) -> None:
+    package = tmp_path / "src" / "agentos"
+    for folder in (package / "srt-runner", tmp_path / "srt-runner"):
+        folder.mkdir(parents=True)
+        (folder / "runner.mjs").write_text("")
+    assert find_runner_script(package) == tmp_path / "srt-runner" / "runner.mjs"
+
+
+def test_ins_runner_script_falls_back_to_the_packaged_copy(tmp_path: Path) -> None:
+    package = tmp_path / "site-packages" / "agentos"
+    (package / "srt-runner").mkdir(parents=True)
+    (package / "srt-runner" / "runner.mjs").write_text("")
+    assert find_runner_script(package) == package / "srt-runner" / "runner.mjs"
