@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Mapping
 
 from starlette.requests import Request
@@ -19,23 +18,16 @@ from agentos.core.devices import (
     one_of,
 )
 from agentos.core.jsonvalue import JsonValue
-from agentos.core.logctx import log_event
 from agentos.core.task import Sender
-from agentos.server.auth import ApiAudit, address_of
+from agentos.server.auth import ApiAudit
 from agentos.store.devices import Device, SqliteDeviceStore
-from agentos.web.app import notice_tone
-from agentos.web.guard import check_post, read_form
+from agentos.web.app import notice_tone, redirect
 from agentos.web.render import Fragment, join, render
 from agentos.web.session import COOKIE, Sessions
 
-_events = logging.getLogger("agentos.events")
 _LOOK = "/settings/theme"
 _ASSISTANT = "/settings/assistant"
 _NO_CHARACTER = "No character"
-
-
-def _redirect(path: str) -> Response:
-    return Response(status_code=303, headers={"Location": path, "Cache-Control": "no-store"})
 
 
 def _choices(field: str, faces: Mapping[str, Fragment | str], current: str) -> Fragment:
@@ -119,25 +111,13 @@ class SettingsPages:
 
     async def _look_form(self, request: Request) -> Response:
         if (device := self._sessions.device(request)) is None:
-            return _redirect("/")
+            return redirect("/")
         return self._look_page(request, device, "", 200)
 
     async def _assistant_form(self, request: Request) -> Response:
         if (device := self._sessions.device(request)) is None:
-            return _redirect("/")
+            return redirect("/")
         return self._assistant_page(request, device, "", 200)
-
-    async def _entered(self, request: Request) -> tuple[Device, dict[str, str]] | Response:
-        """The device and form of a POST that may go on, else the refusal to send."""
-        form = await read_form(request)
-        if (device := self._sessions.device(request)) is None:
-            address = address_of(request)
-            log_event(_events, "web_refused", logging.WARNING, address=address, reason="session")
-            return Response(status_code=403)
-        cookie = request.cookies[COOKIE]
-        if (refusal := check_post(request, form, self._sessions.tokens.issue(cookie))) is not None:
-            return refusal
-        return device, form
 
     def _audited(self, device: Device, values: Mapping[str, str]) -> None:
         changed: dict[str, JsonValue] = {k: v for k, v in values.items() if getattr(device, k) != v}
@@ -149,7 +129,7 @@ class SettingsPages:
         )
 
     async def _save_look(self, request: Request) -> Response:
-        if isinstance(entered := await self._entered(request), Response):
+        if isinstance(entered := await self._sessions.entered(request), Response):
             return entered
         device, form = entered
         try:
@@ -158,10 +138,10 @@ class SettingsPages:
             return self._look_page(request, device, f"Nothing was saved: {error}.", 400)
         self._audited(device, values)
         self._devices.set_look(device.name, values["theme"], values["mode"], values["layout"])
-        return _redirect(_LOOK)
+        return redirect(_LOOK)
 
     async def _save_assistant(self, request: Request) -> Response:
-        if isinstance(entered := await self._entered(request), Response):
+        if isinstance(entered := await self._sessions.entered(request), Response):
             return entered
         device, form = entered
         try:
@@ -170,7 +150,7 @@ class SettingsPages:
             return self._assistant_page(request, device, f"Nothing was saved: {error}.", 400)
         self._audited(device, values)
         self._devices.set_assistant(device.name, values["assistant_name"], values["character"])
-        return _redirect(_ASSISTANT)
+        return redirect(_ASSISTANT)
 
 
 def settings_routes(sessions: Sessions, devices: SqliteDeviceStore, audit: ApiAudit) -> list[Route]:

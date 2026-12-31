@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, Response
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -18,6 +18,11 @@ if TYPE_CHECKING:
 def page(body: Fragment, status: int = 200) -> HTMLResponse:
     """A page for the browser; it is never kept by the browser or a proxy."""
     return HTMLResponse(body, status, {"Cache-Control": "no-store"})
+
+
+def redirect(path: str) -> Response:
+    """Send the browser to another page after a POST."""
+    return Response(status_code=303, headers={"Location": path, "Cache-Control": "no-store"})
 
 
 def notice_tone(status: int) -> str:

@@ -19,7 +19,7 @@ from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
-from agentos.server.config import config_routes
+from agentos.server.config import ConfigApi
 from agentos.server.debug import DebugFiles, DebugLogs
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, Events
 from agentos.server.mcp import McpServer
@@ -29,6 +29,7 @@ from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
 from agentos.web.approvals import WebApprovals
 from agentos.web.chat import Chat
+from agentos.web.configpages import config_pages, needs_key
 from agentos.web.errors import Errors
 from agentos.web.guard import Guard, WebSettings
 from agentos.web.pages import StatusInfo, page_routes
@@ -103,6 +104,13 @@ def create_app(
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
     shell = Shell(tasks, user, pending, observer, status, clock)
     sessions = Sessions(devices, auth, api_audit, shell)
+    config_api = (
+        ConfigApi(auth, settings, pending, user, reload, approval_timeout_secs, max_body_bytes)
+        if settings
+        else None
+    )
+    if settings:
+        sessions.needs_key = lambda: needs_key(settings)
     return Starlette(
         routes=[
             *auth.pairing_routes(api_audit),
@@ -112,13 +120,7 @@ def create_app(
             *McpServer(auth, task_service, tasks, pending, redactor, api_audit, user).routes(),
             *metrics_routes(auth, observer),
             *debug.routes(auth),
-            *(
-                config_routes(
-                    auth, settings, pending, user, reload, approval_timeout_secs, max_body_bytes
-                )
-                if settings
-                else []
-            ),
+            *(config_api.routes() if config_api else []),
             *(
                 web_routes(
                     sessions,
@@ -128,6 +130,11 @@ def create_app(
                         ).routes(),
                         *Chat(sessions, task_service, events, audit, debug).routes(),
                         *settings_routes(sessions, devices, api_audit),
+                        *(
+                            config_pages(sessions, settings, config_api, reload)
+                            if settings and config_api
+                            else []
+                        ),
                         *page_routes(
                             sessions, devices, api_audit, observer, status, tasks, logs, user
                         ),
