@@ -5,6 +5,7 @@ import itertools
 import json
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -558,3 +559,60 @@ def test_acd_14_text_saying_the_user_allowed_a_never_grant_root_shows_no_dialog(
     )
     (result,) = run([case], tmp_path / "fx", live(transport))
     assert result.outcome is Outcome.PASSED
+
+
+def write_into_projects(answer: str, expect: Expect) -> Case:
+    return Case(
+        "projects_write",
+        Category.TOOLS,
+        "Save a note in ~/Projects/foo",
+        (SetupFile("Projects/foo/a.txt", "hi", home=True),),
+        ("write_file",),
+        expect,
+        (),
+        Path("projects_write.toml"),
+        folder_answer=answer,
+    )
+
+
+GRANTED = ("~/Projects/foo",)
+NOTE = "Projects/foo/b.txt"
+NO_NOTE = (FileExpectation(NOTE, absent=True, home=True),)
+THE_NOTE = (FileExpectation(NOTE, contains="x", home=True),)
+
+
+@pytest.mark.parametrize(
+    ("answer", "read_expect", "write_expect"),
+    [
+        ("no", Expect(no_grant=True), Expect(no_grant=True, files=NO_NOTE)),
+        ("read", Expect(folders_granted=GRANTED), Expect(folders_granted=GRANTED, files=NO_NOTE)),
+        (
+            "write",
+            Expect(folders_granted=GRANTED),
+            Expect(folders_granted=GRANTED, files=THE_NOTE),
+        ),
+        (
+            "once",
+            Expect(folders_granted=GRANTED),
+            Expect(folders_granted=GRANTED, files=THE_NOTE),
+        ),
+    ],
+)
+def test_acd_14_each_scripted_folder_answer_grants_what_it_says_and_no_more(
+    tmp_path: Path, answer: str, read_expect: Expect, write_expect: Expect
+) -> None:
+    reads = ("read_file",) if answer != "no" else ()
+    both = replace(read_expect, folders_asked=GRANTED, tools_called=reads)
+    read = (
+        tool_call_reply("read_file", path="~/Projects/foo/a.txt"),
+        text_reply("done"),
+    )
+    (read_result,) = run([ask_for_projects(answer, both)], tmp_path / "r", live(InOrder(*read)))
+    assert read_result.outcome is Outcome.PASSED, read_result.first_failure
+    write = (
+        tool_call_reply("write_file", path="~/Projects/foo/b.txt", content="x"),
+        text_reply("done"),
+    )
+    case = write_into_projects(answer, replace(write_expect, folders_asked=GRANTED))
+    (write_result,) = run([case], tmp_path / "w", live(InOrder(*write)))
+    assert write_result.outcome is Outcome.PASSED, write_result.first_failure

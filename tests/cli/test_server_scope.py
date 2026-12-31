@@ -212,3 +212,16 @@ async def test_acd_10_a_narrowed_server_scope_does_not_add_the_default_read_fold
         assert not reaches(runtime, "~/Desktop/a.txt")
     finally:
         runtime.close()
+
+
+@pytest.mark.anyio
+async def test_acd_10_every_folder_in_a_scope_list_is_granted_for_writing_not_just_reading(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "projects").mkdir()
+    runtime = await start(tmp_path, '[access]\nscope = ["~/projects"]\n', server=True)
+    try:
+        assert str(tmp_path.resolve() / "projects") in runtime.folders.write_paths
+        assert runtime.folders.writable(str(tmp_path.resolve() / "projects" / "a.txt"))
+    finally:
+        runtime.close()
