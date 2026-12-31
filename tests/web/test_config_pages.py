@@ -287,10 +287,10 @@ async def test_set_15_without_a_paired_session_nothing_can_be_read_or_changed(
 
 async def test_set_15_a_widening_change_is_sent_as_an_approval_and_applied_only_after_it(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     async with wired(tmp_path) as w:
-        folder = tmp_path / "docs"
-        folder.mkdir()
+        folder = tmp_path_factory.mktemp("outside")  # not inside the AgentOS home
         phone = w.server.pair_directly("phone")
         before = w.config()
         sent = await w.post(

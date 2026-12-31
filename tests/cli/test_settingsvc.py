@@ -681,3 +681,12 @@ def test_set_13_an_approved_change_records_who_approved_it(s: Setup) -> None:
         "config_change_requested",
         "config_changed",
     ]
+
+
+@pytest.mark.parametrize("folder", ["/", str(Path.home()), "/etc", "{agentos}", "{agentos}/sub"])
+def test_set_10_a_folder_that_may_never_be_granted_is_refused_before_it_is_asked(
+    s: Setup, folder: str
+) -> None:
+    with pytest.raises(SettingsError, match="cannot be granted"):
+        s.service.request_widening(DEVICE, "files.allowed", folder.format(agentos=s.home))
+    assert not [e for e in events(s) if e.kind == "config_change_raised"]

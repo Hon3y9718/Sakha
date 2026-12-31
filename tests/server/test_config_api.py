@@ -241,10 +241,10 @@ async def test_set_10_a_device_cannot_point_the_mcp_server_setting_anywhere(
 
 async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_after_it(
     tmp_path: Path,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     async with wired(tmp_path) as w:
-        folder = tmp_path / "docs"
-        folder.mkdir()
+        folder = tmp_path_factory.mktemp("outside")  # not inside the AgentOS home
         before = w.config()
         approver = w.server.pair_directly("tablet")
         made = await w.server.request(

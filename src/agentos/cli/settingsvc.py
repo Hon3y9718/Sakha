@@ -7,6 +7,7 @@ changes that widen what AgentOS may do are written only once the user has approv
 
 from __future__ import annotations
 
+import os
 import secrets as random_secrets
 import uuid
 from collections.abc import Callable, Collection
@@ -39,6 +40,7 @@ from agentos.core.config import (
     parse_config,
 )
 from agentos.core.escape import escape_for_display
+from agentos.core.grants import refusal
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.models import ModelSpec, Provider
@@ -72,6 +74,10 @@ _HOW: dict[Tier, str] = {
     "widens": "it widens what AgentOS may do, so it is changed with an approval request",
     "plain": _BY_HAND,
 }
+
+
+def _real(path: str | Path) -> tuple[str, ...]:
+    return tuple(part for part in os.path.realpath(path).split("/") if part)
 
 
 class SettingsError(Exception):
@@ -288,8 +294,14 @@ class SettingsService:
         _require_writer(actor)
         if name not in _WIDENING:
             raise SettingsError(f"{escape_for_display(name)} cannot be requested here: {_BY_HAND}")
+        if name == "files.allowed" and (why := self._never_granted(change)) is not None:
+            raise SettingsError(f"{escape_for_display(change)} cannot be granted: {why}")
         words = _WIDENING[name][1].format(escape_for_display(change))
         return PendingChange(actor, name, change, words)
+
+    def _never_granted(self, folder: str) -> str | None:
+        """Why a folder may never be allowed (the same rules the file tools apply), or None."""
+        return refusal(_real(folder), home=_real(Path.home()), agentos_home=_real(self._home))
 
     def record_request(self, change: PendingChange) -> None:
         """Audits that a widening request was raised and is waiting for the user."""
