@@ -2308,7 +2308,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 - INS-4. `scripts/make_formula.py` output is deterministic for a given wheel, holds the right version, URL and SHA-256, and no key or token; property: any version string with a shell or Ruby metacharacter is refused.
 - INS-5. The npm launcher has no dependencies and no `preinstall`, `install` or `postinstall` script (checked from `package.json`), picks `agentos` on PATH first, refuses a file whose SHA-256 differs, and is licensed Apache-2.0 like the other manifests.
 - INS-6. The `release` job publishes only after the `release` environment approval, uses no stored token (trusted publishing only), and a tag whose version differs from `pyproject.toml` publishes nothing.
-- INS-7. All channels carry the same version, read from one place (`pyproject.toml`); a mismatch fails the release job.
+- INS-7. All channels carry the same version, read from one place (`pyproject.toml`); a mismatch fails the release job. npm takes only three numbers, so the launcher drops a fourth number (`0.0.0.1` is published as `0.0.1`), by one tested function that the check uses too. The name `sakha` was reserved on 2026-12-31 with placeholder releases (PyPI `0.0.0.dev1`, npm `0.0.0`, an empty tap with a README).
 - INS-8. `agentos uninstall` names the right remove command for each way of installing (uv tool, pipx, Homebrew, npm launcher, none known) and never runs it itself.
 - INS-9. No installer path reads `.env` or prints a secret; the README install lines match the commands the tests run.
 
