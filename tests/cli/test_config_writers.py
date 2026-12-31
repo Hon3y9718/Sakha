@@ -17,6 +17,7 @@ from agentos.cli.home import (
 from agentos.core.config import parse_config
 from agentos.core.ids import UserId
 from agentos.core.models import ModelSpec, Provider
+from agentos.core.settings import default_config_text, differences
 from agentos.core.time import Timestamp
 from agentos.store.grants import GrantStore
 from tests.support.audit import ListAuditLog
@@ -160,3 +161,59 @@ def test_cfgx_6_config_set_changes_only_its_own_line(text: str) -> None:
     check(setter("max_steps", "7"), "max_steps", text)
     check(setter("shell.timeout_secs", "90"), "timeout_secs", text)
     check(setter("server.port", "9100"), "port", text)
+
+
+# Every writer works on the complete file AgentOS writes at first use (SET 2)
+
+
+def on_default_file(writer: Callable[[Path, Path], None]) -> str:
+    with tempfile.TemporaryDirectory() as folder:
+        user = Path(folder).resolve()
+        home = user / ".agentos"
+        home.mkdir(mode=0o700)
+        (home / "config.toml").write_text(default_config_text(Provider.OPENAI))
+        writer(home, user)
+        new = (home / "config.toml").read_text()
+        return new
+
+
+def test_set_2_a_trusted_command_is_added_to_the_default_file() -> None:
+    assert parse_config(on_default_file(write_trusted)).shell.trusted == ("zzcmd now",)
+
+
+def test_set_2_an_allowed_domain_is_added_to_the_default_file() -> None:
+    config = parse_config(on_default_file(write_domain))
+    assert config.shell.allowed_domains == ("zz.example.org",)
+
+
+def test_set_2_an_allowed_folder_is_added_to_the_default_file() -> None:
+    assert parse_config(on_default_file(write_folder)).files.allowed == ("/zzfolder",)
+
+
+def test_set_2_the_default_model_is_changed_in_the_default_file() -> None:
+    assert parse_config(on_default_file(write_model)).model == ModelSpec(
+        Provider.OPENAI, "zz-model"
+    )
+
+
+def test_set_2_a_grant_is_saved_in_and_removed_from_the_default_file() -> None:
+    text = on_default_file(write_grant)
+    assert text.count("[[grants.folder]]") == 1
+    assert "[grants]\n" not in text.replace("[grants]\n[[", "")
+    assert parse_config(text).grants.folder
+
+
+def test_set_2_config_set_changes_the_default_file_and_reset_puts_it_back() -> None:
+    text = on_default_file(setter("server.port", "9100"))
+    assert parse_config(text).server.port == 9100
+    assert text.count("[server]") == 1
+
+    def reset(home: Path, user: Path) -> None:
+        term = Terminal(user)
+        term.environ = {"AGENTOS_HOME": str(home)}
+        term.interactive = True
+        term.answers = ["y"]
+        assert term.run("config", "set", "server.port", "9100") == 0
+        assert term.run("config", "reset", "server.port") == 0
+
+    assert differences(parse_config(on_default_file(reset))) == []
