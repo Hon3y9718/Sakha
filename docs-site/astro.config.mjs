@@ -1,0 +1,181 @@
+import { defineConfig, passthroughImageService } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+// Sidebar order is the reading order: each page's Next link follows it.
+export default defineConfig({
+  site: 'https://docs.sakha.dev',
+  base: '/',
+  image: { service: passthroughImageService() },
+  integrations: [
+    starlight({
+      title: 'Sakha',
+      customCss: ['./src/styles/theme.css'],
+      sidebar: [
+        {
+          label: 'Start here',
+          items: [
+            { slug: 'start-here/choose-your-setup' },
+            { slug: 'start-here/quickstart' },
+            { slug: 'start-here/what-sakha-is-not' },
+            { slug: 'start-here/concepts' },
+          ],
+        },
+        {
+          label: 'Get started',
+          items: [
+            { slug: 'get-started/what-is-sakha' },
+            { slug: 'get-started/install-mac' },
+            { slug: 'get-started/install-vps' },
+            { slug: 'get-started/first-run' },
+            { slug: 'get-started/connect-a-client' },
+          ],
+        },
+        {
+          label: 'Usage',
+          items: [
+            { slug: 'usage/terminal-chat' },
+            { slug: 'usage/web-page' },
+            { slug: 'usage/approvals' },
+            { slug: 'usage/standing-orders' },
+            { slug: 'usage/connectors' },
+            { slug: 'usage/mcp-server' },
+            { slug: 'usage/config-and-settings' },
+            { slug: 'usage/skills' },
+            { slug: 'usage/debug-and-doctor' },
+            { slug: 'usage/uninstall' },
+          ],
+        },
+        {
+          label: 'Recipes',
+          items: [
+            { slug: 'recipes/connect-claude-code' },
+            { slug: 'recipes/add-google-connectors' },
+            { slug: 'recipes/add-any-mcp-server' },
+            { slug: 'recipes/write-a-skill' },
+            { slug: 'recipes/write-a-standing-order' },
+            { slug: 'recipes/pair-a-phone' },
+          ],
+        },
+        {
+          label: 'Operations',
+          items: [
+            { slug: 'operations/update' },
+            { slug: 'operations/logs-and-audit-log' },
+            { slug: 'operations/health-and-doctor' },
+            { slug: 'operations/monitoring' },
+            { slug: 'operations/resources' },
+            { slug: 'operations/cost-control' },
+          ],
+        },
+        {
+          label: 'Architecture',
+          items: [
+            { slug: 'architecture/big-picture' },
+            { slug: 'architecture/one-task' },
+            { slug: 'architecture/agent-loop' },
+            { slug: 'architecture/permission-gate' },
+            { slug: 'architecture/audit-log' },
+            { slug: 'architecture/shell-sandbox' },
+            { slug: 'architecture/headless-server' },
+            { slug: 'architecture/data-and-storage' },
+            { slug: 'architecture/model-adapters' },
+            { slug: 'architecture/connectors-and-mcp' },
+            { slug: 'architecture/scheduler' },
+            { slug: 'architecture/system-tour' },
+          ],
+        },
+        {
+          label: 'Networking',
+          items: [
+            { slug: 'networking/what-listens-where' },
+            { slug: 'networking/localhost' },
+            { slug: 'networking/ssh-tunnel' },
+            { slug: 'networking/nginx-tls' },
+            { slug: 'networking/pairing-and-tokens' },
+            { slug: 'networking/sessions-and-approvals' },
+            { slug: 'networking/host-and-origin-checks' },
+            { slug: 'networking/ports-table' },
+            { slug: 'networking/forwarded-headers' },
+            { slug: 'networking/setups-diagram' },
+          ],
+        },
+        {
+          label: 'Connected devices',
+          items: [
+            { slug: 'devices/terminal' },
+            { slug: 'devices/web' },
+            { slug: 'devices/remote-cli' },
+            { slug: 'devices/mcp-and-api' },
+            { slug: 'devices/phone' },
+          ],
+        },
+        {
+          label: 'Workflows',
+          items: [
+            { slug: 'workflows/approve-risky-action' },
+            { slug: 'workflows/nightly-standing-order' },
+            { slug: 'workflows/pair-device' },
+            { slug: 'workflows/update-server' },
+            { slug: 'workflows/backup-restore' },
+            { slug: 'workflows/add-google-account' },
+            { slug: 'workflows/add-mcp-server' },
+            { slug: 'workflows/uninstall' },
+          ],
+        },
+        {
+          label: 'Files and folders',
+          items: [
+            { slug: 'files/data-folder' },
+            { slug: 'files/allowed-folders' },
+            { slug: 'files/skills-folder' },
+            { slug: 'files/repository-layout' },
+          ],
+        },
+        {
+          label: 'Safety',
+          items: [
+            { slug: 'safety/invariants' },
+            { slug: 'safety/risk-tiers' },
+            { slug: 'safety/sandbox-limits' },
+            { slug: 'safety/privacy-and-data' },
+            { slug: 'safety/threat-model' },
+            { slug: 'safety/hosting-security-checklist' },
+            { slug: 'safety/model-key' },
+          ],
+        },
+        {
+          label: 'Maintainers',
+          items: [
+            { slug: 'maintainers/code-map' },
+            { slug: 'maintainers/add-a-tool' },
+            { slug: 'maintainers/add-a-connector' },
+            { slug: 'maintainers/add-a-setting' },
+            { slug: 'maintainers/add-a-cli-command' },
+            { slug: 'maintainers/add-an-eval' },
+            { slug: 'maintainers/testing' },
+            { slug: 'maintainers/mutation-testing' },
+            { slug: 'maintainers/pm-worker-workflow' },
+            { slug: 'maintainers/release' },
+            { slug: 'maintainers/design-docs' },
+            { slug: 'maintainers/decision-log' },
+            { slug: 'maintainers/known-issues' },
+            { slug: 'maintainers/improve-next' },
+            { slug: 'maintainers/evals' },
+            { slug: 'maintainers/roadmap' },
+          ],
+        },
+        {
+          label: 'Reference',
+          items: [
+            { slug: 'reference/commands' },
+            { slug: 'reference/settings' },
+            { slug: 'reference/troubleshooting' },
+            { slug: 'reference/faq' },
+            { slug: 'reference/changelog' },
+            { slug: 'reference/glossary' },
+          ],
+        },
+      ],
+    }),
+  ],
+});

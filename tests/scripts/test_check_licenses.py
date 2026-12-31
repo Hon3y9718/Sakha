@@ -709,3 +709,11 @@ def test_lic_7_an_unreadable_vendored_list_is_an_error(tmp_path: Path, text: str
     (tmp_path / VENDORED).write_text(text)
     with pytest.raises(LicenseError):
         vendor_findings(tmp_path)
+
+
+def test_lic_1_run_also_checks_the_documentation_site_lock_file(tmp_path: Path) -> None:
+    (tmp_path / "uv.lock").write_text(UV_LOCK)
+    (tmp_path / "docs-site").mkdir()
+    (tmp_path / "docs-site" / "package-lock.json").write_text(NPM_LOCK)
+    (finding,) = run(tmp_path, lambda name, version: metadata("MIT"))
+    assert "mystery" in finding

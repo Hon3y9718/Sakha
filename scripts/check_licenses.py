@@ -1,6 +1,7 @@
 """License check for rule 13: every locked dependency must have an allowed license.
 
-Reads `uv.lock` (all groups, installed or not) and `srt-runner/package-lock.json`.
+Reads `uv.lock` (all groups, installed or not), `srt-runner/package-lock.json` and
+`docs-site/package-lock.json`.
 Unknown or ambiguous licenses fail. Overrides live in `tests/license_overrides.toml`.
 It also checks the files copied into the web interface's `static/vendor/` against the list in
 `src/agentos/web/vendored.toml`: allowed license, same hash, and nothing unlisted.
@@ -45,6 +46,9 @@ FONT_LICENSES: frozenset[str] = frozenset({"OFL-1.1"})
 FONT_SUFFIX = ".woff2"
 VENDORED_LIST = Path("src/agentos/web/vendored.toml")
 VENDOR_DIR = Path("src/agentos/web/static/vendor")
+
+# Folders whose package-lock.json is checked.
+NPM_PROJECTS = ("srt-runner", "docs-site")
 
 Ecosystem = Literal["python", "npm"]
 
@@ -430,9 +434,10 @@ def run(root: Path, metadata_for: MetadataLookup) -> list[str]:
     if not lock.is_file():
         raise LicenseError(f"{lock} not found")
     packages = collect_python(lock.read_text(encoding="utf-8"), metadata_for)
-    npm_lock = root / "srt-runner" / "package-lock.json"
-    if npm_lock.is_file():
-        packages.extend(read_npm_lock(npm_lock.read_text(encoding="utf-8")))
+    for folder in NPM_PROJECTS:
+        npm_lock = root / folder / "package-lock.json"
+        if npm_lock.is_file():
+            packages.extend(read_npm_lock(npm_lock.read_text(encoding="utf-8")))
     overrides_file = root / "tests" / "license_overrides.toml"
     overrides = (
         load_overrides(overrides_file.read_text(encoding="utf-8"))
