@@ -17,7 +17,7 @@ from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver, GrantAsker, QuestionAsker
-from agentos.core.audit import AuditError, AuditEvent
+from agentos.core.audit import AuditError, AuditEvent, AuditLog
 from agentos.core.config import (
     Config,
     OrdersConfig,
@@ -57,7 +57,7 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock, Timestamp
-from agentos.core.tools import Refused, ToolError, ToolRegistry
+from agentos.core.tools import Refused, Tool, ToolError, ToolRegistry
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
@@ -426,13 +426,19 @@ def _allowed_folders(
         raise StartupError(str(error)) from None
 
 
-def _spent_today(logs: LogTable | None, now: Timestamp) -> Decimal:
+def _used_today(logs: LogTable | None, now: Timestamp) -> tuple[Decimal, int]:
+    """What the log says was spent and how many tokens were used since the UTC day began."""
     if logs is None:
-        return Decimal(0)
+        return Decimal(0), 0
+    midnight = Timestamp(now.millis - now.millis % DAY_MS)
     try:
-        return logs.handler.spend_since(Timestamp(now.millis - now.millis % DAY_MS))
+        return logs.handler.spend_since(midnight), logs.handler.tokens_since(midnight)
     except LogStoreError as error:
         raise StartupError(f"cannot read today's spend: {error}") from None
+
+
+# Makes the chat tools for AgentOS's own jobs once the audit log and clock exist (see owntools).
+type OwnTools = Callable[[AuditLog, Clock], tuple[Tool, ...]]
 
 
 async def build_runtime(
@@ -446,11 +452,13 @@ async def build_runtime(
     runner_command: Sequence[str] | None = None,
     log_level: int = logging.INFO,
     spend_limit: Decimal | None = None,
+    own_tools: OwnTools | None = None,
+    token_budget: int | None = None,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
 
-    With a `spend_limit`, model calls stop once today's spend (counted from the log, so a restart
-    does not reset it) reaches it.
+    With a `spend_limit` or a `token_budget`, model calls stop once today's spend or tokens (counted
+    from the log, so a restart does not reset them) reach it.
     """
     redactor = Redactor([key] if key else [])
     notices: list[str] = []
@@ -507,7 +515,8 @@ async def build_runtime(
     if log_notice is not None:
         notices.append(log_notice)
     notes = load_notes(folders)
-    meter = SpendMeter(config.prices, spend_limit, clock, _spent_today(logs, clock.now()))
+    spent, tokens = _used_today(logs, clock.now())
+    meter = SpendMeter(config.prices, spend_limit, clock, spent, token_budget, tokens)
     runtime: Runtime | None = None
     registry.register(
         UseSkillTool(
@@ -523,6 +532,8 @@ async def build_runtime(
     registry.register(
         AboutTool(lambda topic: about_text(topic, runtime.setup() if runtime else ""))
     )
+    for own in own_tools(audit, clock) if own_tools else ():
+        registry.register(own)
     agent = ToolLoopAgent(
         make_model(config.model, transport, key, config.max_output_tokens),
         registry,

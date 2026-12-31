@@ -20,7 +20,7 @@ from agentos.core.logctx import log_event
 from agentos.core.task import Sender
 from agentos.core.time import Timestamp
 from agentos.server.auth import ApiAudit, address_of
-from agentos.server.metrics import LogStats, Observer
+from agentos.server.metrics import LogStats, Observer, spend_text
 from agentos.server.tasks import TaskReader
 from agentos.store.devices import Device, SqliteDeviceStore
 from agentos.store.logs import LogRow
@@ -28,7 +28,7 @@ from agentos.web.app import notice_tone
 from agentos.web.guard import check_post, read_form
 from agentos.web.render import EMPTY, Fragment, join, render, terminal_text
 from agentos.web.session import COOKIE, Sessions
-from agentos.web.shell import money
+from agentos.web.shell import money, tokens_today
 
 TASK_PAGE = "/task/"  # the web page of one task; `/tasks` is the API
 PAGE_SIZE = 20
@@ -49,6 +49,7 @@ class StatusInfo:
     folders: tuple[str, ...] = ()
     trusted: tuple[str, ...] = ()
     daily_limit: Decimal | None = None
+    token_budget: int | None = None
 
 
 class FilterError(ValueError):
@@ -216,8 +217,8 @@ class Pages:
         trusted = shown_trusted(len(info.trusted))
         if info.trusted:
             trusted += f": {', '.join(info.trusted)}"
-        today = money(figures.spend_today)
-        if info.daily_limit is not None:
+        today = spend_text(figures.spend_today, figures.unpriced_today)
+        if info.daily_limit is not None and not figures.unpriced_today:
             today += f" of {money(info.daily_limit)}"
         body = render(
             "status",
@@ -227,7 +228,8 @@ class Pages:
             sandbox="works" if figures.sandbox_works else "unavailable",
             sandbox_tone="ok" if figures.sandbox_works else "danger",
             today=today,
-            month=money(figures.spend_month),
+            month=spend_text(figures.spend_month, figures.unpriced_month),
+            tokens=tokens_today(figures.tokens_today, info.token_budget),
             running=str(figures.running_tasks),
             pending=str(figures.pending_approvals),
         )
