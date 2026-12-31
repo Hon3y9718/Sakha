@@ -112,8 +112,9 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "folders",
-        "agentos folders [add PATH [--read] | remove PATH]",
-        "list, add or remove the folders AgentOS may use (add is read and write unless --read)",
+        "agentos folders [add PATH [--read] | remove PATH | reset]",
+        "list, add or remove the folders AgentOS may use, or offer the default read folders again "
+        "(add is read and write unless --read)",
         "agentos folders add ~/Documents --read",
     ),
     CliCommand(
@@ -204,7 +205,7 @@ _SUBCOMMANDS = {
     "remote": ("add", "run", "approvals"),
     "config": ("show", "path", "validate", "diff", "set", "reset"),
     "debug": ("export",),
-    "folders": ("add", "remove"),
+    "folders": ("add", "remove", "reset"),
     "orders": ("list", "add", "pause", "resume", "delete"),
     "connectors": ("list", "add", "enable", "disable", "remove", "off", "secret"),
 }

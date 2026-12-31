@@ -197,6 +197,7 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         )
         command = FolderCommand(
             store,
+            home=home,
             user_home=env.user_home,
             cwd=env.cwd,
             configured=config.files.allowed,

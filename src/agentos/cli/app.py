@@ -902,6 +902,7 @@ class ChatApp(App[None]):
     def _folder_command(self) -> FolderCommand:
         return FolderCommand(
             self._runtime.grant_store,
+            home=self._home,
             user_home=self._runtime.user_home,
             cwd=self._cwd,
             configured=self._config.files.allowed,

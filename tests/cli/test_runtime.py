@@ -177,10 +177,10 @@ def test_sta_6_with_allowed_folders_the_file_tools_are_there_and_the_shell_if_it
 def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_one_is_granted(
     tmp_path: Path,
 ) -> None:
-    (tmp_path / "Downloads").mkdir()
-    (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
+    (tmp_path / "Projects").mkdir()
+    (tmp_path / "Projects" / "a.txt").write_text("quarterly numbers")
     transport = InOrder(
-        tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+        tool_call_reply("read_file", path=str(tmp_path / "Projects" / "a.txt")), fixture("openai")
     )
 
     async def go() -> Runtime:

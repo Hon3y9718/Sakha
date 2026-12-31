@@ -8,6 +8,7 @@ from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import Terminal, configured
 
 CONFIG = 'model = "openai:gpt-test"\n'
+NO_DEFAULTS = "\n[access]\ndefault_reads = false\n"
 
 
 def terminal(tmp_path: Path, extra: str = "") -> tuple[Terminal, Path]:
@@ -28,7 +29,7 @@ def seen_by_model(term: Terminal) -> str:
 def test_acc_7_run_never_asks_and_refuses_a_folder_with_no_grant_naming_its_path(
     tmp_path: Path,
 ) -> None:
-    term, downloads = terminal(tmp_path)
+    term, downloads = terminal(tmp_path, NO_DEFAULTS)
     assert term.run("run", "read my report") == 0
     assert str(downloads) in seen_by_model(term)
     assert "allowed folders" in seen_by_model(term)
@@ -49,7 +50,7 @@ def test_acc_7_run_uses_a_saved_grant(tmp_path: Path) -> None:
 
 
 def test_acc_1_with_no_folder_at_all_a_shell_call_is_refused_naming_folders(tmp_path: Path) -> None:
-    term, _ = terminal(tmp_path)
+    term, _ = terminal(tmp_path, NO_DEFAULTS)
     term.transport = InOrder(text_reply("Done."))
     assert term.run("run", "hi") == 0
     assert term.run("folders", "remove", str(tmp_path / "AgentOS")) == 0
@@ -65,7 +66,7 @@ def test_acc_4_a_hand_written_grant_to_the_home_folder_is_ignored_with_a_notice(
         f'\n[[grants.folder]]\npath = "{tmp_path}"\nmode = "write"\n'
         'given_at = 1766000000000\nchannel = "cli"\n'
     )
-    term, _ = terminal(tmp_path, grant)
+    term, _ = terminal(tmp_path, grant + NO_DEFAULTS)
     assert term.run("run", "read my report") == 0
     assert any("ignored" in line for line in term.err)
     assert "quarterly numbers" not in seen_by_model(term)
