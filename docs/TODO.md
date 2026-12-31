@@ -288,7 +288,7 @@ Step branch `cli-help`.
 180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
 182. [x] The chat starts the background server (BGS 7, 8). After 180.
-183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
+183. [x] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
 184. [x] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [x] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
