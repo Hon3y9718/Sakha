@@ -7,7 +7,7 @@ import contextlib
 import signal
 import socket
 import uuid
-from collections.abc import Generator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import ExitStack
 from importlib.metadata import version
 from ipaddress import ip_address
@@ -26,14 +26,17 @@ from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
 from agentos.core.pending import PendingApprovals
 from agentos.core.reporter import AgentEvent, Reporter, TaskStarted
-from agentos.core.task import Origin, Task, TaskStatus
+from agentos.core.task import Origin, Task, TaskStatus, TaskStoreError
+from agentos.core.time import Clock
 from agentos.server.app import create_app
 from agentos.store.devices import SqliteDeviceStore
+from agentos.store.tasks import SqliteTaskStore
 from agentos.web.guard import WebSettings
 from agentos.web.pages import StatusInfo
 
 GRACEFUL_SECS = 3  # open connections get this long to finish when the server stops
 TASK_STOP_SECS = 3  # cancelled tasks get this long to wind up; together well under 10 seconds
+SWEEP_SECS = 24 * 60 * 60  # how often the outcomes derived from Google are swept
 SERVER = Actor("system", "server")
 
 
@@ -129,6 +132,18 @@ class TaskTracker:
             await asyncio.wait(tuple(self.running), timeout=seconds)
 
 
+async def sweep_daily(
+    tasks: SqliteTaskStore,
+    clock: Clock,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> None:
+    """Deletes expired Google-derived outcomes once a day, for as long as it is not cancelled."""
+    while True:
+        await sleep(SWEEP_SECS)
+        with contextlib.suppress(TaskStoreError):  # the next day tries again
+            tasks.sweep(clock.now())
+
+
 class _Server(uvicorn.Server):
     @contextlib.contextmanager
     def capture_signals(self) -> Generator[None]:
@@ -212,7 +227,12 @@ async def _serve(env: Env, started: Startup) -> None:
         sandbox = "ok" if runtime.shell else "unavailable"
         where = f"{limits.listen}:{limits.port}"
         env.err(f"agentos serve {version('agentos')} on {where}, shell sandbox {sandbox}")
-        await server.serve([sock])
+        sweeper = asyncio.create_task(sweep_daily(runtime.tasks, runtime.clock))
+        try:
+            await server.serve([sock])
+        finally:
+            sweeper.cancel()
+            await asyncio.gather(sweeper, return_exceptions=True)
         tracker.stop()
         await tracker.wait(TASK_STOP_SECS)
     env.err("agentos serve stopped")

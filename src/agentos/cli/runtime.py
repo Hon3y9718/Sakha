@@ -26,6 +26,7 @@ from agentos.core.config import (
     default_secret_name,
 )
 from agentos.core.gate import Allow, GateDecision, PermissionGate, Reject
+from agentos.core.google import derived_source
 from agentos.core.grants import Grant
 from agentos.core.ids import UserId
 from agentos.core.models import (
@@ -73,6 +74,7 @@ from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
+from agentos.tools.mcp import ConnectorTool
 from agentos.tools.mcpservers import ServerManager, ServerRegistry
 from agentos.tools.notes import load_notes
 from agentos.tools.runner import RunnerClient, RunnerError
@@ -351,7 +353,18 @@ class Runtime:
             status = await work(task)
         finally:
             self.tasks.finish(task.finish(status, self.clock))
+            self._mark_google(task)
         return task, status
+
+    def _mark_google(self, task: Task) -> None:
+        """Tags the task's outcome with the first Google server whose tool it used, if any."""
+        for event in self.audit.for_task(task.id):
+            if event.kind != "tool_returned" or event.outcome != "ok":
+                continue
+            tool = self.registry.get(str(event.detail["tool"]))
+            if isinstance(tool, ConnectorTool) and tool.google_host is not None:
+                self.tasks.mark_derived(task.id, derived_source(tool.google_host))
+                return
 
     def close(self) -> None:
         """Closes the stores and the folders."""

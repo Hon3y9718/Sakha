@@ -112,6 +112,11 @@ class ConnectorTool:
         return self._offered.name
 
     @property
+    def google_host(self) -> str | None:
+        """The Google host the server is on, or None for any other server."""
+        return self._google_host
+
+    @property
     def fingerprint(self) -> str:
         return self._offered.fingerprint
 
