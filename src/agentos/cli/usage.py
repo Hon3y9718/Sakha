@@ -96,6 +96,19 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos connectors list",
     ),
     CliCommand(
+        "connect",
+        "agentos connect google [--client-file PATH] | drive-folder [PATH] | calendar-ical",
+        "connect Google (sign-in), or a synced Drive folder or a calendar address with no sign-in",
+        "agentos connect google --client-file ~/Downloads/client.json",
+        wizard=True,
+    ),
+    CliCommand(
+        "disconnect",
+        "agentos disconnect google",
+        "end the Google sign-in at Google and delete its secrets here",
+        "agentos disconnect google",
+    ),
+    CliCommand(
         "eval",
         "agentos eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]",
         "run the eval cases from their recorded replies, or live against a model (costs money)",

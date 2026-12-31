@@ -23,6 +23,12 @@ from agentos.cli.devices import devices_add, devices_list, devices_revoke, monit
 from agentos.cli.foldergrants import FOLDERS_USAGE, FolderCommand
 from agentos.cli.foldergrants import usage_reason as folders_reason
 from agentos.cli.format import audit_lines, log_lines, task_lines
+from agentos.cli.googlecmd import (
+    connect_calendar_ical,
+    connect_drive_folder,
+    connect_google,
+    disconnect_google,
+)
 from agentos.cli.home import (
     DATABASE_NAME,
     HomeError,
@@ -251,6 +257,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return f"unknown option for setup: {first}"
         case "help", _:
             return "help takes at most one TOPIC"
+        case "connect", _:
+            return "connect needs google, drive-folder or calendar-ical"
+        case "disconnect", _:
+            return "disconnect takes only google"
         case "devices", []:
             return "devices needs add, list or revoke"
         case "devices", ["add", _, "--kind", kind] if len(rest) == 4:
@@ -352,6 +362,14 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return monitor(env)
             case ["connectors", *words]:
                 return run_connectors(env, words)
+            case ["connect", "google", *options]:
+                return connect_google(env, options)
+            case ["connect", "drive-folder", *words]:
+                return connect_drive_folder(env, words, _folders)
+            case ["connect", "calendar-ical", *words]:
+                return connect_calendar_ical(env, words)
+            case ["disconnect", "google"]:
+                return disconnect_google(env)
             case ["orders", *words]:
                 return run_orders(env, words)
             case ["debug", "export", *options]:

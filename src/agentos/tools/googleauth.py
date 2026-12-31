@@ -83,6 +83,10 @@ class LoopbackListener:
     def redirect_uri(self) -> str:
         return f"http://127.0.0.1:{self.port}"
 
+    def expect(self, state: str) -> None:
+        """Replaces the state to wait for: the sign-in's own state is known only once a port is."""
+        self._state = state
+
     async def __aenter__(self) -> Self:
         self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
         self.port = self._server.sockets[0].getsockname()[1]
