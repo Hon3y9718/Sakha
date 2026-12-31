@@ -60,7 +60,7 @@ class _Subscriber:
         """A device sees everything; a client only its own tasks' events, never an approval."""
         if self.viewer.kind is DeviceKind.DEVICE:
             return True
-        return event.owner == self.viewer and not event.private
+        return event.owner.is_same_device(self.viewer) and not event.private
 
 
 def _describe(event: AgentEvent) -> tuple[str, JsonObject, bool] | None:

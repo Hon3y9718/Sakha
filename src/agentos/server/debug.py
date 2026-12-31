@@ -19,7 +19,7 @@ from agentos.core.time import Clock
 from agentos.server.auth import ApiAudit, Authenticator
 from agentos.server.metrics import LogStats
 from agentos.server.tasks import Tasks
-from agentos.store.debugzip import LogReader, debug_zip
+from agentos.store.debugzip import SERVER_ORIGIN, LogReader, debug_zip
 
 
 class DebugLogs(LogStats, LogReader, Protocol):
@@ -76,6 +76,7 @@ class DebugFiles:
             self._redactor,
             self._config_text(),
             moment,
+            SERVER_ORIGIN,
         )
         return Response(
             body,

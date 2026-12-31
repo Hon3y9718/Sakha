@@ -32,7 +32,7 @@ from agentos.core.secrets import Redactor, Secret, SecretError
 from agentos.core.task import Task
 from agentos.core.time import SystemClock, Timestamp
 from agentos.store.audit import SqliteAuditLog
-from agentos.store.debugzip import debug_zip
+from agentos.store.debugzip import CLI_ORIGIN, debug_zip
 from agentos.store.logs import SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 
@@ -178,7 +178,7 @@ def debug_export(env: Env, options: Sequence[str]) -> int:
         config_text = read_config(home)
         redactor = _redactor(env, config_text)
         moment = datetime.fromtimestamp(clock.now().millis / 1000, UTC)
-        body = debug_zip(chosen, audit, logs, level, redactor, config_text, moment)
+        body = debug_zip(chosen, audit, logs, level, redactor, config_text, moment, CLI_ORIGIN)
         out = env.cwd / (parsed.out or f"agentos-debug-{moment:%Y%m%d-%H%M%S}.zip")
         try:
             _write_new(out, body)

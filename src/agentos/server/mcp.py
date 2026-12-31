@@ -113,7 +113,7 @@ class McpServer:
         self._redactor = redactor
         self._audit = audit
         self._user = user
-        self._sessions: dict[str, str] = {}  # session id to the client name, oldest first
+        self._sessions: dict[str, Sender] = {}  # session id to its client, oldest first
 
     def routes(self) -> list[Route]:
         required = self._auth.required
@@ -149,7 +149,7 @@ class McpServer:
         method = message.method if isinstance(message, RpcRequest | Notification) else ""
         id_ = message.id if isinstance(message, RpcRequest) else None
         if isinstance(message, RpcRequest) and method == "initialize":
-            session = self._open(sender.name)
+            session = self._open(sender)
             self._record(sender, "mcp_request", method, result="ok")
             result = Result(message.id, _initialized())
             return Response(
@@ -163,7 +163,7 @@ class McpServer:
             return self._refuse(
                 sender, "no session", _failure(400, id_, INVALID_REQUEST, why), method
             )
-        if self._sessions.get(sent) != sender.name:
+        if not (owner := self._sessions.get(sent)) or not owner.is_same_device(sender):
             failure = _failure(404, id_, INVALID_REQUEST, "unknown session: send initialize again")
             return self._refuse(sender, "unknown session", failure, method)
         if not isinstance(message, RpcRequest):
@@ -182,9 +182,9 @@ class McpServer:
         self._record(sender, kind, method, **detail)
         return Response(write_message(answer.reply), media_type="application/json")
 
-    def _open(self, client: str) -> str:
+    def _open(self, client: Sender) -> str:
         """A new session for `client`; its oldest ones go once it has too many."""
-        mine = [s for s, owner in self._sessions.items() if owner == client]
+        mine = [s for s, owner in self._sessions.items() if owner.is_same_device(client)]
         for old in mine[: max(0, len(mine) - MAX_SESSIONS_PER_CLIENT + 1)]:
             del self._sessions[old]
         session = secrets.token_urlsafe(24)

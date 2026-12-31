@@ -32,7 +32,7 @@ def _redirect(location: str) -> Response:
 
 
 def _sender(device: Device) -> Sender:
-    return Sender(device.name, device.kind)
+    return Sender(device.name, device.kind, device.id)
 
 
 def _badge(tone: str, word: str) -> Fragment:

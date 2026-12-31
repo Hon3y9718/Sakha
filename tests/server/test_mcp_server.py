@@ -807,3 +807,23 @@ async def test_conn_56_a_task_that_started_and_waits_on_the_model_is_plainly_run
             await asyncio.sleep(0.01)
         assert seen == "running"
         await call(s, robot, session, "cancel_task", {"id": task})
+
+
+async def test_conn_55_a_new_client_with_a_revoked_clients_name_cannot_use_its_session_or_tasks(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, says("old reply")) as s:
+        old = s.pair_directly("bot", DeviceKind.CLIENT)
+        session = await opened(s, old)
+        task = await call(s, old, session, "run_task", {"prompt": "old work"})
+        task_id = text_of(task).split()[1]
+        assert s.devices.revoke("bot")
+        assert (await rpc(s, old, "ping", session=session)).status_code == 401
+        new = s.pair_directly("bot", DeviceKind.CLIENT)
+        stale = await rpc(s, new, "ping", session=session)
+        assert stale.status_code == 404
+        fresh = await opened(s, new)
+        listed = await call(s, new, fresh, "list_tasks", {})
+        assert text_of(listed) == "no tasks"
+        status = await call(s, new, fresh, "task_status", {"id": task_id})
+        assert (text_of(status), is_error(status)) == ("task not found", True)

@@ -28,7 +28,7 @@ from agentos.store.logs import LogRow
 
 MAX_LOG_LINES = 10_000
 _README = """This zip explains how and why each step of the chosen tasks happened.
-It was made by `agentos debug export` on your own machine and was not sent anywhere.
+{origin}
 
 timeline.md           the tasks step by step in plain words: each gate decision names its rule
                       and reason; read it first
@@ -40,6 +40,11 @@ environment.json      the AgentOS and Python versions, the platform, and the nam
 Level: {level}. {level_text}
 Secrets are removed from every file. Check the files before you share them.
 """
+CLI_ORIGIN = "It was made by `agentos debug export` on your own machine and was not sent anywhere."
+SERVER_ORIGIN = (
+    "It was made by your AgentOS server for a paired device that asked for it, "
+    "and was sent only to that device."
+)
 _LEVEL_TEXT = {
     DebugLevel.SUMMARY: "Requests, tool arguments, tool output and replies show only their size "
     "and a short hash.",
@@ -100,6 +105,7 @@ def debug_zip(
     redactor: Redactor,
     config_text: str | None,
     moment: datetime,
+    origin: str,
 ) -> bytes:
     """The five files for `tasks`, zipped; `redactor` hides every secret in each of them."""
     traces = [_trace(task, audit, logs) for task in tasks]
@@ -109,7 +115,9 @@ def debug_zip(
             "events.jsonl": events_jsonl(traces, level, redactor),
             "config.redacted.toml": redacted_config(config_text or "", redactor),
             "environment.json": redactor.redact(_environment(config_text)),
-            "README.txt": _README.format(level=level.value, level_text=_LEVEL_TEXT[level]),
+            "README.txt": _README.format(
+                origin=origin, level=level.value, level_text=_LEVEL_TEXT[level]
+            ),
         },
         moment,
     )
