@@ -18,6 +18,7 @@ from agentos.cli.home import (
 )
 from agentos.core.config import parse_config
 from agentos.core.models import ModelSpec, Provider
+from agentos.core.settings import differences
 
 
 def mode(path: Path) -> int:
@@ -188,8 +189,13 @@ def test_net_9_only_an_exact_address_can_be_added_and_a_refusal_leaves_the_file_
 def test_net_9_a_config_that_is_already_invalid_or_missing_is_refused_and_left_alone(
     tmp_path: Path,
 ) -> None:
-    with pytest.raises(HomeError, match=r"config\.toml"):
-        add_allowed_domain(tmp_path, "a.example")
+    assert add_allowed_domain(tmp_path, "a.example")
+    created = tmp_path / "config.toml"
+    assert stat.S_IMODE(created.stat().st_mode) == 0o600
+    config = parse_config(created.read_text())
+    assert config.shell.allowed_domains == ("a.example",)
+    assert [name for name, _, _ in differences(config)] == ["shell.allowed_domains"]
+    created.unlink()
     broken = config_with(tmp_path, "this is [not toml")
     with pytest.raises(HomeError):
         add_allowed_domain(tmp_path, "a.example")
