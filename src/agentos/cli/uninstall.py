@@ -43,6 +43,7 @@ class _Plan:
     keychain: tuple[tuple[str, str], ...]
     server: daemon.ServerInfo | None
     uv_tool: bool
+    other_command: str | None
 
 
 def _options(words: Sequence[str]) -> tuple[bool, Path | None]:
@@ -111,6 +112,22 @@ def _is_uv_tool(prefix: str, env: Env) -> bool:
         data = env.environ.get("XDG_DATA_HOME")
         tools = (Path(data) if data else env.user_home / ".local" / "share") / "uv" / "tools"
     return Path(prefix).resolve().is_relative_to((tools / "agentos").resolve())
+
+
+_OTHER_WAYS = (
+    (("pipx", "venvs", "agentos"), "pipx uninstall agentos"),
+    (("Cellar", "agentos"), "brew uninstall agentos"),
+    (("node_modules", "@sakha-ai", "sakha"), "npm uninstall -g @sakha-ai/sakha"),
+)
+
+
+def other_remove_command(prefix: str) -> str | None:
+    """The remove command for pipx, Homebrew or the npm launcher, from the install path."""
+    parts = Path(prefix).resolve().parts
+    for marks, command in _OTHER_WAYS:
+        if any(parts[i : i + len(marks)] == marks for i in range(len(parts))):
+            return command
+    return None
 
 
 def _measure(root: Path) -> tuple[int, int]:
@@ -229,11 +246,15 @@ def _list(env: Env, plan: _Plan) -> None:
     if plan.server:
         info = plan.server
         env.out(f"  the running server: process {info.pid} on {info.address}:{info.port}")
-    env.out(
-        "  the program: removed with `uv tool uninstall agentos`"
-        if plan.uv_tool
-        else "  the program: not installed as a uv tool, so it is left where it is"
-    )
+    if plan.uv_tool:
+        env.out("  the program: removed with `uv tool uninstall agentos`")
+    elif plan.other_command:
+        env.out(f"  the program: left where it is; remove it yourself with `{plan.other_command}`")
+    else:
+        env.out(
+            "  the program: not installed as a uv tool, so it is left where it is; "
+            "it cannot tell how AgentOS was installed, so remove it the way you added it"
+        )
     env.out(_NOT_TOUCHED)
 
 
@@ -264,7 +285,14 @@ def run_uninstall(
     except (UninstallError, daemon.DaemonError) as error:
         env.err(escape_for_display(str(error)))
         return 2
-    plan = _Plan(home, connectors, _keychain_names(home), server, _is_uv_tool(prefix, env))
+    plan = _Plan(
+        home,
+        connectors,
+        _keychain_names(home),
+        server,
+        _is_uv_tool(prefix, env),
+        other_remove_command(prefix),
+    )
     _list(env, plan)
     if not yes and not env.interactive:
         env.err("no terminal to ask in: nothing was deleted. Run it again with --yes to go on.")

@@ -434,3 +434,43 @@ def test_unin_5_the_test_terminal_never_runs_a_real_outside_program(tmp_path: Pa
     assert run is not None
     with pytest.raises(AssertionError, match="outside program"):
         run(["uv", "tool", "uninstall", "agentos"])
+
+
+REMOVE_COMMANDS = {
+    ".local/share/uv/tools/agentos": "uv tool uninstall agentos",
+    ".local/pipx/venvs/agentos": "pipx uninstall agentos",
+    "opt/homebrew/Cellar/agentos/0.0.1/libexec": "brew uninstall agentos",
+    "lib/node_modules/@sakha-ai/sakha": "npm uninstall -g @sakha-ai/sakha",
+}
+
+
+@pytest.mark.parametrize(("folder", "command"), REMOVE_COMMANDS.items())
+def test_ins_8_it_names_the_remove_command_of_the_way_it_was_installed(
+    tmp_path: Path, folder: str, command: str
+) -> None:
+    term, outside = make(tmp_path)
+    prefix = tmp_path / folder
+    prefix.mkdir(parents=True)
+    assert uninstall(term, outside, "--yes", prefix=str(prefix)) == 0
+    assert f"`{command}`" in term.printed
+    assert [c for c in REMOVE_COMMANDS.values() if f"`{c}`" in term.printed] == [command]
+
+
+def test_ins_8_an_unknown_way_of_installing_gets_a_plain_note_and_no_command(
+    tmp_path: Path,
+) -> None:
+    term, outside = make(tmp_path)
+    assert uninstall(term, outside, "--yes", prefix=str(tmp_path / "somewhere")) == 0
+    assert "cannot tell how AgentOS was installed" in term.printed
+    assert not any(f"`{c}`" in term.printed for c in REMOVE_COMMANDS.values())
+
+
+@pytest.mark.parametrize("folder", [f for f in REMOVE_COMMANDS if "uv/tools" not in f])
+def test_ins_8_it_only_prints_a_remove_command_and_never_runs_one(
+    tmp_path: Path, folder: str
+) -> None:
+    term, outside = make(tmp_path)
+    prefix = tmp_path / folder
+    prefix.mkdir(parents=True)
+    assert uninstall(term, outside, "--yes", prefix=str(prefix)) == 0
+    assert outside.uv_calls == []
