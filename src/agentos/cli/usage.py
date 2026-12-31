@@ -57,12 +57,28 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "check the setup and say what to run to fix each problem",
         "agentos doctor",
     ),
-    CliCommand("serve", "agentos serve", "run the headless server", "agentos serve"),
+    CliCommand(
+        "serve",
+        "agentos serve [--foreground | --logs]",
+        "start the server in the background, or run it here (--foreground), or show its log",
+        "agentos serve --logs",
+    ),
+    CliCommand("stop", "agentos stop", "stop the background server", "agentos stop"),
+    CliCommand(
+        "status", "agentos status", "say whether the server runs, and where", "agentos status"
+    ),
     CliCommand(
         "devices",
         "agentos devices add NAME --kind device|client | list | revoke NAME",
         "pair a device (prints a one-time code), list paired devices, or stop one",
         "agentos devices add phone --kind device",
+    ),
+    CliCommand(
+        "pair",
+        "agentos pair NAME [--server URL]",
+        "pair a phone: shows a code and a QR code, then waits until it is paired",
+        "agentos pair phone --server http://100.101.102.103:8765",
+        wizard=True,
     ),
     CliCommand("monitor", "agentos monitor", "show the server's figures", "agentos monitor"),
     CliCommand(
@@ -82,6 +98,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos remote approvals",
         "answer the requests waiting on the paired server",
         "agentos remote approvals",
+    ),
+    CliCommand(
+        "mcp",
+        "agentos mcp",
+        "let another agent use AgentOS over stdio (token in AGENTOS_CALLER_TOKEN)",
+        "agentos mcp",
     ),
     CliCommand(
         "orders",
@@ -122,10 +144,11 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "config",
-        "agentos config show | config path | config validate | config set NAME VALUE",
+        "agentos config show | config path | config validate | config diff | config set NAME VALUE "
+        "| config reset NAME",
         "list every setting with its source, print the file's path, check it line by line, "
-        "or change one plain setting",
-        "agentos config show",
+        "list what differs from the defaults, or change or reset one plain setting",
+        "agentos config diff",
     ),
     CliCommand(
         "debug",
@@ -133,6 +156,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "[--out FILE]",
         "write one zip that says how and why each step happened (never uploaded)",
         "agentos debug export --last 5 --out debug.zip",
+    ),
+    CliCommand(
+        "uninstall",
+        "agentos uninstall [--yes] [--keep-audit PATH]",
+        "list, then delete all AgentOS data, keychain entries and the uv tool install",
+        "agentos uninstall --keep-audit audit-copy.db",
     ),
     CliCommand(
         "help",
@@ -163,7 +192,7 @@ def command_usage(name: str) -> str:
 
 def suggestion(word: str) -> str | None:
     """The command name closest to a mistyped `word`, if any is close."""
-    close = difflib.get_close_matches(word, [c.name for c in CLI_COMMANDS], n=1, cutoff=0.8)
+    close = difflib.get_close_matches(word.lower(), [c.name for c in CLI_COMMANDS], n=1, cutoff=0.8)
     return close[0] if close else None
 
 
@@ -194,3 +223,79 @@ def option_values(command: str, words: Sequence[str], allowed: Sequence[str]) ->
 def number_reason(option: str, most: int) -> str:
     """The one line for a number option that is not a whole number from 1 to `most`."""
     return f"{option} must be a whole number from 1 to {most}"
+
+
+_SUBCOMMANDS = {
+    "devices": ("add", "list", "revoke"),
+    "remote": ("add", "run", "approvals"),
+    "config": ("show", "path", "validate", "diff", "set", "reset"),
+    "debug": ("export",),
+    "folders": ("add", "remove"),
+    "orders": ("list", "add", "pause", "resume", "delete"),
+    "connectors": ("list", "add", "enable", "disable", "remove", "off", "secret"),
+}
+# (command, subcommand or None) -> (options that take a value, options that stand alone)
+_OPTIONS: dict[tuple[str, str | None], tuple[tuple[str, ...], tuple[str, ...]]] = {
+    ("tasks", None): (("--limit",), ()),
+    ("logs", None): (("--task", "--level", "--limit"), ()),
+    ("setup", None): ((), ("--check",)),
+    ("serve", None): ((), ("--foreground", "--logs")),
+    ("uninstall", None): (("--keep-audit",), ("--yes",)),
+    ("eval", None): (("--model", "--max-tokens", "--runs"), ("--live", "--record", "--save")),
+    ("debug", "export"): (("--task", "--last", "--device", "--since", "--out"), ("--full",)),
+    ("devices", "add"): (("--kind",), ()),
+    ("folders", "add"): ((), ("--read",)),
+    ("orders", "pause"): ((), ("--all",)),
+    (
+        "connectors",
+        "add",
+    ): (("--url", "--host", "--read", "--write", "--secret", "--timeout"), ()),
+    ("connectors", "off"): ((), ("--all",)),
+}
+_CHOICES = {"--kind": ("device", "client")}
+_TOP_OPTIONS = ("--help", "-h", "--version", "-V")
+
+
+def matchable_words() -> list[str]:
+    """Every command word, subcommand word and option name that matches in any casing."""
+    words = [c.name for c in CLI_COMMANDS] + list(_TOP_OPTIONS)
+    for valued, alone in _OPTIONS.values():
+        words += [*valued, *alone]
+    for subs in _SUBCOMMANDS.values():
+        words += subs
+    return words
+
+
+def _canonical(word: str, names: Sequence[str]) -> str:
+    """The name in `names` that `word` matches in any casing, else `word` unchanged."""
+    lowered = word.lower()
+    return next((name for name in names if name.lower() == lowered), word)
+
+
+def normalise(argv: Sequence[str]) -> list[str]:
+    """`argv` with command words and option names in their exact spelling; values untouched."""
+    words = list(argv)
+    if not words:
+        return words
+    commands = dict.fromkeys(c.name for c in CLI_COMMANDS)
+    words[0] = _canonical(words[0], (*commands, *_TOP_OPTIONS))
+    name = words[0]
+    if name not in commands:
+        return words
+    if len(words) == 2:
+        words[1] = _canonical(words[1], ("--help", "-h"))
+        if words[1] in ("--help", "-h"):
+            return words
+    sub = None
+    if len(words) > 1 and name in _SUBCOMMANDS:
+        words[1] = sub = _canonical(words[1], _SUBCOMMANDS[name])
+    valued, alone = _OPTIONS.get((name, sub), ((), ()))
+    index = 2 if name in _SUBCOMMANDS else 1
+    while index < len(words) and words[index] != "--":
+        words[index] = word = _canonical(words[index], (*valued, *alone))
+        if word in valued and index + 1 < len(words):
+            index += 1
+            if word in _CHOICES:
+                words[index] = _canonical(words[index], _CHOICES[word])
+        index += 1
+    return words

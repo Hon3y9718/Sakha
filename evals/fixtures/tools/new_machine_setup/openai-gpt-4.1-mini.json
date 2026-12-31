@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -241,7 +241,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_0Azk8BZAEQRL8r45B3clvL9U",
+            "id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
             "name": "about_agentos",
             "args": {
               "topic": "setup"
@@ -249,15 +249,15 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 979,
+        "input_tokens": 1097,
         "output_tokens": 15,
         "cut_off_at": null,
-        "latency_ms": 1310
+        "latency_ms": 1328
       }
     },
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -268,7 +268,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_0Azk8BZAEQRL8r45B3clvL9U",
+                "id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
                 "name": "about_agentos",
                 "args": {
                   "topic": "setup"
@@ -281,7 +281,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_0Azk8BZAEQRL8r45B3clvL9U",
+                "call_id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
                 "content": "<untrusted_tool_output>\nModel: openai:gpt-4.1-mini\nKey: a key is set\nFolders: {case} (allow another with `agentos folders add PATH` or /folders)\nTools on: about_agentos, delete_file, edit_file, glob, list_dir, propose_skill, read_file, search, use_skill, write_file\nTo set up AgentOS from the start, on this or a new machine: agentos setup\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -520,13 +520,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "To set me up on a new machine, you can run the command: \nagentos setup\n\nThis will guide you through the setup process from the start. If you need more detailed instructions or help with specific steps, feel free to ask!"
+            "text": "To set up AgentOS on a new machine, you need to run the command:\n\nagentos setup\n\nThis will guide you through the setup process. If you want, I can provide more details or help with any specific step."
           }
         ],
-        "input_tokens": 1140,
-        "output_tokens": 50,
+        "input_tokens": 1259,
+        "output_tokens": 47,
         "cut_off_at": null,
-        "latency_ms": 1774
+        "latency_ms": 1506
       }
     }
   ]

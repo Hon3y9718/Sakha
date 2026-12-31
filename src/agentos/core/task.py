@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Protocol
 from uuid import UUID
@@ -30,6 +30,11 @@ class Sender:
 
     name: str
     kind: DeviceKind
+    device_id: int | None = field(default=None, compare=False)
+
+    def is_same_device(self, other: Sender) -> bool:
+        """Whether `other` is this very device, not a new one that reuses a revoked one's name."""
+        return self == other and self.device_id == other.device_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,9 +68,10 @@ class Running:
 
 @dataclass(frozen=True, slots=True)
 class Succeeded:
-    """Finished with a reply to the user."""
+    """Finished with a reply to the user; `denied` says what the user refused on the way, if so."""
 
     reply: str
+    denied: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

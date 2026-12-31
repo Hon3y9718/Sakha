@@ -23,6 +23,7 @@ from agentos.core.approval import (
     UserCancelled,
 )
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
+from agentos.core.devices import DeviceKind
 from agentos.core.elicitation import (
     Action,
     FormQuestion,
@@ -76,9 +77,11 @@ from agentos.core.task import (
 )
 from agentos.core.time import Clock
 from agentos.core.tools import (
+    CallContext,
     Tool,
     ToolError,
     ToolRegistry,
+    call_context,
     network_asker,
     server_question_asker,
 )
@@ -95,6 +98,7 @@ _CLOSING_MARKER = re.compile(r"<\s*/\s*untrusted_tool_output", re.IGNORECASE)
 _log = logging.getLogger(__name__)
 _events = logging.getLogger("agentos.events")  # what the log table records
 BRIEF_CHARS = 100
+CLIENT_START_TOOL = "start_client_task"  # the name of the question put before a client's task
 
 
 MAX_COMMENT_CHARS = 500
@@ -134,6 +138,7 @@ class _Progress:
     """Where a run has got to, so every event says which step it belongs to."""
 
     step: int = 0
+    denied: str | None = None  # the first step the user refused, as shown to people
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +354,10 @@ class ToolLoopAgent:
         origin = task.origin.channel.value if isinstance(task.origin, UserCommand) else "order"
         log_event(_events, "task", phase="start", origin=origin)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))
+        if not await self._client_task_approved(task, ctx, progress):
+            return self._finish(
+                ctx, task, Failed("refused: the user did not say yes to this task"), progress
+            )
         messages = [self._redact_message(m, ctx) for m in history]
         messages.append(UserMessage(ctx.redactor.redact(task.input)))
         for step in range(1, self._max_steps + 1):
@@ -409,11 +418,32 @@ class ToolLoopAgent:
                 return self._finish(ctx, task, Failed(reason), progress)
             tool_calls = [part for part in parts if isinstance(part, ToolCall)]
             if not tool_calls:
-                return self._finish(ctx, task, Succeeded(said), progress)
+                return self._finish(ctx, task, self._succeeded(task, said, progress), progress)
             messages.append(AssistantMessage(parts))
             results = [await self._call_tool(call, task, ctx, progress) for call in tool_calls]
             messages.append(ToolResultsMessage(tuple(results)))
         return self._finish(ctx, task, Failed("step limit reached"), progress)
+
+    @staticmethod
+    def _succeeded(task: Task, said: str, progress: _Progress) -> Succeeded:
+        """A client's task whose step the user refused ends as denied; no other task does."""
+        sender = task.origin.sender
+        refused = sender is not None and sender.kind is DeviceKind.CLIENT
+        return Succeeded(said, progress.denied if refused else None)
+
+    async def _client_task_approved(
+        self, task: Task, ctx: AgentContext, progress: _Progress
+    ) -> bool:
+        """Asks the user before a client's task starts. Only a yes goes on; no rule answers it."""
+        sender = task.origin.sender
+        if sender is None or sender.kind is not DeviceKind.CLIENT:
+            return True
+        who = escape_for_display(sender.name)
+        reason = f"{who} (a program you paired) asks AgentOS to run this task"
+        call = ToolCall(str(uuid.uuid7()), CLIENT_START_TOOL, {})
+        summary = f"Start a task from {who}: {escape_for_display(task.input)}"
+        answer, _ = await self.ask_user(ctx, task, progress, call, summary, reason)
+        return answer is ApprovalAnswer.APPROVED
 
     def _log_tool_call(self, tool: str, approval: str, result: str, began: float | None) -> None:
         log_event(
@@ -455,19 +485,21 @@ class ToolLoopAgent:
     async def _call_tool(
         self, call: ToolCall, task: Task, ctx: AgentContext, progress: _Progress
     ) -> ToolResult:
-        decision = (
-            Reject(_BAD_ARGUMENTS, GateRule.BAD_ARGUMENTS)
-            if call.bad_arguments
-            else self._gate.decide(self._tools, call)
-        )
+        context_token = call_context.set(CallContext(task.origin, ctx.agent))
         once: GrantRequest | None = None
-        if isinstance(decision, NeedsGrant):
-            decision, once = await self._grant(decision, call, task, ctx)
         try:
+            decision = (
+                Reject(_BAD_ARGUMENTS, GateRule.BAD_ARGUMENTS)
+                if call.bad_arguments
+                else self._gate.decide(self._tools, call)
+            )
+            if isinstance(decision, NeedsGrant):
+                decision, once = await self._grant(decision, call, task, ctx)
             return await self._decided(call, decision, task, ctx, progress)
         finally:
             if once is not None and ctx.grants is not None:
                 ctx.grants.release(once)
+            call_context.reset(context_token)
 
     async def _grant(
         self, need: NeedsGrant, call: ToolCall, task: Task, ctx: AgentContext
@@ -593,6 +625,8 @@ class ToolLoopAgent:
             announce=lambda: self._started(ctx, task, progress, call, tool),
         )
         if answer is ApprovalAnswer.DENIED:
+            if progress.denied is None:
+                progress.denied = escape_for_display(ctx.redactor.redact(summary))
             text = f"denied by the user: {comment}" if comment else "denied by the user"
         elif answer is ApprovalAnswer.NO_APPROVER:
             text = "denied: no approver is available"
@@ -672,6 +706,8 @@ class ToolLoopAgent:
         )
         if decision.answer is ApprovalAnswer.CANCELLED:
             raise UserCancelled
+        if approved and (running := call_context.get()) is not None:
+            running.approval = decision
         return decision.answer, comment
 
     def _unanswered(
@@ -707,6 +743,10 @@ class ToolLoopAgent:
                 detail = {"status": "cancelled", "reason": "cancelled by user"}
                 self._record(ctx, task, "task_finished", "denied", detail)
                 log_event(_events, "task", phase="end", status="cancelled")
+            case Succeeded(denied=str(what)):
+                detail = {"status": "denied", "reason": what}
+                self._record(ctx, task, "task_finished", "denied", detail)
+                log_event(_events, "task", phase="end", status="denied")
             case _:
                 self._record(ctx, task, "task_finished", "ok", {"status": "succeeded"})
                 log_event(_events, "task", phase="end", status="succeeded")

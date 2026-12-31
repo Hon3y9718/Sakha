@@ -286,3 +286,16 @@ async def serving(
         yield server
     finally:
         runtime.close()
+
+
+async def yes_to_start(server: Server, device: str) -> None:
+    """A paired device says yes to the oldest client task waiting to start."""
+    for _ in range(500):
+        found = (await server.request("GET", "/approvals", device)).json()["approvals"]
+        waiting = [a for a in found if a["tool"] == "start_client_task"]
+        if waiting:
+            body = {"answer": "approve", "channel": "desktop"}
+            await server.request("POST", f"/approvals/{waiting[0]['id']}", device, json=body)
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("no client task waited to start")

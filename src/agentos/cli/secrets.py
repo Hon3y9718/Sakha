@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Literal, Protocol
@@ -15,6 +16,7 @@ from agentos.core.secrets import Secret, SecretError, SecretNotFoundError
 
 SERVICE = "agentos"
 MAX_DOTENV_BYTES = 1024 * 1024
+KEY_FILE_NAME = "keys.env"
 _NAME = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 
 
@@ -69,7 +71,7 @@ def _secret(name: str, value: str, source: str) -> Secret:
 
 
 class LayeredSecretStore:
-    """Finds a secret in this run's typed key, the environment, `.env` (if given), the keychain."""
+    """Finds a secret in this run's typed key, the environment, `.env`, the keychain, a key file."""
 
     def __init__(
         self,
@@ -79,12 +81,14 @@ class LayeredSecretStore:
         keychain: Keychain,
         warn: Callable[[str], None],
         service: str = SERVICE,
+        key_file: Path | None = None,
     ) -> None:
         self._environ = environ
         self._dotenv = dotenv
         self._keychain = keychain
         self._warn = warn
         self._service = service
+        self._key_file = key_file
         self._session: dict[str, Secret] = {}
         self._warned: set[str] = set()
 
@@ -101,6 +105,7 @@ class LayeredSecretStore:
             ("environment", self._environ.get),
             (".env", self._from_dotenv),
             ("keychain", self._from_keychain),
+            ("key file", self._from_key_file),
         ):
             if value := read(name):
                 return _secret(name, value, source), source
@@ -109,13 +114,16 @@ class LayeredSecretStore:
         )
 
     def save(self, name: str, secret: Secret) -> bool:
-        """Saves to the keychain and reads it back; False if this machine has no keychain."""
+        """Saves to the keychain, or the key file if there is no keychain; False if neither."""
         _check_name(name)
         try:
             self._keychain.set_password(self._service, name, secret.reveal())
             stored = self._keychain.get_password(self._service, name)
         except NoKeyringError:
-            return False
+            if self._key_file is None:
+                return False
+            self._save_to_key_file(name, secret)
+            return True
         except Exception:  # noqa: BLE001 - the backend's own text is not shown, it may be anything
             raise SecretError(f"{name}: the keychain could not be written") from None
         if stored != secret.reveal():
@@ -164,3 +172,54 @@ class LayeredSecretStore:
         finally:
             os.close(fd)
         return read_dotenv_value(data.decode("utf-8", errors="replace"), name)
+
+    def _read_key_file(self, path: Path) -> dict[str, str]:
+        """The saved `NAME=value` lines; `SecretError` if the file is a link or not private."""
+        try:
+            # No symlink is followed; the file's kind and mode are read from the open handle.
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            raise SecretError(f"{path} was not used: it is a link or cannot be opened") from None
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_DOTENV_BYTES:
+                raise SecretError(f"{path} was not used: it is not a regular file under 1 MiB")
+            if info.st_mode & 0o077:
+                raise SecretError(f"{path} was not used: others can read it, run chmod 600 on it")
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                data = stream.read().decode("utf-8", errors="replace")
+        finally:
+            os.close(fd)
+        pairs = (line.partition("=") for line in data.split("\n"))
+        return {key: value for key, equals, value in pairs if equals}
+
+    def _from_key_file(self, name: str) -> str | None:
+        if self._key_file is None:
+            return None
+        try:
+            return self._read_key_file(self._key_file).get(name)
+        except SecretError as error:
+            self._warn_once(str(error))
+            return None
+
+    def _save_to_key_file(self, name: str, secret: Secret) -> None:
+        path = self._key_file
+        assert path is not None
+        entries = {**self._read_key_file(path), name: secret.reveal()}
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=".keys-")  # mode 0600
+        except OSError:
+            raise SecretError(f"{name}: the key file could not be written") from None
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as out:
+                out.write("".join(f"{key}={value}\n" for key, value in entries.items()))
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(temporary, path)
+        except OSError:
+            raise SecretError(f"{name}: the key file could not be written") from None
+        finally:
+            Path(temporary).unlink(missing_ok=True)

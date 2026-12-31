@@ -27,25 +27,36 @@ CONSOLE = Actor("user", "console")
 _SERVER_ONLY = ("uptime:", "shell sandbox:", "pending approvals:")
 
 
-def _record(audit: SqliteAuditLog, clock: Clock, kind: str, detail: JsonObject) -> None:
+def _record(
+    audit: SqliteAuditLog, clock: Clock, kind: str, detail: JsonObject, actor: Actor = CONSOLE
+) -> None:
     audit.append(
-        AuditEvent(uuid.uuid7(), clock.now(), UserId.local(), None, CONSOLE, kind, "ok", detail)
+        AuditEvent(uuid.uuid7(), clock.now(), UserId.local(), None, actor, kind, "ok", detail)
     )
 
 
-def devices_add(env: Env, name: str, kind: DeviceKind) -> int:
-    """Makes a one-time pairing code and prints it; nothing else secret is printed or kept."""
+def make_pairing_code(env: Env, name: str, kind: DeviceKind, clock: Clock) -> str:
+    """Makes a one-time pairing code and records it; the code itself is kept nowhere else."""
     home = open_home(env)
-    clock = SystemClock()
     with (
         closing(SqliteDeviceStore(home / DEVICES_NAME, clock)) as devices,
         closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit,
     ):
         code = devices.create_pairing_code(name, kind)
         _record(audit, clock, "device_pairing_started", {"name": name, "kind": kind.value})
-    minutes = PAIRING_CODE_TTL_MILLIS // 60_000
+    return code
+
+
+def pairing_validity() -> str:
+    """The line saying how long a pairing code works."""
+    return f"it works once and is valid for {PAIRING_CODE_TTL_MILLIS // 60_000} minutes"
+
+
+def devices_add(env: Env, name: str, kind: DeviceKind) -> int:
+    """Makes a one-time pairing code and prints it; nothing else secret is printed or kept."""
+    code = make_pairing_code(env, name, kind, SystemClock())
     env.out(f"pairing code for {name}: {code}")
-    env.out(f"it works once and is valid for {minutes} minutes")
+    env.out(pairing_validity())
     return 0
 
 
@@ -65,7 +76,7 @@ def devices_list(env: Env) -> int:
     return 0
 
 
-def devices_revoke(env: Env, name: str) -> int:
+def devices_revoke(env: Env, name: str, actor: Actor = CONSOLE) -> int:
     """Revokes the device at once; its token stops working on its next request."""
     home = open_home(env)
     clock = SystemClock()
@@ -76,7 +87,7 @@ def devices_revoke(env: Env, name: str) -> int:
         if not devices.revoke(name):
             env.err(f"no paired device is named {escape_for_display(name)}")
             return 1
-        _record(audit, clock, "device_revoked", {"name": name})
+        _record(audit, clock, "device_revoked", {"name": name}, actor)
     env.out(f"revoked {escape_for_display(name)}")
     return 0
 

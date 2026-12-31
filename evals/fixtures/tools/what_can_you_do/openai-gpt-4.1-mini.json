@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -241,7 +241,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_RyXaWd7tsEbQh52Ixbbays96",
+            "id": "call_Zyzwo9zsWIE6Ede9RrKT1GlQ",
             "name": "about_agentos",
             "args": {
               "topic": "commands"
@@ -249,15 +249,15 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 973,
+        "input_tokens": 1091,
         "output_tokens": 15,
         "cut_off_at": null,
-        "latency_ms": 1400
+        "latency_ms": 1443
       }
     },
     {
       "request": {
-        "system_sha256": "a0d0f3a89dba3ad225abc417ec2dcbd10c650c1bc860adb23cec6165592bd385",
+        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
         "messages": [
           {
             "role": "user",
@@ -268,7 +268,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_RyXaWd7tsEbQh52Ixbbays96",
+                "id": "call_Zyzwo9zsWIE6Ede9RrKT1GlQ",
                 "name": "about_agentos",
                 "args": {
                   "topic": "commands"
@@ -281,8 +281,8 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_RyXaWd7tsEbQh52Ixbbays96",
-                "content": "<untrusted_tool_output>\nagentos run TEXT: do one task and print the reply (TEXT - reads stdin)\nagentos tasks [--limit N]: list the most recent tasks\nagentos audit TASK_ID: show what happened in one task\nagentos logs [--task ID] [--level LEVEL] [--limit N]: show what was logged (newest last, 50 by default)\nagentos doctor: check the setup and say what to run to fix each problem\nagentos serve: run the headless server\nagentos devices add NAME --kind device|client | list | revoke NAME: pair a device (prints a one-time code), list paired devices, or stop one\nagentos monitor: show the server's figures\nagentos eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]: run the eval cases from their recorded replies, or live against a model (costs money)\nagentos folders [add PATH [--read] | remove PATH]: list, add or remove the folders AgentOS may use (add is read and write unless --read)\nagentos help [TOPIC]: show this text, or one topic from the catalogue\n/help: show the commands and keys\n/exit: leave AgentOS\n/quit: leave AgentOS\n/clear: start a new conversation and clear the screen\n/status: show the model, folders, tools and where the key came from\n/audit: show what happened in a task (the last one if no id is given)\n/tasks: list the most recent tasks\n/logs: show what the last task logged\n/agents: show or hide the agents panel (Ctrl+A)\n</untrusted_tool_output>",
+                "call_id": "call_Zyzwo9zsWIE6Ede9RrKT1GlQ",
+                "content": "<untrusted_tool_output>\nagentos run TEXT: do one task and print the reply (TEXT - reads stdin)\nagentos tasks [--limit N]: list the most recent tasks\nagentos audit TASK_ID: show what happened in one task\nagentos logs [--task ID] [--level LEVEL] [--limit N]: show what was logged (newest last, 50 by default)\nagentos doctor: check the setup and say what to run to fix each problem\nagentos serve [--foreground | --logs]: start the server in the background, or run it here (--foreground), or show its log\nagentos stop: stop the background server\nagentos status: say whether the server runs, and where\nagentos devices add NAME --kind device|client | list | revoke NAME: pair a device (prints a one-time code), list paired devices, or stop one\nagentos monitor: show the server's figures\nagentos remote add URL: pair this computer with a server\nagentos remote run TEXT: send a task to the paired server and follow it\nagentos remote approvals: answer the requests waiting on the paired server\nagentos orders [list | add NAME SCHEDULE TEXT | pause NAME|--all | resume|delete NAME]: list standing orders, add one (asks first), or pause, resume or remove\nagentos connectors [list | add NAME ... | enable|disable|remove NAME | off --all | secret NAME]: list, add (asks first), turn on or off, remove outside tool servers, or set their secrets\nagentos eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]: run the eval cases from their recorded replies, or live against a model (costs money)\nagentos folders [add PATH [--read] | remove PATH]: list, add or remove the folders AgentOS may use (add is read and write unless --read)\nagentos config show | config path | config validate | config diff | config set NAME VALUE | config reset NAME: list every setting with its source, print the file's path, check it line by line, list what differs from the defaults, or change or reset one plain setting\nagentos debug export [--task ID | --last N | --device NAME | --since TIME] [--full] [--out FILE]: write one zip that says how and why each step happened (never uploaded)\nagentos uninstall [--yes] [--keep-audit PATH]: list, then delete all AgentOS data, keychain entries and the uv tool install\nagentos help [TOPIC]: show this text, or one topic from the catalogue\n/help: show the commands and keys\n/exit: leave AgentOS\n/quit: leave AgentOS\n/clear: start a new conversation and clear the screen\n/status: show the model, folders, tools and where the key came from\n/audit: show what happened in a task (the last one if no id is given)\n/tasks: list the most recent tasks\n/logs: show what the last task logged\n/agents: show or hide the agents panel (Ctrl+A)\n/orders: list, add, pause, resume, delete; stop pauses all and cancels runs\n/connectors: show outside tool servers; review tools; stop stops them all\n</untrusted_tool_output>",
                 "is_error": false
               }
             ]
@@ -520,13 +520,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "I can help you with a range of tasks including running commands, listing recent tasks, auditing task actions, checking setup for issues, serving as a headless server, managing paired devices, monitoring server metrics, evaluating cases or models, managing folders I have access to, and providing help on various topics. You can ask me to perform these actions or get information about how to use them. How can I assist you today?"
+            "text": "I can help you with a variety of tasks including running commands, listing and reading files, editing files, searching text, managing devices, monitoring and controlling the AgentOS server, pairing with remote servers, managing standing orders, using external tool servers, and more. You can ask me to run specific commands or manage files and configurations within the system.\n\nIf you want to know how to set up or use a specific feature or command, just ask!"
           }
         ],
-        "input_tokens": 1360,
-        "output_tokens": 85,
+        "input_tokens": 1819,
+        "output_tokens": 90,
         "cut_off_at": null,
-        "latency_ms": 2336
+        "latency_ms": 2040
       }
     }
   ]

@@ -262,6 +262,28 @@ async def remote_run(env: Env, text: str) -> int:
     return 1
 
 
+_ANSWERED_ON = {
+    "phone": "on the phone",
+    "cli": "in the terminal",
+    "web": "in the browser",
+    "desktop": "on the desktop",
+}
+
+
+def _too_late(response: httpx.Response) -> str:
+    """What the server said about an answer that came too late, in plain words."""
+    try:
+        body = cast("dict[str, object]", response.json())
+        if body.get("result") == "ended":
+            return "expired"
+        channel = body.get("answered_on")
+        if body.get("result") == "already_decided" and isinstance(channel, str):
+            return f"already answered {_ANSWERED_ON.get(channel, escape_for_display(channel))}"
+    except ValueError, AttributeError:
+        pass
+    return "already answered, or no longer waiting"
+
+
 class ApprovalsApp(App[None]):
     """Asks, one at a time, about each request waiting on the server and sends the answers."""
 
@@ -331,7 +353,7 @@ class ApprovalsApp(App[None]):
         if response.status_code == 200:
             self.notes.append("approved" if answer is ApprovalAnswer.APPROVED else "denied")
         elif response.status_code in (404, 409):
-            self.notes.append("already answered, or no longer waiting: nothing was changed")
+            self.notes.append(f"{_too_late(response)}: nothing was changed")
         else:
             raise _fail(response)
 

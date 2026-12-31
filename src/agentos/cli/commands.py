@@ -16,7 +16,14 @@ from send2trash import send2trash
 
 from agentos.cli.catalogue import about_text
 from agentos.cli.chat import run_chat
-from agentos.cli.configcmd import config_path, config_set, config_show, config_validate
+from agentos.cli.configcmd import (
+    config_diff,
+    config_path,
+    config_reset,
+    config_set,
+    config_show,
+    config_validate,
+)
 from agentos.cli.connectors import run_connectors
 from agentos.cli.debugexport import debug_export
 from agentos.cli.devices import devices_add, devices_list, devices_revoke, monitor
@@ -36,28 +43,41 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.mcp import run_mcp
+from agentos.cli.onboardingscreen import ScreenPrompts, use_screen
 from agentos.cli.orders import run_orders
+from agentos.cli.pair import pair
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
-from agentos.cli.serve import serve
-from agentos.cli.startup import Env, Startup, load_config, open_home, secret_store, start_up
+from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
+from agentos.cli.startup import (
+    Env,
+    Startup,
+    load_config,
+    open_home,
+    secret_store,
+    start_up,
+    write_first_config,
+)
+from agentos.cli.uninstall import run_uninstall
 from agentos.cli.usage import (
     CLI_COMMANDS,
     USAGE,
     UsageError,
     command_usage,
+    normalise,
     number_reason,
     option_values,
     suggestion,
 )
-from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
+from agentos.cli.wizards import defaults_line, doctor, doctor_lines, run_setup
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
-from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
 from agentos.core.devices import DeviceKind, DeviceNameError, DeviceStoreError
 from agentos.core.escape import escape_for_display
 from agentos.core.ids import TaskId, TaskIdError, UserId
-from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError
+from agentos.core.models import DEFAULT_MODEL, ModelSpec, ModelSpecError, Provider
 from agentos.core.orders import OrderStoreError
 from agentos.core.secrets import Redactor
 from agentos.core.task import Failed, Succeeded, Task, TaskError, TaskStatus, TaskStoreError
@@ -166,6 +186,9 @@ def _keys(env: Env) -> int:
         say=env.out,
         interactive=env.interactive,
     )
+    if saved is not None and text is None:
+        provider = next(p for p in Provider if default_secret_name(p) == saved)
+        write_first_config(env, home, provider)
     return 0 if saved else 1
 
 
@@ -255,12 +278,22 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return "tasks takes only --limit N"
         case "setup", _:
             return f"unknown option for setup: {first}"
+        case "serve", [option, *_] if option.startswith("-"):
+            return f"unknown option for serve: {option}"
+        case "serve", _:
+            return "serve takes only --foreground or --logs"
         case "help", _:
             return "help takes at most one TOPIC"
         case "connect", _:
             return "connect needs google, drive-folder or calendar-ical"
         case "disconnect", _:
             return "disconnect takes only google"
+        case "pair", []:
+            return "pair needs a NAME"
+        case "pair", [_, *words] if any(w.startswith("--kind") for w in words):
+            return "pair makes codes for devices only; pair a program with agentos devices add NAME --kind client"  # noqa: E501
+        case "pair", _:
+            return "pair takes NAME and an optional --server URL"
         case "devices", []:
             return "devices needs add, list or revoke"
         case "devices", ["add", _, "--kind", kind] if len(rest) == 4:
@@ -286,8 +319,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
         case "remote", _:
             return f"unknown action for remote: {first}"
         case "config", []:
-            return "config needs show, path, validate or set"
-        case "config", ["show" | "path" | "validate", *_]:
+            return "config needs show, path, validate, diff, set or reset"
+        case "config", ["reset", *_]:
+            return "config reset takes one NAME"
+        case "config", ["show" | "path" | "validate" | "diff", *_]:
             return f"config {first} takes no arguments"
         case "config", _:
             return f"unknown action for config: {first}"
@@ -301,6 +336,7 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
     """Runs one command and returns the exit code."""
+    argv = normalise(argv)
     try:
         if argv and argv[0] not in _DISPATCHED:
             env.err(f"unknown command: {escape_for_display(argv[0])}")
@@ -338,8 +374,10 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case ["folders", *words]:
                 return _folders(env, words)
             case ["setup", *options] if all(option == "--check" for option in options):
-                redactor = Redactor([])
-                return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
+                code = run_setup(env, options, Redactor([]))
+                if code == 0 and not options:
+                    env.out(defaults_line(env))
+                return code
             case ["doctor"]:
                 return doctor(env)
             case ["config", "show"]:
@@ -348,16 +386,34 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return config_path(env)
             case ["config", "validate"]:
                 return config_validate(env)
+            case ["config", "diff"]:
+                return config_diff(env)
+            case ["config", "reset", name]:
+                return config_reset(env, name)
             case ["config", "set", *words]:
                 return config_set(env, words)
             case ["serve"]:
+                return serve_background(env, os.geteuid())
+            case ["serve", "--foreground"]:
                 return serve(env, os.geteuid())
+            case ["serve", "--logs"]:
+                return serve_logs(env)
+            case ["stop"]:
+                return stop_server(env)
+            case ["uninstall", *words]:
+                return run_uninstall(env, words)
+            case ["status"]:
+                return server_status(env)
             case ["devices", "add", name, "--kind", ("device" | "client") as kind]:
                 return devices_add(env, name, DeviceKind(kind))
             case ["devices", "list"]:
                 return devices_list(env)
             case ["devices", "revoke", name]:
                 return devices_revoke(env, name)
+            case ["pair", name] if not name.startswith("-"):
+                return pair(env, name, None)
+            case ["pair", name, "--server", url] if not name.startswith("-"):
+                return pair(env, name, url)
             case ["monitor"]:
                 return monitor(env)
             case ["connectors", *words]:
@@ -376,6 +432,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return debug_export(env, options)
             case ["eval", *options]:
                 return _eval(env, options)
+            case ["mcp"]:
+                return asyncio.run(run_mcp(env, sys.stdin))
             case ["remote", "add", url]:
                 return asyncio.run(remote_add(env, url))
             case ["remote", "run", text]:
@@ -505,11 +563,14 @@ def main() -> int:
         ask=input,
         ask_secret=getpass.getpass,
         read_stdin=sys.stdin.read,
-        out=print,
+        out=lambda text: print(text, flush=True),
         err=lambda text: print(text, file=sys.stderr),
         keychain=keyring,
         transport=HttpxTransport(MODEL_TIMEOUT_SECS),
         trash=send2trash,
+        prompts=ScreenPrompts()
+        if use_screen(os.environ, sys.stdin.isatty(), sys.stdout.isatty())
+        else None,
     )
     try:
         return run_cli(sys.argv[1:], env)

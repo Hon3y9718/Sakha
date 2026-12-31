@@ -14,9 +14,11 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from agentos.core.audit import Actor, AuditEvent, AuditLog, Outcome
 from agentos.core.escape import escape_for_display
 from agentos.core.grants import Grant, Mode, refusal
-from agentos.core.ids import UserId
+from agentos.core.ids import TaskId, UserId
 from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Clock, Timestamp
+from agentos.core.models import DEFAULT_MODEL
+from agentos.core.settings import default_config_text
+from agentos.core.time import Clock, SystemClock, Timestamp
 from agentos.store.configfile import is_filler, is_table_header, replace_config
 
 CONFIG_FILE = "config.toml"
@@ -186,7 +188,7 @@ class GrantStore:
         try:
             old = self._file.read_text(encoding="utf-8")
         except FileNotFoundError:
-            old = ""
+            old = default_config_text(DEFAULT_MODEL.provider)  # a first change makes a full file
         except UnicodeDecodeError:
             raise OSError("the config file cannot be read, so it was left as it was") from None
         replace_config(self._file, old, _with_grants(old, grants), ("grants",))
@@ -219,6 +221,25 @@ class GrantStore:
                 detail=detail,
             )
         )
+
+
+class _NoAudit:
+    def append(self, event: AuditEvent) -> None:
+        """Reading needs no record."""
+
+    def for_task(self, task: TaskId) -> list[AuditEvent]:
+        return []
+
+    def without_task(self) -> list[AuditEvent]:
+        return []
+
+
+def saved_folders(home: Path, user_home: Path) -> list[Grant]:
+    """The usable saved folder grants, read without recording anything."""
+    store = GrantStore(
+        home, user_home=user_home, user=UserId.local(), clock=SystemClock(), audit=_NoAudit()
+    )
+    return store.load()[0]
 
 
 _MARKER = "# Folder grants. AgentOS writes this block; change it with /folders.\n"

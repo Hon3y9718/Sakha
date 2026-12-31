@@ -41,13 +41,19 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 CREATE INDEX IF NOT EXISTS tasks_by_user ON tasks (user, created_at, seq);
 """
-# Added after the first release: who sent the task through the API. Older files get them on open.
-_SENDER_COLUMNS = ("sender_name", "sender_kind")
+# Added after the first release: who sent the task through the API, and what the user refused.
+# Older files get them on open.
+_SENDER_COLUMNS = {
+    "sender_name": "TEXT",
+    "sender_kind": "TEXT",
+    "sender_device": "INTEGER",
+    "denied": "TEXT",
+}
 # Added for data derived from Google: its source tag and the absolute time it must be gone.
-_DERIVED_COLUMNS = (("derived_source", "TEXT"), ("derived_expires_at", "INTEGER"))
+_DERIVED_COLUMNS = {"derived_source": "TEXT", "derived_expires_at": "INTEGER"}
 _SELECT = (
-    "SELECT id, origin, sender_name, sender_kind, input, status, outcome, created_at, finished_at, "
-    "derived_expires_at FROM tasks"
+    "SELECT id, origin, sender_name, sender_kind, sender_device, input, status, outcome, "
+    "created_at, finished_at, denied, derived_expires_at FROM tasks"
 )
 EXPIRED_NOTE = "(this result came from Google data and expired after 30 days)"
 
@@ -78,6 +84,7 @@ class SqliteTaskStore:
             _encode_origin(task.origin),
             sender.name if sender else None,
             sender.kind.value if sender else None,
+            sender.device_id if sender else None,
             self._redactor.redact(task.input),
             task.created_at.millis,
         )
@@ -85,8 +92,8 @@ class SqliteTaskStore:
             with self._db:
                 self._db.execute(
                     "INSERT INTO tasks "
-                    "(id, user, origin, sender_name, sender_kind, input, status, created_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, 'running', ?)",
+                    "(id, user, origin, sender_name, sender_kind, sender_device, input, status, "
+                    "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)",
                     row,
                 )
         except sqlite3.Error as error:
@@ -98,12 +105,14 @@ class SqliteTaskStore:
         if isinstance(status, Running) or finished_at is None:
             raise TaskStoreError("the task is not finished")
         kind, outcome = self._encode(status)
+        refused = status.denied if isinstance(status, Succeeded) else None
+        denied = None if refused is None else self._redactor.redact(refused)
         try:
             with self._db:
                 changed = self._db.execute(
-                    "UPDATE tasks SET status = ?, outcome = ?, finished_at = ? "
+                    "UPDATE tasks SET status = ?, outcome = ?, finished_at = ?, denied = ? "
                     "WHERE id = ? AND finished_at IS NULL",
-                    (kind, outcome, finished_at.millis, str(task.id)),
+                    (kind, outcome, finished_at.millis, denied, str(task.id)),
                 ).rowcount
         except sqlite3.Error as error:
             raise TaskStoreError(f"cannot record the outcome: {error}") from None
@@ -212,7 +221,9 @@ class SqliteTaskStore:
                 user=user,
                 origin=_decode_origin(
                     origin,
-                    None if sender_name is None else Sender(sender_name, DeviceKind(sender_kind)),
+                    None
+                    if sender_name is None
+                    else Sender(sender_name, DeviceKind(sender_kind), sender_device),
                 ),
                 input=text,
                 status=_decode_status(
@@ -220,6 +231,7 @@ class SqliteTaskStore:
                     EXPIRED_NOTE
                     if expiry is not None and is_expired(Timestamp(expiry), now)
                     else outcome,
+                    denied,
                 ),
                 created_at=Timestamp(created_at),
                 finished_at=Timestamp(finished_at) if finished_at is not None else None,
@@ -229,22 +241,23 @@ class SqliteTaskStore:
                 origin,
                 sender_name,
                 sender_kind,
+                sender_device,
                 text,
                 status,
                 outcome,
                 created_at,
                 finished_at,
+                denied,
                 expiry,
             ) in rows
         ]
 
     def _add_columns(self) -> None:
         have = {row[1] for row in self._db.execute("PRAGMA table_info(tasks)")}
-        wanted = [(name, "TEXT") for name in _SENDER_COLUMNS] + list(_DERIVED_COLUMNS)
         with self._db:
-            for column, kind in wanted:
+            for column, sql_type in {**_SENDER_COLUMNS, **_DERIVED_COLUMNS}.items():
                 if column not in have:
-                    self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} {kind}")
+                    self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} {sql_type}")
 
     def close(self) -> None:
         """Closes the file. Using the store afterwards raises `TaskStoreError`."""
@@ -260,12 +273,12 @@ class SqliteTaskStore:
                 return "cancelled", None
 
 
-def _decode_status(kind: str, outcome: str | None) -> TaskStatus:
+def _decode_status(kind: str, outcome: str | None, denied: str | None) -> TaskStatus:
     match kind:
         case "running":
             return Running()
         case "succeeded":
-            return Succeeded(outcome or "")
+            return Succeeded(outcome or "", denied)
         case "failed":
             return Failed(outcome or "")
         case "cancelled":

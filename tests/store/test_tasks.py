@@ -257,3 +257,27 @@ def test_srv_23_a_working_store_is_writable_and_a_closed_one_is_not(tmp_path: Pa
     assert store.writable()
     store.close()
     assert not store.writable()
+
+
+def test_conn_56_a_task_that_ended_denied_comes_back_with_what_was_refused(
+    tmp_path: Path,
+) -> None:
+    clock = FixedClock(Timestamp(T0))
+    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    task = new_task(clock)
+    store.insert(task)
+    finished = task.finish(Succeeded("please confirm", denied="delete /x/y"), clock)
+    store.finish(finished)
+    assert store.get(ALICE, task.id) == finished
+    assert store.get(ALICE, task.id) != task.finish(Succeeded("please confirm"), clock)
+
+
+def test_conn_56_what_was_refused_has_secrets_removed_before_it_is_stored(tmp_path: Path) -> None:
+    clock = FixedClock(Timestamp(T0))
+    store = SqliteTaskStore(tmp_path / "agentos.db", Redactor([Secret("hunter2hunter2")]))
+    task = new_task(clock)
+    store.insert(task)
+    store.finish(task.finish(Succeeded("ok", denied="delete hunter2hunter2"), clock))
+    found = store.get(ALICE, task.id)
+    assert found is not None
+    assert found.status == Succeeded("ok", denied="delete [REDACTED]")
