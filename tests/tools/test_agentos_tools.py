@@ -220,6 +220,22 @@ def test_self_4_keys_are_refused_with_where_to_type_them(name: str) -> None:
     assert "Settings > Keys" in KEYS_REFUSAL
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("max_output_tokens", "2000"),
+        ("server.daily_token_budget", "100000"),
+        ("orders.daily_token_budget", "100000"),
+    ],
+)
+def test_self_4_a_token_limit_setting_is_asked_about_not_taken_for_a_key(
+    name: str, value: str
+) -> None:
+    assert isinstance(
+        risk("agentos_config", {"action": "set", "name": name, "value": value}), Risky
+    )
+
+
 @pytest.mark.parametrize("name", ["server.listen", "mode"])
 def test_self_4_the_listen_address_and_mode_are_console_only(name: str) -> None:
     result = risk("agentos_config", {"action": "set", "name": name, "value": "0.0.0.0"})
