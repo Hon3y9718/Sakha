@@ -28,6 +28,7 @@ from agentos.cli.home import (
     HomeError,
     _replace,  # pyright: ignore[reportPrivateUsage]
     read_config,
+    starting_config,
 )
 from agentos.cli.startup import Env, open_home, secret_store
 from agentos.core.audit import Actor, AuditEvent, AuditLog, Outcome
@@ -275,7 +276,7 @@ def _problems(error: ValidationError) -> str:
 def _with_block(home: Path, name: str, server: McpServerConfig) -> str:
     """The config text with `[connectors.mcp.<name>]` added, checked whole before it is used."""
     try:
-        document = tomlkit.parse(read_config(home) or f'model = "{DEFAULT_MODEL}"\n')
+        document = tomlkit.parse(starting_config(home))
         block = tomlkit.table()
         if server.command is not None:
             block["command"] = list(server.command)
@@ -479,7 +480,7 @@ def _find(home: Path, name: str) -> tuple[Config, McpServerConfig]:
 def _edit(home: Path, name: str, change: Literal["on", "off", "remove"]) -> str:
     """The config text with one connector turned on or off or taken out, checked before use."""
     try:
-        document = tomlkit.parse(read_config(home) or "")
+        document = tomlkit.parse(starting_config(home))
         table = _mcp_table(document)
         if change == "remove":
             del table[name]
@@ -496,7 +497,7 @@ def _edit(home: Path, name: str, change: Literal["on", "off", "remove"]) -> str:
 
 def _save(home: Path, name: str, text: str) -> None:
     """Writes the config with only this connector's table changed."""
-    _replace(home, read_config(home) or "", text, ("connectors", "mcp", name))
+    _replace(home, starting_config(home), text, ("connectors", "mcp", name))
 
 
 def _switch(env: Env, name: str, *, on: bool) -> int:

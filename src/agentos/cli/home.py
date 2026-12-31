@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Mapping
+import tomllib
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from tomllib import TOMLDecodeError
 
 from tomlkit.exceptions import TOMLKitError
 
-from agentos.core.config import ConfigError, parse_config
-from agentos.core.models import ModelSpec
+from agentos.core.config import Config, ConfigError, parse_config
+from agentos.core.models import DEFAULT_MODEL, ModelSpec, Provider
+from agentos.core.settings import default_config_text
 from agentos.store.configfile import ConfigFileError, replace_config, with_item, with_value
 
 CONFIG_NAME = "config.toml"
@@ -61,6 +63,54 @@ def read_config(home: Path) -> str | None:
         raise HomeError(f"cannot read {home / CONFIG_NAME}: {type(error).__name__}") from None
 
 
+def starting_config(home: Path, provider: Provider = DEFAULT_MODEL.provider) -> str:
+    """The config text, or the full default file for `provider` when there is none.
+
+    Every writer builds on this, so a file AgentOS creates is always complete.
+    """
+    text = read_config(home)
+    return default_config_text(provider) if text is None else text
+
+
+def parse_home_config(
+    home: Path,
+    text: str,
+    fallback: Callable[[], ModelSpec] | None = None,
+    notice: Callable[[str], None] | None = None,
+) -> Config:
+    """Parses the config; every problem line names the file.
+
+    A file with no `model` line loads with the model `fallback` gives (and says so once through
+    `notice`); without a `fallback` the missing line is reported like any other problem.
+    """
+    path = home / CONFIG_NAME
+    try:
+        return parse_config(text)
+    except ConfigError as error:
+        if fallback is None or not _lacks_model(text):
+            raise ConfigError(_named(path, error)) from None
+        spec = fallback()
+        line = f'model = "{spec}"'
+        try:
+            config = parse_config(f"{line}\n{text}")
+        except ConfigError:
+            raise ConfigError(_named(path, error)) from None
+    if notice is not None:
+        notice(f"{path} has no model line, so {spec} is used. To choose one, add: {line}")
+    return config
+
+
+def _lacks_model(text: str) -> bool:
+    try:
+        return "model" not in tomllib.loads(text)
+    except TOMLDecodeError:
+        return False
+
+
+def _named(path: Path, error: ConfigError) -> str:
+    return "\n".join(f"{path}: {line}" for line in str(error).splitlines())
+
+
 def write_config(home: Path, text: str) -> None:
     """Writes a new config file readable only by the user; never replaces an existing one."""
     path = home / CONFIG_NAME
@@ -103,14 +153,12 @@ def add_allowed_folder(home: Path, folder: str) -> bool:
 
 def _add_to_list(home: Path, table: str, key: str, value: str) -> bool:
     path = home / CONFIG_NAME
-    text = read_config(home)
-    if text is None:
-        raise HomeError(f"there is no {path} to add it to")
+    text = starting_config(home)
     try:
         changed = with_item(text, (table, key), value)
         if changed is None:
             return False
-        parse_config(changed)
+        parse_home_config(home, changed, lambda: DEFAULT_MODEL)
     except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
     _replace(home, text, changed, (table, key))
@@ -124,7 +172,7 @@ def set_default_model(home: Path, spec: ModelSpec) -> None:
     written; if anything is wrong the file is left alone and `HomeError` says why.
     """
     path = home / CONFIG_NAME
-    text = read_config(home) or ""
+    text = starting_config(home, spec.provider)
     try:
         changed = with_value(text, ("model",), str(spec))
         parse_config(changed)
