@@ -122,3 +122,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
 - Default read grants (Desktop, Documents, Downloads and media folders) are written once; the sandbox read list is built from the grants only, so they add reads and no writes. The deny list applies inside them.
 - Server default `scope = "home"` puts the service user's home on the read and write lists (the owner can narrow it); the shell stays in the sandbox either way.
 - The marker `[access] defaults_applied` is written only when at least one default folder was granted, so a first start with none of those folders checks again at the next start (harmless: only existing real folders are ever granted, and `folders remove` of a granted one sticks). Owner decision 2026-12-31.
+
+## Name-based denies on Linux (found 2026-12-31 on a real bubblewrap sandbox)
+- srt on Linux does not expand glob deny entries (`/**/id_rsa`, `{root}/**/.env*`, `{root}/**/.git/hooks`); they work only with the macOS sandbox. The file tools still refuse these names on every system.
+- Fix in progress: before each run, the shell tool walks the allowed folders (bounded, no links followed) and adds the concrete path of each existing match to the read and write deny lists. A credential file created during the run is not covered. Until it lands and the VPS check passes, name-based shell denies are macOS-only and PR "Make folder access work from the first start" does not merge.
