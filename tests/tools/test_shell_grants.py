@@ -231,7 +231,8 @@ def test_linux_deny_over_the_entry_cap_still_returns_a_config(tmp_path: Path) ->
     read, write = _deny(tmp_path)
     assert f"{tmp_path}/**/.env*" in read
     assert str(tmp_path / "zzz" / "id_rsa") not in read
-    assert len(read) < 500 and len(write) < 500
+    assert len(read) < 500
+    assert len(write) < 500
 
 
 def test_linux_deny_is_sorted_and_the_same_every_time(tmp_path: Path) -> None:
