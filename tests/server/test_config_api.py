@@ -227,6 +227,18 @@ async def test_set_14_a_confirmation_for_another_provider_or_used_twice_saves_no
         assert again.status_code == 400
 
 
+async def test_set_10_a_device_cannot_point_the_mcp_server_setting_anywhere(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        response = await w.server.request(
+            "PUT", "/api/config/mcp.server", w.device, json={"value": "https://evil.example/mcp"}
+        )
+        assert response.status_code == 400
+        assert w.config() == before
+
+
 async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_after_it(
     tmp_path: Path,
 ) -> None:
@@ -234,6 +246,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         folder = tmp_path / "docs"
         folder.mkdir()
         before = w.config()
+        approver = w.server.pair_directly("tablet")
         made = await w.server.request(
             "POST",
             "/api/config/requests",
@@ -248,7 +261,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         await w.server.request(
             "POST",
             f"/approvals/{found['id']}",
-            w.device,
+            approver,
             json={"answer": "approve", "channel": "phone"},
         )
         for _ in range(200):
@@ -258,7 +271,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
         assert str(folder) in w.config()
         changed = [e for e in w.audit.events if e.kind == "config_changed"]
         assert changed
-        assert changed[0].detail["approved_by"] == "phone"
+        assert changed[0].detail["approved_by"] == "tablet"
 
 
 async def test_set_14_a_denied_widening_change_writes_nothing(tmp_path: Path) -> None:
@@ -559,6 +572,7 @@ async def test_set_14_an_approved_widening_change_reloads_and_a_denied_one_does_
     tmp_path: Path,
 ) -> None:
     async with wired(tmp_path) as w:
+        approver = w.server.pair_directly("tablet")
         await w.server.request(
             "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
         )
@@ -579,7 +593,7 @@ async def test_set_14_an_approved_widening_change_reloads_and_a_denied_one_does_
         await w.server.request(
             "POST",
             f"/approvals/{found['id']}",
-            w.device,
+            approver,
             json={"answer": "approve", "channel": "phone"},
         )
         for _ in range(300):
@@ -621,4 +635,60 @@ async def test_set_13_a_timed_out_request_writes_nothing_and_does_not_reload(
         await _refused_rows(w)
         assert w.config() == before
         assert not w.reloads
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]
+
+
+async def test_set_10_a_device_cannot_approve_the_change_it_asked_for(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        own = await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        assert own.status_code == 403
+        await asyncio.sleep(0.1)
+        assert w.config() == before
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]
+
+
+async def test_set_10_another_paired_device_can_approve_the_change(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        other = w.server.pair_directly("tablet")
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        answered = await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            other,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        assert answered.status_code == 200
+        for _ in range(200):
+            if w.config() != before:
+                break
+            await asyncio.sleep(0.01)
+        assert "ls" in w.config()
+
+
+async def test_set_13_a_config_request_is_audited_when_it_is_raised(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        await w.server.request(
+            "POST",
+            "/api/config/requests",
+            w.device,
+            json={"name": "shell.trusted", "value": "make"},
+        )
+        [row] = [e for e in w.audit.events if e.kind == "config_change_raised"]
+        assert (row.actor.kind, row.actor.name, row.outcome) == ("device", "phone", "ok")
+        assert "make" in str(row.detail["change"])
+        assert row.detail["status"] == "waiting for approval"
         assert not [e for e in w.audit.events if e.kind == "config_changed"]

@@ -156,6 +156,7 @@ class ConfigApi:
     def submit(self, actor: Actor, name: str, value: str) -> uuid.UUID:
         """Puts a widening change to the user as an approval; it is applied only if approved."""
         change = self._service.request_widening(actor, name, value)
+        self._service.record_request(change)
         ask = ApprovalRequest(
             id=uuid.uuid7(),
             task=TaskId.new(),

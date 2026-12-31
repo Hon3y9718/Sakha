@@ -95,7 +95,7 @@ def test_set_7_tiers_follow_the_design() -> None:
     }  # fmt: skip
     assert {e.name for e in REGISTRY if e.tier == "widens"} == widens
     assert {e.name for e in REGISTRY if e.tier == "secret"} == {"secrets"}
-    assert {e.name for e in REGISTRY if e.console_only} == {"server.listen", "mode"}
+    assert {e.name for e in REGISTRY if e.console_only} == {"server.listen", "mode", "mcp.server"}
     assert entry("model").tier == "plain"
     assert entry("server.daily_token_budget").tier == "plain"
 

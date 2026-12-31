@@ -291,6 +291,14 @@ class SettingsService:
         words = _WIDENING[name][1].format(escape_for_display(change))
         return PendingChange(actor, name, change, words)
 
+    def record_request(self, change: PendingChange) -> None:
+        """Audits that a widening request was raised and is waiting for the user."""
+        detail: JsonObject = {"change": change.text, "status": "waiting for approval"}
+        try:
+            self._record(change.actor, "config_change_raised", "ok", detail)
+        except AuditError:
+            raise SettingsError("the request could not be recorded, so it was not made") from None
+
     def apply_widening(self, change: PendingChange, decision: ApprovalDecision) -> None:
         """Writes the change if, and only if, the user approved it."""
         if decision.answer is not ApprovalAnswer.APPROVED or decision.channel is None:

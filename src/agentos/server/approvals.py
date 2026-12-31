@@ -130,6 +130,12 @@ class _Approvals:
         except ValueError:
             return JSONResponse({"result": AnswerResult.UNKNOWN.value}, status_code=404)
         answer, channel, comment = fields
+        raised = next((r for r in self._pending.pending() if r.id == request_id), None)
+        own = raised and raised.tool == "change_config" and raised.agent == sender.name
+        if own and answer is ApprovalAnswer.APPROVED:
+            return JSONResponse(
+                {"error": "a device cannot answer the settings change it asked for"}, 403
+            )
         result = self._pending.answer(
             request_id, Answerer(self._user, channel, sender.name), answer, comment
         )

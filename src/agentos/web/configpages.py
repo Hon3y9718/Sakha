@@ -40,7 +40,9 @@ def needs_key(service: SettingsService) -> bool:
     except SettingsError:
         return False  # the pages that name the broken file are still reachable
     model = next((s.value for s in view.settings if s.name == "model"), "")
-    return not any(view.keys.values()) and not model.startswith(f"{Provider.OLLAMA.value}:")
+    return not any(view.keys.values()) and not model.strip('"').startswith(
+        f"{Provider.OLLAMA.value}:"
+    )
 
 
 def _origin(form: dict[str, str]) -> str:
