@@ -175,7 +175,10 @@ class ConfigApi:
             async with asyncio.timeout(self._timeout_secs):
                 decision = await self._pending.request(ask)
             self._service.apply_widening(change, decision)
-        except TimeoutError, asyncio.CancelledError:
+        except TimeoutError:
+            self._service.refuse_widening(change, "timed_out")
+            return
+        except asyncio.CancelledError:
             return
         except SettingsError as error:
             log_event(

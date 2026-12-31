@@ -382,3 +382,17 @@ def test_set_12_a_key_typed_in_the_web_form_appears_in_no_response_log_or_audit_
 
     with tempfile.TemporaryDirectory() as raw:
         asyncio.run(go(Path(raw)))
+
+
+async def test_set_18_an_invalid_config_file_shows_the_plain_error_on_every_page(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, config=False) as w:
+        write_config(tmp_path, "model = [[[\n")
+        home = await w.get("/")
+        assert home.status_code == 200
+        assert (await w.get("/first-run")).status_code == 303
+        for path in ("/settings", "/settings/keys"):
+            page = await w.get(path)
+            assert page.status_code < 500, path
+            assert "the config file is not valid" in page.text

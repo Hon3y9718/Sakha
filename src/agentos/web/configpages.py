@@ -35,7 +35,10 @@ _KEY_PROVIDERS = tuple(p for p in Provider if p is not Provider.OLLAMA)
 
 def needs_key(service: SettingsService) -> bool:
     """True when no provider has a usable key and the model is not a local one."""
-    view = service.read(Actor("user", "web"))
+    try:
+        view = service.read(Actor("user", "web"))
+    except SettingsError:
+        return False  # the pages that name the broken file are still reachable
     model = next((s.value for s in view.settings if s.name == "model"), "")
     return not any(view.keys.values()) and not model.startswith(f"{Provider.OLLAMA.value}:")
 
@@ -120,7 +123,10 @@ class ConfigPages:
         return self._sessions.shell.page(device, "Welcome", "account", body, status)
 
     def _keys_page(self, request: Request, device: Device, notice: str, status: int) -> Response:
-        keys = self._service.read(_actor(device)).keys
+        try:
+            keys = self._service.read(_actor(device)).keys
+        except SettingsError as error:
+            return self._broken(device, "Keys", error)
         rows = join(
             render(
                 "key_row",
@@ -142,9 +148,18 @@ class ConfigPages:
         self, request: Request, device: Device, notice: str, status: int
     ) -> Response:
         token = self._sessions.tokens.issue(request.cookies[COOKIE])
-        rows = join(self._row(s, token) for s in self._service.read(_actor(device)).settings)
+        try:
+            view = self._service.read(_actor(device))
+        except SettingsError as error:
+            return self._broken(device, "Settings", error)
+        rows = join(self._row(s, token) for s in view.settings)
         body = render("config_settings", tone=notice_tone(status), notice=notice, rows=rows)
         return self._sessions.shell.page(device, "Settings", "account", body, status)
+
+    def _broken(self, device: Device, title: str, error: SettingsError) -> Response:
+        """A page that is only the plain sentence about the config file that cannot be read."""
+        body = render("config_settings", tone=notice_tone(400), notice=f"{error}.", rows=join([]))
+        return self._sessions.shell.page(device, title, "account", body, 400)
 
     def _row(self, setting: SettingView, token: str) -> Fragment:
         if setting.name in settable_names():
