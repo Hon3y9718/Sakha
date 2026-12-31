@@ -151,7 +151,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70. The guide is `docs/deploy/QUICKSTART.md` (written 2026-12-25); 76 turns its stand-ins (keys file, inline unit) into code.
 77. [x] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74. PR #121.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
-79. [ ] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
+79. [x] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). On `mcp-server` (2026-12-25): only the late-answer channel was left; PR #169. Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
 80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
 81. [x] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75. PR #111.
 82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
@@ -204,8 +204,8 @@ Part B, finishing:
 115. [~] SUPERSEDED by 146 (2026-12-24): Step 2, tests: the Google connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 49, 50).
 
 Part C, the MCP server:
-116. [ ] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
-117. [ ] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
+116. [x] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
+117. [x] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 
 Live (PM only, one at a time, after the user's yes):
 118. [x] Step 2, live: one real MCP server through the chat (CONN 23). Passed 2026-12-25 on `openai:gpt-4.1-mini` with the `npx` form, after 163 (first run found 163).
@@ -259,7 +259,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 150. [x] `agentos connectors`: one view over `[connectors.*]` (with 112).
 151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
 152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
-153. [ ] API route and web "Download debug file" button (DBG 6, 9). After 152.
+153. [x] API route and web "Download debug file" button (DBG 6, 9). After 152.
 154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
 129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
@@ -267,7 +267,7 @@ Docs only so far. The MCP client (142) goes before the Google items. Items 104, 
 131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
 132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
 133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
-134. [ ] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+134. [x] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
 135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
 136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
 ## Plain answers from every command (CLH, asked for by the owner 2026-12-25, see PLAN 19)
@@ -307,3 +307,19 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 217. [ ] `agentos memory` and the view, edit, forget and reset screens (FAM 51). After 215.
 218. [ ] `[memory]` config and registry. Parallel with 214.
 219. [ ] Memory eval cases (FAM 49, 51). After 216.
+
+## Step: install channels (PLAN 27, INS; awaiting approval; numbers from 220, renumber at merge)
+220. [ ] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
+221. [ ] `install.sh`, release checks, attestations (INS 3, 7, 9). After 220.
+222. [ ] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
+223. [ ] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
+224. [ ] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
+225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
+
+## Step: rename `agentos` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)
+226. [ ] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
+227. [ ] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
+228. [ ] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
+229. [ ] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
+230. [ ] Re-record evals whose prompt changed, after the owner's yes and budget (REN 8). After 227.
+231. [ ] Owner's fresh-machine and upgrade check; runbooks updated (REN 2, 3, 4). After 228.

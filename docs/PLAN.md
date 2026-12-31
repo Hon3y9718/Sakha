@@ -1143,6 +1143,13 @@ Items and waves. Part A first, Part B beside it once its config is in, Part C la
 - 117. cli: the `agentos mcp` bridge: initialize, the four tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 - 118. live: one real MCP server through the chat (CONN 23). PM only, after the user's yes.
 - 119. live: the real Google account end to end (CONN 51). PM only, after the user's yes.
+
+*Part C resumed (2026-12-25, branch `mcp-server` from `main`), PM details inside the approved step.* Items 79, 116, 117, 153 and 134 run here; 120 is a live check after the owner's yes.
+- 79 shrinks to what the headless items did not already build: devices, revoke, the `phone` channel, device-only answers and first-answer-wins are SRV 2-6 and 11-15 (items 45, 56, 68, 70). Left: a late answer over the API says which channel answered it (`answered_on`: cli, desktop, phone or web) or that it expired, and `agentos remote approvals` shows "already answered on the phone" (or in the terminal, the browser, the desktop) or "expired" instead of the generic note (MOB 8 server half). MOB 3 and 9 are met by the SRV tests and get no duplicate tests.
+- 116: the start question is an approval on the same pending list, asked by the agent loop itself before anything else whenever the task's sender is a `client` (tool `start_client_task`, summary the full prompt, reason naming the client). The task is recorded first, so the caller gets its id at once. Anything but a yes ends the task as failed with a reason that starts "refused", before any model call. No gate rule, `[policy]`, Always-yes or order can answer it. The task view gains `waiting` (the tool's name, nothing more) while a request of that task is on the list. The per-client limit counts that client's running tasks (waiting ones included) and refuses with 429. A client's waiting tasks also count against `max_running_tasks`.
+- 117: the MCP logic lives on the server, not in the bridge: `POST /mcp` (client tokens only, a device token gets 403) speaks MCP's JSON-RPC over HTTP with a session id from `initialize` (`Mcp-Session-Id`, kept in memory, bounded, bound to the client that made it). It handles `initialize`, `tools/list`, `tools/call` for the four tools on the same `Tasks` service the API uses, and audits every request and refusal on the server, where a caller cannot skip it. `GET /me` gives a token's name and kind. `agentos mcp` is then a thin pipe: it checks the token with `GET /me` (a missing, refused or `device` token: one line to stderr, exit 1), then passes each stdin line to `POST /mcp` and writes each reply to stdout. Reason: the audit and every rule sit where the caller cannot bypass them.
+- 153: the API and the web button serve the summary level only (`--full` needs a typed yes at a terminal). The zip is built by one function both the CLI and the server use; the server never imports `agentos.cli`.
+- 134: `agentos pair NAME` makes `device` codes only (a client is paired with `devices add NAME --kind client`, and `pair` says so); it prints the code and, when it knows an address another device can reach (`--server URL`, or a listen address that is not loopback), a QR code of `agentos://pair?server=<url>&code=<code>` drawn as text by a small pure encoder in core (no new package); then it waits until the device has paired or the code expired, and says which. The phone app (item 80) reads that address.
 - 120. live: Claude Code or Claude Desktop as a caller runs one small task through `agentos mcp`, the user approves its start and one step from the desktop, and a denied step comes back denied. PM only, after the user's yes and budget.
 
 Running beside other steps: 100, 101, 103, 104, 105 and 106 can start in the first wave of the merged build order; 102 after 52. 106 goes first in the `core/config.py` line, and 112 and 114 go before headless 70 in `cli/commands.py` and before standing orders 77 in `cli/runtime.py`, because connectors are build step 2; this moves several later items of steps 3, 4, 8 and 9 by one or two waves (the build order in TODO shows the result). 114 changes `cli/secrets.py` before headless 76.
@@ -2273,3 +2280,111 @@ Settings: `[memory]` with `window_tokens`, `summary_tokens`, `notes_chars`, `boa
 Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 last. 213 shares `core/prompt.py` with 207, so after it; 216 shares `core/agent.py` with 201, so after it.
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
+
+## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY; decisions I-1 to I-7 approved by the owner 2026-12-31 as recommended (written with the old name `agentos`; after section 28 read it as `sakha`)
+
+**Why.** Today the only way to get the program is `git clone` and `uv sync` (`Readme.md`, Development), and the command is not on the user's PATH. The owner wants four ways to install it: a download, `pip`, Homebrew and npm. `docs/design/ci.md` already builds the wheel, the source archive and `SHA256SUMS` on a version tag and says publishing to a package index is "a later, separate decision": this is that decision.
+
+**27.1 Facts that shape every channel**
+- It needs Python 3.14 or newer (`requires-python`), which few machines have. `uv` installs it by itself, so the easy path for users is a `uv`-based install.
+- The shell sandbox needs Node and the pinned `srt-runner/` files (JS plus its `node_modules`). Today the runner lives in the repository, not in the wheel. Every channel must carry it (27.2 item A) or the shell tool does not work.
+- On Linux the sandbox also needs `bubblewrap`, `socat` and `ripgrep`; on macOS nothing more. `agentos doctor` already reports what is missing; no installer installs system packages with `sudo`.
+- v1 channels are macOS (arm64, x86_64) and Linux (x86_64, arm64). No Windows (CLAUDE.md: v2).
+- The package, command and module are still `agentos`; the product name is Sakha. A public name must be free on PyPI, npm and Homebrew. I cannot check this without calling those hosts (a new host, so it needs the owner's yes), and `agentos` is very likely taken. Decision I-1 below.
+- One version: `pyproject.toml` is the only place a version is written; every channel reads it from the built wheel. Tags are `v<version>`, built by the existing `release` job after the owner approves the `release` environment.
+
+**27.2 What each channel is (recommended design)**
+- **A. The wheel carries the runner (all channels).** The release wheel includes `srt-runner/` (sources and production `node_modules`, installed with `npm ci --ignore-scripts` at build time, the same pinned lock file). `agentos doctor` and the shell tool find it inside the installed package. Node itself is not bundled; `doctor` says how to get it.
+- **B. Downloadable.** The GitHub release already holds the wheel, the source archive and `SHA256SUMS`. Add `install.sh` to each release: it installs `uv` if missing (from `astral.sh`, already an approved host), then runs `uv tool install` on the release wheel after checking its SHA-256 against `SHA256SUMS` from the same release. It never uses `sudo`, never writes outside `~/.local`, prints what it will do first, and refuses on a checksum mismatch. The documented use is download, read, run (`curl ... -o install.sh`, then `sh install.sh`), not a blind pipe. A signed macOS `.pkg` or a single-file binary (PyInstaller or similar) is NOT planned: a binary adds a package and a fragile build around Textual and the keychain library, and an unsigned download is blocked by macOS Gatekeeper; signing needs an Apple Developer account (about $99 a year). Decision I-4.
+- **C. pip.** Publish the wheel and source archive to PyPI from the `release` job with **trusted publishing** (GitHub's identity token, no stored password or API token, so invariant 4 holds), after the owner approves the `release` environment. Users run `pipx install NAME` or `uv tool install NAME` (plain `pip install` works inside a virtual environment with Python 3.14). The README says `uv tool install` first because of the Python 3.14 requirement. New hosts: `pypi.org`, `upload.pypi.org`, `files.pythonhosted.org`.
+- **D. Homebrew.** The owner's own tap (a GitHub repository named `homebrew-NAME`). `brew install OWNER/NAME/NAME` uses a formula that depends on `uv` and `node`, creates a private environment from the release wheel (checked against the formula's SHA-256) and links `agentos`. A script `scripts/make_formula.py` prints the formula for a release (version, URL, SHA-256) and the owner copies it into the tap; no CI secret writes to the tap. Homebrew's own core repository is a later step, only if the project is well known enough. New host: none beyond `github.com`.
+- **E. npm.** A thin launcher package (about 50 lines of JS, no dependencies, **no install scripts**, since install scripts are the usual supply-chain attack). `npm i -g NAME` or `npx NAME` runs: find `agentos` on PATH; else find `uv` and run `uv tool install` of the release wheel (checksum checked as in B); else print how to install `uv`. It never downloads or runs anything that is not the checksum-verified release file. Published from the `release` job with npm trusted publishing and provenance (no stored token). New hosts: `registry.npmjs.org`. This is JavaScript outside `srt-runner/` and the web script, so CLAUDE.md rule 9 needs the owner's yes (decision I-5). Recommended last and optional: it adds no capability that B and C lack.
+
+**27.3 Rules for every channel**
+1. No installer needs `sudo`, runs a model, reads `.env`, sends data anywhere, or touches `~/.agentos` (the first run does that).
+2. Every download is checked against `SHA256SUMS` before it runs; a mismatch stops with a plain message and installs nothing.
+3. Each installer prints which version it installed and `agentos --version` prints the same one.
+4. Updating and removing use the channel's own command (`brew upgrade`, `uv tool upgrade`, `pipx upgrade`, `npm update -g`, or `install.sh` again). `agentos uninstall` detects how it was installed and prints the matching remove command; it still removes only `~/.agentos`-side data on the user's yes. The server updater (item 162) stays separate and is not affected.
+5. A release is not published to any channel unless the existing checks (tests, ruff, pyright, licenses, mutation state) passed on that tag and the owner approved the `release` environment.
+6. Release assets are given GitHub build attestations (`actions/attest-build-provenance`, pinned by hash) so anyone can verify who built them (decision I-6).
+
+**27.4 Acceptance criteria (tests come from these; CI scripts and installers get light tests, CLAUDE.md testing rule 13)**
+- INS-1. The built wheel contains `srt-runner/` (runner sources, lock file and production dependencies) and nothing from `.env`, `tests/`, `.claude/` or `docs/handoff/`; the license check covers the added files.
+- INS-2. Installing the wheel in a fresh environment with no repository present gives an `agentos` that prints the version in `pyproject.toml`, and `agentos doctor` finds the runner.
+- INS-3. `install.sh` with a good release folder installs and prints the version; with a changed wheel byte it installs nothing and exits non-zero naming the mismatch; it uses no `sudo` and writes only under `~/.local` (tested in a temporary home with an offline fixture release).
+- INS-4. `scripts/make_formula.py` output is deterministic for a given wheel, holds the right version, URL and SHA-256, and no key or token; property: any version string with a shell or Ruby metacharacter is refused.
+- INS-5. The npm launcher has no dependencies and no `preinstall`, `install` or `postinstall` script (checked from `package.json`), picks `agentos` on PATH first, refuses a file whose SHA-256 differs, and is licensed Apache-2.0 like the other manifests.
+- INS-6. The `release` job publishes only after the `release` environment approval, uses no stored token (trusted publishing only), and a tag whose version differs from `pyproject.toml` publishes nothing.
+- INS-7. All channels carry the same version, read from one place (`pyproject.toml`); a mismatch fails the release job. The first version is `0.0.1` (owner, 2026-12-31), so npm, which takes only three numbers, carries the same version with no mapping. The name `sakha` was reserved on 2026-12-31 with placeholder releases (PyPI `0.0.0.dev1`, npm `0.0.0`, an empty tap with a README).
+- INS-8. `agentos uninstall` names the right remove command for each way of installing (uv tool, pipx, Homebrew, npm launcher, none known) and never runs it itself.
+- INS-9. No installer path reads `.env` or prints a secret; the README install lines match the commands the tests run.
+
+**27.5 Items and order (numbers from 220; renumber at merge)**
+| Item | What | Criteria | After |
+|---|---|---|---|
+| 220 | Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy | INS-1, 2 | the setup-ux step is in `main` |
+| 221 | `install.sh`, release checks and attestations in the release workflow | INS-3, 7, 9 | 220 |
+| 222 | Trusted publishing to PyPI in the release job; README `uv tool install` lines | INS-6, 7 | 220, I-1 and I-2 decided, the owner's PyPI account |
+| 223 | `scripts/make_formula.py`, tap documented, `agentos uninstall` names the right command | INS-4, 8 | 221, the owner creates the tap repository |
+| 224 | npm launcher and its publish step | INS-5, 6 | 222, I-5 |
+| 225 | Install guide `docs/install.md` and a fresh-machine check by the owner on macOS and one Linux machine | INS-2, 9 | 221 to 224 |
+Workers must not publish anything or create accounts: pushing a tag and approving the `release` environment stay the owner's. A worker tests with local fixtures only.
+
+**27.6 Decisions for the owner (recommendations first)**
+- I-1. **Public name: DECIDED by the owner 2026-12-31: `sakha`, and everything is renamed (section 28).** Checked 2026-12-31 with the owner's yes (read-only lookups): `sakha` is not registered on PyPI, npm, Homebrew formulae or casks (all returned not found). The name is only held once the first package is published, so register it early. Items 222 to 224 wait for that check and for the rename.
+- I-2. **Publish to PyPI?** Recommended yes, with trusted publishing and no stored token. Needs your PyPI account and 2FA; new hosts listed in 27.2 C.
+- I-3. **Homebrew via your own tap first.** Recommended yes; you create the empty `homebrew-NAME` repository. Core Homebrew later.
+- I-4. **No signed `.pkg` or single-file binary for now.** Recommended yes (no new package, no $99 fee); revisit if non-technical users need a double-click installer.
+- I-5. **npm launcher (JavaScript outside `srt-runner/` and the web script).** Recommended yes but last and optional; no dependencies and no install scripts. Needs your yes under CLAUDE.md rule 9 and an npm account.
+- I-6. **GitHub build attestations on release files.** Recommended yes; free, no secret; one pinned action.
+- I-7. **Build timing.** Recommended: after wave 1 frees the machine and `setup-ux` is in `main`, because the first-run flow and `agentos uninstall` are being changed there.
+
+**27.7 Risks.** A name taken on a registry (I-1). Node and Linux packages are not installed for the user, so the first shell use can fail until `doctor`'s advice is followed. A formula or launcher that downloads code is a supply-chain risk: both only fetch the checksum-checked release file, and the npm launcher has no install script. A stale tap formula installs an old version; the release checklist includes updating it.
+
+## 28. Rename everything from `agentos` to `sakha` (REN), ordered by the owner 2026-12-31; plan approved by the owner 2026-12-31 (R-1 to R-5 as recommended); the build waits until wave 1's step pull requests are merged
+
+**Why.** The product is Sakha, but the command, package, folder, environment variables and text still say `agentos`. The owner decided on 2026-12-31: use `sakha` as the name and replace `agentos` with `sakha` everywhere. Nobody has started this.
+
+**28.1 Size (measured on `main`, 2026-12-31).** About 600 tracked files and 4,461 mentions: `src/agentos/` (145 files), `tests/` (about 190), `design/mockups` (168), `docs/`, `evals/fixtures`, `CLAUDE.md`, `.claude/` (hooks, agents, settings), `pyproject.toml`, `uv.lock`, `srt-runner/`, the web templates and the deploy runbooks.
+
+**28.2 What changes**
+- Command `agentos` becomes `sakha` (and `sakha --help`, `--version`, typo suggestions, every message and help text). No `agentos` alias is installed: the owner said everywhere.
+- Python package `agentos` becomes `sakha`: `src/sakha/`, every import, `pyproject.toml` (`name`, `[project.scripts]`, mutmut `also_copy`, pyright and ruff paths), `uv.lock`, the CI workflows and `scripts/`.
+- The home folder `~/.agentos` becomes `~/.sakha`; `AGENTOS_HOME`, `AGENTOS_LOG`, `AGENTOS_LIVE_ROOT`, `AGENTOS_CALLER_TOKEN` and the test variables become `SAKHA_*`. The workspace `~/AgentOS/` of section 25 becomes `~/Sakha/`.
+- The keychain service name `agentos` becomes `sakha`; the log name, the MCP client name, the debug export fields, the systemd unit, the service user, `/opt/agentos` and `/etc/agentos` in the runbooks, the web pages, the prompts that say "AgentOS", and every doc, comment and test name that says AgentOS.
+- `CLAUDE.md`, `.claude/hooks/guard.py`, `.claude/settings.json` and `.claude/agents/*`: this plan's approval is the owner's yes to edit them for this rename only (CLAUDE.md rule on these files). The guard's paths and rules are renamed, never loosened; its tests must pass unchanged in meaning.
+- Stays as it is: `LICENSE`, git history, and old dated lines in `docs/DECISIONS.md` and `docs/handoff/` (a record of what was decided then; one new DECISIONS line says "renamed on DATE"). The GitHub repository is already `Sakha-AI/Sakha`.
+
+**28.3 The user's existing data (security-relevant)**
+- A machine that already has `~/.agentos` (the owner's) and keys in the keychain under `agentos` must not lose them or silently start fresh. On the first start of the renamed program, if `~/.sakha` does not exist and `~/.agentos` does, it says so in one plain sentence and asks once whether to move it (a rename of the folder, same permissions 0600/0700); the user's answer decides, nothing happens without it. If both exist it changes nothing and says so. The keychain entries are copied to the new service name only on the user's yes, and the old ones are deleted only after the copy is read back and a second yes. No key is ever printed or logged (invariant 4). The migration code is the only place the old names remain, and it is listed in the allow-list of REN-1.
+- An old `AGENTOS_*` variable that is set gets one warning naming the new name; it is not used.
+- A running background server from the old build is stopped by the user with the old command before the upgrade (documented); the new build refuses to start if it finds the old pid file and says how to stop it.
+
+**28.4 Acceptance criteria**
+- REN-1. No tracked file contains `agentos` or `AgentOS` in any letter case, except an allow-list (git history is not a file; `LICENSE`; old dated lines in `docs/DECISIONS.md` and `docs/handoff/`; the migration code and its tests). A test enforces this by scanning the tracked files.
+- REN-2. `sakha --version` and `sakha --help` work from a fresh install; no `agentos` entry point exists in the built wheel.
+- REN-3. A fresh machine gets `~/.sakha` (0700), `~/Sakha/`, config 0600; `SAKHA_HOME` and `SAKHA_LOG` work; nothing is created under the old names.
+- REN-4. Migration: with only `~/.agentos`, a yes moves it with its permissions and a no changes nothing and asks again next start; with both, nothing changes. Property: no path outside the two homes is ever touched; symlinks are not followed out.
+- REN-5. Keychain migration copies only on yes, reads back before deleting, deletes the old entry only on a second yes, and never prints or logs a key (tested with an in-memory keychain).
+- REN-6. The whole suite, ruff, pyright strict, the license check, mutmut configuration and the CI workflows pass with the new names; no existing test is loosened (names and paths change, assertions keep their meaning). The guard hook's own tests pass.
+- REN-7. Every doc link and every command shown in `Readme.md`, `docs/` and the in-product help uses `sakha`, and a test runs each help example's command name.
+- REN-8. Eval recordings still replay: recordings keyed by the prompt text are re-recorded where the prompt changed (see decision R-3), and `sakha eval` passes offline.
+
+**28.5 Items and order (numbers from 226; renumber at merge)**
+| Item | What | Criteria | After |
+|---|---|---|---|
+| 226 | `scripts/rename.py`: one repeatable script (moves files with `git mv`, rewrites text by exact patterns, prints what it changed, never touches the allow-list); light tests | REN-1 | this plan approved |
+| 227 | Run it on a clean branch from `main`: package, command, pyproject, CI, tests, docs, mockups, prompts; fix what the script cannot (casing in prose, plurals, the `~/AgentOS` workspace name); green suite | REN-1, 2, 3, 6, 7 | 226 and decision R-1 |
+| 228 | Migration of the old home, variables and keychain, with the one-time question and the old pid-file check | REN-4, 5 | 227 |
+| 229 | `CLAUDE.md`, `.claude/` hooks, settings and agents renamed (owner reads this diff first) | REN-6 | 227 |
+| 230 | Re-record the evals whose prompt text changed, live, small model, after the owner's yes and budget | REN-8 | 227, decision R-3 |
+| 231 | Owner's fresh-machine and upgrade-from-old check; runbooks `docs/deploy/` updated; install plan (section 27) read with the new name | REN-2, 3, 4 | 228 |
+
+**28.6 Decisions for the owner (recommendations first)**
+- R-1. **When.** Recommended: after wave 1's step pull requests are merged into `main` by you, and with no agent or branch running. The rename touches about 600 files, so every open branch would conflict; doing it in one quiet window costs far less than merging it into six moving branches. Option: do it now and make each PM merge `main` and re-run `scripts/rename.py` on its branch (more work, faster result). The family build (section 26) and the install channels (section 27) start after it, so they are written with the right name.
+- R-2. **The old command.** Recommended: no `agentos` alias (your instruction); the migration question in 28.3 is the only bridge.
+- R-3. **Evals.** Recommended: re-record only the cases whose recorded request changes, live on `openai:gpt-4.1-mini` (about 2 cents last time, inside your $1 live budget) after your yes.
+- R-4. **Editing `CLAUDE.md`, the hook, the settings and the agent files.** Recommended yes, for this rename only, with you reading the diff of item 229 before it merges.
+- R-5. **The workspace folder** `~/Sakha/` instead of `~/AgentOS/` (recommended, to match the name; the section 25 build is still in progress, so it can be built with the final name if the rename comes first, see R-1).
+
+**28.7 Risks.** Lost keys or settings on upgrade (28.3). A missed `agentos` in a string, a path or a regular expression that only shows at run time (REN-1's scan and the full suite catch most; the owner's upgrade check catches the rest). Recorded eval replies that no longer match (R-3). The mutation configuration and CI paths (REN-6). A half-renamed branch: the rename lands as one pull request or not at all.

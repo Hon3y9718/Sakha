@@ -23,6 +23,7 @@ from agentos.core.approval import (
     UserCancelled,
 )
 from agentos.core.audit import Actor, AuditError, AuditEvent, AuditLog, Outcome
+from agentos.core.devices import DeviceKind
 from agentos.core.elicitation import (
     Action,
     FormQuestion,
@@ -95,6 +96,7 @@ _CLOSING_MARKER = re.compile(r"<\s*/\s*untrusted_tool_output", re.IGNORECASE)
 _log = logging.getLogger(__name__)
 _events = logging.getLogger("agentos.events")  # what the log table records
 BRIEF_CHARS = 100
+CLIENT_START_TOOL = "start_client_task"  # the name of the question put before a client's task
 
 
 MAX_COMMENT_CHARS = 500
@@ -349,6 +351,10 @@ class ToolLoopAgent:
         origin = task.origin.channel.value if isinstance(task.origin, UserCommand) else "order"
         log_event(_events, "task", phase="start", origin=origin)
         self._report(ctx, TaskStarted(task.id, ctx.agent, 0, ctx.redactor.redact(task.input)))
+        if not await self._client_task_approved(task, ctx, progress):
+            return self._finish(
+                ctx, task, Failed("refused: the user did not say yes to this task"), progress
+            )
         messages = [self._redact_message(m, ctx) for m in history]
         messages.append(UserMessage(ctx.redactor.redact(task.input)))
         for step in range(1, self._max_steps + 1):
@@ -414,6 +420,19 @@ class ToolLoopAgent:
             results = [await self._call_tool(call, task, ctx, progress) for call in tool_calls]
             messages.append(ToolResultsMessage(tuple(results)))
         return self._finish(ctx, task, Failed("step limit reached"), progress)
+
+    async def _client_task_approved(
+        self, task: Task, ctx: AgentContext, progress: _Progress
+    ) -> bool:
+        """Asks the user before a client's task starts. Only a yes goes on; no rule answers it."""
+        sender = task.origin.sender
+        if sender is None or sender.kind is not DeviceKind.CLIENT:
+            return True
+        who = escape_for_display(sender.name)
+        reason = f"{who} (a program you paired) asks AgentOS to run this task"
+        call = ToolCall(str(uuid.uuid7()), CLIENT_START_TOOL, {})
+        answer, _ = await self.ask_user(ctx, task, progress, call, task.input, reason)
+        return answer is ApprovalAnswer.APPROVED
 
     def _log_tool_call(self, tool: str, approval: str, result: str, began: float | None) -> None:
         log_event(
