@@ -65,10 +65,10 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
 | 143 Google table, drafts only, rate limits | connectors-b-143-google-table | #176 | merged 2026-12-25 (55 new tests; survivors wording only) |
 | 145 30-day store for Google-derived data | connectors-b-145-derived-ttl | #177 | merged 2026-12-25 (14 new tests; survivors SQL case or wording) |
 | 145b mark Google tasks, daily sweep in serve | connectors-b-145b-mark-google | none (squashed locally while the remote was gone) | merged 2026-12-26 (4 tests) |
-| 144a sign-in and tokens | connectors-b-144a-google-signin | | stopped 2026-12-26 on the owner's stop: uncommitted work in `.claude/worktrees/agent-ac1036d7df7ef4fb5` (googleauth.py, its tests and fixtures, config, mcp_http and mcpservers edits; existing tests only gained new ones). Resume there: finish, mutation, PR |
+| 144a sign-in and tokens | connectors-b-144a-google-signin | #201 | merged 2026-12-31 (+17 tests, 175 in the three files; survivors wording, defaults, no-op casts) |
 | 146 invariant tests | connectors-b-146-google-invariants | #179 | merged 2026-12-26 (42 tests) |
-| 144b commands | | | after 144a |
-| 174 keep a host for a connector | | | after 143 |
+| 144b commands | connectors-b-144b-google-commands | #219 | merged 2026-12-31 (48 tests; first mutation pass done; second pass on disconnect, drive-folder, calendar-ical and a rerun pending until the lock frees) |
+| 174 keep a host for a connector | connectors-b-174-keep-host | | running |
 | 147 live | | | the owner's OAuth app and yes; runbook only |
 
 2026-12-26: the `origin` remote is gone from the repository config (not removed by the coordinator or this PM). No push, PR or merge until the owner answers; work goes on locally.
