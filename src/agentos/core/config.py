@@ -136,6 +136,7 @@ class ServerConfig(BaseModel):
     port: Annotated[int, Field(ge=1024, le=65535, strict=True)] = 8765
     daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] = Decimal("1.00")
     max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
+    max_tasks_per_client: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900
@@ -247,6 +248,14 @@ class McpServerConfig(BaseModel):
         return self
 
 
+class McpConfig(BaseModel):
+    """`agentos mcp`: the headless server the pipe talks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    server: str = "http://127.0.0.1:8765"
+
+
 class ConnectorsConfig(BaseModel):
     """Outside tool sources. None are configured by default."""
 
@@ -298,6 +307,44 @@ class GrantsConfig(BaseModel):
     folder: tuple[object, ...] = ()
 
 
+_AGENT_PROGRAM = r"^([A-Za-z0-9._+-]+|/[^\x00-\x1f\x7f]*)$"
+
+
+class CodingAgentConfig(BaseModel):
+    """One coding agent: off until turned on, with its program and limits."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: Annotated[bool, Field(strict=True)] = False
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)]
+    timeout_secs: Annotated[int, Field(ge=60, le=7200, strict=True)] = 1800
+    max_turns: Annotated[int, Field(ge=1, le=200, strict=True)] = 50
+    budget_usd: Annotated[Decimal, Field(ge=Decimal("0.01"), le=100, allow_inf_nan=False)] = (
+        Decimal(2)
+    )
+
+
+class ClaudeAgentConfig(CodingAgentConfig):
+    """Claude Code."""
+
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)] = "claude"
+
+
+class CodexAgentConfig(CodingAgentConfig):
+    """Codex."""
+
+    command: Annotated[str, StringConstraints(pattern=_AGENT_PROGRAM)] = "codex"
+
+
+class CodingAgentsConfig(BaseModel):
+    """The `[coding_agents]` section: the two agents AgentOS can hand coding tasks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    claude: ClaudeAgentConfig = ClaudeAgentConfig()
+    codex: CodexAgentConfig = CodexAgentConfig()
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -324,7 +371,9 @@ class Config(BaseModel):
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()
+    mcp: McpConfig = McpConfig()
     prices: dict[ModelSpec, Price] = {}
+    coding_agents: CodingAgentsConfig = CodingAgentsConfig()
 
     @model_validator(mode="after")
     def _connector_folders_are_allowed(self) -> Config:
