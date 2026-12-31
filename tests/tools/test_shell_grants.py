@@ -173,6 +173,18 @@ def test_linux_deny_existing_protected_files_are_named_for_reading_and_writing(
         assert f"{tmp_path}/**/.env*" in listed or f"{tmp_path}/**/.ssh" in listed
 
 
+def test_linux_deny_an_unreadable_folder_does_not_stop_the_search(tmp_path: Path) -> None:
+    (tmp_path / "a_locked").mkdir()
+    (tmp_path / "b_open").mkdir()
+    (tmp_path / "b_open" / "id_rsa").write_text("k")
+    (tmp_path / "a_locked").chmod(0)
+    try:
+        for listed in _deny(tmp_path):
+            assert str(tmp_path / "b_open" / "id_rsa") in listed
+    finally:
+        (tmp_path / "a_locked").chmod(0o700)
+
+
 def test_linux_deny_leaves_harmless_names_out(tmp_path: Path) -> None:
     for name in ("id_rsa.pub", "ok.txt", "notes.md"):
         (tmp_path / name).write_text("x")
