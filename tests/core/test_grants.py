@@ -111,3 +111,19 @@ def test_acc_4_every_folder_above_a_protected_place_is_refused(depth: int) -> No
     for place in ("/Users/me/.agentos/state", "/private/etc", "/Users/me/.ssh"):
         parts = place.split("/")[1:]
         assert refused("/" + "/".join(parts[: max(0, len(parts) - 1 - depth)]))
+
+
+ELSEWHERE = ("srv", "agentos")  # AgentOS's own folder, away from the home folder
+
+
+@pytest.mark.parametrize("from_config", [False, True])
+def test_acc_4_the_folder_that_holds_the_home_folder_is_refused_even_from_the_config(
+    from_config: bool,
+) -> None:
+    why = refusal(("users",), home=HOME, agentos_home=ELSEWHERE, from_config=from_config)
+    assert why is not None
+
+
+def test_acc_4_the_home_folder_itself_is_refused_unless_the_user_wrote_it_in_the_config() -> None:
+    assert refusal(HOME, home=HOME, agentos_home=ELSEWHERE) is not None
+    assert refusal(HOME, home=HOME, agentos_home=ELSEWHERE, from_config=True) is None
