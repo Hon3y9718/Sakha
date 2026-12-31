@@ -7,7 +7,7 @@ Items 177, 178, 179, 184 and 185 are merged into `settings-web` (PRs #226, #227,
 The coordinator dispatches these through `mutation.yml`:
 
 ```json
-["agentos.server.config.xǁConfigApiǁ*", "agentos.web.configpages.*", "agentos.web.session.xǁSessionsǁentered*", "agentos.cli.serve.x_apply_config*", "agentos.cli.settingsvc.xǁSettingsServiceǁensure_first_config*", "agentos.cli.settingsvc.xǁSettingsServiceǁrefuse_widening*", "agentos.cli.settingsvc.xǁSettingsServiceǁapply_widening*", "agentos.cli.remote.x_remote_config*", "agentos.cli.remote.x__key*", "agentos.cli.remote.x__set*", "agentos.cli.remote.x__settings*", "agentos.cli.remote.x__show_settings*", "agentos.cli.remote.x__refusal*", "agentos.tools.agentos.xǁAgentosPairToolǁ*", "agentos.cli.owntools.x__pair*", "agentos.cli.devices.x_make_pairing_code*"]
+["agentos.server.config.xǁConfigApiǁ*", "agentos.web.configpages.*", "agentos.web.session.xǁSessionsǁentered*", "agentos.cli.serve.x_apply_config*", "agentos.cli.settingsvc.xǁSettingsServiceǁensure_first_config*", "agentos.cli.settingsvc.xǁSettingsServiceǁrefuse_widening*", "agentos.cli.settingsvc.xǁSettingsServiceǁapply_widening*", "agentos.cli.remote.x_remote_config*", "agentos.cli.remote.x__key*", "agentos.cli.remote.x__set*", "agentos.cli.remote.x__settings*", "agentos.cli.remote.x__show_settings*", "agentos.cli.remote.x__refusal*", "agentos.tools.agentos.xǁAgentosPairToolǁ*", "agentos.cli.owntools.x__pair*", "agentos.cli.devices.x_make_pairing_code*", "agentos.cli.settingsvc.xǁSettingsServiceǁrecord_request*", "agentos.server.approvals.*"]
 ```
 
 ## Gaps and follow-ups
