@@ -77,3 +77,13 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
 
 ## Mutation targets still owed (2026-12-31)
 Owner's order: do not wait for the local lock; dispatch these to the GitHub mutation workflow once it is on `main`. Module `agentos.cli.googlecmd` (add `src/agentos/cli/googlecmd.py` to `source_paths` for the run): `x__disconnect*`, `x__calendar_ical*`, `x__drive_folder*`, and a rerun of `x__read_feed*`, `x__client_from_file*`, `x__feed_address*`, `x__google_wizard*`, `x_connect_google*`. Item 174: its host-offer functions (see its PR). First pass of 144b: connect_google 27 killed and 12 survived, _google_wizard 263 and 166, _client_from_file 28 and 16, _feed_address 19 and 2, _read_feed 11 and 16; behaviour survivors were closed with tests, the rest accepted (wording, step labels, None timeouts, casts).
+
+## Live 147: exact steps for the owner (2026-12-31; the owner said yes to the five hosts and `openai:gpt-4.1-mini` at $0.50)
+The PM does not run this and never reads the client file. Do it in a terminal on your own machine, in a throwaway home so nothing of yours changes: `export AGENTOS_HOME=$(mktemp -d)` (use the variable your install documents for the home folder if it differs).
+1. Make sure your OAuth client is a Desktop app with "Use this client for an AI-powered agent" ticked and the consent screen published "In production" (steps: `docs/setup/google-oauth.md`). Keep the downloaded client JSON outside the repository.
+2. Run `agentos connect google --client-file /path/to/client_secret.json` (or `agentos connect google` and type the client ID and secret into the hidden prompts). Read the host list it prints, answer yes, and pick Gmail, Drive and Calendar (read-only first).
+3. Your browser opens Google's sign-in. Choose your account and allow. The terminal then lists each server's tools, makes one read call per server, and prints the scopes Google granted; any scope not granted is named.
+4. Run `agentos`, then check against `docs/deploy/LIVE-147-GOOGLE.md` steps 2 to 4: no send, forward, reply, share or delete tool offered; "What are my next three calendar events?" answers without asking; "Draft a reply ..." asks first and only creates a draft; a Drive create asks and a No creates nothing; a delete request is refused with steps.
+5. Run `agentos disconnect google`. It deletes the tokens here and asks Google to revoke; confirm in your Google account's third-party access page that the app is gone.
+6. Tell the PM the outcome (not any token or secret); the PM records model, tokens, cost and result here and ticks 147.
+Not covered by tests, so watch for it: the real consent screen, whether Google lists the three servers' tools under `/mcp/v1self`, and the exact scope names Google returns.
