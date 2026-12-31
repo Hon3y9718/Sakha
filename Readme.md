@@ -42,6 +42,41 @@ a specific app.
 > sandbox, behind a permission gate, with an audit log, logging and bring-your-own model keys.
 > Connectors, standing orders, the server mode and the rest come next. See [docs/TODO.md](docs/TODO.md).
 
+## Install
+
+```
+curl -fsSL https://github.com/Sakha-AI/Sakha/releases/download/v0.0.1/install.sh | sh
+```
+
+To read the script before it runs:
+
+```
+curl -fsSL https://github.com/Sakha-AI/Sakha/releases/download/v0.0.1/install.sh -o install.sh
+sh install.sh
+```
+
+Other ways to install:
+
+```
+uv tool install agentos
+pipx install agentos
+brew install Sakha-AI/sakha/agentos
+npm i -g @sakha-ai/sakha
+```
+
+Update and remove:
+
+```
+uv tool upgrade agentos
+uv tool uninstall agentos
+pipx upgrade agentos
+pipx uninstall agentos
+brew upgrade agentos
+brew uninstall agentos
+npm update -g @sakha-ai/sakha
+npm uninstall -g @sakha-ai/sakha
+```
+
 ## What it will do
 
 - Run tasks through agents that use tools, with a permission gate in front of every risky

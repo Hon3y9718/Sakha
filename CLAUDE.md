@@ -108,12 +108,12 @@ decision changes it.
 4. Headless server mode + API + monitoring
 5. Eval harness
 6. MCP server
-7. Coding-agent delegation (Claude Code, Codex)
+7. (moved to v2: coding-agent delegation)
 8. Hands contract + cua-driver adapter (macOS)
 9. Voice (push-to-talk, then wake word)
 10. Mobile app (Flutter)
 
-v2: Windows and Linux desktop OS control, multi-user.
+v2: Coding-agent delegation (Claude Code, Codex), Windows and Linux desktop OS control, multi-user.
 
 Current stage: step 1 (with 1b) is built; later steps are on their own step branches. `docs/TRACKER.md` and `docs/STATE.md` say where each stands. The full mutation sweep runs at the end of the project.
 
