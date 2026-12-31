@@ -276,6 +276,8 @@ def test_set_2_the_default_file_shows_every_section_empty_where_nothing_is_set(
     assert data["shell"]["trusted"] == []
     assert data["shell"]["allowed_domains"] == []
     assert data["shell"]["read_only"] == ["~/.cargo/bin", "~/.rustup"]
+    assert data["skills"]["folders"] == []
+    assert "\n# daily_spend_limit_usd = 1.00\n" in text
     for header in ("[grants]", "[connectors]", "[connectors.mcp]", "[secrets]", "[prices]"):
         assert f"\n{header}\n" in text
     for name in ("always_risky", "trusted_external"):
