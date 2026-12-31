@@ -53,7 +53,7 @@ class FakeGoogle:
         self.revoke_status = revoke_status
         self.revoked: list[str] = []
         self.calls: list[tuple[str, str]] = []  # host, tool
-        self.client = (CLIENT_ID_TEXT, CLIENT_SECRET_TEXT)
+        self.client: tuple[str, str] = (CLIENT_ID_TEXT, CLIENT_SECRET_TEXT)
         self.challenge = ""
         self.redirect = ""
 
