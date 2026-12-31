@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Mapping
+from typing import Protocol
 
 import httpx
 
@@ -17,6 +18,18 @@ QUEUE_MESSAGES = 256  # messages held for a slow reader before the connection is
 MAX_SESSION_ID_CHARS = 512
 CLOSE_SECS = 2.0
 _ACCEPT = "application/json, text/event-stream"
+
+
+class BearerSource(Protocol):
+    """Where a server's bearer token comes from when the user signs in rather than pastes a key."""
+
+    async def token(self) -> str:
+        """The token to send now; renewed first if it has run out."""
+        ...
+
+    async def renew(self) -> str:
+        """A new token, because the server refused the one in use."""
+        ...
 
 
 class _TooBig(Exception):
@@ -69,14 +82,19 @@ class HttpTransport:
         *,
         timeout: float,
         transport: httpx.AsyncBaseTransport | None = None,
+        bearer: BearerSource | None = None,
     ) -> None:
-        """`headers` carry the secrets and are never shown; `name` is the connector's name."""
+        """`headers` carry the secrets and are never shown; `name` is the connector's name.
+
+        With `bearer`, each message carries its token, renewed once if the server answers 401.
+        """
         parsed = httpx.URL(url)
         if parsed.scheme != "https" or not parsed.host or parsed.userinfo:
             raise McpClientError("a remote server needs an https address with no user name")
         self._name = name
         self._url = url
         self._headers = dict(headers)
+        self._bearer = bearer
         self._client = httpx.AsyncClient(timeout=timeout, transport=transport)
         self._queue = asyncio.Queue[bytes | McpClientError](QUEUE_MESSAGES)
         self._tasks = set[asyncio.Task[None]]()
@@ -91,13 +109,14 @@ class HttpTransport:
         """Posts one message and waits for the reply's headers; the body is read after."""
         if self._closed:
             raise McpClientError("the server connection is closed")
-        request = self._client.build_request(
-            "POST", self._url, content=data, headers=self._request_headers()
-        )
-        try:
-            reply = await self._client.send(request, stream=True)
-        except httpx.HTTPError as error:
-            raise McpClientError(f"no reply from the server ({type(error).__name__})") from None
+        token = await self._bearer.token() if self._bearer else None
+        reply = await self._post(data, token)
+        if reply.status_code == 401 and self._bearer is not None:
+            await reply.aclose()
+            reply = await self._post(data, await self._bearer.renew())
+            if reply.status_code == 401:
+                await reply.aclose()
+                raise McpClientError("Google refused the sign-in; run `agentos connect google`")
         try:
             kind = self._check(reply)
         except McpClientError:
@@ -109,6 +128,15 @@ class HttpTransport:
         task = asyncio.create_task(self._read(reply, kind))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+    async def _post(self, data: bytes, token: str | None) -> httpx.Response:
+        request = self._client.build_request(
+            "POST", self._url, content=data, headers=self._request_headers(token)
+        )
+        try:
+            return await self._client.send(request, stream=True)
+        except httpx.HTTPError as error:
+            raise McpClientError(f"no reply from the server ({type(error).__name__})") from None
 
     async def receive(self) -> bytes:
         item = await self._queue.get()
@@ -126,11 +154,14 @@ class HttpTransport:
             # the server may refuse to end the session; either way it is over for us
             with contextlib.suppress(httpx.HTTPError, TimeoutError):
                 async with asyncio.timeout(CLOSE_SECS):
-                    await self._client.delete(self._url, headers=self._request_headers())
+                    token = await self._bearer.token() if self._bearer else None
+                    await self._client.delete(self._url, headers=self._request_headers(token))
         await self._client.aclose()
 
-    def _request_headers(self) -> dict[str, str]:
+    def _request_headers(self, token: str | None) -> dict[str, str]:
         headers = {**self._headers, "Accept": _ACCEPT, "Content-Type": "application/json"}
+        if token is not None:
+            headers["Authorization"] = f"Bearer {token}"
         if self._revision is not None:
             headers["MCP-Protocol-Version"] = self._revision
         if self._session_id is not None:

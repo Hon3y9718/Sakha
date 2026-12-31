@@ -1495,3 +1495,110 @@ async def test_gmcp_9_a_read_of_an_untrusted_google_server_is_not_retried(tmp_pa
         await call(r, "google-gmail__get_message")
     assert google.calls == 1
     await r.manager.stop()
+
+
+# GMCP 2: a Google server is called with the signed-in user's token
+
+
+GOOGLE_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "google"
+ACCESS = "fake-access-token-CCCC3333"
+OAUTH: dict[str, object] = {"oauth": "google", "scopes": ["https://scopes.example/auth/mail.read"]}
+
+
+class GoogleSignIn:
+    """Stand-in Gmail server plus Google's token address; refuses the first calls it is told to."""
+
+    def __init__(self, gmail: Google, refuse: int = 0) -> None:
+        self.gmail = gmail
+        self.refuse = refuse
+        self.sent: list[str] = []
+        self.refreshes = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth2.googleapis.com":
+            self.refreshes += 1
+            return httpx.Response(
+                200, content=(GOOGLE_FIXTURES / "refresh_response.json").read_bytes()
+            )
+        self.sent.append(request.headers.get("authorization", ""))
+        if b'"tools/call"' in request.content and self.refuse:
+            self.refuse -= 1
+            return httpx.Response(401, text=f"expired {ACCESS}")
+        return self.gmail(request)
+
+
+def signed_in_rig(tmp_path: Path, sign_in: GoogleSignIn) -> Rig:
+    vault = Keychain(
+        AGENTOS_GOOGLE_CLIENT_ID="fake-client-id-1234.apps.example",
+        AGENTOS_GOOGLE_CLIENT_SECRET="fake-client-secret-ZZZZ9999",
+        AGENTOS_GOOGLE_REFRESH_TOKEN="fake-refresh-token-BBBB2222",
+    )
+    r = rig(
+        tmp_path,
+        {},
+        urls={"google-gmail": GMAIL_URL},
+        config=OAUTH,
+        keychain=vault,
+        policy=PolicyConfig(trusted_external=("google-gmail",)),
+        http=httpx.MockTransport(sign_in),
+    )
+    return r
+
+
+@sync
+async def test_gmcp_2_a_google_server_gets_the_access_token_and_it_stays_out_of_the_audit_log(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]))
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message")
+    assert set(sign_in.sent) == {f"Bearer {ACCESS}"}
+    assert sign_in.refreshes == 1
+    assert ACCESS not in json.dumps([e.detail for e in r.audit.events])
+    for secret in (ACCESS, "fake-refresh-token-BBBB2222", "fake-client-secret-ZZZZ9999"):
+        assert r.redactor.redact(secret) == "[REDACTED]"
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_401_from_a_google_server_renews_the_token_once_and_the_call_succeeds(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]), refuse=1)
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message")
+    assert sign_in.refreshes == 2
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_google_server_that_keeps_refusing_says_to_connect_again(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]), refuse=2)
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="agentos connect google") as caught:
+        await call(r, "google-gmail__get_message")
+    assert ACCESS not in str(caught.value)
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_google_server_with_no_saved_sign_in_says_to_connect(
+    tmp_path: Path,
+) -> None:
+    r = rig(
+        tmp_path,
+        {},
+        urls={"google-gmail": GMAIL_URL},
+        config=OAUTH,
+        http=httpx.MockTransport(GoogleSignIn(Google([READ_TOOL]))),
+    )
+    await started(r, ("google-gmail", READ_TOOL))
+    assert r.registry.names() == ()
+    notices = [str(e.detail) for e in r.audit.events]
+    assert any("agentos connect google" in n for n in notices)
+    await r.manager.stop()

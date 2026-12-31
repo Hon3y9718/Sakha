@@ -26,6 +26,7 @@ from pydantic import (
 from pydantic_core import InitErrorDetails
 
 from agentos.core.connectors import ConnectorError, check_connector_name, check_launcher
+from agentos.core.google import google_host
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     DEFAULT_MODEL,
@@ -180,6 +181,7 @@ HostName = Annotated[
     str,
     StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
 ]
+ScopeText = Annotated[str, StringConstraints(pattern=r"^https://[A-Za-z0-9._/-]{1,200}$")]
 FolderText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00-\x1f\x7f]+$")]
 
 
@@ -201,6 +203,9 @@ class McpServerConfig(BaseModel):
     timeout_secs: Annotated[int, Field(ge=1, le=MAX_CONNECTOR_TIMEOUT_SECS, strict=True)] = 60
     trusted_tools: tuple[ToolName, ...] = ()
     elicitation: Literal["refuse", "allow"] = "refuse"
+    # A remote Google server signed in with the user's own Google account, and the scopes asked for.
+    oauth: Literal["google"] | None = None
+    scopes: tuple[ScopeText, ...] = ()
 
     @field_validator("command")
     @classmethod
@@ -244,6 +249,13 @@ class McpServerConfig(BaseModel):
             except ValidationError:
                 kind = "an environment variable name" if self.command else "an HTTP header name"
                 raise ValueError(f"secrets must go into {kind}") from None
+        if self.oauth is None:
+            if self.scopes:
+                raise ValueError("scopes are only for a server signed in with Google")
+        elif google_host(self.url) is None or not self.scopes or self.secrets:
+            raise ValueError(
+                "signing in with Google needs a Google MCP https address, scopes and no secrets"
+            )
         return self
 
 
