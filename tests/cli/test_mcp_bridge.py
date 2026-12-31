@@ -199,7 +199,7 @@ def test_conn_52_an_answer_reaches_a_pipe_reader_before_stdin_closes(tmp_path: P
             self.end_headers()
             self.wfile.write(body)
 
-        def log_message(self, format: str, *args: Any) -> None:
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
 
     stub = HTTPServer(("127.0.0.1", 0), Stub)
