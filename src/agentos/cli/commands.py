@@ -37,6 +37,7 @@ from agentos.cli.home import (
 )
 from agentos.cli.keys import add_key
 from agentos.cli.logs import LEVEL_NAMES
+from agentos.cli.onboardingscreen import ScreenPrompts, use_screen
 from agentos.cli.orders import run_orders
 from agentos.cli.remote import remote_add, remote_approvals, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
@@ -535,6 +536,9 @@ def main() -> int:
         keychain=keyring,
         transport=HttpxTransport(MODEL_TIMEOUT_SECS),
         trash=send2trash,
+        prompts=ScreenPrompts()
+        if use_screen(os.environ, sys.stdin.isatty(), sys.stdout.isatty())
+        else None,
     )
     try:
         return run_cli(sys.argv[1:], env)

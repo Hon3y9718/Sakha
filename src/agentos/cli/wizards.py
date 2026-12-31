@@ -75,11 +75,14 @@ def _home_wizard(env: Env) -> Wizard:
 def _ask_provider(env: Env) -> Provider | None:
     """The first question: which provider; Enter takes the default and its suggested model."""
     default = DEFAULT_MODEL
+    heading = f"Which provider will you use? Enter for {default.provider.value} ({default.model})."
+    if env.prompts is not None:
+        return env.prompts.provider(heading, list(Provider), default.provider)
     return choose_provider(
         env.ask,
         env.out,
         list(Provider),
-        f"Which provider will you use? Enter for {default.provider.value} ({default.model}).",
+        heading,
         "Which provider? (number or name, Enter for the default, q to quit): ",
         default.provider,
     )
@@ -109,7 +112,7 @@ def _key_step(env: Env, redactor: Redactor, *, may_skip: bool) -> Step:
 
     def ask_secret(prompt: str) -> str:
         nonlocal pressed_enter
-        text = env.ask_secret(prompt)
+        text = (env.prompts.secret if env.prompts else env.ask_secret)(prompt)
         pressed_enter = not text.strip()
         with contextlib.suppress(SecretError):  # add_key refuses the same text and asks again
             redactor.add(Secret(text))
@@ -256,6 +259,8 @@ class _EnvScreen:
     def confirm(self, question: str) -> bool:
         if not self._env.interactive:
             return False
+        if self._env.prompts is not None:
+            return self._env.prompts.confirm(question)
         return self._env.ask(f"{question} [y/N]: ").strip().lower() in ("y", "yes")
 
 

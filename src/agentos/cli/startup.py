@@ -20,6 +20,7 @@ from agentos.cli.home import (
 )
 from agentos.cli.logs import log_level
 from agentos.cli.onboarding import (
+    Prompts,
     colour_on,
     done_line,
     no_terminal_steps,
@@ -59,6 +60,7 @@ class Env:
     # Runs an outside program (`uv tool uninstall`) and gives its exit code; tests set it.
     run_program: Callable[[Sequence[str]], int] | None = None
     remote_transport: httpx.AsyncBaseTransport | None = None  # tests reach a server in-process
+    prompts: Prompts | None = None  # the onboarding questions on a screen; None means line prompts
 
 
 @dataclass(frozen=True, slots=True)
