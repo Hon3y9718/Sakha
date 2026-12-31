@@ -308,6 +308,8 @@ class AccessConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     workspace_created: Annotated[bool, Field(strict=True)] = False
+    default_reads: Annotated[bool, Field(strict=True)] = True
+    defaults_applied: Annotated[bool, Field(strict=True)] = False
 
 
 def default_secret_name(provider: Provider) -> str:

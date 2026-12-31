@@ -9,6 +9,7 @@ from pathlib import Path
 
 from textual.app import App
 
+from agentos.cli.defaultreads import reset_default_reads
 from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.core.approval import GrantAnswer, GrantRequest
 from agentos.core.escape import escape_for_display
@@ -158,14 +159,15 @@ class TerminalGrantAsker:
 
 
 FOLDERS_USAGE = (
-    "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
+    "usage: folders [add PATH [--read] | remove PATH | reset]  "
+    "(add is read and write unless --read; reset offers the default read folders again)"
 )
 
 
 def usage_reason(words: Sequence[str]) -> str | None:
     """The one line saying why the words are not a folders command; None if their shape is right."""
     match list(words):
-        case [] | ["remove", _]:
+        case [] | ["remove", _] | ["reset"]:
             return None
         case ["add", *rest] if _add_arguments(rest) is not None:
             return None
@@ -173,6 +175,8 @@ def usage_reason(words: Sequence[str]) -> str | None:
             return "folders add needs PATH (and --read, if given, after it)"
         case ["remove", *_]:
             return "folders remove needs one PATH"
+        case ["reset", *_]:
+            return "folders reset takes nothing after it"
         case _:
             return f"unknown action for folders: {words[0]}"
 
@@ -192,12 +196,14 @@ class FolderCommand:
         self,
         store: GrantStore,
         *,
+        home: Path,
         user_home: Path,
         cwd: Path,
         configured: Sequence[str],
         live: AllowedFolders | None,
     ) -> None:
         self._store = store
+        self._home = home
         self._user_home = user_home
         self._cwd = cwd
         self._live = live
@@ -212,6 +218,8 @@ class FolderCommand:
                 return self.add(self._absolute(parsed[0]), parsed[1])
             case ["remove", path]:
                 return self.remove(self._absolute(path))
+            case ["reset"]:
+                return self.reset()
             case _:
                 return False, [FOLDERS_USAGE]
 
@@ -263,6 +271,20 @@ class FolderCommand:
         if not saved and not stopped:
             return False, [f"{shown} is not an allowed folder."]
         return True, [f"Removed {shown}."]
+
+    def reset(self) -> tuple[bool, list[str]]:
+        """Grants read again on the default folders that are missing; others stay as they are."""
+        added, problems = reset_default_reads(self._store, self._home, self._user_home)
+        if problems:
+            return False, problems
+        for grant in added:
+            if self._live is not None:
+                self._live.add(Path(grant.path), "read")
+        if not added:
+            return True, ["Every default folder is already allowed or missing."]
+        return True, [
+            f"Allowed {escape_for_display(grant.path)} (read only, default)." for grant in added
+        ]
 
     def _absolute(self, text: str) -> Path:
         if text == "~" or text.startswith("~/"):

@@ -12,6 +12,7 @@ import httpx
 
 from agentos.cli.catalogue import about_text, setup_text
 from agentos.cli.conversation import MAX_MESSAGES
+from agentos.cli.defaultreads import apply_default_reads, default_notice
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
@@ -478,6 +479,9 @@ async def build_runtime(
     notices.extend(problems)
     if workspace is not None:
         saved.append(workspace)
+    defaults, problems = apply_default_reads(grant_store, home, user_home)
+    notices.extend((*problems, *default_notice(defaults)))
+    saved.extend(defaults)
     saved.sort(
         key=lambda grant: grant.channel != CHANNEL
     )  # a relative path starts in the workspace

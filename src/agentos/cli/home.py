@@ -179,6 +179,11 @@ def mark_workspace_created(home: Path) -> None:
     _set_value(home, ("access", "workspace_created"), True)
 
 
+def mark_defaults_applied(home: Path, applied: bool = True) -> None:
+    """Records in `[access]` whether the default read folders were granted."""
+    _set_value(home, ("access", "defaults_applied"), applied)
+
+
 def _set_value(
     home: Path, key: tuple[str, ...], value: object, provider: Provider = DEFAULT_MODEL.provider
 ) -> None:
