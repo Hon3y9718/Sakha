@@ -9,6 +9,7 @@ import socket
 import stat
 import tempfile
 import uuid
+from collections import deque
 from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -110,6 +111,9 @@ def sandbox_config(
         for tail in ("", "/**")
     ]
     plantable += [f"{root}/**/.git" for root in roots]
+    existing = _existing_protected(roots)
+    protected += existing
+    plantable += existing
     readable = list(roots)
     write_refused: list[str] = []
     if wide_home is not None:
@@ -142,6 +146,10 @@ def sandbox_config(
     }
 
 
+_WALK_DEPTH = 8
+_WALK_ENTRIES = 20000
+_WALK_SKIP = (".git", "node_modules", ".venv")
+_PROTECTED_NAMES = (*_PROTECTED, *SRT_PROTECTED, ".git/hooks", *CREDENTIAL_FILES)
 _PATTERN_CHARS = "*?[]{}"  # a name with these would act as a pattern in the sandbox rules
 
 
@@ -487,3 +495,49 @@ async def start_shell(
     await runner.check()
     trusted = tuple(tuple(rule.split()) for rule in config.trusted)
     return ShellTool(folders, config, runner, trusted=trusted, home=home, agentos_home=agentos_home)
+
+
+def _is_protected_name(path: str) -> bool:
+    parts = path.split("/")
+    return any(
+        fnmatchcase("/".join(parts[-(pattern.count("/") + 1) :]), pattern)
+        for pattern in _PROTECTED_NAMES
+    )
+
+
+def _existing_protected(roots: Sequence[str]) -> list[str]:
+    """Concrete paths of protected files and folders that exist now, as srt on Linux ignores globs.
+
+    Bounded walk that never follows links; a credential file created during the run is not covered.
+    """
+    found: set[str] = set()
+    seen = 0
+    for root in roots:
+        pending = deque([(root, 0)])
+        while pending:
+            folder, depth = pending.popleft()
+            try:
+                entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+            except OSError:
+                continue
+            for entry in entries:
+                seen += 1
+                if seen > _WALK_ENTRIES:
+                    return sorted(found)
+                if _is_protected_name(entry.path):
+                    if not any(char in entry.path for char in _PATTERN_CHARS):
+                        found.add(entry.path)
+                    continue
+                if entry.name == ".git":
+                    found.update(
+                        path
+                        for path in (f"{entry.path}/hooks", f"{entry.path}/config")
+                        if os.path.lexists(path)
+                    )
+                elif (
+                    depth + 1 < _WALK_DEPTH
+                    and entry.name not in _WALK_SKIP
+                    and entry.is_dir(follow_symlinks=False)
+                ):
+                    pending.append((entry.path, depth + 1))
+    return sorted(found)
