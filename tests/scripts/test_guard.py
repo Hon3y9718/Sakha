@@ -207,3 +207,45 @@ def test_guard_key_like_text_in_a_commit_stops_the_push_except_in_tests(tmp_path
     (tmp_path / "bad.py").write_text("KEY = 'sk-" + "a" * 30 + "'\n")
     commit_all(tmp_path)
     assert "looks like a key" in str(guard.pushed_secrets(str(tmp_path)))
+
+
+def mutation_refused(command: str, live: int | None = 0) -> bool:
+    return guard.check(command, "cli", live_runs=lambda: live) is not None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh workflow run mutation.yml",
+        "gh workflow run mutation.yml -f ref=cli -f max_children=4",
+        "gh workflow run mutation.yml -f ref=cli -f 'targets=[\"agentos.core.gate.x*\"]'",
+        "gh workflow run mutation.yml --raw-field os=ubuntu-latest",
+    ],
+)
+def test_guard_mutation_runs_may_be_started_with_the_known_inputs(command: str) -> None:
+    assert not mutation_refused(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh workflow run ci.yml",
+        "gh workflow run mutation.yml --ref evil",
+        "gh workflow run mutation.yml -f token=x",
+        "gh workflow run mutation.yml -F targets=@list.json",
+        "gh workflow run mutation.yml -f ref=cli -f",
+        "gh -R someone/else workflow run mutation.yml",
+        "gh workflow run mutation.yml --json",
+    ],
+)
+def test_guard_other_workflows_and_other_inputs_are_refused(command: str) -> None:
+    assert mutation_refused(command)
+
+
+@pytest.mark.parametrize(
+    ("live", "blocked"), [(0, False), (2, False), (3, True), (7, True), (None, True)]
+)
+def test_guard_at_most_three_mutation_runs_are_alive_at_once(
+    live: int | None, blocked: bool
+) -> None:
+    assert mutation_refused("gh workflow run mutation.yml -f ref=cli", live) is blocked

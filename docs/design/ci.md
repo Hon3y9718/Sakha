@@ -62,6 +62,8 @@ minutes are free). It starts by hand only (`workflow_dispatch`), never on a pull
 cannot run untrusted code with any privilege: read-only token, no secrets, pinned actions, and inputs
 reach shell steps only through environment variables.
 
+Agents may start it too: the guard hook (`.claude/hooks/guard.py`) allows only `gh workflow run mutation.yml` with `-f` inputs `ref`, `targets`, `max_children` and `os`, and refuses while 3 runs are already queued or running.
+
 - **Start it:** `gh workflow run mutation.yml -f targets='["agentos.core.gate.x*","agentos.server.mcp.xǁ*"]'`
   with optional `-f ref=<branch or commit>` (default: the ref it was started on), `-f max_children=4`
   (1 to 8) and `-f os=macos-latest` (default `ubuntu-latest`). The workflow file must be on `main` before
