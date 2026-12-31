@@ -1,10 +1,11 @@
 """Acceptance tests for the addresses a user allowed during a task (docs/PLAN.md, NET 8)."""
 
 import uuid
+from dataclasses import replace
 
 import pytest
 
-from agentos.cli.domains import approved_domains, offer_pattern
+from agentos.cli.domains import approved_connector_hosts, approved_domains, offer_pattern
 from agentos.core.audit import Actor, AuditEvent, Outcome
 from agentos.core.ids import TaskId, UserId
 from agentos.core.jsonvalue import JsonObject
@@ -95,3 +96,38 @@ def test_net_8_a_second_answer_with_no_new_question_adds_nothing() -> None:
     assert approved_domains([asked("a.example"), APPROVED, APPROVED, APPROVED]) == [
         ("a.example", 443)
     ]
+
+
+# KH 1: the addresses a connector was allowed during a task
+
+
+def connector_asked(
+    connector: str, host: str, port: int | None, *, allowed: bool = True, at: int = 5_000
+) -> AuditEvent:
+    detail: JsonObject = {"connector": connector, "host": host, "port": port, "allowed": allowed}
+    made = event("connector_host_asked", detail, "ok" if allowed else "denied")
+    return replace(made, at=Timestamp(at))
+
+
+def test_kh_1_only_addresses_the_user_allowed_since_the_task_began_come_back_once_each() -> None:
+    events = [
+        connector_asked("notes", "old.example", 443, at=100),
+        connector_asked("notes", "b.example", 443),
+        connector_asked("notes", "no.example", 443, allowed=False),
+        event("approval_answered", {"answer": "approved"}),
+        connector_asked("other", "a.example", None),
+        connector_asked("notes", "b.example", 443, at=6_000),
+    ]
+    assert approved_connector_hosts(events, Timestamp(5_000)) == [
+        ("notes", "b.example", 443),
+        ("other", "a.example", None),
+    ]
+
+
+def test_kh_1_a_record_with_odd_details_is_ignored() -> None:
+    odd = event("connector_host_asked", {"connector": 1, "host": "a.example", "allowed": True})
+    odd2 = event("connector_host_asked", {"connector": "n", "host": 2, "allowed": True})
+    odd3 = event(
+        "connector_host_asked", {"connector": "n", "host": "a", "port": "x", "allowed": True}
+    )
+    assert approved_connector_hosts([odd, odd2, odd3], Timestamp(0)) == []

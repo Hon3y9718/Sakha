@@ -136,16 +136,16 @@ def _insert(text: str, path: tuple[str, ...], value: object) -> str:
     lines = text.splitlines(keepends=True)
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
-    table = path[0] if len(path) == 2 else None
+    table = path[:-1]
     headers = [i for i, entry in enumerate(lines) if is_table_header(entry) is not None]
-    if table is None:
+    if not table:
         end = headers[0] if headers else len(lines)
         start = -1
     else:
         found = [i for i in headers if _is_exactly(lines[i], table)]
         if not found:
             gap = "\n" if lines and lines[-1].strip() else ""
-            return "".join(lines) + f"{gap}[{table}]\n{line}"
+            return "".join(lines) + f"{gap}[{'.'.join(table)}]\n{line}"
         start = found[0]
         later = [i for i in headers if i > start]
         end = later[0] if later else len(lines)
@@ -154,7 +154,8 @@ def _insert(text: str, path: tuple[str, ...], value: object) -> str:
     return "".join([*lines[:end], line, *lines[end:]])
 
 
-def _is_exactly(line: str, table: str) -> bool:
-    name = re.escape(table)
-    pattern = rf"\s*\[\s*(\"{name}\"|'{name}'|{name})\s*\]\s*(#.*)?"
+def _is_exactly(line: str, table: tuple[str, ...]) -> bool:
+    names = [re.escape(part) for part in table]
+    dotted = r"\s*\.\s*".join(rf"(?:\"{n}\"|'{n}'|{n})" for n in names)
+    pattern = rf"\s*\[\s*{dotted}\s*\]\s*(#.*)?"
     return re.fullmatch(pattern, line.rstrip("\n")) is not None
