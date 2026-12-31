@@ -23,4 +23,27 @@ Not finished locally (run these on GitHub; survivors from the partial local run 
 - `agentos.cli.foldergrants.*` (`reset`, `_source`, `lines`, `FolderAccess.grant`/`deny`, `TerminalGrantAsker.ask`)
 - `agentos.cli.home.x__set_value*`, `agentos.cli.home.x_mark_*`
 - `agentos.evals.run.xǁ_ScriptedFoldersǁ*`, `agentos.evals.grade.x_grade*`, `agentos.evals.replay.x__masked*`, `agentos.evals.replay.x__in_case*`
-Known divergence: `[access] defaults_applied` is written only when at least one default folder was granted (writing it on an empty start breaks 5 existing workspace tests; owner decision pending).
+Decided by the owner 2026-12-31: `[access] defaults_applied` is written only when at least one default folder was granted (see DECISIONS and design/shell.md).
+
+### GitHub mutation targets (JSON, one runner per entry)
+```json
+[
+  "agentos.tools.folders.xǁAllowedFoldersǁ*",
+  "agentos.tools.folders.x_*",
+  "agentos.tools.folderaccess.*",
+  "agentos.core.agent.xǁToolLoopAgentǁ_call_tool*",
+  "agentos.core.agent.xǁToolLoopAgentǁ_grant*",
+  "agentos.core.agent.xǁToolLoopAgentǁ_record_repeats*",
+  "agentos.core.agent.x__needs_grant_text*",
+  "agentos.tools.shell.x_sandbox_config*",
+  "agentos.tools.shell.x__readable_around*",
+  "agentos.cli.runtime.x__allowed_folders*",
+  "agentos.cli.foldergrants.*",
+  "agentos.cli.home.x__set_value*",
+  "agentos.cli.home.x_mark_*",
+  "agentos.evals.run.xǁ_ScriptedFoldersǁ*",
+  "agentos.evals.grade.x_grade*",
+  "agentos.evals.replay.x__masked*",
+  "agentos.evals.replay.x__in_case*"
+]
+```
