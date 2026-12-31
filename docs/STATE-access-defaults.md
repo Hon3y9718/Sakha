@@ -6,7 +6,7 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 
 | Item | Status |
 |---|---|
-| 192 workspace | merged (#197); mutation queued |
+| 192 workspace | merged (#197); mutation done: 5 survivors, all equivalent or message wording |
 | 193 default reads | merged (#205); mutation queued |
 | 194 dialog | worker running in AgentOS-wt/ad-194 |
 | 196 server scope | worker running in AgentOS-wt/ad-196 |
