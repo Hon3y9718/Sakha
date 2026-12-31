@@ -1999,7 +1999,7 @@ Item 186 (CASE 1-5), early in step `setup-ux`, before 176.
 6. (UNIN-6) It can never run from chat, MCP, the API or any tool; it is in the cannot-run-from-chat tests (SELF-5).
 7. (UNIN-7) It follows the CLI rules: a row with an example in the command table, specific argument errors, `--help`, any casing for the command and flags.
 
-## 24. One short onboarding for `agentos setup` and the first run (ONB), asked for by the owner 2026-12-26; PLAN ONLY, awaiting approval
+## 24. One short onboarding for `agentos setup` and the first run (ONB), asked for by the owner 2026-12-26; approved and built on step branch `access-defaults`
 
 **Why.** Today `agentos setup` is a four-step wizard (model, key, folders, sandbox check) and the first run of `agentos` is a separate key loop in `start_up`. They ask different things in different words, and a new user meets two flows. The owner wants both to run the same short onboarding with a few questions. This replaces the earlier idea of shortening `setup` to two questions.
 
