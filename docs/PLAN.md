@@ -2274,7 +2274,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
 
-## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, awaiting approval
+## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, awaiting approval (written with the old name `agentos`; after section 28 read it as `sakha`)
 
 **Why.** Today the only way to get the program is `git clone` and `uv sync` (`Readme.md`, Development), and the command is not on the user's PATH. The owner wants four ways to install it: a download, `pip`, Homebrew and npm. `docs/design/ci.md` already builds the wheel, the source archive and `SHA256SUMS` on a version tag and says publishing to a package index is "a later, separate decision": this is that decision.
 
@@ -2324,7 +2324,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 Workers must not publish anything or create accounts: pushing a tag and approving the `release` environment stay the owner's. A worker tests with local fixtures only.
 
 **27.6 Decisions for the owner (recommendations first)**
-- I-1. **Public name.** Recommended: choose the name first (`sakha` if free; the rename plan for the code is separate and not started), and check PyPI, npm and Homebrew for it. `agentos` is almost surely taken. Until chosen, items 222 to 224 wait.
+- I-1. **Public name: DECIDED by the owner 2026-12-31: `sakha`, and everything is renamed (section 28).** Still to do: check that `sakha` is free on PyPI, npm and Homebrew (needs the owner's yes for those hosts). Items 222 to 224 wait for that check and for the rename.
 - I-2. **Publish to PyPI?** Recommended yes, with trusted publishing and no stored token. Needs your PyPI account and 2FA; new hosts listed in 27.2 C.
 - I-3. **Homebrew via your own tap first.** Recommended yes; you create the empty `homebrew-NAME` repository. Core Homebrew later.
 - I-4. **No signed `.pkg` or single-file binary for now.** Recommended yes (no new package, no $99 fee); revisit if non-technical users need a double-click installer.
@@ -2333,3 +2333,51 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 - I-7. **Build timing.** Recommended: after wave 1 frees the machine and `setup-ux` is in `main`, because the first-run flow and `agentos uninstall` are being changed there.
 
 **27.7 Risks.** A name taken on a registry (I-1). Node and Linux packages are not installed for the user, so the first shell use can fail until `doctor`'s advice is followed. A formula or launcher that downloads code is a supply-chain risk: both only fetch the checksum-checked release file, and the npm launcher has no install script. A stale tap formula installs an old version; the release checklist includes updating it.
+
+## 28. Rename everything from `agentos` to `sakha` (REN), ordered by the owner 2026-12-31; PLAN ONLY, awaiting approval
+
+**Why.** The product is Sakha, but the command, package, folder, environment variables and text still say `agentos`. The owner decided on 2026-12-31: use `sakha` as the name and replace `agentos` with `sakha` everywhere. Nobody has started this.
+
+**28.1 Size (measured on `main`, 2026-12-31).** About 600 tracked files and 4,461 mentions: `src/agentos/` (145 files), `tests/` (about 190), `design/mockups` (168), `docs/`, `evals/fixtures`, `CLAUDE.md`, `.claude/` (hooks, agents, settings), `pyproject.toml`, `uv.lock`, `srt-runner/`, the web templates and the deploy runbooks.
+
+**28.2 What changes**
+- Command `agentos` becomes `sakha` (and `sakha --help`, `--version`, typo suggestions, every message and help text). No `agentos` alias is installed: the owner said everywhere.
+- Python package `agentos` becomes `sakha`: `src/sakha/`, every import, `pyproject.toml` (`name`, `[project.scripts]`, mutmut `also_copy`, pyright and ruff paths), `uv.lock`, the CI workflows and `scripts/`.
+- The home folder `~/.agentos` becomes `~/.sakha`; `AGENTOS_HOME`, `AGENTOS_LOG`, `AGENTOS_LIVE_ROOT`, `AGENTOS_CALLER_TOKEN` and the test variables become `SAKHA_*`. The workspace `~/AgentOS/` of section 25 becomes `~/Sakha/`.
+- The keychain service name `agentos` becomes `sakha`; the log name, the MCP client name, the debug export fields, the systemd unit, the service user, `/opt/agentos` and `/etc/agentos` in the runbooks, the web pages, the prompts that say "AgentOS", and every doc, comment and test name that says AgentOS.
+- `CLAUDE.md`, `.claude/hooks/guard.py`, `.claude/settings.json` and `.claude/agents/*`: this plan's approval is the owner's yes to edit them for this rename only (CLAUDE.md rule on these files). The guard's paths and rules are renamed, never loosened; its tests must pass unchanged in meaning.
+- Stays as it is: `LICENSE`, git history, and old dated lines in `docs/DECISIONS.md` and `docs/handoff/` (a record of what was decided then; one new DECISIONS line says "renamed on DATE"). The GitHub repository is already `Sakha-AI/Sakha`.
+
+**28.3 The user's existing data (security-relevant)**
+- A machine that already has `~/.agentos` (the owner's) and keys in the keychain under `agentos` must not lose them or silently start fresh. On the first start of the renamed program, if `~/.sakha` does not exist and `~/.agentos` does, it says so in one plain sentence and asks once whether to move it (a rename of the folder, same permissions 0600/0700); the user's answer decides, nothing happens without it. If both exist it changes nothing and says so. The keychain entries are copied to the new service name only on the user's yes, and the old ones are deleted only after the copy is read back and a second yes. No key is ever printed or logged (invariant 4). The migration code is the only place the old names remain, and it is listed in the allow-list of REN-1.
+- An old `AGENTOS_*` variable that is set gets one warning naming the new name; it is not used.
+- A running background server from the old build is stopped by the user with the old command before the upgrade (documented); the new build refuses to start if it finds the old pid file and says how to stop it.
+
+**28.4 Acceptance criteria**
+- REN-1. No tracked file contains `agentos` or `AgentOS` in any letter case, except an allow-list (git history is not a file; `LICENSE`; old dated lines in `docs/DECISIONS.md` and `docs/handoff/`; the migration code and its tests). A test enforces this by scanning the tracked files.
+- REN-2. `sakha --version` and `sakha --help` work from a fresh install; no `agentos` entry point exists in the built wheel.
+- REN-3. A fresh machine gets `~/.sakha` (0700), `~/Sakha/`, config 0600; `SAKHA_HOME` and `SAKHA_LOG` work; nothing is created under the old names.
+- REN-4. Migration: with only `~/.agentos`, a yes moves it with its permissions and a no changes nothing and asks again next start; with both, nothing changes. Property: no path outside the two homes is ever touched; symlinks are not followed out.
+- REN-5. Keychain migration copies only on yes, reads back before deleting, deletes the old entry only on a second yes, and never prints or logs a key (tested with an in-memory keychain).
+- REN-6. The whole suite, ruff, pyright strict, the license check, mutmut configuration and the CI workflows pass with the new names; no existing test is loosened (names and paths change, assertions keep their meaning). The guard hook's own tests pass.
+- REN-7. Every doc link and every command shown in `Readme.md`, `docs/` and the in-product help uses `sakha`, and a test runs each help example's command name.
+- REN-8. Eval recordings still replay: recordings keyed by the prompt text are re-recorded where the prompt changed (see decision R-3), and `sakha eval` passes offline.
+
+**28.5 Items and order (numbers from 226; renumber at merge)**
+| Item | What | Criteria | After |
+|---|---|---|---|
+| 226 | `scripts/rename.py`: one repeatable script (moves files with `git mv`, rewrites text by exact patterns, prints what it changed, never touches the allow-list); light tests | REN-1 | this plan approved |
+| 227 | Run it on a clean branch from `main`: package, command, pyproject, CI, tests, docs, mockups, prompts; fix what the script cannot (casing in prose, plurals, the `~/AgentOS` workspace name); green suite | REN-1, 2, 3, 6, 7 | 226 and decision R-1 |
+| 228 | Migration of the old home, variables and keychain, with the one-time question and the old pid-file check | REN-4, 5 | 227 |
+| 229 | `CLAUDE.md`, `.claude/` hooks, settings and agents renamed (owner reads this diff first) | REN-6 | 227 |
+| 230 | Re-record the evals whose prompt text changed, live, small model, after the owner's yes and budget | REN-8 | 227, decision R-3 |
+| 231 | Owner's fresh-machine and upgrade-from-old check; runbooks `docs/deploy/` updated; install plan (section 27) read with the new name | REN-2, 3, 4 | 228 |
+
+**28.6 Decisions for the owner (recommendations first)**
+- R-1. **When.** Recommended: after wave 1's step pull requests are merged into `main` by you, and with no agent or branch running. The rename touches about 600 files, so every open branch would conflict; doing it in one quiet window costs far less than merging it into six moving branches. Option: do it now and make each PM merge `main` and re-run `scripts/rename.py` on its branch (more work, faster result). The family build (section 26) and the install channels (section 27) start after it, so they are written with the right name.
+- R-2. **The old command.** Recommended: no `agentos` alias (your instruction); the migration question in 28.3 is the only bridge.
+- R-3. **Evals.** Recommended: re-record only the cases whose recorded request changes, live on `openai:gpt-4.1-mini` (about 2 cents last time, inside your $1 live budget) after your yes.
+- R-4. **Editing `CLAUDE.md`, the hook, the settings and the agent files.** Recommended yes, for this rename only, with you reading the diff of item 229 before it merges.
+- R-5. **The workspace folder** `~/Sakha/` instead of `~/AgentOS/` (recommended, to match the name; the section 25 build is still in progress, so it can be built with the final name if the rename comes first, see R-1).
+
+**28.7 Risks.** Lost keys or settings on upgrade (28.3). A missed `agentos` in a string, a path or a regular expression that only shows at run time (REN-1's scan and the full suite catch most; the owner's upgrade check catches the rest). Recorded eval replies that no longer match (R-3). The mutation configuration and CI paths (REN-6). A half-renamed branch: the rename lands as one pull request or not at all.

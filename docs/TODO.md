@@ -315,3 +315,11 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 223. [ ] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
 224. [ ] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
 225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
+
+## Step: rename `agentos` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)
+226. [ ] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
+227. [ ] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
+228. [ ] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
+229. [ ] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
+230. [ ] Re-record evals whose prompt changed, after the owner's yes and budget (REN 8). After 227.
+231. [ ] Owner's fresh-machine and upgrade check; runbooks updated (REN 2, 3, 4). After 228.
