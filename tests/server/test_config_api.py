@@ -16,6 +16,7 @@ from hypothesis import strategies as st
 from agentos.cli.home import read_config, write_config
 from agentos.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
 from agentos.cli.settingsvc import SettingsService
+from agentos.core.audit import AuditEvent
 from agentos.core.devices import DeviceKind
 from agentos.core.models import Provider
 from agentos.core.settings import default_config_text
@@ -48,7 +49,9 @@ class Wired:
 
 
 @asynccontextmanager
-async def wired(home: Path, fail_on: str | None = None) -> AsyncGenerator[Wired]:
+async def wired(
+    home: Path, fail_on: str | None = None, timeout: float | None = None
+) -> AsyncGenerator[Wired]:
     write_config(home, default_config_text(Provider.OPENAI))
     audit = ListAuditLog(fail_on)
     reloads: list[str] = []
@@ -60,7 +63,9 @@ async def wired(home: Path, fail_on: str | None = None) -> AsyncGenerator[Wired]
         key_file=home / KEY_FILE_NAME,
     )
     service = SettingsService(home, audit, store, FixedClock(Timestamp(T0)))
-    options = {"settings": service, "reload": lambda: reloads.append("x")}
+    options: dict[str, object] = {"settings": service, "reload": lambda: reloads.append("x")}
+    if timeout is not None:
+        options["approval_timeout_secs"] = timeout
     async with serving(home, options=options, approvals=True) as server:
         device = server.pair_directly("phone")
         client = server.pair_directly("bot", DeviceKind.CLIENT)
@@ -280,6 +285,58 @@ async def test_set_14_a_request_for_a_plain_setting_is_refused(tmp_path: Path) -
             "POST", "/api/config/requests", w.device, json={"name": "model", "value": "x"}
         )
         assert response.status_code == 400
+
+
+async def _refused_rows(w: Wired) -> list[AuditEvent]:
+    for _ in range(300):
+        rows = [e for e in w.audit.events if e.kind == "config_change_refused"]
+        if rows:
+            return rows
+        await asyncio.sleep(0.01)
+    return []
+
+
+async def test_set_13_a_denied_widening_request_is_audited_with_its_outcome(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path) as w:
+        await w.server.request(
+            "POST",
+            "/api/config/requests",
+            w.device,
+            json={"name": "shell.trusted", "value": "make"},
+        )
+        found = await _waiting(w)
+        await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "deny", "channel": "phone"},
+        )
+        [row] = await _refused_rows(w)
+        assert (row.actor.kind, row.actor.name, row.outcome) == ("device", "phone", "denied")
+        assert "make" in str(row.detail["change"])
+        assert row.detail["reason"] == "denied"
+
+
+async def test_set_13_a_widening_request_nobody_answered_is_audited_as_timed_out(
+    tmp_path: Path,
+) -> None:
+    async with wired(tmp_path, timeout=0.05) as w:
+        before = w.config()
+        await w.server.request(
+            "POST",
+            "/api/config/requests",
+            w.device,
+            json={"name": "shell.trusted", "value": "make"},
+        )
+        [row] = await _refused_rows(w)
+        assert (row.actor.name, row.outcome, row.detail["reason"]) == (
+            "phone",
+            "denied",
+            "timed_out",
+        )
+        assert w.config() == before
 
 
 async def _waiting(w: Wired) -> dict[str, str]:

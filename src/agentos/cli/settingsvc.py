@@ -294,6 +294,7 @@ class SettingsService:
     def apply_widening(self, change: PendingChange, decision: ApprovalDecision) -> None:
         """Writes the change if, and only if, the user approved it."""
         if decision.answer is not ApprovalAnswer.APPROVED or decision.channel is None:
+            self.refuse_widening(change, decision.answer.value)
             raise SettingsError("the change was not approved, so nothing was changed")
         writer = _WIDENING[change.name][0]
         approver = decision.device or decision.channel.value
@@ -304,6 +305,12 @@ class SettingsService:
             detail,
             lambda: writer(self._home, change.value),
         )
+
+    def refuse_widening(self, change: PendingChange, reason: str) -> None:
+        """Audits a widening request that ended without a change (denied, timed out, cancelled)."""
+        detail: JsonObject = {"change": change.text, "reason": reason}
+        with suppress(AuditError):  # nothing was changed, so a lost record changes nothing
+            self._record(change.actor, "config_change_refused", "denied", detail)
 
     # First run
 
