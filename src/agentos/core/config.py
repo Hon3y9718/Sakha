@@ -298,6 +298,15 @@ class GrantsConfig(BaseModel):
     folder: tuple[object, ...] = ()
 
 
+class AccessConfig(BaseModel):
+    """What AgentOS records about the folders it set up itself (the user's own folder grants are in
+    `[grants]`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    workspace_created: Annotated[bool, Field(strict=True)] = False
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -321,6 +330,7 @@ class Config(BaseModel):
     shell: ShellConfig = ShellConfig()
     skills: SkillsConfig = SkillsConfig()
     grants: GrantsConfig = GrantsConfig()
+    access: AccessConfig = AccessConfig()
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()

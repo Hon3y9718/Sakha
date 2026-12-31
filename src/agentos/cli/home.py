@@ -123,14 +123,23 @@ def set_default_model(home: Path, spec: ModelSpec) -> None:
     The rest of the file stays as it was, comments included. The result is checked before it is
     written; if anything is wrong the file is left alone and `HomeError` says why.
     """
+    _set_value(home, ("model",), str(spec))
+
+
+def mark_workspace_created(home: Path) -> None:
+    """Records in `[access]` that the workspace was set up, written like `set_default_model`."""
+    _set_value(home, ("access", "workspace_created"), True)
+
+
+def _set_value(home: Path, key: tuple[str, ...], value: object) -> None:
     path = home / CONFIG_NAME
     text = read_config(home) or ""
     try:
-        changed = with_value(text, ("model",), str(spec))
+        changed = with_value(text, key, value)
         parse_config(changed)
     except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
-    _replace(home, text, changed, ("model",))
+    _replace(home, text, changed, key)
 
 
 def _replace(home: Path, old: str, new: str, changed: tuple[str, ...]) -> None:
