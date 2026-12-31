@@ -6,7 +6,7 @@ import json
 from decimal import Decimal
 from typing import Annotated, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, ValidationError
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
 from agentos.core.delegation import (
     AgentAction,
@@ -168,6 +168,6 @@ class ClaudeCode:
             if kind in ("system", "user"):
                 _Quiet.model_validate(data)
                 return ()
-        except ValueError, RecursionError, ValidationError:
+        except ValueError, RecursionError:
             pass
         return (Unparsed(line),)
