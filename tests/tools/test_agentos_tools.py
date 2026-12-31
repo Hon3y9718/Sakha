@@ -199,6 +199,13 @@ def test_self_1_a_log_limit_outside_the_bound_is_refused(limit: JsonValue) -> No
     assert isinstance(risk("agentos_logs", {"limit": limit}), Refused)
 
 
+@pytest.mark.parametrize("limit", [1, 200])
+def test_self_1_the_smallest_and_largest_log_limits_are_asked_about_not_refused(
+    limit: int,
+) -> None:
+    assert isinstance(risk("agentos_logs", {"limit": limit}), Risky)
+
+
 # SELF 4: config from chat
 
 
@@ -381,3 +388,166 @@ def test_self_4_a_widening_change_without_an_approval_is_not_applied() -> None:
     finally:
         call_context.reset(token)
     assert len(f.done) == 1
+
+
+# What the model is told when a call is refused, and what a refused or run call hands back
+
+
+def reason(name: str, args: JsonObject, origin: Origin = CLI, agent: str = "main") -> str:
+    result = risk(name, args, origin, agent)
+    assert isinstance(result, Refused), (name, args)
+    return result.reason
+
+
+def test_self_1_each_refusal_says_who_may_not_and_what_is_needed() -> None:
+    server, devices = "agentos_server", "agentos_devices"
+    config = "agentos_config"
+    revoke: JsonObject = {"action": "revoke", "name": "phone"}
+    set_args: JsonObject = {"action": "set", "name": "max_steps", "value": "5"}
+    assert reason(server, {"action": "start"}, ROBOT) == "a client cannot start the server"
+    assert reason(server, {"action": "stop"}, ORDER) == "a standing order cannot stop the server"
+    assert (
+        reason(server, {"action": "start"}, CLI, "helper") == "a sub-agent cannot start the server"
+    )
+    assert reason(devices, revoke, ROBOT) == "a client cannot revoke a device"
+    assert reason(config, set_args, ORDER) == "a standing order cannot change settings"
+    assert reason(config, set_args, CLI, "helper") == "a sub-agent cannot change settings"
+    assert reason(devices, {"action": "revoke"}) == "revoke needs the name of the device"
+    assert reason(config, {"action": "set", "name": "max_steps"}) == (
+        "set needs a name and a value, both text"
+    )
+    assert reason(config, {"action": "set", "name": "no.such", "value": "1"}) == (
+        "no.such is not a setting AgentOS has"
+    )
+    assert reason(config, {"action": "set", "name": "shell.read_only", "value": "1"}) == (
+        "shell.read_only is changed by hand"
+    )
+    assert "or run agentos config set" in reason(
+        config, {"action": "set", "name": "mode", "value": "x"}
+    )
+    assert "on the console" in reason(config, {"action": "set", "name": "prices", "value": "1"})
+    assert reason("agentos_logs", {"limit": 0}) == "limit must be a whole number from 1 to 200"
+    assert reason(server, {"action": "reboot"}) == "action must be one of: status, start, stop"
+    assert reason(devices, {}) == "action must be one of: list, revoke"
+    assert reason(config, {"action": "x"}) == "action must be one of: get, set"
+
+
+def test_self_1_a_call_with_no_task_says_it_needs_a_task_the_user_started() -> None:
+    tool, _ = by_name("agentos_server")
+    assert tool.assess({"action": "start"}) == Refused(
+        "start the server only from a task the user started"
+    )
+
+
+def test_set_10_a_refused_call_raises_with_the_reason_and_runs_nothing() -> None:
+    tool, f = by_name("agentos_server")
+    with running(ROBOT), pytest.raises(ToolError, match="a client cannot start the server"):
+        asyncio.run(tool.run({"action": "start"}))
+    assert f.done == []
+
+
+def test_self_1_what_a_tool_returns_is_the_same_for_the_model_and_the_audit_log() -> None:
+    tool, _ = by_name("agentos_doctor")
+    out = asyncio.run(tool.run({}))
+    assert out.for_model == out.for_audit == "no problems found"
+
+
+@pytest.mark.parametrize(
+    ("limit", "asked"), [({}, 50), ({"limit": 7}, 7), ({"limit": 200}, 200), ({"limit": 1}, 1)]
+)
+def test_self_1_the_logs_tool_reads_the_asked_number_of_lines_or_fifty(
+    limit: JsonObject, asked: int
+) -> None:
+    tool, _ = by_name("agentos_logs")
+    with running(CLI):
+        out = asyncio.run(tool.run(limit))
+    assert out.for_model == f"{asked} lines"
+
+
+def test_self_1_a_logs_call_with_a_bad_limit_is_refused_when_run_directly() -> None:
+    tool, _ = by_name("agentos_logs")
+    with running(CLI), pytest.raises(ToolError, match="limit must be a whole number"):
+        asyncio.run(tool.run({"limit": 500}))
+
+
+def test_self_4_showing_settings_passes_the_name_only_when_it_is_text() -> None:
+    tool, _ = by_name("agentos_config")
+    calls_: list[JsonObject] = [
+        {"action": "get"},
+        {"action": "get", "name": "model"},
+        {"action": "get", "name": 3},
+    ]
+    shown = [asyncio.run(tool.run(args)).for_model for args in calls_]
+    assert shown == ["show None", "show model", "show None"]
+
+
+def test_self_4_a_plain_change_run_directly_is_applied_for_the_chat() -> None:
+    tool, f = by_name("agentos_config")
+    with running(CLI):
+        asyncio.run(tool.run({"action": "set", "name": "max_steps", "value": "9"}))
+    assert f.done == [("set", Actor("user", "chat"), "max_steps", "9")]
+
+
+def test_self_4_a_widening_change_without_approval_says_nothing_was_changed() -> None:
+    tool, _ = by_name("agentos_config")
+    with (
+        running(CLI),
+        pytest.raises(ToolError, match="this change was not approved, so nothing was changed"),
+    ):
+        asyncio.run(tool.run({"action": "set", "name": "files.allowed", "value": "/w"}))
+
+
+def test_self_5_a_stop_run_directly_is_recorded_for_the_chat_that_asked() -> None:
+    tool, f = by_name("agentos_server")
+    with running(CLI):
+        asyncio.run(tool.run({"action": "stop"}))
+        asyncio.run(tool.run({"action": "start"}))
+        out = asyncio.run(tool.run({"action": "status"}))
+    assert f.done == [("stop", Actor("user", "chat")), ("start",)]
+    assert out.for_model == "running"
+
+
+def test_self_1_a_revoke_from_a_phone_is_recorded_for_that_phone() -> None:
+    call = ToolCall("c1", "agentos_devices", {"action": "revoke", "name": "tablet"})
+    _, f, _, _ = loop(call, PHONE, ApprovalAnswer.APPROVED)
+    assert f.done == [("revoke", Actor("device", "phone"), "tablet")]
+
+
+def without_descriptions(value: JsonValue) -> JsonValue:
+    if isinstance(value, dict):
+        return {k: without_descriptions(v) for k, v in value.items() if k != "description"}
+    return value
+
+
+def test_self_1_the_model_sees_each_tool_with_its_required_fields_and_allowed_values() -> None:
+    tools, _ = make()
+    schemas = {t.name: without_descriptions(t.input_schema) for t in tools}
+    assert schemas == {
+        "agentos_server": {
+            "type": "object",
+            "properties": {"action": {"type": "string", "enum": ["status", "start", "stop"]}},
+            "required": ["action"],
+        },
+        "agentos_devices": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["list", "revoke"]},
+                "name": {"type": "string"},
+            },
+            "required": ["action"],
+        },
+        "agentos_config": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["get", "set"]},
+                "name": {"type": "string"},
+                "value": {"type": "string"},
+            },
+            "required": ["action"],
+        },
+        "agentos_doctor": {"type": "object", "properties": {}},
+        "agentos_logs": {
+            "type": "object",
+            "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 200}},
+        },
+    }
