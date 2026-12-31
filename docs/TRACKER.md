@@ -4,7 +4,7 @@ A plain-language snapshot for the owner. The coordinator updates it; the PMs kee
 state in `docs/STATE.md` and `docs/TODO.md`, which are the lists of record. If they disagree with
 this page, they are right and this page is stale.
 
-**Last updated:** 2026-12-26 (night). All PMs and workers are stopped on purpose for a fresh start; see `docs/handoff/handoff.md`.
+**Last updated:** 2026-12-31 (evening). Wave 1: `setup-ux` (#214) and `mcp-server` (#194, #203, #216) are in `main`; `access-defaults` and `connectors-b` are still running. Delegation is paused and moved out of wave 1 (owner, 2026-12-31): its work is saved on the branches `delegation`, `delegation-50-workspace-b` (PR #218) and `delegation-71-claude-b` (committed locally, not pushed). Step 2 starts when the `access-defaults` PR into `main` opens: first the settings and pairing step (items 177-179, 184, 185), then the rename to `sakha` once every open PR is merged (PLAN 28), then the evals re-record and the install channels (PLAN 27). The family of agents waits for the owner's go.
 
 ## In `main` today (what you can test now)
 
@@ -24,7 +24,6 @@ this page, they are right and this page is stale.
 |---|---|---|---|---|
 | `setup-ux` | Background `serve`, server starts with chat, token budget, `agentos uninstall`, `config diff`/`reset`, first-run fixes, assistant runs AgentOS's own jobs from chat, `-v` and any casing | Background server, `serve` commands, auto-start, token budget, uninstall, config diff and reset, `-v` and casing | PR #174 and PR #180 (each needs one mutation run), item 189 (own web address, `server_status`), whole suite, then the PR into `main`; web Settings pages and pairing from chat go to a second PR | Merge the step PR; say yes or no to shortening `setup` to two questions |
 | `mcp-server` | AgentOS as an MCP server for Claude Code and others, phone approvals, client tasks wait for your yes, debug download, `agentos pair` with QR | Phone approvals, client tasks waiting, debug download, `agentos pair` (#182) | Item 117 (`agentos mcp` bridge: code written, needs one mutation run and a PR), whole suite, PR into `main` | Merge the step PR, then approve live check 120 |
-| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | Merge the step PR, then approve live check 96 |
 | `connectors-b` | Google (Gmail, Drive, Calendar) through Google's MCP servers | Tool table, drafts-only, 30-day data expiry, 42 safety tests | Google sign-in (144a, written, not pushed), connect and disconnect commands, keep-this-host offer, whole suite, PR into `main` | Merge the step PR, create the OAuth client, approve live check 147 |
 
 ## Planned, waiting for you (docs only, nothing built)
@@ -39,6 +38,7 @@ this page, they are right and this page is stale.
 
 | Step | What | Waits on |
 |---|---|---|
+| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | the owner restarts it (paused 2026-12-31); then live check 96 |
 | Hands (step 8) | OS control on the Mac through the hands contract | You install the pinned driver |
 | Voice (step 9) | Push-to-talk, then wake word, on device | Engine downloads (new hosts to approve), a microphone check by you |
 | Mobile (step 10) | Flutter app: pairing, tasks, approvals | Flutter and its packages (approval), a real phone |
