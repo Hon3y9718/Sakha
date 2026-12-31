@@ -1,7 +1,7 @@
 # Handoff: start a fresh session here
 
-Written 2026-12-26 (late night, paused by the owner: "we will begin tomorrow morning") by the previous top-level session
-(Claude Sonnet 5.5). It replaces the earlier 2026-12-26 handoff. Read this file, then `CLAUDE.md`, `docs/TRACKER.md`, `docs/STATE.md`
+Written 2026-12-31 by the previous top-level session (Claude Sonnet 5.5), after the owner paused all work on 2026-12-26 and spent
+the next days planning (folder access, the family of agents, memory). It replaces the earlier handoff. Read this file, then `CLAUDE.md`, `docs/TRACKER.md`, `docs/STATE.md`
 and `docs/TODO.md`. After that you can act as the top-level coordinator without asking the owner to explain anything. The owner is called
 **Umesh** or **Boss** (chat only, never in code, commits or docs).
 
@@ -34,6 +34,28 @@ owner: ignore it unless the owner says it.
   $0.50 per live check; live 120 and 96 need the owner's yes each time).
 - `docs/future-additions/` (hosted accounts): only after every step above is finished.
 
+- **2026-12-27 to 12-31, planning only (nothing built):**
+  - The owner merged the rename: product name is **Sakha**, `Readme.md` is the new one with a logo (PR #192). The command, package and
+    code are still `agentos`; renaming them everywhere is a separate plan nobody has started. Do not call the product a "personal
+    assistant" (owner order); say "agent-first runtime". Do not name other products (for example Jarvis) in descriptions.
+  - **Family of agents** (branch `agent-family`, **PR #191 into `main`**, docs only, PLAN section 26 FAM, items 199-219, FAM-1 to FAM-55,
+    design `docs/design/agents.md`, feature page `docs/features/agents-family.md`). ALL eleven decisions approved as recommended:
+    free spawning (reason always logged and shown), cost enforced in code by a budget tree (daily budget at the root, `lend`, `reserve`
+    before each call, `settle`, roll up, no model output can raise a limit; defaults 300k tokens per command, 40k per helper, 3 helpers
+    at once on 8 GB, depth valve 6), "always on" = loaded and idle (wakes only on the user, the main agent working a user command, or a
+    standing order; event triggers later as their own plan), `/agents talk NAME` and `@NAME` (plain typing still goes to main; CHAT 27
+    test change approved), `src/agentos/family/` Layout line in CLAUDE.md (added in PR #191), no `psutil`, helpers cannot delegate to
+    Claude Code/Codex by default, interrupted helpers are not auto-resumed, clients get a read-only view of their own tasks' agents,
+    live check item 212 ($0.50, owner's yes still needed before running), per-agent `instructions` and `style` fields (user-only, appended
+    after the base prompt), and the memory design (items 213-219): working window, rolling summary, size-capped markdown notes file per
+    agent, SQLite FTS archive with a `recall` tool, shared family board, cheap budgeted consolidation, helpers have no memory, every entry
+    source-tagged, outside text is data, secrets redacted, user can view/edit/delete/reset. NO graph memory ("leave graphs for now").
+    Item numbers 199-219 may need renumbering at merge (other branches use up to 201).
+  - A mutation-on-GitHub workflow was tried and rejected (PR #187 closed); the leftover worktree `/Users/umesh/Desktop/AgentOS-ci-mutation`
+    can be cleaned up with the owner's yes.
+  - A corrected README draft was written to `.claude/worktrees/readme-sakha` (branch `readme-sakha`, uncommitted); the owner has since merged
+    their own README in #192, so this draft is probably obsolete: check before using.
+
 ## 1. The owner and how to work with them
 - Short, plain messages. A recommendation with every question; questions go in their own last paragraph. Ask only about security, cost or
   hard-to-undo things; decide the rest, record it in `docs/DECISIONS.md`. After each finished TODO item give a 3-line summary.
@@ -52,7 +74,7 @@ Agent-first personal assistant runtime in Python 3.14 (uv, ruff, pyright strict,
 Apache-2.0, repo `Hon3y9718/Sakha` (origin; local `/Users/umesh/Desktop/AgentOS`). The hard invariants are in `CLAUDE.md` (approvals only
 from the user, audit everything, no secrets anywhere, hands contract, text-only brain, on-device wake word). Feature pages: `docs/features/`.
 
-## 3. What is in `main` today
+## 3. What is in `main` today (as of 2026-12-31: also the Sakha rename and README, #192)
 Core, agent loop, gate, audit, chat CLI, file and shell tools, evals (recorded), web interface, setup wizards, standing orders,
 `agentos remote`, CI/releases, MCP client (`agentos connectors`, live-checked), `--help`/`--version`/typo suggestions, hosting runbooks,
 `docs/setup/` (Google OAuth steps), `docs/future-additions/`, `docs/TRACKER.md`. `main` does NOT have background `serve`, the first-run
@@ -86,6 +108,11 @@ unfinished; its test file imports modules that did not exist yet, so IDE import 
 setup-ux step PR is in `main`, because both touch `tests/cli/test_wizards.py`), then 197 evals. Mutation widely (the PM's call). Then ONE PR
 into `main` (PR #188 can become it).
 
+**`agent-family`** (PLAN only, PR #191 into `main`, worktree `/Users/umesh/Desktop/AgentOS-wt/agent-family`, tip 79ad4f1). No code. After the
+owner merges #191 the build can start as a new step (items 199-212 family core, budget tree first as a pure property-tested core; first
+parallel wave 201, 202, 204; 213-219 identity and memory). It shares `core/agent.py`, `cli/app.py` and `cli/approval.py` with chat,
+delegation and orders, so wait for those steps or sequence the items. Start it only after wave 1 frees the machine.
+
 **`delegation`** (state `docs/STATE-delegation.md`; tip 7cbbab1). Merged: 49 spike (#166), 67 core. Item **50** (workspace copy safety fix;
 local WIP on `delegation-50-workspace`, worktree `agent-a66d086b6cd8b5191`): must end with a test that the host repo's config, remotes and
 branches are unchanged even if the folder argument is lost, and every git call uses an explicit absolute folder. Item **71** (Claude Code
@@ -96,7 +123,7 @@ adapter, WIP a3f1c3e, worktree `agent-a34556d9375dbca11`). Then 72 (Codex, not i
 google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical`), 174 (keep-this-host offer), whole suite, PR into `main`.
 Host `calendar.google.com` approved for `connect calendar-ical` only. Live 147 needs the owner's OAuth app and a yes.
 
-**Open PRs now:** #183 (this handoff, into `main`), #188 (access plan into `main`), #180, #189 (into `setup-ux`), #190 (into the #180 branch).
+**Open PRs now:** #188 (access plan into `main`), #191 (family-of-agents plan into `main`), #180, #189 (into `setup-ux`), #190 (into the #180 branch). #183 (old handoff) is merged.
 Closed on purpose: #187 (GitHub mutation workflow, branch `ci-mutation`; the worktree `/Users/umesh/Desktop/AgentOS-ci-mutation` is leftover).
 
 ## 5. Not started (order: hands, voice, mobile, hosting, final sweep, then hosted accounts)
@@ -155,7 +182,7 @@ run per function `uv run mutmut run --max-children 2 "agentos.x.xǁClassǁmethod
 1. Read this file, `CLAUDE.md`, `docs/TRACKER.md`, `docs/STATE.md`. Do not start agents yet.
 2. `git fetch origin`, `gh pr list --state open`, `git worktree list | wc -l`, `ListAgents` (expect none), `uptime`, `sysctl vm.swapusage`,
    `pgrep -fl "mutmut run"` (expect none), `ls /private/tmp/agentos-mutmut.lock` (expect missing).
-3. Tell the owner in a few lines where things stand, then start wave 1 (section 6, on Sonnet). Ask only what is listed as an owner decision.
+3. Tell the owner in a few lines where things stand, then start wave 1 (section 6, on Sonnet: `.claude/agents/pm.md` already says sonnet on `main`). Ask only what is listed as an owner decision. The owner's own checkout may need `! git pull --ff-only origin main` (the guard blocks agents from pulling `main`).
 4. Owner questions still open: update CLAUDE.md rule 7 to match "mutation at the PM's call"
    (only if asked); the stash and `.git/rebase-merge` items in section 7; live checks 120, 96, 147 (model + budget each).
 5. Keep `docs/TRACKER.md` current whenever a step merges or a decision changes.

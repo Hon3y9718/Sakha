@@ -27,6 +27,14 @@ this page, they are right and this page is stale.
 | `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | Merge the step PR, then approve live check 96 |
 | `connectors-b` | Google (Gmail, Drive, Calendar) through Google's MCP servers | Tool table, drafts-only, 30-day data expiry, 42 safety tests | Google sign-in (144a, written, not pushed), connect and disconnect commands, keep-this-host offer, whole suite, PR into `main` | Merge the step PR, create the OAuth client, approve live check 147 |
 
+## Planned, waiting for you (docs only, nothing built)
+
+| Plan | What | Pull request |
+|---|---|---|
+| Folder access | Own workspace `~/AgentOS`, default read places, a confirm dialog for other folders, headless default scope | #188 |
+| Family of agents | Helpers and always-on members, cost limits built in code, per-agent prompts, memory (no graphs) | #191 |
+| Interactive onboarding | Two questions with arrow keys and mouse (inside `setup-ux`) | in `setup-ux` |
+
 ## Not started
 
 | Step | What | Waits on |
