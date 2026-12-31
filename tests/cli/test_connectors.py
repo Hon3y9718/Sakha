@@ -10,7 +10,9 @@ import pytest
 
 from agentos.core.audit import AuditEvent
 from agentos.core.ids import UserId
+from agentos.core.models import Provider
 from agentos.core.secrets import Redactor
+from agentos.core.settings import default_config_text
 from agentos.core.time import SystemClock
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.connectors import SqliteConnectorStore
@@ -480,3 +482,18 @@ def test_conn_5_a_bad_command_line_prints_the_usage_and_exits_2(
     term = term_in(tmp_path)
     assert connectors(term, *words) == 2
     assert "usage" in "\n".join(term.err)
+
+
+def test_set_2_connectors_are_added_switched_and_removed_on_the_default_file(
+    tmp_path: Path,
+) -> None:
+    term = configured(tmp_path, default_config_text(Provider.OPENAI))
+    term.keychain = FakeKeychain()
+    term.interactive = True
+    add_one(term)
+    assert servers(term)["notes"]["enabled"] is False
+    assert connectors(term, "enable", "notes") == 0
+    assert servers(term)["notes"]["enabled"] is True
+    term.answers = ["y"]
+    assert connectors(term, "remove", "notes") == 0
+    assert servers(term) == {}

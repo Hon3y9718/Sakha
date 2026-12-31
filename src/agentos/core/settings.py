@@ -232,37 +232,75 @@ def _lookup(config: Config, name: str) -> object:
 
 _EXAMPLES = {"server.daily_spend_limit_usd": "1.00"}
 
+# Lists that start empty (or fixed), by table: written as real keys so they can be filled in.
+_LISTS = {
+    "files": [("allowed", "Folders the agent is allowed to use.", "[]")],
+    "shell": [
+        ("trusted", "Shell commands that run without asking.", "[]"),
+        ("allowed_domains", "Web addresses shell commands may reach.", "[]"),
+        ("read_only", "Folders shell commands may read but not change.", None),
+    ],
+    "skills": [("folders", "Extra folders to look for skills in.", "[]")],
+}
+
 
 def default_config_text(provider: Provider) -> str:
     """The complete commented `config.toml` written at first use for `provider`.
 
     Every plain setting is at its default. Allowed folders, trusted shell rules, allowed
-    domains and connectors start empty; there are no keys and no prices.
+    domains, connectors, grants, secrets and prices are present and empty: there are no keys
+    and no prices.
     """
     out = [
         "# AgentOS settings. Edit a value and save; `agentos config diff` lists your changes.",
         f"config_version = {CONFIG_VERSION}",
     ]
     table = ""
+
+    def lists(name: str) -> list[str]:
+        shown = [
+            (
+                key,
+                text,
+                show_value(getattr(getattr(_DEFAULTS, name), key)) if value is None else value,
+            )
+            for key, text, value in _LISTS.get(name, [])
+        ]
+        return [line for key, text, value in shown for line in (f"# {text}", f"{key} = {value}")]
+
     for e in REGISTRY:
         if e.tier != "plain" or e.read_only:
             continue
         head = e.name.rpartition(".")[0]
         if head != table:
+            out += lists(table)
             out += ["", f"[{head}]"]
             table = head
         value = default_model(provider) if e.name == "model" else _lookup(_DEFAULTS, e.name)
         shown = show_value(value) if value is not None else _EXAMPLES[e.name]
         out += [f"# {e.description}", f"{'' if value is not None else '# '}{e.key} = {shown}"]
+    out += lists(table)
     out += [
         "",
-        "# Prices are only needed with a dollar limit. Dollars per million tokens, from your",
-        "# provider's price page.",
-        "# [prices]",
-        '# "provider:model" = { input = 0.00, output = 0.00 }',
+        "# Extra rules. Always ask for these tools, and tools you trust to reach outside.",
+        "[policy]",
+        "always_risky = []",
+        "trusted_external = []",
         "",
-        "# Allowed folders, trusted shell rules, allowed domains and connectors start empty.",
-        "# AgentOS asks you before it adds any of them.",
+        "# Folders AgentOS has been allowed into. It fills this in when you say yes to a folder.",
+        "[grants]",
+        "",
+        "# Outside tool servers. Add one with `agentos connectors add`.",
+        "[connectors]",
+        "[connectors.mcp]",
+        "",
+        "# Which environment variable holds each provider's key. Never put a key here.",
+        "[secrets]",
+        "",
+        "# Prices are only needed with a dollar limit. Dollars per million tokens, from your",
+        "# provider's price page. None are made up: add your own.",
+        "[prices]",
+        '# "provider:model" = { input = 0.00, output = 0.00 }',
         "",
     ]
     return "\n".join(out)
