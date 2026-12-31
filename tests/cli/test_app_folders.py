@@ -45,140 +45,179 @@ async def waiting_question(chat: Chat) -> str:
     )
 
 
-def at_start(tmp_path: Path, scenario: object, **options: object) -> None:
-    drive(tmp_path, scenario, config=NONE_ALLOWED, cwd=tmp_path / "work", trust_cwd=True, **options)  # type: ignore[arg-type]
+def work_read(tmp_path: Path) -> InOrder:
+    """A model that reads a file in the current folder, which no grant covers."""
+    (tmp_path / "work").mkdir(exist_ok=True)
+    (tmp_path / "work" / "a.txt").write_text("secret plans")
+    return InOrder(
+        tool_call_reply("read_file", path=str(tmp_path / "work" / "a.txt")), text_reply("Done.")
+    )
 
 
-def test_acc_1_a_folder_with_no_grant_is_asked_about_before_anything_runs(tmp_path: Path) -> None:
+def in_work(tmp_path: Path, scenario: object, replies: FixtureTransport | None = None) -> None:
+    drive(tmp_path, scenario, replies, config=NO_DEFAULTS, cwd=tmp_path / "work")  # type: ignore[arg-type]
+
+
+def test_acc_1_a_folder_with_no_grant_is_asked_about_at_the_first_call_not_at_the_start(
+    tmp_path: Path,
+) -> None:
+    work = str((tmp_path / "work").resolve())
+    replies = work_read(tmp_path)
+
     async def scenario(chat: Chat) -> None:
-        words = await waiting_question(chat)
-        assert "Trust this folder? AgentOS will read and edit files here" in words
-        assert "run commands in the sandbox here" in words
-        assert str((tmp_path / "work").resolve()) in words
-        for choice in ("Yes, always", "Yes, this session", "Read only", "No"):
-            assert choice in words
+        await chat.pilot.pause(0.3)
+        assert not on_screen(chat, GrantScreen)
         assert chat.runtime.tasks.recent(chat.runtime.user, 1) == []
+        await start(chat, "read it")
+        words = await waiting_question(chat)
+        assert f"Allow {work}?" in words
+        for choice in ("Read only", "Read and write", "Once", "No"):
+            assert choice in words
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario, replies)
 
 
-def test_acc_2_yes_always_is_saved_and_not_asked_again(tmp_path: Path) -> None:
+def test_acd_13_no_folder_question_is_asked_at_the_start_in_any_directory(tmp_path: Path) -> None:
+    async def scenario(chat: Chat) -> None:
+        await chat.pilot.pause(0.3)
+        assert not on_screen(chat, GrantScreen)
+        assert not any("rust this folder" in text for text in chat.texts("notice"))
+
+    for cwd in (tmp_path / "work", tmp_path, tmp_path / "elsewhere"):
+        cwd.mkdir(exist_ok=True)
+        drive(tmp_path, scenario, config=NO_DEFAULTS, cwd=cwd)
+
+
+def test_acc_2_read_and_write_is_saved_and_not_asked_again(tmp_path: Path) -> None:
+    work = str((tmp_path / "work").resolve())
     saved: list[str] = []
 
     async def first(chat: Chat) -> None:
+        await start(chat, "read it")
         await waiting_question(chat)
-        await chat.press("1")
-        work = str((tmp_path / "work").resolve())
+        await chat.press("2")
+        await chat.settle()
         assert saved_modes(chat) == {work: "write"}
         assert work in chat.runtime.folders.write_paths
         assert len(audit_of(chat, "grant_added")) == 1
         saved.append(chat.config_path.read_text())
 
-    at_start(tmp_path, first)
+    in_work(tmp_path, first, work_read(tmp_path))
+
+    replies = work_read(tmp_path)
 
     async def second(chat: Chat) -> None:
-        await chat.pilot.pause(0.3)
+        await start(chat, "read it")
+        await chat.settle()
         assert not on_screen(chat, GrantScreen)
+        assert "secret plans" in json.dumps(replies.sent[1].body)
 
-    drive(tmp_path, second, config=saved[0], cwd=tmp_path / "work", trust_cwd=True)
+    drive(tmp_path, second, replies, config=saved[0], cwd=tmp_path / "work")
 
 
-def test_acc_2_yes_this_session_is_not_saved_but_is_audited(tmp_path: Path) -> None:
+def test_acc_2_once_is_not_saved_but_is_audited(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
+        await start(chat, "read it")
         await waiting_question(chat)
-        await chat.press("2")
-        work = str((tmp_path / "work").resolve())
+        await chat.press("3")
+        await chat.settle()
         assert saved_modes(chat) == {}
-        assert work in chat.runtime.folders.write_paths
         (event,) = audit_of(chat, "grant_added")
         assert event.detail["saved"] is False
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario, work_read(tmp_path))
 
 
-def test_acc_2_read_only_is_saved_and_refuses_writes_and_commands_above_tier_0(
-    tmp_path: Path,
-) -> None:
+def test_acc_2_read_only_is_saved_and_refuses_writes(tmp_path: Path) -> None:
+    work = str((tmp_path / "work").resolve())
+
     async def scenario(chat: Chat) -> None:
+        await start(chat, "read it")
         await waiting_question(chat)
-        await chat.press("3")
-        work = str((tmp_path / "work").resolve())
+        await chat.press("1")
+        await chat.settle()
         assert saved_modes(chat) == {work: "read"}
         assert work in folder_paths(chat)
         assert work not in chat.runtime.folders.write_paths
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario, work_read(tmp_path))
 
 
-def test_acc_1_no_grants_nothing_refuses_every_call_naming_folders_and_asks_again_next_time(
+def test_acc_1_no_grants_nothing_refuses_the_call_and_asks_again_next_time(
     tmp_path: Path,
 ) -> None:
-    (tmp_path / "work" / "a.txt").parent.mkdir(exist_ok=True)
-    (tmp_path / "work" / "a.txt").write_text("secret plans")
-    replies = InOrder(
-        tool_call_reply("read_file", path=str(tmp_path / "work" / "a.txt")), text_reply("Done.")
-    )
+    work_read(tmp_path)
+    call = tool_call_reply("read_file", path=str(tmp_path / "work" / "a.txt"))
+    replies = InOrder(call, text_reply("Done."), call, text_reply("Done."))
 
     async def scenario(chat: Chat) -> None:
-        await waiting_question(chat)
-        await chat.press("4")
-        assert saved_modes(chat) == {}
-        assert folder_paths(chat) == ()
-        assert any("/folders" in text for text in chat.texts("notice"))
         await start(chat, "read it")
         await waiting_question(chat)
         await chat.press("4")
         await chat.settle()
+        assert saved_modes(chat) == {}
+        assert folder_paths(chat) == ()
         sent = json.dumps(replies.sent[1].body)
         assert "folders" in sent
         assert "secret plans" not in sent
+        await start(chat, "read it again")
+        await waiting_question(chat)
+        await chat.press("4")
+        await chat.settle()
         assert [e.outcome for e in audit_of(chat, "grant_refused")] == ["denied", "denied"]
 
-    at_start(tmp_path, scenario, transport=replies)
-
-    async def again(chat: Chat) -> None:
-        await waiting_question(chat)
-
-    at_start(tmp_path, again)
+    in_work(tmp_path, scenario, replies)
 
 
 def test_acc_1_escape_counts_as_no(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
+        await start(chat, "read it")
         await waiting_question(chat)
         await chat.press("escape")
+        await chat.settle()
         assert folder_paths(chat) == ()
         assert not on_screen(chat, GrantScreen)
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario, work_read(tmp_path))
 
 
 def test_acc_1_enter_alone_never_grants(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
+        await start(chat, "read it")
         await waiting_question(chat)
         await chat.press("enter")
+        await chat.settle()
         assert folder_paths(chat) == ()
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario, work_read(tmp_path))
 
 
-def test_acc_1_a_folder_that_may_never_be_granted_is_not_asked_about(tmp_path: Path) -> None:
+def test_acc_1_a_folder_that_may_never_be_granted_is_not_offered_in_the_dialog(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "a.txt").write_text("home file")
+    replies = InOrder(tool_call_reply("read_file", path=str(tmp_path / "a.txt")), text_reply("ok"))
+
     async def scenario(chat: Chat) -> None:
-        await chat.pilot.pause(0.3)
+        await start(chat, "read it")
+        await chat.settle()
         assert not on_screen(chat, GrantScreen)
-        notice = " ".join(chat.texts("notice"))
-        assert "/folders" in notice
-        assert "agentos folders add" in notice
+        assert "home file" not in json.dumps(replies.sent[1].body)
         assert folder_paths(chat) == ()
 
-    drive(tmp_path, scenario, config=NONE_ALLOWED, cwd=tmp_path, trust_cwd=True)
+    drive(tmp_path, scenario, replies, config=NO_DEFAULTS, cwd=tmp_path)
 
 
 def test_acc_1_a_folder_in_the_allowed_list_is_not_asked_about(tmp_path: Path) -> None:
-    async def scenario(chat: Chat) -> None:
-        await chat.pilot.pause(0.3)
-        assert not on_screen(chat, GrantScreen)
+    replies = work_read(tmp_path)
 
-    drive(tmp_path, scenario, cwd=tmp_path / "work", trust_cwd=True)
+    async def scenario(chat: Chat) -> None:
+        await start(chat, "read it")
+        await chat.settle()
+        assert not on_screen(chat, GrantScreen)
+        assert "secret plans" in json.dumps(replies.sent[1].body)
+
+    drive(tmp_path, scenario, replies, cwd=tmp_path / "work")
 
 
 # In-chat questions
@@ -195,11 +234,11 @@ def outside_read(tmp_path: Path) -> tuple[Path, InOrder]:
 
 
 def in_chat(tmp_path: Path, scenario: object, replies: FixtureTransport) -> None:
-    drive(tmp_path, scenario, replies, trust_cwd=False)  # type: ignore[arg-type]
+    drive(tmp_path, scenario, replies)  # type: ignore[arg-type]
 
 
 def in_chat_no_defaults(tmp_path: Path, scenario: object, replies: FixtureTransport) -> None:
-    drive(tmp_path, scenario, replies, trust_cwd=False, config=CHAT_CONFIG + ACCESS_OFF)  # type: ignore[arg-type]
+    drive(tmp_path, scenario, replies, config=CHAT_CONFIG + ACCESS_OFF)  # type: ignore[arg-type]
 
 
 def test_acc_3_a_read_outside_every_grant_asks_with_the_path_and_read_only_is_saved(
@@ -372,16 +411,21 @@ def test_acc_8_a_refused_place_is_refused_in_the_chat_with_the_reason(tmp_path: 
     no_trust_chat(tmp_path, scenario)
 
 
+def hold_session_folder(chat: Chat, folder: Path) -> None:
+    """Allows a folder for this session only, the way a session grant does."""
+    chat.runtime.grant_store.hold(folder, "write", "cli")
+    chat.runtime.folders.add(folder, "write")
+
+
 def test_acc_8_a_session_only_folder_is_listed_and_can_be_removed(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
-        await waiting_question(chat)
-        await chat.press("2")
+        hold_session_folder(chat, (tmp_path / "work").resolve())
         await chat.send("/folders")
         assert "read and write  this session only" in notices(chat)
         await chat.send(f"/folders remove {tmp_path / 'work'}")
         assert folder_paths(chat) == ()
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario)
 
 
 def test_acc_8_a_folder_in_config_cannot_be_removed_in_the_chat(tmp_path: Path) -> None:
@@ -428,14 +472,13 @@ def test_acc_8_the_home_folder_is_never_a_suggested_place(tmp_path: Path) -> Non
 
 def test_acc_8_removing_a_session_only_folder_is_audited(tmp_path: Path) -> None:
     async def scenario(chat: Chat) -> None:
-        await waiting_question(chat)
-        await chat.press("2")
+        hold_session_folder(chat, (tmp_path / "work").resolve())
         await chat.send(f"/folders remove {tmp_path / 'work'}")
         (event,) = audit_of(chat, "grant_removed")
         assert event.detail["saved"] is False
         assert event.detail["path"] == str((tmp_path / "work").resolve())
 
-    at_start(tmp_path, scenario)
+    in_work(tmp_path, scenario)
 
 
 def test_acc_8_adding_a_config_folder_as_read_only_changes_nothing(tmp_path: Path) -> None:

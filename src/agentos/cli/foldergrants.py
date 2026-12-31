@@ -20,18 +20,6 @@ from agentos.store.grants import GrantError, GrantStore
 from agentos.tools.folders import AllowedFolders
 
 CHANNEL = "cli"
-TRUST_QUESTION = (
-    "Trust this folder? AgentOS will read and edit files here and run commands in the sandbox here."
-)
-START_CHOICES = (
-    ("always", "Yes, always"),
-    ("session", "Yes, this session"),
-    ("read", "Read only"),
-    (NO, "No (esc)"),
-)
-_DECLINED = (
-    "Not trusted. Every file and shell call is refused until you allow a folder with /folders."
-)
 
 
 def _parts(path: str) -> tuple[str, ...]:
@@ -77,19 +65,6 @@ class FolderAccess:
     def covers(self, path: str) -> bool:
         """Whether the folder is inside one that is allowed."""
         return any(path == known or path.startswith(known + "/") for known in self._folders.paths)
-
-    def answer_start(self, path: str, choice: str) -> str:
-        """Applies the answer to the trust question and says what happened."""
-        saved = choice in ("always", "read")
-        mode: Mode = "read" if choice == "read" else "write"
-        if choice in (NO, CANCEL):
-            self.deny(path, "write")
-            return _DECLINED
-        problem = self.grant(path, mode, save=saved)
-        if problem is not None:
-            return problem
-        kind = {"always": "saved", "session": "this session only", "read": "read only, saved"}
-        return f"Trusted {escape_for_display(path)} ({kind[choice]})."
 
 
 def never_trusted(path: str, *, user_home: Path, agentos_home: Path) -> str | None:
