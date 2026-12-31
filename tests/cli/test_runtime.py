@@ -193,9 +193,9 @@ def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_
 
     runtime = asyncio.run(go())
     assert set(FILE_TOOLS) <= set(runtime.tool_names)
-    assert any("[files]" in notice and "allowed" in notice for notice in runtime.notices)
+    assert not any("[files]" in notice for notice in runtime.notices)  # the workspace is granted
     seen = json.dumps(transport.sent[1].body)
-    assert "/folders" in seen
+    assert "allowed folders" in seen
     assert "quarterly numbers" not in seen
 
 

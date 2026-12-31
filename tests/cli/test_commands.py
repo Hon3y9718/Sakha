@@ -8,6 +8,7 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -16,8 +17,10 @@ import pytest
 from agentos.cli.commands import USAGE
 from agentos.cli.home import prepare_home
 from agentos.cli.usage import CLI_COMMANDS, command_usage
+from agentos.core.config import parse_config
 from agentos.core.ids import TaskId
 from agentos.core.jsonvalue import JsonObject
+from agentos.core.models import DEFAULT_MODEL
 from agentos.core.secrets import Redactor
 from agentos.models.http import HttpResponse
 from agentos.store.logs import SqliteLogHandler
@@ -194,13 +197,17 @@ def test_sta_11_tasks_and_audit_need_no_config_and_no_key(tmp_path: Path) -> Non
 # STA 3, 4: the config
 
 
-def test_model_2_with_no_config_the_run_goes_on_with_the_default_and_writes_nothing(
+def test_model_2_with_no_config_the_run_goes_on_with_the_default_and_writes_a_basic_config(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path)
     term.environ = {"OPENAI_API_KEY": KEY}
     assert term.run("run", "hi") == 0
-    assert not (term.agentos / "config.toml").exists()
+    text = (term.agentos / "config.toml").read_text()
+    assert parse_config(text).model == DEFAULT_MODEL
+    assert KEY not in text
+    grants = tomllib.loads(text)["grants"]["folder"]
+    assert [grant["channel"] for grant in grants] == ["workspace"]
 
 
 def test_model_3_with_no_config_no_key_and_no_terminal_it_exits_2_saying_to_run_agentos_keys(

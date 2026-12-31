@@ -15,6 +15,7 @@ from agentos.cli.conversation import MAX_MESSAGES
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.workspace import CHANNEL, ensure_workspace
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver, GrantAsker, QuestionAsker
 from agentos.core.audit import AuditError, AuditEvent, AuditLog
@@ -473,6 +474,13 @@ async def build_runtime(
     )
     saved, warnings = grant_store.load()
     notices.extend(warnings)
+    workspace, problems = ensure_workspace(grant_store, home, user_home)
+    notices.extend(problems)
+    if workspace is not None:
+        saved.append(workspace)
+    saved.sort(
+        key=lambda grant: grant.channel != CHANNEL
+    )  # a relative path starts in the workspace
     try:
         folders = _allowed_folders(config, home, user_home, saved)
     except StartupError:

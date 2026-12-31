@@ -22,6 +22,7 @@ from agentos.cli.keys import TRIES, add_key, choose_provider
 from agentos.cli.onboarding import colour_on
 from agentos.cli.runtime import StartupError, find_key
 from agentos.cli.startup import Env, load_config, open_home, secret_store, write_first_config
+from agentos.cli.workspace import workspace_problem
 from agentos.core.audit import Actor, AuditEvent, Outcome
 from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
@@ -354,6 +355,8 @@ def doctor_lines(env: Env, skip: frozenset[str] = frozenset()) -> list[str]:
     """The problems found, as lines (none when all is well); `skip` names steps to leave out."""
     lines: list[str] = []
     reported = set(skip)
+    if problem := workspace_problem(env.user_home, resolve_home(env.environ, env.user_home)):
+        lines.append(f"problem: {problem}")
     try:
         for wizard in registry(env):
             for step in check_wizard(wizard).steps:
