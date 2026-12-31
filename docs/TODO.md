@@ -356,11 +356,12 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 
 ## Step: documentation site (PLAN 31, DOC; approved by the owner 2026-12-31; branch docs-site)
 241. [ ] Plan, TODO and DECISIONS for the docs site (docs only).
-242. [ ] Skeleton, sidebar, theme, workflow, CNAME, owner steps, npm license check, static tests (DOC 1, 2, 5, 7, 8, 10). After 241.
-243. [ ] Get started and install pages (DOC 2 to 7). After 242.
-244. [ ] Usage pages. After 242.
-245. [ ] Architecture and Safety pages (DOC 11). After 242.
-246. [ ] Networking, Connected devices and Workflows pages. After 242.
-247. [ ] Files and folders, Maintainers, known issues. After 242.
-248. [ ] Generated Reference, troubleshooting, glossary (DOC 9). After 242.
-249. [ ] Fill the "Arrives with v0.0.1" boxes (DOC 6). After the Docker, public URL, rename, folder-access and settings-over-server work merges.
+242. [ ] Skeleton, full sidebar, theme, workflow, CNAME, owner steps, npm license check, static tests (DOC 1, 2, 5, 7, 8, 10). After 241.
+243. [ ] Start here, Get started and install pages (DOC 2 to 7). After 242. Priority 1.
+244. [ ] Connected devices, Networking and the System tour. After 242. Priority 1.
+245. [ ] Safety pages (invariants with file and test, threat model, hosting checklist) and Troubleshooting by symptom (DOC 11). After 242. Priority 1.
+246. [ ] Architecture and Workflows pages. After 242. Priority 2.
+247. [ ] Usage, Recipes and Operations pages. After 242.
+248. [ ] Files and folders and Maintainers pages (evals, roadmap, known issues, improve next). After 242.
+249. [ ] Generated Reference, FAQ, glossary, decision log and changelog (DOC 9, 12). After 242.
+250. [ ] Fill the "Arrives with v0.0.1" boxes (DOC 6). After the Docker, public URL, rename, folder-access and settings-over-server work merges.
