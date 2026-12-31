@@ -2563,6 +2563,7 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 
 **29.4 Decisions for the owner**
 - D-1. **Sandbox inside the container.** The shell sandbox needs user namespaces, which Docker's default profile blocks. Recommended: ship a custom seccomp profile that adds only what bubblewrap needs (and `apparmor=unconfined` only if the VPS's Ubuntu needs it, checked in item 237), no `--privileged`. Not recommended: running the shell unsandboxed in the container (breaks the shell rule).
+  - Outcome (2026-12-31, live test on the VPS, owner said yes): the VPS needed `apparmor=unconfined` and `systempaths=unconfined` for this container only, plus srt `allowAllUnixSockets` when `AGENTOS_IN_CONTAINER=1`. No `cap_add`, no `privileged`, seccomp stays the custom profile.
 - D-2. **Where the image comes from.** Recommended: day one is `docker compose up --build` from the repo (no new host); then publish `ghcr.io/sakha-ai/sakha` from the release job (GHCR is GitHub, a new host to approve; the base image comes from Docker Hub, which the owner's VPS already uses).
 - D-3. **Data location.** Recommended default: the named volume `sakha-data`; the compose file shows the root-owned host folder `/var/lib/sakha` as the alternative.
 - D-4. **Default mounts.** Recommended: none. The user adds each folder, so a container starts with the least access; the workspace lives in `/data`.
