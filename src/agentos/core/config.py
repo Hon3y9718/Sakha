@@ -136,6 +136,7 @@ class ServerConfig(BaseModel):
     port: Annotated[int, Field(ge=1024, le=65535, strict=True)] = 8765
     daily_spend_limit_usd: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] = Decimal("1.00")
     max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
+    max_tasks_per_client: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900
@@ -245,6 +246,14 @@ class McpServerConfig(BaseModel):
                 kind = "an environment variable name" if self.command else "an HTTP header name"
                 raise ValueError(f"secrets must go into {kind}") from None
         return self
+
+
+class McpConfig(BaseModel):
+    """`agentos mcp`: the headless server the pipe talks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    server: str = "http://127.0.0.1:8765"
 
 
 class ConnectorsConfig(BaseModel):
@@ -362,6 +371,7 @@ class Config(BaseModel):
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()
+    mcp: McpConfig = McpConfig()
     prices: dict[ModelSpec, Price] = {}
     coding_agents: CodingAgentsConfig = CodingAgentsConfig()
 

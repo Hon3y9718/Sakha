@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
@@ -17,8 +18,10 @@ from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.server.approvals import ServerApprover, approval_routes
 from agentos.server.auth import ApiAudit, Authenticator, Sleep
+from agentos.server.debug import DebugFiles, DebugLogs
 from agentos.server.events import MAX_EVENTS, QUEUE_SIZE, EventHub, Events
-from agentos.server.metrics import LogStats, Observer, TaskStats, metrics_routes
+from agentos.server.mcp import McpServer
+from agentos.server.metrics import Observer, TaskStats, metrics_routes
 from agentos.server.tasks import TaskRunner, Tasks
 from agentos.store.devices import SqliteDeviceStore
 from agentos.web.app import web_routes
@@ -33,6 +36,7 @@ from agentos.web.shell import Shell
 
 DEFAULT_MAX_BODY_BYTES = 256 * 1024
 DEFAULT_APPROVAL_TIMEOUT_SECS = 900
+DEFAULT_MAX_TASKS_PER_CLIENT = 2
 
 
 def create_app(
@@ -46,13 +50,15 @@ def create_app(
     clock: Clock,
     limiter: FailureLimiter,
     max_running_tasks: int,
+    max_tasks_per_client: int = DEFAULT_MAX_TASKS_PER_CLIENT,
     approver: Approver | None = None,
     pending: PendingApprovals | None = None,
     approval_timeout_secs: float = DEFAULT_APPROVAL_TIMEOUT_SECS,
     max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
     event_buffer: int = MAX_EVENTS,
     event_queue: int = QUEUE_SIZE,
-    logs: LogStats | None = None,
+    logs: DebugLogs | None = None,
+    config_text: Callable[[], str | None] = lambda: None,
     sandbox_works: bool = False,
     spend: SpendMeter | None = None,
     sleep: Sleep = asyncio.sleep,
@@ -64,7 +70,8 @@ def create_app(
     Tasks ask `approver`, which defaults to `pending` (a new list if none is given) with the
     approval wait; devices answer what is on `pending` through the API. With `web` (the listen
     address and port) the web interface is served too and every request is host-checked;
-    `status` is what its status page shows besides the figures.
+    `status` is what its status page shows besides the figures; `config_text` gives the config
+    file's text for the debug file.
     """
     pending = pending if pending is not None else PendingApprovals(clock)
     approver = approver or ServerApprover(pending, approval_timeout_secs)
@@ -80,9 +87,13 @@ def create_app(
         approver,
         hub.publish,
         max_running_tasks,
+        max_tasks_per_client,
         max_body_bytes,
         spend,
+        pending,
+        redactor,
     )
+    debug = DebugFiles(task_service, audit, api_audit, logs, redactor, clock, config_text)
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
     shell = Shell(tasks, user, pending, observer, status, clock)
@@ -93,7 +104,9 @@ def create_app(
             *task_service.routes(),
             *approval_routes(auth, pending, user, redactor, max_body_bytes),
             *events.routes(),
+            *McpServer(auth, task_service, tasks, pending, redactor, api_audit, user).routes(),
             *metrics_routes(auth, observer),
+            *debug.routes(auth),
             *(
                 web_routes(
                     sessions,
@@ -101,7 +114,7 @@ def create_app(
                         *WebApprovals(
                             sessions, pending, user, redactor, approval_timeout_secs
                         ).routes(),
-                        *Chat(sessions, task_service, events, audit).routes(),
+                        *Chat(sessions, task_service, events, audit, debug).routes(),
                         *settings_routes(sessions, devices, api_audit),
                         *page_routes(
                             sessions, devices, api_audit, observer, status, tasks, logs, user
