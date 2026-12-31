@@ -31,7 +31,7 @@ CLIENT_ID_TEXT = "1234-client-id.apps.example"
 CLIENT_SECRET_TEXT = "GOCSPX-client-secret-ZZZ999"
 REFRESH_TEXT = "fake-refresh-token-BBBB2222"
 ACCESS_TEXT = "fake-access-token-AAAA1111"
-QUICK_SETUP = "developers.google.com/workspace/guides/configure-mcp-servers#quick-setup"
+QUICK_SETUP = "docs/setup/google-oauth.md"
 HOSTS = (
     "accounts.google.com",
     "oauth2.googleapis.com",

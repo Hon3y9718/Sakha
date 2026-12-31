@@ -60,7 +60,7 @@ from agentos.tools.mcp_http import HttpTransport
 from agentos.tools.mcpclient import McpClient, McpClientError
 from agentos.tools.mcpservers import _GoogleBearer  # pyright: ignore[reportPrivateUsage]
 
-QUICK_SETUP = "developers.google.com/workspace/guides/configure-mcp-servers#quick-setup"
+QUICK_SETUP = "docs/setup/google-oauth.md"
 ICAL_URL = "AGENTOS_GOOGLE_ICAL_URL"
 ICAL_HOST = "calendar.google.com"
 _ICAL_PATH = "/calendar/ical/"
@@ -350,9 +350,9 @@ def _google_wizard(
             ),
             Step(
                 "client",
-                f"Google needs your own client. Make one with Google's quick setup ({QUICK_SETUP}),"
-                " then type its ID and secret here, or give the JSON you downloaded with"
-                " --client-file PATH.",
+                f"Google needs your own client. Make one by following {QUICK_SETUP}"
+                " (Google's quick setup for personal use), then type its ID and secret here,"
+                " or give the JSON you downloaded with --client-file PATH.",
                 f"follow {QUICK_SETUP}, then run `agentos connect google --client-file PATH`",
                 lambda: client_file is None and has_client(),
                 save_client,
