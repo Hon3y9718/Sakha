@@ -263,6 +263,8 @@ class McpServer:
                 if tool == CLIENT_START_TOOL:
                     return "running: waiting for the user's yes to start"
                 return f"running: waiting for the user's approval for {escape_for_display(self._redactor.redact(tool))}"  # noqa: E501
+            case Succeeded(reply, denied=str(what)):
+                return f"denied: the user said no to {self._shown(what)}\n{self._shown(reply)}"
             case Succeeded(reply):
                 return f"succeeded\n{self._shown(reply)}"
             case Failed(reason):
