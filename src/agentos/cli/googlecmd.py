@@ -33,11 +33,7 @@ from agentos.cli.connectors import (
 from agentos.cli.home import DATABASE_NAME
 from agentos.cli.startup import Env, open_home, secret_store
 from agentos.cli.usage import UsageError
-from agentos.cli.wizards import (
-    _agrees,  # pyright: ignore[reportPrivateUsage]
-    _folder,  # pyright: ignore[reportPrivateUsage]
-    run_wizard_command,
-)
+from agentos.cli.wizards import run_wizard_command
 from agentos.core.config import McpServerConfig
 from agentos.core.escape import escape_for_display
 from agentos.core.jsonvalue import JsonObject, JsonValue
@@ -73,6 +69,26 @@ _SHOWN_CHARS = 200
 # Split so the scan for Workspace REST hosts does not take a scope name for an address.
 _SCOPE = "https://www." + "googleapis.com/auth/"
 _TARGETS = "google, drive-folder or calendar-ical"
+
+
+def _agrees(env: Env, question: str) -> bool:
+    return env.interactive and env.ask(f"{question} [y/N]: ").strip().lower() in ("y", "yes")
+
+
+def _folder(env: Env, text: str) -> str | None:
+    """The folder typed, made absolute; None (after saying why) when it may not be allowed."""
+    path = Path(text).expanduser()
+    path = (path if path.is_absolute() else env.cwd / path).resolve()
+    shown = escape_for_display(str(path))
+    if path in (env.user_home.resolve(), Path(path.anchor)):
+        env.out(
+            f"{shown} is too wide: it is your home folder or the whole disk. Pick a folder in it."
+        )
+    elif not path.is_dir():
+        env.out(f"{shown} is not a folder.")
+    else:
+        return str(path)
+    return None
 
 
 def _host(url: str) -> str:
