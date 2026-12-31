@@ -2638,3 +2638,25 @@ Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.
 **29.5 Tests and mutation.** The Dockerfile and compose file get static tests (no Docker needed in CI); a build test runs only where Docker exists and is skipped otherwise. Python changes (mounts as grants, item 234) are security-relevant and get mutation on GitHub. No existing test changes are expected. No new package is added.
 
 **29.6 Risks.** Relaxed seccomp weakens the outer wall slightly (D-1); anyone in the `docker` group is root-equivalent on the host (documented, the compose file never mounts the Docker socket); a bind-mounted folder with the wrong owner makes the non-root user unable to write (documented fix: `chown` to the container's user id).
+
+## 30. Sakha behind a public domain: `access.sakha.dev` (PRX), asked for by the owner 2026-12-31; PLAN ONLY, waits for the owner's approval
+
+**Why.** The owner bought `sakha.dev` and wants the client (the browser interface and the device API) at `https://access.sakha.dev`, served by the host nginx that is being set up on the VPS (all containers publish on 127.0.0.1 only; nginx handles outside traffic). Today the web interface cannot sit behind a TLS proxy (found by reading `web/guard.py` and `web/session.py` on 2026-12-31): the host guard accepts only the server's own `host:port` (421 otherwise), the POST origin check compares `Origin` with `{request scheme}://{Host}`, which is `http://...` at the app behind a proxy, so every form POST (approvals, settings) would be 403, and the session cookie would not be marked `Secure`.
+
+**30.1 What changes.** One new setting `[server] public_url` (default empty; console-only, never changeable by a device or the chat, because it widens who can reach the server): a `https://` URL with a plain host name, no path, no port, no credentials. When set: (a) the host guard also accepts exactly that host name (nothing else, no wildcard); (b) the POST origin check expects `https://<that host>`, not the request's own scheme; (c) the session cookie is `Secure`; (d) the server does NOT trust `X-Forwarded-*` headers (the URL is explicit); (e) the listen address stays loopback or private, a public listen address is still refused. Everything stays authenticated as now (cookie session, two-step approvals, device tokens; invariants 2, 3, 8).
+
+**30.2 Acceptance criteria**
+1. PRX-1. With `public_url` set, a request with `Host: access.sakha.dev` is served; any other host (including the old `127.0.0.1:8765` from outside the proxy) behaves as before; a host that merely contains the name, or has a port, is refused with 421.
+2. PRX-2. A form POST with `Origin: https://access.sakha.dev` and a valid form token succeeds; the same with `http://` or another host is 403.
+3. PRX-3. The session cookie carries `Secure`, `HttpOnly`, `SameSite=Strict` when `public_url` is set.
+4. PRX-4. `public_url` is refused if it is `http://`, has a path, port, userinfo, a wildcard, an IP address, or control characters; `agentos config set server.public_url` works only on the console; the settings API and chat refuse it (console-only, like `server.listen`).
+5. PRX-5. Without `public_url`, nothing changes for local use.
+6. PRX-6. `docs/deploy/nginx-access.conf` and `nginx-sakha-proxy.conf` (in this PR) are checked by a static test (TLS only, HTTP redirects to HTTPS, proxy target is 127.0.0.1:8765, no `0.0.0.0` upstream, rate limits on pairing and sign-in paths).
+7. PRX-7. Live, by hand, after DNS and the certificate: pair a device and approve a request through `https://access.sakha.dev`, and see the audit log name the device.
+
+**30.3 Items**
+- 238. `server.public_url` setting and its use in `web/guard.py`, `web/session.py` and the settings registry (PRX 1 to 5). After PR #241 merges (it changes `core/settings.py`). Security-relevant: mutation on GitHub.
+- 239. Static test and docs for the nginx files; the owner steps (DNS A record `access` to `88.222.241.72`, certbot, enable the site, reload) in `docs/deploy/` (PRX 6, 7).
+- 240. Live check on the VPS (PRX 7), by hand.
+
+**30.4 Decisions.** P-1. Explicit `public_url`, no trust in forwarded headers (recommended: simpler to reason about, no spoofing). P-2. Console-only (recommended). P-3. The host nginx and certbot are managed by whoever runs the VPS's proxy; this PR only provides the site files, and nothing on the server is changed until the owner says so.

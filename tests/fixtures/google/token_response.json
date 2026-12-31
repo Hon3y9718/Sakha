@@ -1,0 +1,7 @@
+{
+  "access_token": "fake-access-token-AAAA1111",
+  "expires_in": 3599,
+  "refresh_token": "fake-refresh-token-BBBB2222",
+  "scope": "https://scopes.example/auth/mail.read https://scopes.example/auth/mail.compose",
+  "token_type": "Bearer"
+}

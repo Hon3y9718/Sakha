@@ -7,6 +7,7 @@ import os
 import re
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -19,21 +20,23 @@ import pytest
 
 from agentos.cli.home import DATABASE_NAME, prepare_home
 from agentos.cli.runtime import StartupError, build_runtime
-from agentos.cli.serve import TaskTracker, check_listen, recover_crashed_tasks, serve
+from agentos.cli.serve import TaskTracker, check_listen, recover_crashed_tasks, serve, sweep_daily
 from agentos.core.config import parse_config
+from agentos.core.derived import DerivedSource
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
 from agentos.core.pending import PendingApprovals
 from agentos.core.pricing import DAY_MS, SpendMeter
 from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled, Channel, Failed, Running, Task, UserCommand
-from agentos.core.time import SystemClock
+from agentos.core.task import Cancelled, Channel, Failed, Running, Succeeded, Task, UserCommand
+from agentos.core.time import SystemClock, Timestamp
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.devices import SqliteDeviceStore
 from agentos.store.logs import SqliteLogHandler
 from agentos.store.tasks import SqliteTaskStore
 from tests.server.harness import HANG, KEY, serving
 from tests.support.approval import ScriptedApprover
+from tests.support.clock import FakeSleep, FixedClock
 from tests.support.model import says
 from tests.support.reporter import RecordingReporter
 from tests.support.terminal import FIXTURES, configured
@@ -382,3 +385,33 @@ def test_web_1_the_status_page_of_a_paired_browser_shows_the_configured_model(
             status = browser.get("/status")
     assert status.status_code == 200
     assert "openai:gpt-status-check" in status.text
+
+
+# GMCP 7: the daily sweep
+
+
+def text_kept(db: Path) -> bool:
+    with sqlite3.connect(db) as conn:
+        return conn.execute("SELECT outcome FROM tasks").fetchone()[0] is not None
+
+
+@pytest.mark.anyio
+async def test_gmcp_7_serve_sweeps_once_a_day_while_running(tmp_path: Path) -> None:
+    clock = FixedClock(Timestamp(1_766_000_000_000))
+    store = SqliteTaskStore(tmp_path / "t.db", Redactor([]), clock)
+    task = Task.new(UserId.local(), UserCommand(Channel.API), "read my mail", clock)
+    store.insert(task)
+    store.finish(task.finish(Succeeded("Dana wrote about the budget"), clock))
+    store.mark_derived(task.id, DerivedSource.GOOGLE_GMAIL)
+    sleep = FakeSleep(clock, limit=40)
+    sweeper = asyncio.create_task(sweep_daily(store, clock, sleep))
+    while len(sleep.requested) < 29:
+        await asyncio.sleep(0)
+    assert text_kept(tmp_path / "t.db")  # 29 days in, nothing is due yet
+    while len(sleep.requested) < 40:
+        await asyncio.sleep(0)
+    sweeper.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sweeper
+    assert sleep.requested == [24 * 60 * 60] * 40
+    assert not text_kept(tmp_path / "t.db")  # deleted from the database, not just hidden

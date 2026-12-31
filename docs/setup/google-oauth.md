@@ -118,3 +118,7 @@ design page describes.
   logs, the audit log, prompts or test files.
 - Registers no delete tools. Sending and other writes ask you each time, on your own device.
 - Deletes anything it stored that came from Google data after 30 days.
+
+## Giving AgentOS the client
+
+Download the client JSON from the console and keep it outside any repository. Then run `agentos connect google --client-file PATH` (it reads the `installed` or `web` keys and keeps them only in the secret store), or run `agentos connect google` and type the client ID and secret into the hidden prompts.

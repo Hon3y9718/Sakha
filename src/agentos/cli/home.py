@@ -133,7 +133,17 @@ def add_allowed_domain(home: Path, pattern: str) -> bool:
     """
     if "*" in pattern:
         raise HomeError("only an exact address can be added, never a pattern")
-    return _add_to_list(home, "shell", "allowed_domains", pattern)
+    return _add_to_list(home, ("shell", "allowed_domains"), pattern)
+
+
+def add_connector_host(home: Path, connector: str, host: str) -> bool:
+    """Adds an exact host to `[connectors.mcp.NAME] hosts`; False if it was already there.
+
+    Written like `add_allowed_domain`; a connector the config does not describe is refused.
+    """
+    if "*" in host:
+        raise HomeError("only an exact address can be added, never a pattern")
+    return _add_to_list(home, ("connectors", "mcp", connector, "hosts"), host)
 
 
 def add_trusted_command(home: Path, rule: str) -> bool:
@@ -141,7 +151,7 @@ def add_trusted_command(home: Path, rule: str) -> bool:
 
     Written like `add_allowed_domain`: a rule the config would refuse leaves the file alone.
     """
-    return _add_to_list(home, "shell", "trusted", rule)
+    return _add_to_list(home, ("shell", "trusted"), rule)
 
 
 def add_allowed_folder(home: Path, folder: str) -> bool:
@@ -158,20 +168,20 @@ def add_allowed_folder(home: Path, folder: str) -> bool:
         raise HomeError(f"{folder!r} is not a usable folder") from None
     if why is not None:
         raise HomeError(f"{folder} cannot be allowed: {why}")
-    return _add_to_list(home, "files", "allowed", folder)
+    return _add_to_list(home, ("files", "allowed"), folder)
 
 
-def _add_to_list(home: Path, table: str, key: str, value: str) -> bool:
+def _add_to_list(home: Path, path_in_file: tuple[str, ...], value: str) -> bool:
     path = home / CONFIG_NAME
     text = starting_config(home)
     try:
-        changed = with_item(text, (table, key), value)
+        changed = with_item(text, path_in_file, value)
         if changed is None:
             return False
         parse_home_config(home, changed, lambda: DEFAULT_MODEL)
     except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
-    _replace(home, text, changed, (table, key))
+    _replace(home, text, changed, path_in_file)
     return True
 
 
