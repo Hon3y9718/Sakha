@@ -53,3 +53,7 @@ Setting up the domain and GitHub Pages is described in `docs/deploy/DOCS-SITE.md
 ## Adding a page
 
 Add the file under `src/content/docs/<section>/`, add its slug to the sidebar in `astro.config.mjs`, and link to it from the page before it. The tests in `tests/docs_site/` fail if a page and its sidebar entry do not match.
+
+## The lockfile is edited by hand
+
+`package-lock.json` has the optional `sharp` and `@img/*` entries removed by hand. Their libvips binaries are LGPL, which our license rules do not allow. Images use the passthrough service. Running `npm install` may put them back. If it does, remove them again. The DOC-8 test fails when they come back.

@@ -376,6 +376,10 @@ def test_lic_4_every_license_on_the_allowlist_passes() -> None:
     assert check([pkg(spdx, f"p{i}") for i, spdx in enumerate(RULE_13)], []) == []
 
 
+def test_lic_4_blue_oak_and_zero_clause_bsd_pass_as_the_owner_approved() -> None:
+    assert check([pkg("BlueOak-1.0.0", "a"), pkg("0BSD", "b")], []) == []
+
+
 @pytest.mark.parametrize(
     "spdx",
     ["GPL-2.0-only", "LGPL-2.1-only", "AGPL-3.0-only", "SSPL-1.0", "BSD-4-Clause", "Proprietary"],

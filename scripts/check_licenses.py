@@ -38,6 +38,8 @@ ALLOWED: frozenset[str] = frozenset(
         "Unlicense",
         "CC0-1.0",
         "MPL-2.0",
+        "BlueOak-1.0.0",
+        "0BSD",
     }
 )
 
