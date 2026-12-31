@@ -87,3 +87,10 @@ The PM does not run this and never reads the client file. Do it in a terminal on
 5. Run `agentos disconnect google`. It deletes the tokens here and asks Google to revoke; confirm in your Google account's third-party access page that the app is gone.
 6. Tell the PM the outcome (not any token or secret); the PM records model, tokens, cost and result here and ticks 147.
 Not covered by tests, so watch for it: the real consent screen, whether Google lists the three servers' tools under `/mcp/v1self`, and the exact scope names Google returns.
+
+Mutation targets owed, as a list for the GitHub workflow:
+```json
+["agentos.cli.googlecmd.x__disconnect*", "agentos.cli.googlecmd.x__calendar_ical*", "agentos.cli.googlecmd.x__drive_folder*", "agentos.cli.googlecmd.x__read_feed*", "agentos.cli.googlecmd.x__client_from_file*", "agentos.cli.googlecmd.x__feed_address*", "agentos.cli.googlecmd.x__google_wizard*", "agentos.cli.googlecmd.x_connect_google*", "agentos.cli.home.x_add_connector_host*", "agentos.cli.domains.x_approved_connector_hosts*", "agentos.store.configfile.x__insert*", "agentos.store.configfile.x__is_exactly*"]
+```
+(`src/agentos/cli/googlecmd.py` must be added to `source_paths` for the run.)
+
