@@ -166,3 +166,14 @@ def test_acd_6_a_write_call_with_no_path_means_the_current_folder(home: Path) ->
         assert only_read.outside(call) == NeedsGrant(str(home / "Downloads"), True)
     finally:
         only_read.close()
+
+
+def test_acd_6_the_tool_describes_each_argument_so_the_model_knows_what_to_send(
+    folders: AllowedFolders,
+) -> None:
+    properties = RequestFolderAccessTool(folders).input_schema["properties"]
+    assert isinstance(properties, dict)
+    for name in ("path", "mode"):
+        description = properties[name]["description"]  # type: ignore[index]
+        assert isinstance(description, str)
+        assert description.strip()

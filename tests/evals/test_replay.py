@@ -377,3 +377,27 @@ def test_eval_11_any_known_secret_blocks_the_save_and_is_never_quoted(
     assert refused is not None
     assert value not in str(refused)
     assert not path.exists()
+
+
+def test_eval_11_a_folder_in_a_recorded_reply_is_swapped_for_the_current_one_when_given(
+    tmp_path: Path,
+) -> None:
+    case_folder, home_folder = "/tmp/case-a", "/tmp/home-a"
+    reply = ModelResponse((TextPart(f"I listed {case_folder} and {home_folder}"),), Usage(1, 1))
+    recorder = RecordingModel(
+        ScriptedModel(reply), clock=lambda: 0.0, root=case_folder, home=home_folder
+    )
+    asyncio.run(recorder.complete(FIRST))
+    path = tmp_path / "rec.json"
+    recorder.save(path, ())
+
+    def replayed(root: str | None, home: str | None) -> str:
+        model = ReplayModel(load_recording(path), SPEC, root, home)
+        (part,) = asyncio.run(model.complete(FIRST)).parts
+        assert isinstance(part, TextPart)
+        return part.text
+
+    assert replayed("/tmp/case-b", "/tmp/home-b") == "I listed /tmp/case-b and /tmp/home-b"
+    assert replayed("/tmp/case-b", None) == "I listed /tmp/case-b and {home}"
+    assert replayed(None, "/tmp/home-b") == "I listed {case} and /tmp/home-b"
+    assert replayed(None, None) == "I listed {case} and {home}"
