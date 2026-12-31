@@ -195,6 +195,10 @@ def outside_read(tmp_path: Path) -> tuple[Path, InOrder]:
 
 
 def in_chat(tmp_path: Path, scenario: object, replies: FixtureTransport) -> None:
+    drive(tmp_path, scenario, replies, trust_cwd=False)  # type: ignore[arg-type]
+
+
+def in_chat_no_defaults(tmp_path: Path, scenario: object, replies: FixtureTransport) -> None:
     drive(tmp_path, scenario, replies, trust_cwd=False, config=CHAT_CONFIG + ACCESS_OFF)  # type: ignore[arg-type]
 
 
@@ -214,7 +218,7 @@ def test_acc_3_a_read_outside_every_grant_asks_with_the_path_and_read_only_is_sa
         assert "quarterly numbers" in json.dumps(replies.sent[1].body)
         assert saved_modes(chat)[str(downloads)] == "read"
 
-    in_chat(tmp_path, scenario, replies)
+    in_chat_no_defaults(tmp_path, scenario, replies)
 
 
 def test_acc_3_a_no_in_chat_refuses_the_call_and_changes_nothing(tmp_path: Path) -> None:
@@ -232,7 +236,7 @@ def test_acc_3_a_no_in_chat_refuses_the_call_and_changes_nothing(tmp_path: Path)
         assert folder_paths(chat) == before
         assert saved_modes(chat) == {}
 
-    in_chat(tmp_path, scenario, replies)
+    in_chat_no_defaults(tmp_path, scenario, replies)
 
 
 def test_acc_3_once_grants_one_call_and_is_gone_after_it(tmp_path: Path) -> None:
@@ -250,7 +254,7 @@ def test_acc_3_once_grants_one_call_and_is_gone_after_it(tmp_path: Path) -> None
         (event,) = audit_of(chat, "grant_added")
         assert event.detail["saved"] is False
 
-    in_chat(tmp_path, scenario, replies)
+    in_chat_no_defaults(tmp_path, scenario, replies)
 
 
 def test_acc_3_a_write_does_not_offer_read_only_and_still_asks_for_approval(
@@ -295,7 +299,7 @@ def test_acc_6_text_in_a_file_asking_to_be_trusted_grants_nothing(tmp_path: Path
         await chat.settle()
         assert "quarterly numbers" not in json.dumps(replies.sent[-1].body)
 
-    in_chat(tmp_path, scenario, replies)
+    in_chat_no_defaults(tmp_path, scenario, replies)
 
 
 # ACC 8: /folders and `agentos folders` agree
