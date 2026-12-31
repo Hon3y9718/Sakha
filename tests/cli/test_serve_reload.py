@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from agentos.cli.errors import StartupError
 from agentos.cli.home import read_config, write_config
 from agentos.cli.runtime import build_runtime
 from agentos.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
@@ -92,5 +93,44 @@ async def test_set_14_a_key_set_through_the_api_is_used_by_the_next_task(tmp_pat
         )
         await server.runtime.run_task("go", approver=ScriptedApprover())
         assert NEW in transport.sent[-1].headers["Authorization"]
+    finally:
+        server.runtime.close()
+
+
+def _store(home: Path) -> LayeredSecretStore:
+    return LayeredSecretStore(
+        environ={},
+        dotenv=None,
+        keychain=FakeKeychain(absent=True),
+        warn=lambda _text: None,
+        key_file=home / KEY_FILE_NAME,
+    )
+
+
+async def test_set_14_a_new_model_whose_key_is_missing_is_refused_and_the_old_model_stays(
+    tmp_path: Path,
+) -> None:
+    server, transport = await serving_with_reload(tmp_path)
+    try:
+        await server.runtime.run_task("one", approver=ScriptedApprover())
+        first = transport.sent[-1].body["model"]
+        config = parse_config('model = "gemini:gemini-2.5-flash"\n')
+        with pytest.raises(StartupError, match="was not found"):
+            apply_config(server.runtime, config, _store(tmp_path))
+        await server.runtime.run_task("two", approver=ScriptedApprover())
+        assert transport.sent[-1].body["model"] == first
+        assert "Bearer " + OLD in transport.sent[-1].headers["Authorization"]
+    finally:
+        server.runtime.close()
+
+
+async def test_set_14_a_local_model_needs_no_key_and_is_used_by_the_next_task(
+    tmp_path: Path,
+) -> None:
+    server, _ = await serving_with_reload(tmp_path)
+    try:
+        apply_config(server.runtime, parse_config('model = "ollama:llama3"\n'), _store(tmp_path))
+        assert server.runtime.model.provider is Provider.OLLAMA
+        assert server.runtime.key_set is True
     finally:
         server.runtime.close()
