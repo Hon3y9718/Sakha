@@ -7,7 +7,8 @@ The package is still called `agentos` (pyproject, wheel file name, `install.sh`,
 
 ## First release, in order (owner)
 1. Merge the pull request from `install-channels` into `main`.
-2. GitHub, Settings, Environments: make sure `release` exists with you as required reviewer.
+2. GitHub, Settings, Environments: make sure `release` exists with you as required reviewer, and restrict its deployment branches and tags to `v*`.
+2b. GitHub, Settings, Rules, Rulesets: add a tag protection rule for `v*` so only you can create these tags.
 3. PyPI, project `sakha`, Publishing: add a trusted publisher: GitHub, owner `Sakha-AI`, repository `Sakha`, workflow `ci.yml`, environment `release`.
 4. npm, package `@sakha-ai/sakha`, Settings, Trusted publisher: GitHub Actions, organization `Sakha-AI`, repository `Sakha`, workflow `ci.yml`, environment `release`.
 5. In your own checkout of `main`: `git tag v0.0.1` then `git push origin v0.0.1` (versions in `pyproject.toml`, `npm/package.json` and `install.sh` must all say 0.0.1; the run fails otherwise).

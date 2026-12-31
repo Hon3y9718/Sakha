@@ -32,6 +32,7 @@ const fetchBytes = async (name) => {
 };
 
 const args = process.argv.slice(2);
+// An agentos already on PATH runs first, by design (docs/install.md); nothing is checked for it.
 let status = run("agentos", args);
 if (status === null) {
   if (spawnSync("uv", ["--version"]).error) {
@@ -40,6 +41,7 @@ if (status === null) {
         "(curl -LsSf https://astral.sh/uv/install.sh | sh), then run this again.",
     );
   }
+  if (!/^(https|file):\/\//.test(base)) fail("SAKHA_RELEASE_BASE must start with https:// or file://.");
   const bytes = await fetchBytes(wheel);
   const sums = (await fetchBytes("SHA256SUMS")).toString("utf8");
   const expected = sums

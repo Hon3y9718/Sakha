@@ -18,3 +18,8 @@ Sakha needs Python 3.14 or newer; `uv` installs it for you. Node is needed for t
 
 ## Verify a download
 Every release file has a build attestation: `gh attestation verify <file> --repo Sakha-AI/Sakha`.
+
+What this does and does not prove:
+- `SHA256SUMS` protects against a damaged download, not a compromised release: the checksums come from the same place as the files.
+- `install.sh` does not verify attestations; `gh attestation verify` above is the manual check.
+- The npm launcher runs an `agentos` that is already on your PATH before it installs anything, and it only downloads from `https://` or `file://` addresses.

@@ -86,3 +86,20 @@ def test_ins_9_the_readme_install_commands_are_the_known_ones() -> None:
     blocks = re.findall(r"```\n(.*?)```", section, re.S)
     commands = {line for block in blocks for line in block.splitlines() if line}
     assert commands == KNOWN_INSTALL_COMMANDS
+
+
+@pytest.mark.parametrize("job", ["release", *PUBLISH])
+def test_ins_6_a_tag_not_on_main_is_stopped_before_anything_is_published(job: str) -> None:
+    steps = JOBS[job]["steps"]
+    checkout = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["persist-credentials"] is False
+    guard = next(i for i, s in enumerate(steps) if "check_tag_on_main.sh" in str(s.get("run", "")))
+    assert steps.index(checkout) < guard
+    publishing = [
+        i
+        for i, s in enumerate(steps)
+        if re.search(r"attest-build|publish|gh release", f"{s.get('uses', '')} {s.get('run', '')}")
+    ]
+    assert publishing
+    assert guard < min(publishing)
