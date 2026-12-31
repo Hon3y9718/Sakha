@@ -900,3 +900,37 @@ def test_ins_runner_script_falls_back_to_the_packaged_copy(tmp_path: Path) -> No
     (package / "srt-runner").mkdir(parents=True)
     (package / "srt-runner" / "runner.mjs").write_text("")
     assert find_runner_script(package) == package / "srt-runner" / "runner.mjs"
+
+
+def _runner_env_names(
+    world: World, folders: AllowedFolders, monkeypatch: pytest.MonkeyPatch, flag: str | None
+) -> set[str]:
+    monkeypatch.setenv("SECRET_TOKEN", "x")
+    if flag is None:
+        monkeypatch.delenv("AGENTOS_IN_CONTAINER", raising=False)
+    else:
+        monkeypatch.setenv("AGENTOS_IN_CONTAINER", flag)
+    tool = asyncio.run(
+        start_shell(
+            folders,
+            ShellConfig(timeout_secs=1, path="/usr/bin:/bin"),
+            home=world.home,
+            agentos_home=world.agentos,
+            runner_command=[sys.executable, FAKE, "echo_env"],
+        )
+    )
+    # macOS adds this name to every process by itself
+    return set(stdout_json_text(run(tool)).split()) - {"__CF_USER_TEXT_ENCODING"}
+
+
+def test_dkr_5_runner_env_is_scrubbed_unless_the_container_flag_is_exactly_1(
+    world: World, folders: AllowedFolders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for flag in (None, "0", "", "true"):
+        assert _runner_env_names(world, folders, monkeypatch, flag) == {"PATH", "HOME", "LANG"}
+    assert _runner_env_names(world, folders, monkeypatch, "1") == {
+        "PATH",
+        "HOME",
+        "LANG",
+        "AGENTOS_IN_CONTAINER",
+    }
