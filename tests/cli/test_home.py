@@ -342,3 +342,14 @@ def test_model_10_a_model_set_on_a_fresh_home_comes_with_the_complete_default_fi
     assert "config_version" in text
     assert "[shell]" in text
     assert parse_config(text).model == ModelSpec(Provider.GEMINI, "gemini-2.5-flash")
+
+
+@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "/home/user/.agentos"])
+def test_acd_9_a_folder_that_may_never_be_allowed_is_not_written_to_the_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    monkeypatch.setenv("HOME", "/home/user")
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_folder(tmp_path, folder)
+    assert path.read_text() == BASE

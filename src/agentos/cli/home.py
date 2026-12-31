@@ -15,6 +15,7 @@ from agentos.core.config import Config, ConfigError, parse_config
 from agentos.core.models import DEFAULT_MODEL, ModelSpec, Provider
 from agentos.core.settings import default_config_text
 from agentos.store.configfile import ConfigFileError, replace_config, with_item, with_value
+from agentos.tools.folders import folder_refusal
 
 CONFIG_NAME = "config.toml"
 DATABASE_NAME = "agentos.db"
@@ -146,8 +147,17 @@ def add_trusted_command(home: Path, rule: str) -> bool:
 def add_allowed_folder(home: Path, folder: str) -> bool:
     """Adds a folder to `[files] allowed`; False if it was already there.
 
-    Written like `add_trusted_command`: a folder the config would refuse leaves the file alone.
+    Written like `add_trusted_command`: a folder the config would refuse leaves the file alone,
+    and so does one that may never be allowed (the root, system folders, keys, AgentOS's own).
     """
+    try:
+        why = folder_refusal(
+            Path(os.path.expanduser(folder)), user_home=Path.home(), agentos_home=home
+        )
+    except ValueError:
+        raise HomeError(f"{folder!r} is not a usable folder") from None
+    if why is not None:
+        raise HomeError(f"{folder} cannot be allowed: {why}")
     return _add_to_list(home, "files", "allowed", folder)
 
 
