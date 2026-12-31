@@ -7,7 +7,7 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 | Item | Status |
 |---|---|
 | 192 workspace | merged (PR #197); mutation run pending the machine lock |
-| 193 default reads | starting |
+| 193 default reads | built on branch access-defaults-193-default-reads (ec1360f), no PR: 9 existing fresh-home tests fail, awaiting approval to edit them |
 | 194 dialog | waiting on 193 |
 | 196 server scope | waiting on 193 |
 | 195 folders reset | waiting |
