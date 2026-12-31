@@ -75,3 +75,13 @@ def test_ins_4_a_version_with_a_metacharacter_is_refused(bad: str, good: str) ->
 
 def test_ins_4_a_prefix_that_could_break_out_of_the_string_is_refused(tmp_path: Path) -> None:
     assert main([str(wheel(tmp_path)), 'https://x.org/"#{system}/']) == 2
+
+
+def test_ins_4_the_formula_installs_a_file_with_the_real_wheel_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([str(wheel(tmp_path))]) == 0
+    install = [line for line in capsys.readouterr().out.splitlines() if '"pip", "install"' in line]
+    assert len(install) == 1
+    assert "cached_download" not in install[0]
+    assert "agentos-0.0.1-py3-none-any.whl" in install[0]

@@ -40,8 +40,13 @@ def steps_text(job: str) -> str:
 @pytest.mark.parametrize("job", PUBLISH)
 def test_ins_6_publishing_runs_only_for_tags_after_the_build_and_the_owner(job: str) -> None:
     assert "github.ref_type == 'tag'" in JOBS[job]["if"]
-    assert JOBS[job]["needs"] == ["build"]
+    assert JOBS[job]["needs"] == ["build", "release"]
     assert JOBS[job]["environment"] == "release"
+
+
+def test_ins_6_the_release_job_runs_only_for_tags_and_after_the_owner_approves() -> None:
+    assert "github.ref_type == 'tag'" in JOBS["release"]["if"]
+    assert JOBS["release"]["environment"] == "release"
 
 
 def test_ins_6_a_tag_that_differs_from_the_version_is_stopped_before_publishing() -> None:

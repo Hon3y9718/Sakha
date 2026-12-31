@@ -34,7 +34,8 @@ class {cls} < Formula
   def install
     uv = Formula["uv"].opt_bin/"uv"
     system uv, "venv", libexec
-    system uv, "pip", "install", "--python", libexec/"bin/python", cached_download
+    cp cached_download, buildpath/"{wheel}"
+    system uv, "pip", "install", "--python", libexec/"bin/python", buildpath/"{wheel}"
     bin.install_symlink libexec/"bin/{name}"
   end
 
@@ -66,6 +67,7 @@ def formula(wheel: Path, prefix: str | None) -> str:
         cls=FORMULA_NAME.title().replace("-", ""),
         name=FORMULA_NAME,
         repository=REPOSITORY,
+        wheel=wheel.name,
         url=prefix + wheel.name,
         version=version,
         sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(),
