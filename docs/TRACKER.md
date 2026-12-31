@@ -4,7 +4,7 @@ A plain-language snapshot for the owner. The coordinator updates it; the PMs kee
 state in `docs/STATE.md` and `docs/TODO.md`, which are the lists of record. If they disagree with
 this page, they are right and this page is stale.
 
-**Last updated:** 2026-12-31 (evening). Wave 1: `setup-ux` (#214) and `mcp-server` (#194, #203, #216) are in `main`; `access-defaults` and `connectors-b` are still running. Delegation is paused and moved out of wave 1 (owner, 2026-12-31): its work is saved on the branches `delegation`, `delegation-50-workspace-b` (PR #218) and `delegation-71-claude-b` (committed locally, not pushed). Step 2 starts when the `access-defaults` PR into `main` opens: first the settings and pairing step (items 177-179, 184, 185), then the rename to `sakha` once every open PR is merged (PLAN 28), then the evals re-record and the install channels (PLAN 27). The family of agents waits for the owner's go.
+**Last updated:** 2026-12-31 (evening). Wave 1: `setup-ux` (#214) and `mcp-server` (#194, #203, #216) are in `main`; `access-defaults` and `connectors-b` are still running. Delegation is paused and moved to v2 (owner, 2026-12-31): its work is saved on the branches `delegation`, `delegation-50-workspace-b` (PR #218) and `delegation-71-claude-b` (committed locally, not pushed). Step 2 starts when the `access-defaults` PR into `main` opens: first the settings and pairing step (items 177-179, 184, 185), then the rename to `sakha` once every open PR is merged (PLAN 28), then the evals re-record and the install channels (PLAN 27), and the family of agents (PLAN 26, items 199-219) is part of step 2 too (owner, 2026-12-31; it starts on the owner's go).
 
 ## In `main` today (what you can test now)
 
@@ -38,7 +38,7 @@ this page, they are right and this page is stale.
 
 | Step | What | Waits on |
 |---|---|---|
-| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | the owner restarts it (paused 2026-12-31); then live check 96 |
+| `delegation` | Coding agents (Claude Code and Codex) through the sandbox, approval every time | Spike (#166), core request types | Project copy safety fix (50), Claude Code adapter (71), Codex adapter, the tool, chat view | v2 (owner, 2026-12-31); live check 96 goes with it |
 | Hands (step 8) | OS control on the Mac through the hands contract | You install the pinned driver |
 | Voice (step 9) | Push-to-talk, then wake word, on device | Engine downloads (new hosts to approve), a microphone check by you |
 | Mobile (step 10) | Flutter app: pairing, tasks, approvals | Flutter and its packages (approval), a real phone |
