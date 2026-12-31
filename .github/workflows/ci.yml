@@ -81,6 +81,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Put the shell runner and its production dependencies into the package
+        run: python3 scripts/stage_runner.py
       - run: uv build --out-dir dist
       - name: Check the archives, and the tag against the version
         env:
