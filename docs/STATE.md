@@ -15,6 +15,7 @@ and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list
 | `evals-95-recordings` | pm | done | the first recordings and saved result, PR for the user (2026-12-24) | none | the user merges it into main | that PR; the CLAUDE.md Layout and Commands lines for evals |
 | `cli-help` | pm | done | none | none | the owner reviews and merges PR #156 into main | 170 (#152) and 171 (#154) merged; item 172 open |
 | `headless` | pm | done in code | none | none | the owner reviews the `headless` pull request into `main`; then 58, 76, 94 on the owner's VPS | that PR; the VPS (details in `docs/STATE-headless.md`) |
+| `mcp-server` | mcp-server PM | wave 1 | none | 79, 116 | 117, 153, 134 | live 120 needs the owner's yes; see `docs/STATE-mcp-server.md` |
 
 Merged in wave 1: 29 (PR #4), 33 (PR #3), 31 (PRs #5, #6), 34 (PR #7), 30 (PR #8), 35 (PR #12), 41 (guard), 38 and 40 (PR #16), 37 (PR #26), 39 (PR #29), 23b (PR #52), live 36 and 32 passed, 40b (PR #62); chat extras via #56. Full pass 2026-12-24: 2914 tests green.
 Steps 3, 4, 5, 7, 8, 9 and 10 are planned and approved (items 44-99, build order at the top of their TODO block); no step branch for them exists yet. Step 2 Part A (the generic MCP client) resumed 2026-12-25 on `connectors`; Google (Part B) and the MCP server (Part C) wait.

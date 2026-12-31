@@ -139,7 +139,12 @@ class _Approvals:
             AnswerResult.ALREADY_DECIDED: 409,
             AnswerResult.ENDED: 409,
         }[result]
-        return JSONResponse({"result": result.value}, status_code=status)
+        body = {"result": result.value}
+        if result is AnswerResult.ALREADY_DECIDED:
+            channel_that_answered = self._pending.how_ended(request_id)[1]
+            if channel_that_answered is not None:
+                body["answered_on"] = channel_that_answered.value
+        return JSONResponse(body, status_code=status)
 
 
 def approval_routes(

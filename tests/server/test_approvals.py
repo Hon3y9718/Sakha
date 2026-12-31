@@ -12,7 +12,7 @@ from agentos.core.audit import AuditEvent
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId
 from agentos.core.models import ModelResponse, ToolCall
-from tests.server.harness import KEY, Server, serving
+from tests.server.harness import KEY, Server, serving, yes_to_start
 from tests.support.model import calls, says
 
 pytestmark = pytest.mark.anyio
@@ -47,7 +47,7 @@ async def asked(server: Server, token: str) -> dict[str, object]:
 
 def answered(server: Server, task_id: str) -> AuditEvent:
     events = server.runtime.audit.for_task(TaskId.parse(task_id))
-    return next(e for e in events if e.kind == "approval_answered")
+    return [e for e in events if e.kind == "approval_answered"][-1]
 
 
 def reply(answer: str, **more: object) -> dict[str, object]:
@@ -71,7 +71,10 @@ async def test_srv_11_a_device_sees_the_full_request_and_the_first_answer_decide
         first = await s.request("POST", f"/approvals/{seen['id']}", phone, json=reply("approve"))
         second = await s.request("POST", f"/approvals/{seen['id']}", laptop, json=reply("deny"))
         assert (first.status_code, first.json()) == (200, {"result": "accepted"})
-        assert (second.status_code, second.json()) == (409, {"result": "already_decided"})
+        assert (second.status_code, second.json()) == (
+            409,
+            {"result": "already_decided", "answered_on": "desktop"},
+        )
         assert (await s.ended(laptop, task_id))["reply"] == "all done"
 
 
@@ -173,6 +176,8 @@ def test_srv_12_only_a_devices_approve_ever_approves(
                 other = s.pair_directly("other", answerer)
                 watcher = s.pair_directly("watcher")
                 task_id = await s.send(owner_token, "clean up")
+                if owner is DeviceKind.CLIENT:
+                    await yes_to_start(s, watcher)
                 seen = await asked(s, watcher)
                 await s.request("POST", f"/approvals/{seen['id']}", other, json=reply(answer))
                 if answerer is DeviceKind.CLIENT:
@@ -204,7 +209,10 @@ async def test_srv_13_answers_that_are_unknown_or_too_late_change_nothing_and_sa
         await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("deny"))
         await s.ended(token, task_id)
         late = await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("approve"))
-        assert (late.status_code, late.json()) == (409, {"result": "already_decided"})
+        assert (late.status_code, late.json()) == (
+            409,
+            {"result": "already_decided", "answered_on": "desktop"},
+        )
         assert answered(s, task_id).detail["answer"] == "denied"
 
 

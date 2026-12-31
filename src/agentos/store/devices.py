@@ -54,7 +54,7 @@ _SETTING_COLUMNS = {
     "assistant_name": "'AgentOS'",
     "character": "'clay'",
 }
-_COLUMNS = "name, kind, paired_at, last_seen, theme, mode, layout, assistant_name, character"
+_COLUMNS = "name, kind, paired_at, last_seen, theme, mode, layout, assistant_name, character, id"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +70,7 @@ class Device:
     layout: str = "sidebar"
     assistant_name: str = "AgentOS"
     character: str = "clay"
+    id: int = 0
 
 
 @dataclass(frozen=True, slots=True)
