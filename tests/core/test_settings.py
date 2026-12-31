@@ -250,14 +250,37 @@ def test_set_2_the_default_file_has_no_key_secret_or_price(provider: Provider) -
     text = default_config_text(provider)
     assert not any(prefix in text for prefix in KEY_PREFIXES)
     data = tomllib.loads(text)
-    assert "prices" not in data
-    assert "secrets" not in data
+    assert data["prices"] == {}
+    assert data["secrets"] == {}
     assert "daily_spend_limit_usd" not in data["server"]
-    for table in ("files", "shell", "connectors", "grants", "policy"):
-        assert not data.get(table, {}).get("allowed")
-    assert "trusted" not in data.get("shell", {})
-    assert "allowed_domains" not in data.get("shell", {})
-    assert "connectors" not in data
+    for table in ("files", "shell", "policy"):
+        assert not data[table].get("allowed")
+    assert data["shell"]["trusted"] == []
+    assert data["shell"]["allowed_domains"] == []
+    assert data["connectors"] == {"mcp": {}}
+    assert data["grants"] == {}
+
+
+@given(st.sampled_from(list(Provider)))
+def test_set_2_the_default_file_shows_every_section_empty_where_nothing_is_set(
+    provider: Provider,
+) -> None:
+    text = default_config_text(provider)
+    data = tomllib.loads(text)
+    assert data["grants"] == {}
+    assert data["connectors"] == {"mcp": {}}
+    assert data["secrets"] == {}
+    assert data["prices"] == {}
+    assert data["policy"] == {"always_risky": [], "trusted_external": []}
+    assert data["files"]["allowed"] == []
+    assert data["shell"]["trusted"] == []
+    assert data["shell"]["allowed_domains"] == []
+    assert data["shell"]["read_only"] == ["~/.cargo/bin", "~/.rustup"]
+    for header in ("[grants]", "[connectors]", "[connectors.mcp]", "[secrets]", "[prices]"):
+        assert f"\n{header}\n" in text
+    for name in ("always_risky", "trusted_external"):
+        assert f"{name} = []" in text
+    assert not any(prefix in text for prefix in KEY_PREFIXES)
 
 
 def test_set_2_the_file_lists_every_plain_setting_with_a_comment() -> None:
@@ -270,7 +293,7 @@ def test_set_2_the_file_lists_every_plain_setting_with_a_comment() -> None:
         index = next(i for i, line in enumerate(lines) if line.startswith(f"{key} = "))
         assert lines[index - 1].startswith("# ")
     assert "# daily_spend_limit_usd = " in text
-    assert "# [prices]" in text
+    assert '\n[prices]\n# "provider:model" = ' in text
     assert "config_version = 1" in lines
     assert "start_with_chat = true" in lines
     assert "daily_token_budget = 500000" in lines
