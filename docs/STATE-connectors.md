@@ -96,3 +96,6 @@ Mutation targets owed, as a list for the GitHub workflow:
 
 
 Review fixes merged as #228 (expiry clears refused-step text; disconnect removes the calendar address). Left for the owner's decision (they touch existing tests): a wrong-state hit on the loopback port currently ends the sign-in (should keep waiting), and unknown Google tools are offered as write per GMCP 3 (reviewer would block names with send, share, permission, public, forward, reply). Low: the keep-host offer stores the escaped or truncated host text from the audit event.
+
+2026-12-31 mutation on GitHub (run 52972512292, ref connectors-b): survivors/killed per function disconnect 39/67, calendar_ical 51/61, drive_folder 27/28, read_feed 13/14, feed_address 1/15, google_wizard 145/284, connect_google 8/31, add_connector_host 3/14, _insert 4/68, _is_exactly 2/12; client_from_file and approved_connector_hosts only failed the clean-suite stats step on two timing flakes and were rerun in run 52974925145 (with google_kind and the loopback listener). Local triage by a worker killed the behaviour survivors with 16 new tests (PR #258); the rest are wording, labels, timeouts, casts or equivalent. The loopback listener target is still running at the time of writing.
+
