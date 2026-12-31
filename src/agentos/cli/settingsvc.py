@@ -312,6 +312,11 @@ class SettingsService:
         self._home.mkdir(mode=0o700, parents=True, exist_ok=True)
         write_config(self._home, default_config_text(provider))
 
+    def ensure_first_config(self, provider: Provider) -> None:
+        """Writes the first config file for `provider` if there is none yet."""
+        if self._text() is None:
+            self.write_first_config(provider)
+
     # Shared
 
     def _text(self) -> str | None:

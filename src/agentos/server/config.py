@@ -43,7 +43,9 @@ def _fields(body: bytes) -> dict[str, str] | None:
     return {k: v for k, v in items.items() if isinstance(v, str)}
 
 
-class _Config:
+class ConfigApi:
+    """The config and key routes, and the approval request the web pages share."""
+
     def __init__(
         self,
         auth: Authenticator,
@@ -145,11 +147,15 @@ class _Config:
         got = await self._body(request, sender, "name", "value")
         if isinstance(got, Response):
             return got
-        actor = _actor(sender)
         try:
-            change = self._service.request_widening(actor, got[0], got[1])
+            ident = self.submit(_actor(sender), got[0], got[1])
         except SettingsError as error:
             return bad_request(str(error))
+        return JSONResponse({"id": str(ident), "status": "waiting for approval"}, 202)
+
+    def submit(self, actor: Actor, name: str, value: str) -> uuid.UUID:
+        """Puts a widening change to the user as an approval; it is applied only if approved."""
+        change = self._service.request_widening(actor, name, value)
         ask = ApprovalRequest(
             id=uuid.uuid7(),
             task=TaskId.new(),
@@ -157,12 +163,12 @@ class _Config:
             tool="change_config",
             summary=change.text,
             reason="a device asked to widen what AgentOS may do",
-            agent=sender.name,
+            agent=actor.name,
         )
         task = asyncio.create_task(self._decide(ask, actor, change))
         self._waiting.add(task)
         task.add_done_callback(self._waiting.discard)
-        return JSONResponse({"id": str(ask.id), "status": "waiting for approval"}, 202)
+        return ask.id
 
     async def _decide(self, ask: ApprovalRequest, actor: Actor, change: PendingChange) -> None:
         try:
@@ -181,16 +187,3 @@ class _Config:
             )
             return
         self._reload()
-
-
-def config_routes(
-    auth: Authenticator,
-    service: SettingsService,
-    pending: PendingApprovals,
-    user: UserId,
-    reload: Callable[[], None],
-    timeout_secs: float,
-    max_body: int,
-) -> list[Route]:
-    """The settings and keys routes for paired devices and clients."""
-    return _Config(auth, service, pending, user, reload, timeout_secs, max_body).routes()
