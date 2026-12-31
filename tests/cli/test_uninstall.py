@@ -440,7 +440,6 @@ REMOVE_COMMANDS = {
     ".local/share/uv/tools/agentos": "uv tool uninstall agentos",
     ".local/pipx/venvs/agentos": "pipx uninstall agentos",
     "opt/homebrew/Cellar/agentos/0.0.1/libexec": "brew uninstall agentos",
-    "lib/node_modules/@sakha-ai/sakha": "npm uninstall -g @sakha-ai/sakha",
 }
 
 
@@ -474,3 +473,12 @@ def test_ins_8_it_only_prints_a_remove_command_and_never_runs_one(
     prefix.mkdir(parents=True)
     assert uninstall(term, outside, "--yes", prefix=str(prefix)) == 0
     assert outside.uv_calls == []
+
+
+def test_ins_8_a_uv_tool_install_also_names_the_npm_launcher_remove_command(
+    tmp_path: Path,
+) -> None:
+    term, outside = make(tmp_path)
+    assert uninstall(term, outside, "--yes", prefix=uv_tool_prefix(tmp_path)) == 0
+    assert "`uv tool uninstall agentos`" in term.printed
+    assert "npm uninstall -g @sakha-ai/sakha" in term.printed
