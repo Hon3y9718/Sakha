@@ -1,6 +1,6 @@
 [project]
 name = "agentos"
-version = "0.0.0.1"
+version = "0.0.1"
 description = "Agent-first personal assistant runtime"
 readme = "Readme.md"
 license = "Apache-2.0"
