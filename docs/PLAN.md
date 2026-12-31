@@ -2274,7 +2274,7 @@ Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 l
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
 
-## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, approved by the owner 2026-12-31 as recommended (written with the old name `agentos`; after section 28 read it as `sakha`)
+## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY, awaiting approval except I-1, the name, which the owner decided (written with the old name `agentos`; after section 28 read it as `sakha`)
 
 **Why.** Today the only way to get the program is `git clone` and `uv sync` (`Readme.md`, Development), and the command is not on the user's PATH. The owner wants four ways to install it: a download, `pip`, Homebrew and npm. `docs/design/ci.md` already builds the wheel, the source archive and `SHA256SUMS` on a version tag and says publishing to a package index is "a later, separate decision": this is that decision.
 
