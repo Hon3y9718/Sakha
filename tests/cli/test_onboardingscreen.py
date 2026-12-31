@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import pytest
+from textual.app import App
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
 
@@ -322,3 +323,61 @@ def test_onbs_8_the_first_run_asks_on_the_screen_then_goes_on(tmp_path: Path) ->
     assert script.opened == ["ProviderApp", "ConfirmApp", "KeyApp"]
     assert started.key is not None
     assert started.key.reveal() == KEY
+
+
+# The answers of the screens become the same answers the plain prompts give (ONBS 3, 7)
+
+
+def scripted(*answers: str | None) -> tuple[ScreenPrompts, list[str]]:
+    asked: list[str] = []
+    remaining = list(answers)
+
+    def run(app: App[str | None]) -> str | None:
+        asked.append(type(app).__name__)
+        return remaining.pop(0)
+
+    return ScreenPrompts(run), asked
+
+
+@pytest.mark.parametrize(("answer", "said"), [("yes", True), ("no", False), ("skip", True)])
+def test_onbs_3_the_confirm_answers_yes_for_yes_and_skip_and_no_for_no(
+    answer: str, said: bool
+) -> None:
+    prompts, _ = scripted(answer)
+    assert prompts.confirm("Save it?") is said
+
+
+def test_onbs_3_skip_answers_the_next_key_question_empty_without_asking_and_only_once() -> None:
+    prompts, asked = scripted("skip", KEY)
+    prompts.confirm("Save it?")
+    assert prompts.secret("Key: ") == ""
+    assert asked == ["ConfirmApp"]
+    assert prompts.secret("Key: ") == KEY
+    assert asked == ["ConfirmApp", "KeyApp"]
+
+
+def test_onbs_3_a_key_question_with_no_skip_asks_the_screen() -> None:
+    prompts, asked = scripted(KEY)
+    assert prompts.secret("Key: ") == KEY
+    assert asked == ["KeyApp"]
+
+
+def ask_confirm(prompts: ScreenPrompts) -> object:
+    return prompts.confirm("Save it?")
+
+
+def ask_secret(prompts: ScreenPrompts) -> object:
+    return prompts.secret("Key: ")
+
+
+def ask_provider(prompts: ScreenPrompts) -> object:
+    return prompts.provider("Which?", PROVIDERS, PROVIDERS[0])
+
+
+@pytest.mark.parametrize("ask", [ask_confirm, ask_secret, ask_provider])
+def test_onbs_3_a_cancelled_question_ends_the_run_with_nothing_answered(
+    ask: Callable[[ScreenPrompts], object],
+) -> None:
+    prompts, _ = scripted(None)
+    with pytest.raises(KeyboardInterrupt):
+        ask(prompts)
