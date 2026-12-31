@@ -472,15 +472,13 @@ def test_self_1_a_logs_call_with_a_bad_limit_is_refused_when_run_directly() -> N
 
 def test_self_4_showing_settings_passes_the_name_only_when_it_is_text() -> None:
     tool, _ = by_name("agentos_config")
-    shown = {
-        str(args): asyncio.run(tool.run(args)).for_model
-        for args in (
-            {"action": "get"},
-            {"action": "get", "name": "model"},
-            {"action": "get", "name": 3},
-        )
-    }
-    assert list(shown.values()) == ["show None", "show model", "show None"]
+    calls_: list[JsonObject] = [
+        {"action": "get"},
+        {"action": "get", "name": "model"},
+        {"action": "get", "name": 3},
+    ]
+    shown = [asyncio.run(tool.run(args)).for_model for args in calls_]
+    assert shown == ["show None", "show model", "show None"]
 
 
 def test_self_4_a_plain_change_run_directly_is_applied_for_the_chat() -> None:
