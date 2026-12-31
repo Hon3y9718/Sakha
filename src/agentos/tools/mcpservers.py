@@ -15,6 +15,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import httpx
 
@@ -45,6 +46,7 @@ from agentos.core.tools import (
     server_question_asker,
 )
 from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
+from agentos.tools.googleauth import GoogleAuth, GoogleAuthError, Vault
 from agentos.tools.mcp import ConnectorTool
 from agentos.tools.mcp_http import HttpTransport
 from agentos.tools.mcpclient import (
@@ -100,6 +102,25 @@ class _Question:
     """What happened to the questions a server put during one call."""
 
     stopped: bool = False
+
+
+class _GoogleBearer:
+    """The signed-in user's token for a Google server; a sign-in failure is a client error."""
+
+    def __init__(self, auth: GoogleAuth) -> None:
+        self._auth = auth
+
+    async def token(self) -> str:
+        try:
+            return await self._auth.access_token()
+        except GoogleAuthError as error:
+            raise McpClientError(str(error)) from None
+
+    async def renew(self) -> str:
+        try:
+            return await self._auth.renew()
+        except GoogleAuthError as error:
+            raise McpClientError(str(error)) from None
 
 
 @dataclass(slots=True)
@@ -196,6 +217,7 @@ class _Connection:
                 secrets,
                 timeout=config.timeout_secs,
                 transport=manager.http,
+                bearer=_GoogleBearer(manager.google()) if config.oauth == "google" else None,
             )
         assert config.command is not None  # a server has a command or a url
         runner = manager.runner
@@ -469,6 +491,7 @@ class ServerManager:
         self.registry = registry
         self.http = http
         self._secrets = secrets
+        self._google: GoogleAuth | None = None
         self._audit = audit
         self._clock = clock
         self._connections = {
@@ -489,6 +512,14 @@ class ServerManager:
             ) from None
         self.redactor.add(secret)
         return secret.reveal()
+
+    def google(self) -> GoogleAuth:
+        """The one Google sign-in every Google server shares; made at first use."""
+        if self._google is None:
+            # only used to refresh here; the sign-in itself is made with a store that can save
+            vault = cast(Vault, self._secrets)
+            self._google = GoogleAuth(vault, self.redactor, self._clock, http=self.http)
+        return self._google
 
     def state_folder(self, name: str) -> Path:
         """The server's own folder, made if needed, readable and writable by the user only."""

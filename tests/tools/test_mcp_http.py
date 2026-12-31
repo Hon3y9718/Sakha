@@ -599,3 +599,109 @@ async def test_gmcp_9_other_statuses_still_end_the_connection_and_are_not_rate_l
         assert not isinstance(error.value, McpRateLimited)
         with pytest.raises(McpClientError, match="closed"):
             await client.call_tool("search", {})
+
+
+# GMCP 2: a bearer token that is asked for on every message and renewed once after a 401
+
+
+class Bearer:
+    """A stand-in token source: each renewal hands out the next token."""
+
+    def __init__(self, *tokens: str) -> None:
+        self.tokens = list(tokens)
+        self.renewed = 0
+
+    async def token(self) -> str:
+        return self.tokens[0]
+
+    async def renew(self) -> str:
+        self.renewed += 1
+        self.tokens.pop(0)
+        return self.tokens[0]
+
+
+def bearer_transport(server: Server, bearer: Bearer) -> HttpTransport:
+    return HttpTransport(
+        "google-gmail",
+        URL,
+        {},
+        timeout=5.0,
+        transport=httpx.MockTransport(server),
+        bearer=bearer,
+    )
+
+
+def tokens_sent(server: Server) -> list[str]:
+    return [r.headers.get("authorization", "") for r in server.requests if r.method == "POST"]
+
+
+@sync
+async def test_gmcp_2_every_message_carries_the_current_bearer_token() -> None:
+    server = Server()
+    client = await McpClient.connect(
+        bearer_transport(server, Bearer("tok-one")),
+        timeout=5.0,
+        elicit=None,
+        on_refused=Seen().on_refused,
+        on_tools_changed=Seen().on_changed,
+    )
+    async with client:
+        await client.list_tools()
+    assert set(tokens_sent(server)) == {"Bearer tok-one"}
+    deleted = [r for r in server.requests if r.method == "DELETE"]
+    assert [r.headers["authorization"] for r in deleted] == ["Bearer tok-one"]
+
+
+@sync
+async def test_gmcp_2_a_401_renews_the_token_once_and_sends_the_message_again() -> None:
+    bearer = Bearer("tok-old", "tok-new")
+    calls = 0
+
+    def call(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(401, text="expired")
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": 2, "result": {"content": []}})
+
+    server = Server({"tools/call": call})
+    client = await McpClient.connect(
+        bearer_transport(server, bearer),
+        timeout=5.0,
+        elicit=None,
+        on_refused=Seen().on_refused,
+        on_tools_changed=Seen().on_changed,
+    )
+    async with client:
+        await client.call_tool("search", {})
+    assert bearer.renewed == 1
+    assert tokens_sent(server)[-2:] == ["Bearer tok-old", "Bearer tok-new"]
+
+
+@sync
+async def test_gmcp_2_a_second_401_gives_up_with_the_way_to_sign_in_again() -> None:
+    bearer = Bearer("tok-old", "tok-new", "tok-never")
+    server = Server({"tools/call": lambda _: httpx.Response(401, text="no")})
+    client = await McpClient.connect(
+        bearer_transport(server, bearer),
+        timeout=5.0,
+        elicit=None,
+        on_refused=Seen().on_refused,
+        on_tools_changed=Seen().on_changed,
+    )
+    async with client:
+        with pytest.raises(McpClientError) as caught:
+            await client.call_tool("search", {})
+    assert str(caught.value) == "Google refused the sign-in; run `agentos connect google`"
+    assert bearer.renewed == 1
+
+
+@sync
+async def test_gmcp_2_a_server_without_a_bearer_source_keeps_the_old_401_message() -> None:
+    server = Server({"tools/call": lambda _: httpx.Response(401)})
+    async with await connect(server) as client:
+        with pytest.raises(McpClientError, match="agentos connectors secret docs"):
+            await client.call_tool("search", {})
+    assert [body_of(r)["method"] for r in server.requests if r.method == "POST"].count(
+        "tools/call"
+    ) == 1
