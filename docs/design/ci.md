@@ -36,8 +36,8 @@ demand. The workflow is
   shell steps only through environment variables, never pasted into a script.
 - **Pinned actions:** each `uses:` is a full commit hash with the version in a comment, so a moved tag
   cannot change what runs. To upgrade one, look up the new tag's commit and change both.
-- **Not in CI:** mutation testing (hours; run per item and in the final sweep), the live checks (they spend
-  provider credit), and the blind review.
+- **Not in CI:** mutation testing on pull requests and pushes (hours; it runs by hand, see "Mutation on
+  GitHub"), the live checks (they spend provider credit), and the blind review.
 - **Branch protection:** CI is only a check until GitHub is told to require it. The owner turns on a rule
   for `main` that requires a pull request and the `Python checks (ubuntu-latest)` and `Build and check the package` jobs, with 0 required approvals.
 
@@ -54,6 +54,28 @@ demand. The workflow is
 One-time setup (owner, on GitHub): Settings, Environments, New environment `release`; tick "Required
 reviewers" and add yourself; under "Deployment branches and tags" choose "Selected branches and tags"
 and add the tag rule `v*`. Not PyPI: publishing to a package index is a later, separate decision.
+
+## Mutation on GitHub
+
+`.github/workflows/mutation.yml` runs `mutmut` on GitHub's machines (the repository is public, so the
+minutes are free). It starts by hand only (`workflow_dispatch`), never on a pull request or a push, so it
+cannot run untrusted code with any privilege: read-only token, no secrets, pinned actions, and inputs
+reach shell steps only through environment variables.
+
+- **Start it:** `gh workflow run mutation.yml -f targets='["agentos.core.gate.x*","agentos.server.mcp.xǁ*"]'`
+  with optional `-f ref=<branch or commit>` (default: the ref it was started on), `-f max_children=4`
+  (1 to 8) and `-f os=macos-latest` (default `ubuntu-latest`). The workflow file must be on `main` before
+  it can be started.
+- **Targets:** a JSON list of 1 to 50 mutmut name patterns, each made of letters, digits, `. _ *` and the
+  mutant separator `ǁ`. An empty list is refused: whole-package runs crash, so name functions.
+  `scripts/mutation_targets.py` checks every input and builds the matrix.
+- **How it runs:** one runner per target, up to 20 at once; one failing target does not cancel the others.
+  Each runs `uv run mutmut run --max-children N <pattern>` with the `[tool.mutmut]` settings from
+  `pyproject.toml`.
+- **Results:** each target writes its killed, survived and timeout counts and, for every survivor, the
+  `mutmut show` diff into its job summary and into one artifact (`mutation-<n>`, kept 14 days). The last
+  job, "Totals per target", lists the counts of all targets and the system they ran on. Code that only
+  works on macOS cannot be killed on Ubuntu: run those targets with `os=macos-latest`.
 
 ## Deploying `main` to the hosted instance (item 162)
 
