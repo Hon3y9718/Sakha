@@ -85,3 +85,15 @@ test("with neither agentos nor uv it explains how to install uv and fails", () =
   assert.match(r.stderr, /uv/);
   assert.match(r.stderr, /astral\.sh/);
 });
+
+test("a release base that is not https or file is refused and nothing is downloaded or installed", () => {
+  const { bin, calls } = fakeBin({ withUv: true });
+  for (const base of ["http://example.com/r/", "ftp://example.com/r/", "example.com/r/"]) {
+    const r = run(bin, base);
+    assert.equal(r.status, 1, base);
+    assert.match(r.stderr, /https:\/\/ or file:\/\//, base);
+  }
+  const log = existsSync(calls) ? readFileSync(calls, "utf8") : "";
+  assert.doesNotMatch(log, /tool install/);
+  assert.equal(existsSync(join(bin, "agentos")), false);
+});
