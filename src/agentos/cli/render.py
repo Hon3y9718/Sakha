@@ -49,7 +49,14 @@ class Interrupted:
     """A task the user stopped."""
 
 
-type Block = Say | ToolLine | ToolResult | Failure | Interrupted
+@dataclass(frozen=True, slots=True)
+class Private:
+    """Lines for the user alone (a pairing code): drawn once, kept in no record."""
+
+    text: str
+
+
+type Block = Say | ToolLine | ToolResult | Failure | Interrupted | Private
 
 
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")

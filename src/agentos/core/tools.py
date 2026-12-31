@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Protocol
@@ -150,6 +151,11 @@ class CallContext:
 
 
 call_context: ContextVar[CallContext | None] = ContextVar("call_context", default=None)
+
+
+# Shows a line to the user alone, on the channel the task came from: it is never recorded, sent
+# to the model or replayed. Set by the channel for the task now running; None when it cannot.
+user_display: ContextVar[Callable[[str], None] | None] = ContextVar("user_display", default=None)
 
 
 class ToolRegistry:

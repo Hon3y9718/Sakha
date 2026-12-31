@@ -35,7 +35,9 @@ def _record(
     )
 
 
-def make_pairing_code(env: Env, name: str, kind: DeviceKind, clock: Clock) -> str:
+def make_pairing_code(
+    env: Env, name: str, kind: DeviceKind, clock: Clock, actor: Actor = CONSOLE
+) -> str:
     """Makes a one-time pairing code and records it; the code itself is kept nowhere else."""
     home = open_home(env)
     with (
@@ -43,7 +45,7 @@ def make_pairing_code(env: Env, name: str, kind: DeviceKind, clock: Clock) -> st
         closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit,
     ):
         code = devices.create_pairing_code(name, kind)
-        _record(audit, clock, "device_pairing_started", {"name": name, "kind": kind.value})
+        _record(audit, clock, "device_pairing_started", {"name": name, "kind": kind.value}, actor)
     return code
 
 
