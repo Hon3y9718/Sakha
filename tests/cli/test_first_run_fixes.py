@@ -217,3 +217,13 @@ def test_set_18_a_file_that_is_not_valid_toml_is_reported_not_given_a_model(
             home, "this is = = not toml", lambda: ModelSpec(Provider.OPENAI, "x"), notices.append
         )
     assert notices == []
+
+
+def test_set_18_a_file_without_a_model_and_a_key_for_another_provider_asks_nothing(
+    tmp_path: Path,
+) -> None:
+    term = grants_only(tmp_path)
+    term.environ = {"GEMINI_API_KEY": KEY}
+    start_up(term.env())
+    assert not any("Welcome" in line for line in term.err)
+    assert term.answers == []

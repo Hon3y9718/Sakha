@@ -166,3 +166,23 @@ def test_onb_5_with_no_terminal_nothing_is_asked_or_written(tmp_path: Path) -> N
         start_up(term.env())
     assert not (term.agentos / "config.toml").exists()
     assert term.keychain.items == {}
+
+
+def test_set_19_the_welcome_and_the_last_line_are_coloured_on_a_colour_terminal(
+    tmp_path: Path,
+) -> None:
+    term = first_run(tmp_path, "", "y", KEY, TERM="xterm-256color")
+    start_up(term.env())
+    assert term.err[0].startswith("\x1b[")
+    assert "Welcome to AgentOS" in term.err[0]
+    assert term.err[-1].startswith("\x1b[")
+    assert "done" in term.err[-1]
+
+
+def test_set_19_the_no_terminal_steps_name_the_model_the_key_is_for(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    term.environ = {}
+    with pytest.raises(StartupError) as caught:
+        start_up(term.env())
+    assert "to talk to openai:" in str(caught.value)
+    assert "export OPENAI_API_KEY=" in str(caught.value)
