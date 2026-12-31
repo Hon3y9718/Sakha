@@ -392,3 +392,59 @@ def test_set_12_a_key_set_through_the_api_appears_in_no_response_log_audit_row_o
 
     with tempfile.TemporaryDirectory() as raw:
         asyncio.run(go(Path(raw)))
+
+
+async def test_set_10_a_device_cannot_approve_the_change_it_asked_for(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        own = await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            w.device,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        assert own.status_code == 403
+        await asyncio.sleep(0.1)
+        assert w.config() == before
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]
+
+
+async def test_set_10_another_paired_device_can_approve_the_change(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        before = w.config()
+        other = w.server.pair_directly("tablet")
+        await w.server.request(
+            "POST", "/api/config/requests", w.device, json={"name": "shell.trusted", "value": "ls"}
+        )
+        found = await _waiting(w)
+        answered = await w.server.request(
+            "POST",
+            f"/approvals/{found['id']}",
+            other,
+            json={"answer": "approve", "channel": "phone"},
+        )
+        assert answered.status_code == 200
+        for _ in range(200):
+            if w.config() != before:
+                break
+            await asyncio.sleep(0.01)
+        assert "ls" in w.config()
+
+
+async def test_set_13_a_config_request_is_audited_when_it_is_raised(tmp_path: Path) -> None:
+    async with wired(tmp_path) as w:
+        await w.server.request(
+            "POST",
+            "/api/config/requests",
+            w.device,
+            json={"name": "shell.trusted", "value": "make"},
+        )
+        [row] = [e for e in w.audit.events if e.kind == "config_change_raised"]
+        assert (row.actor.kind, row.actor.name, row.outcome) == ("device", "phone", "ok")
+        assert "make" in str(row.detail["change"])
+        assert row.detail["status"] == "waiting for approval"
+        assert not [e for e in w.audit.events if e.kind == "config_changed"]

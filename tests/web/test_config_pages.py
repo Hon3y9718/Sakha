@@ -396,3 +396,13 @@ async def test_set_18_an_invalid_config_file_shows_the_plain_error_on_every_page
             page = await w.get(path)
             assert page.status_code < 500, path
             assert "the config file is not valid" in page.text
+
+
+async def test_set_15_a_local_model_user_with_no_key_is_not_sent_to_the_first_run_page(
+    tmp_path: Path,
+) -> None:
+    write_config(tmp_path, default_config_text(Provider.OLLAMA))
+    async with wired(tmp_path, config=False) as w:
+        assert "ollama:" in w.config()
+        home = await w.get("/")
+        assert home.headers.get("location") != "/first-run"
