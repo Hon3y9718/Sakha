@@ -1,9 +1,16 @@
 """Acceptance tests for `agentos mcp`, the stdio pipe to the server (docs/PLAN.md, CONN 52, 53)."""
 
 import json
+import os
+import select
+import subprocess
+import sys
+import threading
 from collections.abc import Iterator
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -174,3 +181,56 @@ def test_conn_52_mcp_takes_no_arguments_and_has_help(tmp_path: Path) -> None:
     again = terminal(tmp_path / "again", None)
     assert again.run("mcp", "--help") == 0
     assert "AGENTOS_CALLER_TOKEN" in again.printed
+
+
+def test_conn_52_an_answer_reaches_a_pipe_reader_before_stdin_closes(tmp_path: Path) -> None:
+    class Stub(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self._send(b'{"kind": "client"}')
+
+        def do_POST(self) -> None:
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self._send(b'{"jsonrpc": "2.0", "id": 1, "result": {}}')
+
+        def _send(self, body: bytes) -> None:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            pass
+
+    stub = HTTPServer(("127.0.0.1", 0), Stub)
+    threading.Thread(target=stub.serve_forever, daemon=True).start()
+    home = tmp_path / "home"
+    home.mkdir()
+    config = CONFIG + f'[mcp]\nserver = "http://127.0.0.1:{stub.server_port}"\n'
+    (home / "config.toml").write_text(config)
+    env = {
+        "PATH": os.environ["PATH"],
+        "AGENTOS_HOME": str(home),
+        "AGENTOS_CALLER_TOKEN": "tok",
+        "PYTHONUNBUFFERED": "",
+    }
+    bridge = subprocess.Popen(
+        [sys.executable, "-c", "from agentos.cli import main; raise SystemExit(main())", "mcp"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        text=True,
+    )
+    try:
+        assert bridge.stdin is not None
+        assert bridge.stdout is not None
+        bridge.stdin.write(INITIALIZE + "\n")
+        bridge.stdin.flush()
+        ready, _, _ = select.select([bridge.stdout], [], [], 10)
+        assert ready, "no answer arrived while stdin was still open"
+        assert '"result"' in bridge.stdout.readline()
+    finally:
+        bridge.kill()
+        bridge.wait()
+        stub.shutdown()

@@ -501,7 +501,7 @@ def main() -> int:
         ask=input,
         ask_secret=getpass.getpass,
         read_stdin=sys.stdin.read,
-        out=print,
+        out=lambda text: print(text, flush=True),
         err=lambda text: print(text, file=sys.stderr),
         keychain=keyring,
         transport=HttpxTransport(MODEL_TIMEOUT_SECS),
