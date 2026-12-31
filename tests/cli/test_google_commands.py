@@ -662,3 +662,14 @@ def test_gmcp_13_calendar_ical_reads_at_most_8_mib(tmp_path: Path, size: int, co
     head = b"BEGIN:VCALENDAR\r\n"
     result, _, _ = ical(tmp_path, "y", ICAL, body=[head, b" " * (size - len(head))])
     assert result == code
+
+
+def test_gmcp_12_disconnect_also_deletes_the_saved_calendar_feed_address(tmp_path: Path) -> None:
+    google = FakeGoogle()
+    term = connected(tmp_path, google)
+    term.keychain.items[("agentos", "AGENTOS_GOOGLE_ICAL_URL")] = ICAL
+    term.answers = ["y"]
+    assert disconnect_google(term.env(), http=httpx.MockTransport(google)) == 0
+    assert secret_in_store(term, "AGENTOS_GOOGLE_ICAL_URL") is None
+    assert "calendar feed address" in term.printed
+    assert "private-abc123token" not in term.printed

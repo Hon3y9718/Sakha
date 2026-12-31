@@ -440,10 +440,11 @@ def _disconnect(env: Env, http: httpx.AsyncBaseTransport | None) -> int:
         raise ConnectorsCommandError("this needs a terminal to ask you, so nothing was changed")
     home = open_home(env)
     store = secret_store(env, _config(home))
-    names = (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN)
+    names = (CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, ICAL_URL)
     env.out(
-        "This asks Google to end the sign-in and deletes the client ID, client secret and "
-        "refresh token from your keychain. Your Google servers stay in the config."
+        "This asks Google to end the sign-in and deletes the client ID, client secret, "
+        "refresh token and calendar feed address from your keychain. Your Google servers stay "
+        "in the config."
     )
     if not _agrees(env, "Disconnect Google?"):
         env.out("nothing was changed")
@@ -479,7 +480,10 @@ def _disconnect(env: Env, http: httpx.AsyncBaseTransport | None) -> int:
             "security settings."
         )
         return 1
-    env.out("Google is disconnected: the sign-in is revoked and the secrets are deleted.")
+    env.out(
+        "Google is disconnected: the sign-in is revoked and the secrets, including the "
+        "calendar feed address, are deleted."
+    )
     return 0
 
 
