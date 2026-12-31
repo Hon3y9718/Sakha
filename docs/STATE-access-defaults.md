@@ -6,7 +6,7 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 
 | Item | Status |
 |---|---|
-| 192 workspace | starting |
+| 192 workspace | worker resuming in worktree agent-aafa588ea4d5385d6 (main merged into step branch 2026-12-31) |
 | 193 default reads | waiting on 192 |
 | 194 dialog | waiting on 193 |
 | 196 server scope | waiting on 193 |
