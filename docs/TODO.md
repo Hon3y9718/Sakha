@@ -277,7 +277,7 @@ Step branch `cli-help`.
 172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).
 
-192. [ ] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
+192. [x] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
 193. [ ] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
 194. [ ] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
 195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
