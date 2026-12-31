@@ -10,7 +10,7 @@ from pathlib import Path
 from agentos.cli.home import HomeError, mark_workspace_created, read_config, set_default_model
 from agentos.core.config import ConfigError, parse_config
 from agentos.core.escape import escape_for_display
-from agentos.core.grants import refusal
+from agentos.core.grants import Grant, refusal
 from agentos.core.models import DEFAULT_MODEL
 from agentos.store.grants import GrantError, GrantStore
 from agentos.tools.folders import DIR_FLAGS
@@ -52,28 +52,30 @@ def workspace_problem(user_home: Path, agentos_home: Path) -> str | None:
     return None if why is None else f"{shown} is not used as the workspace: {why}"
 
 
-def ensure_workspace(store: GrantStore, home: Path, user_home: Path) -> list[str]:
-    """Makes the workspace and grants it read and write, once; returns notices for the user.
+def ensure_workspace(
+    store: GrantStore, home: Path, user_home: Path
+) -> tuple[Grant | None, list[str]]:
+    """Makes the workspace and grants it read and write, once; returns the new grant and notices.
 
     Nothing is asked. After the first time only the safety check runs, so a workspace the user
     removed with `agentos folders remove` stays removed.
     """
     problem = workspace_problem(user_home, home)
     if problem is not None:
-        return [problem]
+        return None, [problem]
     try:
         text = read_config(home)
         if text is not None and parse_config(text).access.workspace_created:
-            return []
+            return None, []
         path = user_home / WORKSPACE_NAME
         with contextlib.suppress(FileExistsError):
             path.mkdir(mode=0o700)
         if (problem := workspace_problem(user_home, home)) is not None:
-            return [problem]
+            return None, [problem]
         if text is None:  # a config with no model would not load again
             set_default_model(home, DEFAULT_MODEL)
-        store.add(path, "write", CHANNEL)
+        grant = store.add(path, "write", CHANNEL)
         mark_workspace_created(home)
     except (OSError, HomeError, GrantError, ConfigError) as error:
-        return [f"The workspace could not be set up: {escape_for_display(str(error))}"]
-    return []
+        return None, [f"The workspace could not be set up: {escape_for_display(str(error))}"]
+    return grant, []

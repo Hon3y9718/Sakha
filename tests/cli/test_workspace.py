@@ -1,5 +1,6 @@
 """Acceptance tests for the workspace folder (docs/PLAN.md, ACD 1 to 3)."""
 
+import asyncio
 import json
 import os
 import stat
@@ -21,6 +22,8 @@ from agentos.tools.files import ListDirTool, ReadFileTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.writes import WriteFileTool
+from tests.cli.test_runtime import config_for
+from tests.cli.test_runtime import start as start_runtime
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import Terminal, configured
 
@@ -115,6 +118,20 @@ def test_acd_2_a_relative_path_lands_in_the_workspace(tmp_path: Path) -> None:
     term = terminal(tmp_path, tool_call_reply("write_file", path="rel.txt", content="hi"))
     start(term)
     assert (tmp_path / "AgentOS" / "rel.txt").read_text() == "hi"
+
+
+def test_acd_2_the_shell_starts_in_the_workspace_when_no_project_folder_is_given(
+    tmp_path: Path,
+) -> None:
+    async def go() -> str:
+        runtime = await start_runtime(config_for("openai:gpt-test"), tmp_path)
+        try:
+            with runtime.folders.resolve(".") as target:
+                return target.path
+        finally:
+            runtime.close()
+
+    assert asyncio.run(go()) == str((tmp_path / "AgentOS").resolve())
 
 
 def test_acd_2_in_the_workspace_files_are_listed_read_and_searched(tmp_path: Path) -> None:

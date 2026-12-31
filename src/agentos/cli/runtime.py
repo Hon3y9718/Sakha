@@ -464,12 +464,15 @@ async def build_runtime(
     grant_store = GrantStore(
         home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit
     )
-    notices.extend(ensure_workspace(grant_store, home, user_home))
     saved, warnings = grant_store.load()
+    notices.extend(warnings)
+    workspace, problems = ensure_workspace(grant_store, home, user_home)
+    notices.extend(problems)
+    if workspace is not None:
+        saved.append(workspace)
     saved.sort(
         key=lambda grant: grant.channel != CHANNEL
     )  # a relative path starts in the workspace
-    notices.extend(warnings)
     try:
         folders = _allowed_folders(config, home, user_home, saved)
     except StartupError:
