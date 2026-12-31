@@ -473,10 +473,12 @@ def test_acd_6_a_named_folder_shows_the_resolved_path_and_a_yes_is_used_without_
         assert saved_modes(chat) == {str(downloads): "read"}
         assert len(audit_of(chat, "grant_added")) == 1
 
-    in_chat(tmp_path, scenario, replies)
+    in_chat_no_defaults(tmp_path, scenario, replies)
 
 
-def test_acd_6_a_write_asks_to_allow_writing_in_the_folder(tmp_path: Path) -> None:
+def test_acd_6_a_write_to_a_default_read_place_asks_and_a_yes_makes_it_read_and_write_for_good(
+    tmp_path: Path,
+) -> None:
     downloads, _ = outside_read(tmp_path)
     replies = InOrder(
         tool_call_reply("write_file", path=str(downloads / "new.txt"), content="x"),
@@ -487,6 +489,10 @@ def test_acd_6_a_write_asks_to_allow_writing_in_the_folder(tmp_path: Path) -> No
         await start(chat, "save a file in Downloads")
         words = await waiting_question(chat)
         assert f"Allow writing in {downloads}?" in words
-        await chat.press("4")
+        assert saved_modes(chat)[str(downloads)] == "read"  # the default grant
+        await chat.press("1")  # read and write
+        await chat.settle()
+        assert (downloads / "new.txt").read_text() == "x"
+        assert saved_modes(chat)[str(downloads)] == "write"
 
     in_chat(tmp_path, scenario, replies)
