@@ -278,10 +278,10 @@ Step branch `cli-help`.
 173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).
 
 192. [x] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
-193. [ ] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
-194. [ ] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
-195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
-196. [ ] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
+193. [x] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
+194. [x] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
+195. [x] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
+196. [x] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
 197. [ ] Access defaults: eval cases (ACD 14). After 194.
 198. [ ] Access defaults: remove the start-of-chat trust question; its tests move to the dialog (ACD 13). After 194; needs the owner's approval of the listed tests.
 ## The family of agents (FAM, asked for by the owner 2026-12-27, see PLAN 26; all decisions approved 2026-12-31)
