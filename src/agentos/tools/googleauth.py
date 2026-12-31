@@ -71,7 +71,7 @@ class SignIn:
 
 
 class LoopbackListener:
-    """A listener on 127.0.0.1 that takes one redirect from Google and then closes."""
+    """A listener on 127.0.0.1 that waits for the one redirect from Google and then closes."""
 
     def __init__(self, state: str) -> None:
         self._state = state
@@ -126,12 +126,16 @@ class LoopbackListener:
                 return  # a connection that never sent a request is not the redirect
             if self._outcome.done():
                 return
-            try:
-                self._outcome.set_result(self._check(head.decode("ascii", errors="replace")))
-                status, body = "200 OK", "Signed in. You can close this tab."
-            except GoogleAuthError as error:
-                self._outcome.set_exception(error)
-                status, body = "400 Bad Request", "Sign-in was refused. Go back to the terminal."
+            status, body = "400 Bad Request", "Sign-in was refused. Go back to the terminal."
+            query = self._query(head.decode("ascii", errors="replace"))
+            state = query.get("state", [""])[0]
+            # a request with the wrong state is not Google's answer: keep waiting for it
+            if hmac.compare_digest(state.encode(), self._state.encode()):
+                try:
+                    self._outcome.set_result(self._code(query))
+                    status, body = "200 OK", "Signed in. You can close this tab."
+                except GoogleAuthError as error:
+                    self._outcome.set_exception(error)
             writer.write(_PAGE.format(status=status, length=len(body), body=body).encode("ascii"))
             with contextlib.suppress(ConnectionError):
                 await writer.drain()
@@ -140,12 +144,13 @@ class LoopbackListener:
             if self._outcome.done() and self._server is not None:
                 self._server.close()  # not awaited: it would wait for this very connection
 
-    def _check(self, request_line: str) -> str:
+    @staticmethod
+    def _query(request_line: str) -> dict[str, list[str]]:
         parts = request_line.split(" ")
-        query = parse_qs(urlsplit(parts[1]).query) if len(parts) == 3 else {}
-        state = query.get("state", [""])[0]
-        if not hmac.compare_digest(state.encode(), self._state.encode()):
-            raise GoogleAuthError("the sign-in came back with the wrong state and was refused")
+        return parse_qs(urlsplit(parts[1]).query) if len(parts) == 3 else {}
+
+    @staticmethod
+    def _code(query: dict[str, list[str]]) -> str:
         if "error" in query:
             raise GoogleAuthError("Google says access was not allowed")
         code = query.get("code", [""])[0]

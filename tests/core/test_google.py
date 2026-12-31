@@ -92,6 +92,20 @@ def test_gmcp_3_a_tool_not_in_the_table_is_a_write(host: str) -> None:
     assert google_kind(host, "brand_new_tool") is GoogleKind.WRITE
 
 
+@pytest.mark.parametrize("host", [GMAIL, DRIVE, CALENDAR])
+@pytest.mark.parametrize(
+    "name",
+    ["send_draft", "send_email", "create_permission", "update_file_permissions", "make_public"],
+)
+def test_gmcp_6_a_new_tool_that_sends_or_shares_is_blocked_not_a_write(
+    host: str, name: str
+) -> None:
+    assert google_kind(host, name) is GoogleKind.BLOCKED
+    accepted, notices = accept_tools("g", listed(name), (), google_host=host)
+    assert accepted == []
+    assert name in notices[0]
+
+
 def test_gmcp_3_another_hosts_read_tool_is_unknown_here_so_a_write() -> None:
     assert google_kind(GMAIL, "list_events") is GoogleKind.WRITE
 
