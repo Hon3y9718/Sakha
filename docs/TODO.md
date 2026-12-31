@@ -361,3 +361,9 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 229. [ ] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
 230. [ ] Re-record evals whose prompt changed, after the owner's yes and budget (REN 8). After 227.
 231. [ ] Owner's fresh-machine and upgrade check; runbooks updated (REN 2, 3, 4). After 228.
+232. [ ] Dockerfile and entrypoint, non-root, `/data` volume (DKR 1, 2, 7). After 227 (rename).
+233. [ ] `compose.yaml`, seccomp profile and hardening, static test (DKR 3, 5). After 232.
+234. [ ] Mounted folders become granted folders with their mode (DKR 4). After 232.
+235. [ ] Docker docs and runbooks (DKR 6, 9). After 233.
+236. [ ] Release job builds and publishes the image with an attestation; written and dry-run only (D-2). After 233.
+237. [ ] Live check on the owner's VPS beside the existing project (DKR 5, 6, 8). After 233, 234.

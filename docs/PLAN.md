@@ -2595,3 +2595,46 @@ Items (numbers after 189): 190 the shared two-question onboarding flow and `agen
 
 Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.md`.
 **28.7 Risks.** Lost keys or settings on upgrade (28.3). A missed `agentos` in a string, a path or a regular expression that only shows at run time (REN-1's scan and the full suite catch most; the owner's upgrade check catches the rest). Recorded eval replies that no longer match (R-3). The mutation configuration and CI paths (REN-6). A half-renamed branch: the rename lands as one pull request or not at all.
+
+## 29. Run Sakha in Docker from day one (DKR), asked for by the owner 2026-12-31; PLAN ONLY, waits for the owner's approval of decisions D-1 to D-6
+
+**Why.** The owner wants Sakha installable as a Docker container from the first release, with the host install (`install.sh`, pip, Homebrew, npm) still available for those who want it. In a container, the user decides exactly what Sakha can see and change: its own data lives in a volume or in one folder made for it, and the only other places it reaches are the folders the user mounts. This also fits a shared server, which `docs/design/deployment.md` already says should use a container; the owner's VPS runs another project in Docker.
+
+**29.1 What the user gets**
+- One command (`docker compose up -d` with the shipped `compose.yaml`, or a single `docker run`) starts the headless server. Image `sakha` (built locally from the `Dockerfile` on day one; a published image on GHCR is D-2).
+- Data (`config.toml`, the audit log, task store, skills, the workspace `~/Sakha`) lives under `/data` in the container, backed by a named volume `sakha-data`, or by a root-owned folder on the host, for example `/var/lib/sakha` (the user's choice in the compose file).
+- Other folders are reached only through bind mounts the user writes, each `:ro` or `:rw`. Inside the container the home folder is `/data`, so the folder-access defaults of section 25 do not expose host folders: a mounted folder is a granted folder, read-only unless mounted `:rw`. The request-more-access dialog still asks the user; it can only add folders that are mounted.
+- Keys are never in the image or in `compose.yaml`: a Docker secret or a `0600` env file the user makes; the shell's own environment stays scrubbed (invariant 4).
+- The server listens on `127.0.0.1` or a private address only, never on `0.0.0.0` and never on 80 or 443 (so it cannot collide with the user's other containers), with the same pairing and approvals as everywhere (invariants 2, 3, 8).
+- Hardened by default: a non-root user in the image, read-only root filesystem (writes only to `/data` and a tmpfs), all Linux capabilities dropped, `no-new-privileges`, no `--privileged`, no Docker socket, memory and process limits.
+
+**29.2 Acceptance criteria**
+1. DKR-1. The image builds from a clean checkout and `sakha --version` runs in it as a non-root user.
+2. DKR-2. First start in an empty volume writes the one default `config.toml`, the workspace and the audit log under `/data`, and nothing outside `/data`, the tmpfs and the mounts.
+3. DKR-3. The shipped `compose.yaml` passes a static test: a non-root `user`, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`, no `privileged`, no `network_mode: host`, no Docker socket mount, no `ports` entry bound to `0.0.0.0` or to 80/443, no key value in the file.
+4. DKR-4. A file in a mounted folder is readable by the agent, writable only when the mount is `:rw`, and a path outside every mount is refused with the same message as on the host.
+5. DKR-5. The shell tool runs commands in the bubblewrap sandbox inside the container (never unsandboxed, `docs/design/shell.md`); a command cannot read `/data/secrets`, the key file or `id_rsa`-style files in a mounted folder, and cannot reach the network except the allowed domains.
+6. DKR-6. Pairing from the host (`docker exec ... sakha devices add`) prints a one-time code; a paired device can use the API; a client cannot approve (invariant 8).
+7. DKR-7. Stopping and removing the container and starting a new one on the same volume keeps config, audit log and tasks; `docker volume rm` removes everything and nothing is left on the host.
+8. DKR-8. Starting it beside another project's containers on the same Docker host changes none of them (same ports, networks and volumes untouched), checked live on the owner's VPS (item 237).
+9. DKR-9. `docs/install.md` and `docs/design/deployment.md` describe the Docker path and the root (host) path side by side, with when to pick which.
+
+**29.3 Items** (all after the rename, so the image and commands carry the final name; they share no file with the open step pull requests)
+- 232. `Dockerfile` and entrypoint (DKR 1, 2, 7). Multi-stage, small base, the runner and its production dependencies staged as in `scripts/stage_runner.py`, non-root user, `/data` volume.
+- 233. `compose.yaml`, the seccomp profile and the hardening (DKR 3, 5). Static test of the compose file; the profile is the Docker default plus the user-namespace calls bubblewrap needs, not `unconfined` (D-1).
+- 234. Mounts as grants (DKR 4): in a container, mounted folders become the granted folders with their `ro`/`rw` mode; tests with temp folders (section 25 code, no new access path).
+- 235. Docs and runbooks (DKR 6, 9): `docs/install.md`, `docs/design/deployment.md`, the VPS quick start's Docker variant.
+- 236. Release job: build the image on a tag and publish it with an attestation (D-2). Written and dry-run only; the owner runs the first release.
+- 237. Live check on the owner's VPS beside the existing project (DKR 5, 6, 8), by hand, no model call unless the owner gives a named model and budget.
+
+**29.4 Decisions for the owner**
+- D-1. **Sandbox inside the container.** The shell sandbox needs user namespaces, which Docker's default profile blocks. Recommended: ship a custom seccomp profile that adds only what bubblewrap needs (and `apparmor=unconfined` only if the VPS's Ubuntu needs it, checked in item 237), no `--privileged`. Not recommended: running the shell unsandboxed in the container (breaks the shell rule).
+- D-2. **Where the image comes from.** Recommended: day one is `docker compose up --build` from the repo (no new host); then publish `ghcr.io/sakha-ai/sakha` from the release job (GHCR is GitHub, a new host to approve; the base image comes from Docker Hub, which the owner's VPS already uses).
+- D-3. **Data location.** Recommended default: the named volume `sakha-data`; the compose file shows the root-owned host folder `/var/lib/sakha` as the alternative.
+- D-4. **Default mounts.** Recommended: none. The user adds each folder, so a container starts with the least access; the workspace lives in `/data`.
+- D-5. **Host install stays.** Recommended: yes, both paths are supported and documented; the host install is the choice when the user wants Sakha to use their whole account (the desktop mode).
+- D-6. **When.** Recommended: build right after the rename merges, targeting v0.0.1 only if the rename is in by 2027-01-02; otherwise ship v0.0.1 without it and v0.0.2 with it.
+
+**29.5 Tests and mutation.** The Dockerfile and compose file get static tests (no Docker needed in CI); a build test runs only where Docker exists and is skipped otherwise. Python changes (mounts as grants, item 234) are security-relevant and get mutation on GitHub. No existing test changes are expected. No new package is added.
+
+**29.6 Risks.** Relaxed seccomp weakens the outer wall slightly (D-1); anyone in the `docker` group is root-equivalent on the host (documented, the compose file never mounts the Docker socket); a bind-mounted folder with the wrong owner makes the non-root user unable to write (documented fix: `chown` to the container's user id).
