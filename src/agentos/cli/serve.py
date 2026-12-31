@@ -219,7 +219,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             config_text=lambda: read_config(started.home),
             sandbox_works=runtime.shell is not None,
             spend=runtime.meter,
-            web=WebSettings(limits.listen, limits.port),
+            web=WebSettings(limits.listen, limits.port, limits.public_url),
             status=StatusInfo(
                 model=str(config.model),
                 folders=config.files.allowed,

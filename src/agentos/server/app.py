@@ -97,7 +97,7 @@ def create_app(
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
     shell = Shell(tasks, user, pending, observer, status, clock)
-    sessions = Sessions(devices, auth, api_audit, shell)
+    sessions = Sessions(devices, auth, api_audit, shell, bool(web and web.public_url))
     return Starlette(
         routes=[
             *auth.pairing_routes(api_audit),

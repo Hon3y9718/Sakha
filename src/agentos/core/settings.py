@@ -66,6 +66,7 @@ _DESCRIPTIONS = (
     ("skills.warn_above", "Warn when more skills than this are offered."),
     ("grants", "Folder grants AgentOS records when you allow them."),
     ("server.listen", "Address the server listens on (this machine or a private network)."),
+    ("server.public_url", "The https address people reach this server at through a proxy."),
     ("server.port", "Port the server listens on."),
     ("server.daily_token_budget", "Most tokens the server's tasks use per day; needs no prices."),
     ("server.daily_spend_limit_usd", "Optional daily dollar limit; needs prices for the model."),
@@ -98,7 +99,7 @@ _APPLIES_NOW = frozenset(
         "orders.daily_token_budget", "orders.approval_wait_minutes",
     }
 )  # fmt: skip
-_CONSOLE_ONLY = frozenset({"server.listen", "mode"})
+_CONSOLE_ONLY = frozenset({"server.listen", "server.public_url", "mode"})
 _READ_ONLY = frozenset({"config_version", "secrets", "grants", "connectors", "prices"})
 
 

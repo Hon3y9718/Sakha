@@ -20,6 +20,9 @@ from agentos.core.logctx import log_event
 _events = logging.getLogger("agentos.events")
 
 MAX_FORM_BYTES = 64 * 1024
+PUBLIC_ORIGIN = (
+    "agentos.public_origin"  # set by the guard on a request that came by the public host
+)
 
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
@@ -40,10 +43,16 @@ _HEADER_NAMES = {name for name, _ in SECURITY_HEADERS}
 
 @dataclass(frozen=True, slots=True)
 class WebSettings:
-    """The address and port the server listens on."""
+    """The address and port the server listens on, and the https address a proxy serves it at."""
 
     host: str
     port: int
+    public_url: str = ""
+
+    @property
+    def public_host(self) -> str:
+        """The proxy's host name, or an empty text when there is no public address."""
+        return self.public_url.removeprefix("https://")
 
 
 def _authority(host: str, port: int) -> str:
@@ -57,7 +66,8 @@ def _allowed_hosts(settings: WebSettings) -> frozenset[str]:
             names |= {"localhost", "127.0.0.1"}
     except ValueError:
         pass  # a name, not an address: only itself
-    return frozenset(_authority(name, settings.port) for name in names)
+    own = {_authority(name, settings.port) for name in names}
+    return frozenset(own | {settings.public_host} if settings.public_url else own)
 
 
 def log_refusal(address: str, reason: str) -> None:
@@ -77,6 +87,7 @@ class Guard:
     def __init__(self, app: ASGIApp, settings: WebSettings) -> None:
         self._app = app
         self._allowed = _allowed_hosts(settings)
+        self._public_host = settings.public_host
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -90,7 +101,10 @@ class Guard:
             await send(message)
 
         hosts = [value for name, value in scope["headers"] if name == b"host"]
-        if len(hosts) == 1 and hosts[0].decode("latin-1").lower() in self._allowed:
+        host = hosts[0].decode("latin-1").lower() if len(hosts) == 1 else None
+        if host is not None and host in self._allowed:
+            if host == self._public_host:
+                scope[PUBLIC_ORIGIN] = f"https://{host}"  # the proxy's TLS is the origin people see
             await self._app(scope, receive, secured)
             return
         client = scope.get("client")
@@ -125,12 +139,14 @@ async def read_form(request: Request, limit: int = MAX_FORM_BYTES) -> dict[str, 
 def check_post(request: Request, form: Mapping[str, str], expected_token: str) -> Response | None:
     """None if the POST may go on; else the 403 to send, after logging why.
 
-    It needs an `Origin` equal to this server's own origin and the session's form token in the
+    It needs an `Origin` equal to this server's own origin (`https://` and the public host
+    when the request came that way) and the session's form token in the
     form's `form_token` field.
     """
     address = request.client.host if request.client else "unknown"
     host = request.headers.get("host")
-    if host is None or request.headers.get("origin") != f"{request.url.scheme}://{host}".lower():
+    own = request.scope.get(PUBLIC_ORIGIN) or f"{request.url.scheme}://{host}".lower()
+    if host is None or request.headers.get("origin") != own:
         return _refuse(address, "origin", 403)
     sent = form.get("form_token", "")
     if not hmac.compare_digest(sent.encode(), expected_token.encode()):

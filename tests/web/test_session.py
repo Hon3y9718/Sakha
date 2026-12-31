@@ -498,3 +498,57 @@ async def test_web_6_a_real_browser_form_post_from_our_page_is_let_through(
             assert forged.status_code == 403
         sent = browser_origin(await pairing_page(server))
         assert (await pair(server, code, headers={**HEADERS, "Origin": sent})).status_code == 303
+
+
+PUBLIC = {"web": WebSettings("127.0.0.1", 8765, "https://access.sakha.dev")}
+PUBLIC_HEADERS = {"Host": "access.sakha.dev", "Origin": "https://access.sakha.dev"}
+
+
+def public_flags(response: httpx.Response) -> set[str]:
+    return {a.strip().lower() for a in response.headers["set-cookie"].split(";")}
+
+
+async def test_prx_3_the_cookie_is_secure_httponly_and_strict_behind_the_public_address(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=PUBLIC) as server:
+        code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
+        page = await server.request("GET", "/", headers=PUBLIC_HEADERS)
+        token = form_token(page, "/session")
+        response = await server.request(
+            "POST",
+            "/session",
+            content=f"code={code}&form_token={token}".encode(),
+            headers={**PUBLIC_HEADERS, "Content-Type": "application/x-www-form-urlencoded"},
+        )
+        assert response.status_code == 303
+        assert {"secure", "httponly", "samesite=strict"} <= public_flags(response)
+
+
+async def test_prx_3_signing_out_clears_the_cookie_with_the_same_flags(tmp_path: Path) -> None:
+    async with serving(tmp_path, options=PUBLIC) as server:
+        code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
+        page = await server.request("GET", "/", headers=PUBLIC_HEADERS)
+        form = f"code={code}&form_token={form_token(page, '/session')}".encode()
+        form_type = {"Content-Type": "application/x-www-form-urlencoded"}
+        paired = await server.request(
+            "POST", "/session", content=form, headers={**PUBLIC_HEADERS, **form_type}
+        )
+        own = {**PUBLIC_HEADERS, "Cookie": f"{COOKIE}={session_of(paired)}"}
+        confirm = await server.request("GET", "/signout", headers=own)
+        out = await server.request(
+            "POST",
+            "/signout",
+            content=f"form_token={form_token(confirm, '/signout')}".encode(),
+            headers={**own, **form_type},
+        )
+        assert out.status_code == 303
+        assert {"secure", "httponly", "samesite=strict"} <= public_flags(out)
+
+
+async def test_prx_5_without_a_public_address_the_cookie_is_not_secure_over_http(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
+        assert "secure" not in public_flags(await pair(server, code))
