@@ -184,10 +184,13 @@ def test_set_10_a_client_task_cannot_change_a_setting_through_the_real_loop(
     chat = Chat(tmp_path)
     before = chat.config()
     _, approver, task = chat.ask(
-        "agentos_config", {"action": "set", "name": "max_steps", "value": "7"}, ROBOT
+        "agentos_config",
+        {"action": "set", "name": "max_steps", "value": "7"},
+        ROBOT,
+        ApprovalAnswer.APPROVED,  # the question to start the client's task
     )
     assert chat.config() == before
-    assert approver.requests == []
+    assert [r.tool for r in approver.requests] == ["start_client_task"]
     assert "tool_rejected" in chat.kinds(task)
 
 

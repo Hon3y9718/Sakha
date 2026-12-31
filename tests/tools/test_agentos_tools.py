@@ -360,9 +360,9 @@ def test_self_1_a_safe_read_runs_without_asking() -> None:
 
 def test_set_10_a_client_task_is_rejected_by_the_gate_without_a_question() -> None:
     call = ToolCall("c1", "agentos_config", {"action": "set", "name": "max_steps", "value": "9"})
-    _, f, log, approver = loop(call, ROBOT)
+    _, f, log, approver = loop(call, ROBOT, ApprovalAnswer.APPROVED)  # the question to start
     assert f.done == []
-    assert approver.requests == []
+    assert [r.tool for r in approver.requests] == ["start_client_task"]
     assert "tool_rejected" in kinds(log)
 
 

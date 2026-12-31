@@ -71,6 +71,7 @@ _DESCRIPTIONS = (
     ("server.daily_spend_limit_usd", "Optional daily dollar limit; needs prices for the model."),
     ("server.start_with_chat", "Whether starting the chat also starts the background server."),
     ("server.max_running_tasks", "Most tasks the server runs at once."),
+    ("server.max_tasks_per_client", "Most tasks one connected program may run at once."),
     ("server.approval_timeout_secs", "Seconds the server waits for an approval."),
     ("orders.enabled", "Whether standing orders run."),
     ("orders.catch_up_minutes", "How late a missed order run may still start."),
@@ -78,6 +79,7 @@ _DESCRIPTIONS = (
     ("orders.max_parallel", "Most order runs at once."),
     ("orders.daily_token_budget", "Most tokens standing orders use per day."),
     ("orders.approval_wait_minutes", "Minutes an order waits for an approval."),
+    ("mcp.server", "The AgentOS server that `agentos mcp` talks to."),
     ("connectors", "Outside tool sources (MCP servers)."),
     ("prices", "Model prices in dollars per million tokens, only for a dollar limit."),
 )
