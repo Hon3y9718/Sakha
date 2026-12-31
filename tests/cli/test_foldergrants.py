@@ -1,5 +1,6 @@
 """Acceptance tests for `agentos folders` (docs/PLAN.md, ACC 8, and ACC 4 and 10 through it)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -119,3 +120,20 @@ def test_acc_10_control_characters_in_a_folder_name_are_escaped_in_the_list(
     assert term.run("folders", "add", str(tmp_path / "evil\x1b[31m")) == 0
     term.run("folders")
     assert "\x1b" not in term.printed
+
+
+def test_acd_8_list_says_where_each_saved_folder_came_from(tmp_path: Path) -> None:
+    term = terminal(tmp_path)
+    (tmp_path / "Documents").mkdir()
+    assert term.run("run", "hello") == 0  # a first start makes the workspace and the defaults
+    assert term.run("folders", "add", str(tmp_path / "Docs"), "--read") == 0
+    term.out.clear()
+    assert term.run("folders") == 0
+    by_path = {line: line for line in term.out}
+    workspace = next(line for line in by_path if str(tmp_path.resolve() / "AgentOS") in line)
+    default = next(line for line in by_path if str(tmp_path.resolve() / "Documents") in line)
+    yours = next(line for line in by_path if str(tmp_path.resolve() / "Docs") in line)
+    assert workspace.startswith("workspace  ")
+    assert default.startswith("default  ")
+    assert re.match(r"you \d{4}-\d{2}-\d{2}  ", yours)
+    assert yours.endswith("read only  saved")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from textual.app import App
@@ -13,7 +14,7 @@ from agentos.cli.defaultreads import reset_default_reads
 from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.core.approval import GrantAnswer, GrantRequest
 from agentos.core.escape import escape_for_display
-from agentos.core.grants import Mode, refusal
+from agentos.core.grants import Grant, Mode, refusal
 from agentos.core.tools import ToolError
 from agentos.store.grants import GrantError, GrantStore
 from agentos.tools.folders import AllowedFolders
@@ -185,6 +186,13 @@ _MODE_WORDS = {"read": "read only", "write": "read and write"}
 _CONFIG_NOTE = "is in [files] allowed in config.toml; edit that file to remove it"
 
 
+def _source(grant: Grant) -> str:
+    """Who allowed a saved folder (workspace, default, or you with the day), as a line prefix."""
+    if grant.channel in ("workspace", "default"):
+        return f"{grant.channel}  "
+    return f"you {datetime.fromtimestamp(grant.given_at.millis / 1000, UTC).date()}  "
+
+
 class FolderCommand:
     """List, add and remove folders: the one set of functions behind `agentos folders` and /folders.
 
@@ -225,21 +233,21 @@ class FolderCommand:
 
     def lines(self) -> list[str]:
         """Each allowed folder with how far it is allowed and where that came from."""
-        found: dict[str, tuple[str, str]] = {
-            path: ("write", "config.toml [files] allowed") for path in self._configured
+        found: dict[str, tuple[str, str, str]] = {
+            path: ("write", "config.toml [files] allowed", "") for path in self._configured
         }
         for grant in self._store.load()[0]:
-            found[grant.path] = (grant.mode, "saved")
+            found[grant.path] = (grant.mode, "saved", _source(grant))
         if self._live is not None:
             for path in self._live.paths:
                 if path not in found:
                     mode = "write" if path in self._live.write_paths else "read"
-                    found[path] = (mode, "this session only")
+                    found[path] = (mode, "this session only", "")
         if not found:
             return ["No folder is allowed. Add one with /folders or `agentos folders add PATH`."]
         return [
-            f"{escape_for_display(path)}  {_MODE_WORDS[mode]}  {source}"
-            for path, (mode, source) in found.items()
+            f"{origin}{escape_for_display(path)}  {_MODE_WORDS[mode]}  {source}"
+            for path, (mode, source, origin) in found.items()
         ]
 
     def add(self, path: Path, mode: Mode) -> tuple[bool, list[str]]:
