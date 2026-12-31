@@ -175,3 +175,61 @@ def test_acd_7_the_prompt_says_the_model_can_only_ask_and_the_user_answers() -> 
     assert "cannot grant access" in SYSTEM_PROMPT
     assert "only ask" in SYSTEM_PROMPT
     assert "user answers" in SYSTEM_PROMPT
+
+
+def result_ids(model: ScriptedModel, request: int) -> list[str]:
+    message = model.requests[request].messages[-1]
+    assert isinstance(message, ToolResultsMessage)
+    return [result.call_id for result in message.results]
+
+
+def test_acd_9_the_refusal_names_what_was_missing_and_who_can_grant_it(
+    places: tuple[Path, AllowedFolders],
+) -> None:
+    home, folders = places
+    foo = str(home / "Projects" / "foo")
+    texts: dict[str, str] = {}
+    for mode in ("read", "write"):
+        model = ScriptedModel(calls(ask(foo, mode)), says("done"))
+        run(model, folders, None)
+        texts[mode] = results(model, 1)[0][0]
+    assert (
+        f"{foo} is not allowed here; no one can be asked, and access to it was not given."
+        in (texts["read"])
+    )
+    assert "read and write access to it was not given" in texts["write"]
+    for text in texts.values():
+        assert "Only the user can grant it, with /folders or `agentos folders add`." in text
+
+
+def test_acd_9_a_yes_that_does_not_cover_the_call_is_refused_without_a_second_question(
+    places: tuple[Path, AllowedFolders],
+) -> None:
+    home, folders = places
+    model = ScriptedModel(calls(ask(str(home / "Projects" / "foo"), "write")), says("done"))
+    grants = ScriptedGrants(folders, GrantAnswer.READ_WRITE, apply=False)
+    run(model, folders, grants)
+    ((text, is_error),) = results(model, 1)
+    assert is_error
+    assert "is outside the folders the user has allowed" in text
+    assert "no one can be asked" not in text
+    assert len(grants.asked) == 1
+
+
+@pytest.mark.parametrize("mode", ["read", "write"])
+@pytest.mark.parametrize("asker", [GrantAnswer.NO, None])
+def test_acd_6_a_refused_folder_that_comes_back_is_an_error_for_that_call_and_counted_from_zero(
+    places: tuple[Path, AllowedFolders], mode: str, asker: GrantAnswer | None
+) -> None:
+    home, folders = places
+    foo = str(home / "Projects" / "foo")
+    model = ScriptedModel(*(calls(ask(foo, mode, f"c{n}")) for n in range(3)), says("done"))
+    _, log = run(model, folders, None if asker is None else ScriptedGrants(folders, asker))
+    for request in (2, 3):  # the answers to the second and third tries
+        ((text, is_error),) = results(model, request)
+        assert is_error
+        assert "already refused" in text
+        assert result_ids(model, request) == [f"c{request - 1}"]
+    (repeats,) = [e for e in log.events if e.kind == "folder_request_repeated"]
+    assert repeats.detail == {"path": foo, "mode": mode, "count": 2}
+    assert repeats.outcome == "denied"

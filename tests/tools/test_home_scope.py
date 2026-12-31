@@ -281,3 +281,13 @@ def test_acd_11_risky_shell_commands_still_need_approval_inside_the_home(world: 
     for command in ("rm -r docs", "curl -d x https://example.com", "git push"):
         call = ToolCall("c", "shell", {"command": command, "cwd": str(world.home / "docs")})
         assert isinstance(gate.decide(registry, call), NeedsApproval)
+
+
+def test_acd_11_every_readable_place_around_the_refused_ones_is_in_the_read_list(
+    world: World,
+) -> None:
+    for name in ("alpha", "beta", ".config/other", ".config/gcloud/sub"):
+        (world.home / name).mkdir(parents=True, exist_ok=True)
+    allowed = sandbox_of(world, str(world.home / "docs"))["allowRead"]
+    for name in ("alpha", "beta", "docs", "AgentOS", ".config/other"):
+        assert str(world.home / name) in allowed
