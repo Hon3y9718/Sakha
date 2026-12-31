@@ -8,6 +8,7 @@ from agentos.core.agent import AgentContext, ToolLoopAgent
 from agentos.core.approval import ApprovalAnswer
 from agentos.core.config import PolicyConfig
 from agentos.core.devices import DeviceKind
+from agentos.core.escape import escape_for_display
 from agentos.core.gate import PermissionGate
 from agentos.core.ids import UserId
 from agentos.core.models import ToolCall
@@ -112,3 +113,43 @@ def test_conn_56_inside_an_approved_client_task_a_risky_step_asks_again() -> Non
     assert status == Succeeded("done")
     assert [r.tool for r in approver.requests] == ["start_client_task", "send_it"]
     assert tool.ran_with == []
+
+
+def test_conn_56_a_refused_step_in_a_client_task_ends_it_denied_with_what_was_refused() -> None:
+    tool = FakeTool("send_it", assessment=Risky("it sends something"))
+    model = ScriptedModel(calls(ToolCall("c1", "send_it", {})), says("please confirm"))
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED, ApprovalAnswer.DENIED)
+    status, log, _ = run(model, approver, tools=(tool,))
+    assert isinstance(status, Succeeded)
+    assert status.reply == "please confirm"
+    assert status.denied == "run send_it with {}"
+    finished = log.events[-1]
+    assert finished.kind == "task_finished"
+    assert finished.detail == {"status": "denied", "reason": "run send_it with {}"}
+    assert finished.outcome == "denied"
+
+
+def test_conn_56_a_client_task_the_user_refused_nothing_in_is_not_denied() -> None:
+    tool = FakeTool("send_it", assessment=Risky("it sends something"))
+    model = ScriptedModel(calls(ToolCall("c1", "send_it", {})), says("sent"))
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED, ApprovalAnswer.APPROVED)
+    status, log, _ = run(model, approver, tools=(tool,))
+    assert status == Succeeded("sent")
+    assert log.events[-1].detail == {"status": "succeeded"}
+
+
+def test_conn_56_a_refused_step_in_a_task_from_the_user_own_device_stays_succeeded() -> None:
+    tool = FakeTool("send_it", assessment=Risky("it sends something"))
+    model = ScriptedModel(calls(ToolCall("c1", "send_it", {})), says("not sent"))
+    status, _, _ = run(
+        model, ScriptedApprover(ApprovalAnswer.DENIED), Sender("phone", DeviceKind.DEVICE), (tool,)
+    )
+    assert status == Succeeded("not sent")
+
+
+def test_conn_55_the_start_question_says_who_starts_the_task_and_escapes_the_prompt() -> None:
+    approver = ScriptedApprover(ApprovalAnswer.APPROVED)
+    run(ScriptedModel(says("done")), approver)
+    (asked,) = approver.requests
+    assert asked.summary == "Start a task from robot: " + escape_for_display(PROMPT)
+    assert "\n" not in asked.summary

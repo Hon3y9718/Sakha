@@ -68,9 +68,10 @@ class Running:
 
 @dataclass(frozen=True, slots=True)
 class Succeeded:
-    """Finished with a reply to the user."""
+    """Finished with a reply to the user; `denied` says what the user refused on the way, if so."""
 
     reply: str
+    denied: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
