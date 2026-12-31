@@ -192,6 +192,26 @@ def test_sh_17_the_approval_text_is_the_real_directory_and_the_whole_command(
 
 
 def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_the_rest() -> None:
+    credentials = [
+        f"/**/{name}"
+        for name in (
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "*.pfx",
+            "*.kdbx",
+            "client_secret*.json",
+            ".netrc",
+            ".git-credentials",
+            ".pypirc",
+            ".npmrc",
+            ".aws/credentials",
+        )
+    ]
     deny = [
         pattern
         for root in ("/w/a", "/w/b")
@@ -203,7 +223,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/*.keychain-db",
             f"{root}/**/.agentos-quarantine",
         )
-    ] + ["/h/.agentos", "/h/.cargo/credentials*"]
+    ] + ["/h/.agentos", "/h/.cargo/credentials*", *credentials]
     plantable = [
         f"{root}/**/{name}{tail}"
         for root in ("/w/a", "/w/b")

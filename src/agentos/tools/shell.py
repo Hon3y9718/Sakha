@@ -32,8 +32,10 @@ from agentos.core.tools import (
     network_asker,
 )
 from agentos.tools.folders import (
+    CREDENTIAL_FILES,
     HOME_REFUSED,
     HOME_REFUSED_SUFFIX,
+    HOME_WRITE_REFUSED,
     SRT_PROTECTED,
     AllowedFolders,
 )
@@ -44,7 +46,14 @@ MAX_DOMAIN_QUESTIONS = 5  # different addresses one command may put to the user
 OWN_NETWORK_NOTE = "this is an address on your own machine or network"
 LANG = "en_US.UTF-8"
 # Names the file tools never touch (docs/PLAN.md, FILE 3 and 10), as srt path patterns.
-_PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".agentos-quarantine")
+_PROTECTED = (
+    ".env*",
+    ".ssh",
+    ".git/config",
+    "*.keychain",
+    "*.keychain-db",
+    ".agentos-quarantine",
+)
 # The folders of the skills the running task has loaded; the agent's runtime sets a set per task.
 loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
     "loaded_skill_folders", default=None
@@ -82,6 +91,7 @@ def sandbox_config(
     """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
+    protected += [f"/**/{name}" for name in CREDENTIAL_FILES]  # anywhere, so one entry each
     # srt anchors its own list at the runner's folder, so repeat it for each allowed folder
     plantable = [
         f"{root}/**/{name}{tail}"
@@ -91,10 +101,12 @@ def sandbox_config(
     ]
     plantable += [f"{root}/**/.git" for root in roots]
     readable = list(roots)
+    write_refused: list[str] = []
     if wide_home is not None:
         refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_REFUSED]
         refused.append(f"{wide_home}/*{HOME_REFUSED_SUFFIX}")
         protected += [*refused, *(f"{wide_home}/{name}" for name in _PROTECTED)]
+        write_refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_WRITE_REFUSED]
         readable = [
             path
             for root in roots
@@ -110,6 +122,7 @@ def sandbox_config(
             "denyWrite": [
                 *protected,
                 *plantable,
+                *write_refused,
                 *skill_folders,
                 "/tmp/claude",
                 "/private/tmp/claude",

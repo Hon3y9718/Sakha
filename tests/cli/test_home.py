@@ -316,3 +316,14 @@ def test_wiz_5_a_folder_the_config_would_refuse_leaves_the_file_alone(tmp_path: 
     with pytest.raises(HomeError):
         add_allowed_folder(tmp_path, "bad\x00name")
     assert path.read_text() == BASE
+
+
+@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "/home/user/.agentos"])
+def test_acd_9_a_folder_that_may_never_be_allowed_is_not_written_to_the_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    monkeypatch.setenv("HOME", "/home/user")
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_folder(tmp_path, folder)
+    assert path.read_text() == BASE

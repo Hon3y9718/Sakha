@@ -11,7 +11,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from agentos.core.tools import ToolError
-from agentos.tools.folders import AllowedFolders, Target
+from agentos.tools.folders import AllowedFolders, Target, folder_refusal
 
 
 @dataclass(frozen=True)
@@ -419,3 +419,88 @@ def test_file_3_a_git_config_is_protected_wherever_it_is_and_whatever_is_below_i
             folders.resolve(raw)
     with folders.resolve("sub/.git") as target:
         assert target.name == ".git"
+
+
+# Folders from the config follow the same never-grant rules as a granted folder.
+
+
+@pytest.mark.parametrize("place", ["/", "/etc", "/usr/local"])
+def test_file_13_a_system_folder_from_the_config_is_refused_at_setup(
+    place: str, world: World
+) -> None:
+    with pytest.raises(ToolError):
+        AllowedFolders([Path(place)], home=world.home, agentos_home=world.agentos)
+
+
+@pytest.mark.parametrize("name", [".aws", ".gnupg", "Library"])
+def test_file_13_a_folder_of_credentials_in_the_home_from_the_config_is_refused(
+    name: str, world: World
+) -> None:
+    (world.home / name).mkdir()
+    with pytest.raises(ToolError):
+        AllowedFolders([world.home / name], home=world.home, agentos_home=world.agentos)
+
+
+def test_file_13_the_agentos_folder_from_the_config_is_refused(world: World) -> None:
+    with pytest.raises(ToolError):
+        AllowedFolders([world.agentos], home=world.home, agentos_home=world.agentos)
+
+
+def test_file_13_folder_refusal_says_why_for_a_folder_that_may_never_be_allowed(
+    world: World,
+) -> None:
+    assert folder_refusal(Path("/etc"), user_home=world.home, agentos_home=world.agentos)
+    assert folder_refusal(world.outside, user_home=world.home, agentos_home=world.agentos) is None
+
+
+# Credential file names are refused in every allowed folder, for reading and writing.
+
+CREDENTIAL_NAMES = [
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
+    "id_dsa",
+    "server.pem",
+    "tls.key",
+    "cert.p12",
+    "cert.pfx",
+    "vault.kdbx",
+    "client_secret_123.json",
+    "client_secret.json",
+    ".netrc",
+    ".git-credentials",
+    ".pypirc",
+    ".npmrc",
+    ".aws/credentials",
+    "sub/ID_RSA",
+    "sub/Server.PEM",
+]
+
+
+@pytest.mark.parametrize("name", CREDENTIAL_NAMES)
+@pytest.mark.parametrize("write", [False, True])
+def test_file_3_credential_files_are_refused_in_every_allowed_folder(
+    name: str, write: bool, folders: AllowedFolders, world: World
+) -> None:
+    (world.work / name).parent.mkdir(parents=True, exist_ok=True)
+    (world.work / name).write_text("secret")
+    with pytest.raises(ToolError, match="protected"):
+        folders.resolve(str(world.work / name), write=write)
+
+
+def test_file_3_names_that_only_look_like_credentials_are_allowed(
+    folders: AllowedFolders, world: World
+) -> None:
+    for name in ("id_rsa.pub", "keys.txt", "client_notes.json", "pem.txt", "credentials"):
+        (world.work / name).write_text("fine")
+        with folders.resolve(str(world.work / name)) as target:
+            assert target.name == name
+
+
+def test_file_3_a_listing_leaves_out_credential_files(
+    folders: AllowedFolders, world: World
+) -> None:
+    (world.work / "id_rsa").write_text("secret")
+    with folders.resolve(str(world.work)) as target:
+        assert target.hides("id_rsa")
+        assert not target.hides("a.txt")
