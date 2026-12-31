@@ -43,7 +43,19 @@ _PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".a
 loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
     "loaded_skill_folders", default=None
 )
-_RUNNER_SCRIPT = Path(__file__).resolve().parents[3] / "srt-runner" / "runner.mjs"
+_PACKAGE = Path(__file__).resolve().parents[1]
+# An installed copy carries the runner inside the package; a checkout has it beside `src/`.
+RUNNER_SCRIPT = next(
+    (
+        script
+        for script in (
+            _PACKAGE / "srt-runner" / "runner.mjs",
+            _PACKAGE.parents[1] / "srt-runner" / "runner.mjs",
+        )
+        if script.is_file()
+    ),
+    _PACKAGE / "srt-runner" / "runner.mjs",
+)
 
 _DESCRIPTION = (
     "Run a shell command in an allowed folder, inside a sandbox. The user is asked before any "
@@ -407,7 +419,7 @@ async def start_shell(
         node = shutil.which("node", path=path)
         if node is None:
             raise RunnerError("node was not found on the shell path")
-        runner_command = [node, str(_RUNNER_SCRIPT)]
+        runner_command = [node, str(RUNNER_SCRIPT)]
     runner = RunnerClient(runner_command, {"PATH": path, "HOME": real_home, "LANG": LANG})
     await runner.check()
     trusted = tuple(tuple(rule.split()) for rule in config.trusted)

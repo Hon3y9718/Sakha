@@ -143,3 +143,50 @@ def test_rel_3_a_second_wheel_fails(tmp_path: Path):
     (dist / f"agentos-{VERSION}-py3-none-any.whl").rename(dist / "agentos-0.0.0.0-py3-none-any.whl")
     wheel(dist, WHEEL)
     assert run(tmp_path) == 1
+
+
+# INS 1
+
+RUNNER = {
+    "srt-runner/runner.mjs": "",
+    "srt-runner/denials.mjs": "",
+    "srt-runner/protocol.mjs": "",
+    "srt-runner/package.json": "{}",
+    "srt-runner/package-lock.json": "{}",
+    "srt-runner/node_modules/zod/index.js": "",
+}
+
+
+def with_runner(tmp_path: Path, extra: dict[str, str] | None = None) -> Path:
+    dist = project(tmp_path)
+    files = {**RUNNER, **(extra or {})}
+    wheel(dist, {**WHEEL, **{f"agentos/{n}": t for n, t in files.items()}})
+    sdist(dist, {**SDIST, **{f"src/agentos/{n}": t for n, t in files.items()}})
+    return dist
+
+
+def test_ins_1_the_runner_with_its_dependencies_passes(tmp_path: Path):
+    with_runner(tmp_path)
+    assert run(tmp_path) == 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "srt-runner/tests/runner.test.mjs",
+        "srt-runner/.env",
+        "srt-runner/notes.md",
+        "srt-runner/node_modules/pem/server.pem",
+    ],
+)
+def test_ins_1_other_files_in_the_runner_folder_fail_and_are_named(
+    tmp_path: Path, name: str, capsys: pytest.CaptureFixture[str]
+):
+    with_runner(tmp_path, {name: ""})
+    assert run(tmp_path) == 1
+    assert name in capsys.readouterr().err
+
+
+def test_ins_1_key_shaped_text_inside_the_runner_dependencies_fails(tmp_path: Path):
+    with_runner(tmp_path, {"srt-runner/node_modules/zod/index.js": f"x = {FAKE_KEY!r}\n"})
+    assert run(tmp_path) == 1
