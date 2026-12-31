@@ -61,7 +61,7 @@ from agentos.cli.usage import (
     option_values,
     suggestion,
 )
-from agentos.cli.wizards import doctor, doctor_lines, run_wizard_command, setup_wizard
+from agentos.cli.wizards import defaults_line, doctor, doctor_lines, run_setup
 from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
 from agentos.core.audit import AuditError
 from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
@@ -355,8 +355,10 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
             case ["folders", *words]:
                 return _folders(env, words)
             case ["setup", *options] if all(option == "--check" for option in options):
-                redactor = Redactor([])
-                return run_wizard_command(setup_wizard(env, redactor), env, options, redactor)
+                code = run_setup(env, options, Redactor([]))
+                if code == 0 and not options:
+                    env.out(defaults_line(env))
+                return code
             case ["doctor"]:
                 return doctor(env)
             case ["config", "show"]:

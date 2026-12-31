@@ -85,8 +85,8 @@ def key_question_lines(
 def done_line(model: ModelSpec, *, colour: bool) -> str:
     """The last line: the defaults that are set and what to type next."""
     return _styled(
-        f"Step 3 of 3: done. Using {escape_for_display(str(model))}; files only in folders you "
-        f"allow, shell commands ask first. {_NEXT}",
+        f"Step 3 of 3: done. Using {escape_for_display(str(model))}; files in the AgentOS folder "
+        f"(other folders are asked for when needed), shell commands ask first. {_NEXT}",
         "green",
         colour,
     )
