@@ -46,8 +46,8 @@ RUN python -m venv /opt/agentos \
     && /opt/agentos/bin/pip install --no-cache-dir --require-hashes -r /tmp/dist/requirements.txt \
     && /opt/agentos/bin/pip install --no-cache-dir --no-deps /tmp/dist/*.whl \
     && rm -rf /tmp/dist \
-    && groupadd --gid ${APP_UID} ${APP_USER} \
-    && useradd --uid ${APP_UID} --gid ${APP_UID} --home-dir ${DATA_DIR} --no-create-home \
+    && /usr/sbin/groupadd --gid ${APP_UID} ${APP_USER} \
+    && /usr/sbin/useradd --uid ${APP_UID} --gid ${APP_UID} --home-dir ${DATA_DIR} --no-create-home \
         --shell /usr/sbin/nologin ${APP_USER} \
     && mkdir ${DATA_DIR} \
     && chown ${APP_UID}:${APP_UID} ${DATA_DIR}
