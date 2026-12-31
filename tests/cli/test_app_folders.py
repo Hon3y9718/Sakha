@@ -8,12 +8,15 @@ from textual.widgets import OptionList
 from agentos.cli.grantscreen import GrantScreen
 from agentos.core.audit import AuditEvent
 from tests.cli.test_app_domains import answer, on_screen, screen_words, start
+from tests.support.chat import CONFIG as CHAT_CONFIG
 from tests.support.chat import Chat, drive, until
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import Terminal
 from tests.support.transport import FixtureTransport
 
 NONE_ALLOWED = 'model = "openai:gpt-test"\n'
+ACCESS_OFF = "[access]\ndefault_reads = false\n"
+NO_DEFAULTS = NONE_ALLOWED + ACCESS_OFF
 
 
 def audit_of(chat: Chat, kind: str) -> list[AuditEvent]:
@@ -192,7 +195,7 @@ def outside_read(tmp_path: Path) -> tuple[Path, InOrder]:
 
 
 def in_chat(tmp_path: Path, scenario: object, replies: FixtureTransport) -> None:
-    drive(tmp_path, scenario, replies, trust_cwd=False)  # type: ignore[arg-type]
+    drive(tmp_path, scenario, replies, trust_cwd=False, config=CHAT_CONFIG + ACCESS_OFF)  # type: ignore[arg-type]
 
 
 def test_acc_3_a_read_outside_every_grant_asks_with_the_path_and_read_only_is_saved(
@@ -408,7 +411,7 @@ def test_acc_8_slash_folders_offers_suggested_places_with_one_key_each(tmp_path:
         assert saved_modes(chat) == {str((tmp_path / "Downloads").resolve()): "read"}
         assert str((tmp_path / "Downloads").resolve()) in folder_paths(chat)
 
-    no_trust_chat(tmp_path, scenario)
+    drive(tmp_path, scenario, config=NO_DEFAULTS, cwd=tmp_path / "work")
 
 
 def test_acc_8_the_home_folder_is_never_a_suggested_place(tmp_path: Path) -> None:
