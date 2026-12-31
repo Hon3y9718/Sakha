@@ -11,6 +11,8 @@ from agentos.cli.home import (
     add_allowed_folder,
     add_connector_host,
     add_trusted_command,
+    mark_defaults_applied,
+    mark_workspace_created,
     prepare_home,
     read_config,
     resolve_home,
@@ -316,6 +318,41 @@ def test_wiz_5_a_folder_the_config_would_refuse_leaves_the_file_alone(tmp_path: 
     path = config_with(tmp_path, BASE)
     with pytest.raises(HomeError):
         add_allowed_folder(tmp_path, "bad\x00name")
+    assert path.read_text() == BASE
+
+
+def test_acd_2_marking_the_workspace_or_defaults_on_a_fresh_home_writes_the_full_default_file(
+    tmp_path: Path,
+) -> None:
+    mark_workspace_created(tmp_path)
+    mark_defaults_applied(tmp_path)
+    text = (tmp_path / "config.toml").read_text()
+    assert stat.S_IMODE((tmp_path / "config.toml").stat().st_mode) == 0o600
+    assert "config_version" in text
+    assert "[shell]" in text
+    access = parse_config(text).access
+    assert access.workspace_created is True
+    assert access.defaults_applied is True
+
+
+def test_model_10_a_model_set_on_a_fresh_home_comes_with_the_complete_default_file(
+    tmp_path: Path,
+) -> None:
+    set_default_model(tmp_path, ModelSpec(Provider.GEMINI, "gemini-2.5-flash"))
+    text = (tmp_path / "config.toml").read_text()
+    assert "config_version" in text
+    assert "[shell]" in text
+    assert parse_config(text).model == ModelSpec(Provider.GEMINI, "gemini-2.5-flash")
+
+
+@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "AGENTOS_HOME"])
+def test_acd_9_a_folder_that_may_never_be_allowed_is_not_written_to_the_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    monkeypatch.setenv("HOME", "/home/user")
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_folder(tmp_path, str(tmp_path) if folder == "AGENTOS_HOME" else folder)
     assert path.read_text() == BASE
 
 

@@ -12,9 +12,11 @@ import httpx
 
 from agentos.cli.catalogue import about_text, setup_text, web_summary
 from agentos.cli.conversation import MAX_MESSAGES
+from agentos.cli.defaultreads import apply_default_reads, default_notice
 from agentos.cli.errors import StartupError
 from agentos.cli.logs import LogTable, open_logs
 from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.workspace import CHANNEL, ensure_workspace
 from agentos.core.agent import SYSTEM_PROMPT, AgentContext, ToolLoopAgent, untrusted
 from agentos.core.approval import Approver, GrantAsker, QuestionAsker
 from agentos.core.audit import AuditError, AuditEvent, AuditLog
@@ -74,6 +76,7 @@ from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
+from agentos.tools.folderaccess import RequestFolderAccessTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.mcp import ConnectorTool
 from agentos.tools.mcpservers import ServerManager, ServerRegistry
@@ -429,16 +432,38 @@ class Runtime:
 
 
 def _allowed_folders(
-    config: Config, home: Path, user_home: Path, grants: Sequence[Grant]
-) -> AllowedFolders:
-    paths = [
-        user_home / name[2:] if name.startswith("~/") else Path(name)
-        for name in config.files.allowed
-    ]
+    config: Config, home: Path, user_home: Path, grants: Sequence[Grant], *, server: bool
+) -> tuple[AllowedFolders, list[str]]:
+    """The folders the file tools may use, and a warning if `[access] scope` is set but unused."""
+    scope = config.access.scope
+    notes: list[str] = []
+    if not server:
+        if scope is not None:
+            notes.append("[access] scope is only used by `agentos serve`, so it is ignored here.")
+        scope = None
+    elif scope is None:
+        scope = "home"
+
+    def expand(name: str) -> Path:
+        return user_home / name[2:] if name.startswith("~/") else Path(name)
+
     try:
-        return AllowedFolders(paths, user_home, home, grants)
+        folders = AllowedFolders(
+            [expand(name) for name in config.files.allowed],
+            user_home,
+            home,
+            grants,
+            home_wide=scope == "home",
+        )
     except ToolError as error:
         raise StartupError(str(error)) from None
+    for name in scope if isinstance(scope, tuple) else ():
+        try:
+            folders.add(expand(name), "write")
+        except ToolError as error:
+            folders.close()
+            raise StartupError(f"[access] scope: {error}") from None
+    return folders, notes
 
 
 def _used_today(logs: LogTable | None, now: Timestamp) -> tuple[Decimal, int]:
@@ -469,11 +494,13 @@ async def build_runtime(
     spend_limit: Decimal | None = None,
     own_tools: OwnTools | None = None,
     token_budget: int | None = None,
+    server: bool = False,
 ) -> Runtime:
     """Opens the stores, the model and the tools. Raises `StartupError` saying what is wrong.
 
     With a `spend_limit` or a `token_budget`, model calls stop once today's spend or tokens (counted
-    from the log, so a restart does not reset them) reach it.
+    from the log, so a restart does not reset them) reach it. With `server`, `[access] scope`
+    applies: the whole home folder by default.
     """
     redactor = Redactor([key] if key else [])
     notices: list[str] = []
@@ -489,8 +516,23 @@ async def build_runtime(
     )
     saved, warnings = grant_store.load()
     notices.extend(warnings)
+    workspace, problems = ensure_workspace(grant_store, home, user_home)
+    notices.extend(problems)
+    if workspace is not None:
+        saved.append(workspace)
+    narrowed = server and config.access.scope not in (
+        None,
+        "home",
+    )  # a narrowed server has no extras
+    defaults, problems = ([], []) if narrowed else apply_default_reads(grant_store, home, user_home)
+    notices.extend((*problems, *default_notice(defaults)))
+    saved.extend(defaults)
+    saved.sort(
+        key=lambda grant: grant.channel != CHANNEL
+    )  # a relative path starts in the workspace
     try:
-        folders = _allowed_folders(config, home, user_home, saved)
+        folders, scope_notes = _allowed_folders(config, home, user_home, saved, server=server)
+        notices.extend(scope_notes)
     except StartupError:
         audit.close()
         tasks.close()
@@ -506,6 +548,7 @@ async def build_runtime(
         GlobTool(folders),
         SearchTool(folders, config.files.max_read_bytes),
         DeleteFileTool(folders, trash),
+        RequestFolderAccessTool(folders),
     ):
         registry.register(tool)
     if not folders.paths:

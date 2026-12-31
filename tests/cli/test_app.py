@@ -60,7 +60,8 @@ def test_app_2_what_startup_noticed_is_in_the_welcome(tmp_path: Path) -> None:
 
     second = tmp_path / "second"
     second.mkdir()
-    drive(second, no_folder, config='model = "openai:gpt-test"\n')
+    no_grants = "[access]\nworkspace_created = true\ndefault_reads = false\n"
+    drive(second, no_folder, config='model = "openai:gpt-test"\n' + no_grants)
 
 
 # APP 3: typing

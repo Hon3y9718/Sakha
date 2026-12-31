@@ -51,6 +51,7 @@ FILE_TOOLS = (
     "glob",
     "list_dir",
     "read_file",
+    "request_folder_access",
     "search",
     "write_file",
 )
@@ -181,6 +182,10 @@ def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_
     (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
     transport = InOrder(
         tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+    )
+    prepare_home(tmp_path / "home")  # a home with no workspace grant and no default reads
+    (tmp_path / "home" / "config.toml").write_text(
+        'model = "openai:g"\n[access]\nworkspace_created = true\ndefault_reads = false\n'
     )
 
     async def go() -> Runtime:

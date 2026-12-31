@@ -298,11 +298,11 @@ Step branch `cli-help`.
 188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
 189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
 
-192. [ ] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
-193. [ ] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
-194. [ ] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
-195. [ ] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
-196. [ ] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
+192. [x] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
+193. [x] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
+194. [x] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
+195. [x] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
+196. [x] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
 197. [ ] Access defaults: eval cases (ACD 14). After 194.
 198. [ ] Access defaults: remove the start-of-chat trust question; its tests move to the dialog (ACD 13). After 194; needs the owner's approval of the listed tests.
 ## The family of agents (FAM, asked for by the owner 2026-12-27, see PLAN 26; all decisions approved 2026-12-31)
@@ -328,6 +328,25 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 217. [ ] `agentos memory` and the view, edit, forget and reset screens (FAM 51). After 215.
 218. [ ] `[memory]` config and registry. Parallel with 214.
 219. [ ] Memory eval cases (FAM 49, 51). After 216.
+172. [x] Fixed by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
+## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
+173. [x] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
+174. [x] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
+175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
+176. [x] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
+177. [ ] (second PR) Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
+178. [ ] (second PR) Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
+179. [ ] (second PR) `agentos remote config` (SET 16). After 177 and PR #156.
+180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
+181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
+182. [x] The chat starts the background server (BGS 7, 8). After 180.
+183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
+184. [ ] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
+185. [ ] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
+186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
+187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
+189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
 
 ## Step: install channels (PLAN 27, INS; built 2026-12-31 on branch install-channels, 225 waits for the owner's fresh-machine check; numbers from 220, renumber at merge)
 220. [x] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
