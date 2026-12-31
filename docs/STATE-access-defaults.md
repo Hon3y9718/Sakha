@@ -6,10 +6,8 @@ Order: 192, 193, then 194 and 196, then 195 and 198, then 197. One worker at a t
 
 | Item | Status |
 |---|---|
-| 192 workspace | merged (#197); mutation done: 5 survivors, all equivalent or message wording |
-| 193 default reads | merged (#205); mutation queued |
-| 194 dialog | merged (#208); mutation queued |
-| 196 server scope | merged (#207); mutation queued |
-| 195 list source | merged (#209) |
-| 198 remove start question | chat part: worker running (AgentOS-wt/ad-198); wizard part waits for the setup step in main |
-| 197 evals | worker running (AgentOS-wt/ad-197) |
+| 192-198 | all merged into `access-defaults` (#197, #205, #207, #208, #209, #211, #212) plus follow-ups #213 (default-read tests), #217 (survivor tests), #220 (review fixes) |
+| Whole suite | 6156 passed on the tip after #220; ruff, format, pyright clean |
+| Review | independent review done 2026-12-31; fixes F1-F4, F6, F8 merged; F5 (mark defaults even when none exist) not done: it breaks 5 existing workspace tests, owner decision pending; F7 left as is |
+| Mutation | 192 done; 193 done, survivors killed by #213; 194 and 196 partly done, survivors killed by #217; final run on the current tip queued behind the lock (`mut195.sh`) |
+| Left | final mutation result, PR into `main` (not merged by the PM), live re-record of 14 stale eval recordings (owner yes needed) |
