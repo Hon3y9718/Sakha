@@ -142,6 +142,7 @@ src/agentos/tools/      file tools, shell tool (via srt-runner)
 src/agentos/cli/        the `agentos` command
 src/agentos/skills/     skill files: parser, lock file, install, catalogue
 src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
+src/agentos/family/    agent family: supervisor, message bus, budget governor, spawn tools
 src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
 src/agentos/web/        browser interface: server-rendered pages, templates, one static script
 mobile/                 Flutter app (Dart)

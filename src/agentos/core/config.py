@@ -139,6 +139,7 @@ class ServerConfig(BaseModel):
     daily_token_budget: Annotated[int, Field(ge=1000, le=100_000_000, strict=True)] = 500_000
     start_with_chat: Annotated[bool, Field(strict=True)] = True
     max_running_tasks: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
+    max_tasks_per_client: Annotated[int, Field(ge=1, le=MAX_RUNNING_TASKS_LIMIT, strict=True)] = 2
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900
@@ -250,6 +251,14 @@ class McpServerConfig(BaseModel):
         return self
 
 
+class McpConfig(BaseModel):
+    """`agentos mcp`: the headless server the pipe talks to."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    server: str = "http://127.0.0.1:8765"
+
+
 class ConnectorsConfig(BaseModel):
     """Outside tool sources. None are configured by default."""
 
@@ -328,6 +337,7 @@ class Config(BaseModel):
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()
+    mcp: McpConfig = McpConfig()
     prices: dict[ModelSpec, Price] = {}
 
     @model_validator(mode="after")
