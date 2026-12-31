@@ -7,7 +7,7 @@ import pytest
 
 from agentos.core.devices import DeviceKind
 from agentos.core.models import ModelError, ModelResponse, ToolCall
-from tests.server.harness import HANG, KEY, EventStream, Server, serving
+from tests.server.harness import HANG, KEY, EventStream, Server, serving, yes_to_start
 from tests.support.logs import capturing, data
 from tests.support.model import Streamed, calls, says
 
@@ -166,9 +166,12 @@ async def test_srv_17_a_client_gets_only_its_own_tasks_and_never_an_approval(
         device = s.pair_directly("laptop")
         stream = await s.stream(mine)
         task_id = await s.send(mine, "mine")
+        await yes_to_start(s, device)
         await deny(s, device, await waiting_request(s, device))
         await s.ended(mine, task_id)
-        await run_task(s, other, "theirs")
+        theirs = await s.send(other, "theirs")
+        await yes_to_start(s, device)
+        await s.ended(other, theirs)
         await run_task(s, device, "the device's")
         assert await kinds(stream, 5) == [
             "task_started",
@@ -191,6 +194,7 @@ async def test_srv_17_a_clients_resumed_stream_has_no_approvals_or_other_tasks(
         mine = s.pair_directly("script", DeviceKind.CLIENT)
         device = s.pair_directly("laptop")
         task_id = await s.send(mine, "mine")
+        await yes_to_start(s, device)
         await deny(s, device, await waiting_request(s, device))
         await s.ended(mine, task_id)
         await run_task(s, device, "theirs")

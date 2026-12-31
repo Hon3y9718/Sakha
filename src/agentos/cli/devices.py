@@ -33,19 +33,28 @@ def _record(audit: SqliteAuditLog, clock: Clock, kind: str, detail: JsonObject) 
     )
 
 
-def devices_add(env: Env, name: str, kind: DeviceKind) -> int:
-    """Makes a one-time pairing code and prints it; nothing else secret is printed or kept."""
+def make_pairing_code(env: Env, name: str, kind: DeviceKind, clock: Clock) -> str:
+    """Makes a one-time pairing code and records it; the code itself is kept nowhere else."""
     home = open_home(env)
-    clock = SystemClock()
     with (
         closing(SqliteDeviceStore(home / DEVICES_NAME, clock)) as devices,
         closing(SqliteAuditLog(home / DATABASE_NAME, Redactor([]))) as audit,
     ):
         code = devices.create_pairing_code(name, kind)
         _record(audit, clock, "device_pairing_started", {"name": name, "kind": kind.value})
-    minutes = PAIRING_CODE_TTL_MILLIS // 60_000
+    return code
+
+
+def pairing_validity() -> str:
+    """The line saying how long a pairing code works."""
+    return f"it works once and is valid for {PAIRING_CODE_TTL_MILLIS // 60_000} minutes"
+
+
+def devices_add(env: Env, name: str, kind: DeviceKind) -> int:
+    """Makes a one-time pairing code and prints it; nothing else secret is printed or kept."""
+    code = make_pairing_code(env, name, kind, SystemClock())
     env.out(f"pairing code for {name}: {code}")
-    env.out(f"it works once and is valid for {minutes} minutes")
+    env.out(pairing_validity())
     return 0
 
 

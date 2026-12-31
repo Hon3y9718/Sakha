@@ -43,10 +43,10 @@ demand. The workflow is
 
 ## Making a release
 
-1. Set `version` in `pyproject.toml` (3 or 4 numbers, for example `0.0.0.1`), run `uv lock`, and merge
+1. Set `version` in `pyproject.toml` (3 numbers, for example `0.0.1`; npm takes only 3), run `uv lock`, and merge
    that through a pull request into `main`.
-2. Tag the merged commit on `main` with `v` plus that version and push the tag: `git tag v0.0.0.1 && git
-   push origin v0.0.0.1`.
+2. Tag the merged commit on `main` with `v` plus that version and push the tag: `git tag v0.0.1 && git
+   push origin v0.0.1`.
 3. The run checks everything, builds and checks the archives, then waits. Approve the `release`
    deployment on the run's page. The release appears with the wheel, the source archive and
    `SHA256SUMS`; versions starting with `0.` are marked pre-release.

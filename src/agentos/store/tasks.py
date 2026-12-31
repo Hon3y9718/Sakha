@@ -41,9 +41,10 @@ CREATE TABLE IF NOT EXISTS tasks (
 CREATE INDEX IF NOT EXISTS tasks_by_user ON tasks (user, created_at, seq);
 """
 # Added after the first release: who sent the task through the API. Older files get them on open.
-_SENDER_COLUMNS = ("sender_name", "sender_kind")
+_SENDER_COLUMNS = {"sender_name": "TEXT", "sender_kind": "TEXT", "sender_device": "INTEGER"}
 _SELECT = (
-    "SELECT id, origin, sender_name, sender_kind, input, status, outcome, created_at, finished_at "
+    "SELECT id, origin, sender_name, sender_kind, sender_device, input, status, outcome, "
+    "created_at, finished_at "
     "FROM tasks"
 )
 
@@ -70,6 +71,7 @@ class SqliteTaskStore:
             _encode_origin(task.origin),
             sender.name if sender else None,
             sender.kind.value if sender else None,
+            sender.device_id if sender else None,
             self._redactor.redact(task.input),
             task.created_at.millis,
         )
@@ -77,8 +79,8 @@ class SqliteTaskStore:
             with self._db:
                 self._db.execute(
                     "INSERT INTO tasks "
-                    "(id, user, origin, sender_name, sender_kind, input, status, created_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, 'running', ?)",
+                    "(id, user, origin, sender_name, sender_kind, sender_device, input, status, "
+                    "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)",
                     row,
                 )
         except sqlite3.Error as error:
@@ -173,7 +175,9 @@ class SqliteTaskStore:
                 user=user,
                 origin=_decode_origin(
                     origin,
-                    None if sender_name is None else Sender(sender_name, DeviceKind(sender_kind)),
+                    None
+                    if sender_name is None
+                    else Sender(sender_name, DeviceKind(sender_kind), sender_device),
                 ),
                 input=text,
                 status=_decode_status(status, outcome),
@@ -185,6 +189,7 @@ class SqliteTaskStore:
                 origin,
                 sender_name,
                 sender_kind,
+                sender_device,
                 text,
                 status,
                 outcome,
@@ -196,9 +201,9 @@ class SqliteTaskStore:
     def _add_sender_columns(self) -> None:
         have = {row[1] for row in self._db.execute("PRAGMA table_info(tasks)")}
         with self._db:
-            for column in _SENDER_COLUMNS:
+            for column, sql_type in _SENDER_COLUMNS.items():
                 if column not in have:
-                    self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} TEXT")
+                    self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} {sql_type}")
 
     def close(self) -> None:
         """Closes the file. Using the store afterwards raises `TaskStoreError`."""
