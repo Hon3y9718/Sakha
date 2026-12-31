@@ -11,6 +11,7 @@ from agentos.cli.usage import CLI_COMMANDS
 from agentos.core.escape import escape_for_display
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
+from agentos.tools.folderaccess import RequestFolderAccessTool
 from agentos.tools.search import GlobTool, SearchTool
 from agentos.tools.shell import ShellTool
 from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
@@ -25,6 +26,7 @@ BUILT_IN_TOOLS = (
     GlobTool,
     SearchTool,
     DeleteFileTool,
+    RequestFolderAccessTool,
     ShellTool,
     UseSkillTool,
     ProposeSkillTool,

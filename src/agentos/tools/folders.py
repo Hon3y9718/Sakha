@@ -43,6 +43,7 @@ _PATH_ARGS = {
     "delete_file": ("path", True),
     "shell": ("cwd", False),
 }
+REQUEST_TOOL = "request_folder_access"
 _READ_ONLY = "that folder was only granted for reading, and the user must grant writing"
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
@@ -256,27 +257,31 @@ class AllowedFolders:
         if the path is allowed, cannot be a path, or is in a place that may never be granted;
         then the tool's own check decides.
         """
-        spec = _PATH_ARGS.get(call.name)
-        raw = call.args.get(spec[0], ".") if spec else None
-        if spec is None or not isinstance(raw, str):
-            return None
-        try:
-            _check_text(raw)
-        except ToolError:
-            return None
-        names = _parts(raw)
-        if raw.startswith("/"):
-            path = raw
-        elif raw == "~" or raw.startswith("~/"):
-            path = "/" + "/".join(self._home + names[1:])
-        elif self._roots:
-            path = os.path.join("/" + "/".join(self._roots[0].real), raw)
+        if call.name == REQUEST_TOOL:
+            mode, raw = call.args.get("mode"), call.args.get("path")
+            if mode not in ("read", "write") or not isinstance(raw, str):
+                return None
+            try:
+                path: str | None = self.requested(raw)
+            except ToolError:
+                return None
+            write = mode == "write"
         else:
+            spec = _PATH_ARGS.get(call.name)
+            raw = call.args.get(spec[0], ".") if spec else None
+            if spec is None or not isinstance(raw, str):
+                return None
+            try:
+                _check_text(raw)
+            except ToolError:
+                return None
+            path, write = self._absolute(raw), spec[1]
+        if path is None:
             return None
         real = os.path.realpath(path)
         inside = [root for root in self._roots if _parts(real)[: len(root.real)] == root.real]
         if inside:
-            if not spec[1] or any(root.mode == "write" for root in inside):
+            if not write or any(root.mode == "write" for root in inside):
                 return None
             return NeedsGrant("/" + "/".join(inside[0].real), True)  # only read access so far
         folder = real if os.path.isdir(real) else os.path.dirname(real)
@@ -285,7 +290,41 @@ class AllowedFolders:
         parts = _parts(folder)
         if refusal(parts, home=self._real_home, agentos_home=self._agentos) is not None:
             return None
-        return NeedsGrant(folder, spec[1])
+        return NeedsGrant(folder, write)
+
+    def requested(self, raw: str) -> str:
+        """The resolved folder a request names; raises `ToolError` saying why it cannot be one."""
+        _check_text(raw)
+        path = self._absolute(raw)
+        if path is None:
+            raise ToolError("name the folder with an absolute path or one that starts with ~")
+        real = os.path.realpath(path)
+        if not os.path.isdir(real):
+            raise ToolError(f"{real} is not a folder")
+        parts = _parts(real)
+        if (why := refusal(parts, home=self._real_home, agentos_home=self._agentos)) is not None:
+            raise ToolError(f"{real} cannot be granted: {why}")
+        if _denied(parts):
+            raise ToolError(f"{real} cannot be granted: it is a protected place")
+        return real
+
+    def allows(self, path: str, *, write: bool) -> bool:
+        """Whether the resolved path is inside an allowed folder (a writable one if `write`)."""
+        names = _parts(path)
+        return any(
+            names[: len(root.real)] == root.real and (root.mode == "write" or not write)
+            for root in self._roots
+        )
+
+    def _absolute(self, raw: str) -> str | None:
+        """The absolute spelling of a path from the model, or None if nothing anchors it."""
+        if raw.startswith("/"):
+            return raw
+        if raw == "~" or raw.startswith("~/"):
+            return "/" + "/".join(self._home + _parts(raw)[1:])
+        if self._roots:
+            return os.path.join("/" + "/".join(self._roots[0].real), raw)
+        return None
 
     def close(self) -> None:
         """Closes every allowed folder handle."""

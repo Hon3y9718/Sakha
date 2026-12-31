@@ -74,6 +74,7 @@ from agentos.store.logs import LogStoreError
 from agentos.store.tasks import SqliteTaskStore
 from agentos.tools.about import AboutTool
 from agentos.tools.files import ListDirTool, ReadFileTool
+from agentos.tools.folderaccess import RequestFolderAccessTool
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.mcpservers import ServerManager, ServerRegistry
 from agentos.tools.notes import load_notes
@@ -502,6 +503,7 @@ async def build_runtime(
         GlobTool(folders),
         SearchTool(folders, config.files.max_read_bytes),
         DeleteFileTool(folders, trash),
+        RequestFolderAccessTool(folders),
     ):
         registry.register(tool)
     if not folders.paths:
