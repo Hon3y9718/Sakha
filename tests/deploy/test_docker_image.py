@@ -150,7 +150,8 @@ def test_dkr_1_and_2_and_7_image_builds_and_keeps_data_in_the_volume() -> None:
         "&& chmod +x /tmp/bin/sakha && PATH=/tmp/bin:$PATH /usr/local/bin/entrypoint.sh "
         "&& cat /data/.sakha/config.toml && ls -A /data"
     )
-    run = ["run", "--rm", "--read-only", "--tmpfs", "/tmp", "-v", f"{volume}:/data"]
+    # The default tmpfs is noexec, so the stand-in program above would not run.
+    run = ["run", "--rm", "--read-only", "--tmpfs", "/tmp:exec", "-v", f"{volume}:/data"]
     try:
         _docker("build", "-t", IMAGE, str(ROOT))
         assert re.match(
