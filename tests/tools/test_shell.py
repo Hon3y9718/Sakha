@@ -27,7 +27,7 @@ from sakha.core.tools import (
     ToolRegistry,
     network_asker,
 )
-from sakha.tools.folders import AllowedFolders
+from sakha.tools.folders import OLD_QUARANTINE_NAME, AllowedFolders
 from sakha.tools.runner import RunnerClient, RunnerError
 from sakha.tools.shell import ShellTool, find_runner_script, run_env, sandbox_config, start_shell
 from tests.support.asker import Asker
@@ -222,6 +222,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/*.keychain",
             f"{root}/**/*.keychain-db",
             f"{root}/**/.sakha-quarantine",
+            f"{root}/**/{OLD_QUARANTINE_NAME}",
         )
     ] + ["/h/.sakha", "/h/.cargo/credentials*", *credentials]
     plantable = [

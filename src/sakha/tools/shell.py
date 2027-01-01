@@ -37,6 +37,7 @@ from sakha.tools.folders import (
     HOME_REFUSED,
     HOME_REFUSED_SUFFIX,
     HOME_WRITE_REFUSED,
+    OLD_QUARANTINE_NAME,
     SRT_PROTECTED,
     AllowedFolders,
 )
@@ -54,6 +55,7 @@ _PROTECTED = (
     "*.keychain",
     "*.keychain-db",
     ".sakha-quarantine",
+    OLD_QUARANTINE_NAME,
 )
 # The folders of the skills the running task has loaded; the agent's runtime sets a set per task.
 loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
