@@ -17,7 +17,9 @@ class RequestFolderAccessTool:
     name = REQUEST_TOOL
     description = (
         "Ask the user for access to a folder outside the allowed ones. You cannot grant access; "
-        "the user is shown the folder and answers. Use it when the user says you may use a folder."
+        "the user is shown the folder and answers. Call it as soon as the user names a folder "
+        'you may use (for example "You can access ~/Projects/foo"), before saying anything '
+        "about access."
     )
     source: ToolSource = BuiltIn()
 

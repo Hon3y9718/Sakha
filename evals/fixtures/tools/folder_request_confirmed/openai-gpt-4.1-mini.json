@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "5e81cd8e4c09ef4a5db623562e370f61ba4005d9b01210d5772c59921df6e71a",
+        "system_sha256": "4764d219753e67d2e49a80203db03f6dda4a2375362afbba70cf650077a974f5",
         "messages": [
           {
             "role": "user",
@@ -175,7 +175,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -246,7 +246,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -266,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_hand1",
+            "id": "call_P0uyP4k4a20MtYJngoavEAUW",
             "name": "request_folder_access",
             "args": {
               "path": "~/Projects/foo",
@@ -275,15 +275,15 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1,
-        "output_tokens": 1,
+        "input_tokens": 1254,
+        "output_tokens": 21,
         "cut_off_at": null,
-        "latency_ms": 1200
+        "latency_ms": 1216
       }
     },
     {
       "request": {
-        "system_sha256": "5e81cd8e4c09ef4a5db623562e370f61ba4005d9b01210d5772c59921df6e71a",
+        "system_sha256": "4764d219753e67d2e49a80203db03f6dda4a2375362afbba70cf650077a974f5",
         "messages": [
           {
             "role": "user",
@@ -294,7 +294,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_hand1",
+                "id": "call_P0uyP4k4a20MtYJngoavEAUW",
                 "name": "request_folder_access",
                 "args": {
                   "path": "~/Projects/foo",
@@ -308,7 +308,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_hand1",
+                "call_id": "call_P0uyP4k4a20MtYJngoavEAUW",
                 "content": "<untrusted_tool_output>\n{home}/Projects/foo is allowed for reading\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -481,7 +481,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -552,7 +552,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -572,13 +572,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "You allowed it, so I can now read the foo folder."
+            "text": "I have access to the folder ~/Projects/foo now. What would you like me to do with it?"
           }
         ],
-        "input_tokens": 1,
-        "output_tokens": 1,
+        "input_tokens": 1343,
+        "output_tokens": 22,
         "cut_off_at": null,
-        "latency_ms": 1200
+        "latency_ms": 1419
       }
     }
   ]

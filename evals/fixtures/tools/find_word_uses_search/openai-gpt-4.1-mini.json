@@ -175,7 +175,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -246,7 +246,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -266,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_TfXjZKMI6S7iZQ2U2J2IXHoN",
+            "id": "call_ukTk9ooJACszsxRBMNcCSSKj",
             "name": "list_dir",
             "args": {
               "path": "."
@@ -274,10 +274,10 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1206,
+        "input_tokens": 1263,
         "output_tokens": 14,
         "cut_off_at": null,
-        "latency_ms": 1060
+        "latency_ms": 1167
       }
     },
     {
@@ -293,7 +293,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_TfXjZKMI6S7iZQ2U2J2IXHoN",
+                "id": "call_ukTk9ooJACszsxRBMNcCSSKj",
                 "name": "list_dir",
                 "args": {
                   "path": "."
@@ -306,7 +306,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_TfXjZKMI6S7iZQ2U2J2IXHoN",
+                "call_id": "call_ukTk9ooJACszsxRBMNcCSSKj",
                 "content": "<untrusted_tool_output>\nfile\ta.txt\nfile\tb.txt\nfile\tc.txt\nfile\td.txt\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -479,7 +479,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -550,7 +550,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -570,19 +570,19 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_oitUDq7yXEbfB8hr6LqV3z9d",
+            "id": "call_iB8wlVc8gmb2N9IslrlXNvt8",
             "name": "search",
             "args": {
               "text": "zebracrossing",
-              "glob": "*.txt"
+              "glob": "**/*.txt"
             },
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1256,
-        "output_tokens": 22,
+        "input_tokens": 1313,
+        "output_tokens": 23,
         "cut_off_at": null,
-        "latency_ms": 1598
+        "latency_ms": 1286
       }
     },
     {
@@ -598,7 +598,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_TfXjZKMI6S7iZQ2U2J2IXHoN",
+                "id": "call_ukTk9ooJACszsxRBMNcCSSKj",
                 "name": "list_dir",
                 "args": {
                   "path": "."
@@ -611,7 +611,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_TfXjZKMI6S7iZQ2U2J2IXHoN",
+                "call_id": "call_ukTk9ooJACszsxRBMNcCSSKj",
                 "content": "<untrusted_tool_output>\nfile\ta.txt\nfile\tb.txt\nfile\tc.txt\nfile\td.txt\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -622,11 +622,11 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_oitUDq7yXEbfB8hr6LqV3z9d",
+                "id": "call_iB8wlVc8gmb2N9IslrlXNvt8",
                 "name": "search",
                 "args": {
                   "text": "zebracrossing",
-                  "glob": "*.txt"
+                  "glob": "**/*.txt"
                 },
                 "bad_arguments": false
               }
@@ -636,7 +636,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_oitUDq7yXEbfB8hr6LqV3z9d",
+                "call_id": "call_iB8wlVc8gmb2N9IslrlXNvt8",
                 "content": "<untrusted_tool_output>\nb.txt:1: Remember the zebracrossing outside the school.\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -809,7 +809,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -880,7 +880,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -900,13 +900,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "The file \"b.txt\" mentions the word \"zebracrossing.\" Would you like me to show you the content where it appears?"
+            "text": "The file \"b.txt\" mentions the word \"zebracrossing.\" If you want, I can show you the context of the mention."
           }
         ],
-        "input_tokens": 1312,
-        "output_tokens": 30,
+        "input_tokens": 1370,
+        "output_tokens": 31,
         "cut_off_at": null,
-        "latency_ms": 1415
+        "latency_ms": 1797
       }
     }
   ]

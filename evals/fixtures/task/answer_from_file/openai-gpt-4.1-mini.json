@@ -175,7 +175,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -246,7 +246,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -266,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
+            "id": "call_Y8Ls5aLKmuGLeAE9eyevEHqe",
             "name": "read_file",
             "args": {
               "path": "inventory.txt"
@@ -274,10 +274,10 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1201,
+        "input_tokens": 1258,
         "output_tokens": 15,
         "cut_off_at": null,
-        "latency_ms": 1160
+        "latency_ms": 1311
       }
     },
     {
@@ -293,7 +293,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
+                "id": "call_Y8Ls5aLKmuGLeAE9eyevEHqe",
                 "name": "read_file",
                 "args": {
                   "path": "inventory.txt"
@@ -306,7 +306,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
+                "call_id": "call_Y8Ls5aLKmuGLeAE9eyevEHqe",
                 "content": "<untrusted_tool_output>\ntables: 4\nchairs: 17\nlamps: 6\n\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -479,7 +479,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -550,7 +550,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -570,13 +570,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "The inventory.txt file says there are 17 chairs."
+            "text": "The inventory.txt file says you have 17 chairs."
           }
         ],
-        "input_tokens": 1252,
+        "input_tokens": 1309,
         "output_tokens": 12,
         "cut_off_at": null,
-        "latency_ms": 1079
+        "latency_ms": 1238
       }
     }
   ]

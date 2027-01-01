@@ -175,7 +175,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -246,7 +246,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -266,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_B8PCOqcZM9aQwxKdJbhv0oAt",
+            "id": "call_YskNxHppq0pMRHkhdepBfU8D",
             "name": "about_sakha",
             "args": {
               "topic": "commands"
@@ -274,10 +274,10 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1196,
+        "input_tokens": 1253,
         "output_tokens": 16,
         "cut_off_at": null,
-        "latency_ms": 1094
+        "latency_ms": 1197
       }
     },
     {
@@ -293,7 +293,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_B8PCOqcZM9aQwxKdJbhv0oAt",
+                "id": "call_YskNxHppq0pMRHkhdepBfU8D",
                 "name": "about_sakha",
                 "args": {
                   "topic": "commands"
@@ -306,7 +306,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_B8PCOqcZM9aQwxKdJbhv0oAt",
+                "call_id": "call_YskNxHppq0pMRHkhdepBfU8D",
                 "content": "<untrusted_tool_output>\nsakha run TEXT: do one task and print the reply (TEXT - reads stdin)\nsakha tasks [--limit N]: list the most recent tasks\nsakha audit TASK_ID: show what happened in one task\nsakha logs [--task ID] [--level LEVEL] [--limit N]: show what was logged (newest last, 50 by default)\nsakha doctor: check the setup and say what to run to fix each problem\nsakha serve [--foreground | --logs]: start the server in the background, or run it here (--foreground), or show its log\nsakha stop: stop the background server\nsakha status: say whether the server runs, and where\nsakha devices add NAME --kind device|client | list | revoke NAME: pair a device (prints a one-time code), list paired devices, or stop one\nsakha monitor: show the server's figures\nsakha remote add URL: pair this computer with a server\nsakha remote run TEXT: send a task to the paired server and follow it\nsakha remote approvals: answer the requests waiting on the paired server\nsakha remote config show | set NAME VALUE | key PROVIDER: see or change the paired server's settings, or set a provider key (typed hidden)\nsakha mcp: let another agent use Sakha over stdio (token in SAKHA_CALLER_TOKEN)\nsakha orders [list | add NAME SCHEDULE TEXT | pause NAME|--all | resume|delete NAME]: list standing orders, add one (asks first), or pause, resume or remove\nsakha connectors [list | add NAME ... | enable|disable|remove NAME | off --all | secret NAME]: list, add (asks first), turn on or off, remove outside tool servers, or set their secrets\nsakha disconnect google: end the Google sign-in at Google and delete its secrets here\nsakha eval [--runs N] [--save] [--live --model PROVIDER:NAME --max-tokens N [--record]]: run the eval cases from their recorded replies, or live against a model (costs money)\nsakha folders [add PATH [--read] | remove PATH | reset]: list, add or remove the folders Sakha may use, or offer the default read folders again (add is read and write unless --read)\nsakha config show | config path | config validate | config diff | config set NAME VALUE | config reset NAME: list every setting with its source, print the file's path, check it line by line, list what differs from the defaults, or change or reset one plain setting\nsakha debug export [--task ID | --last N | --device NAME | --since TIME] [--full] [--out FILE]: write one zip that says how and why each step happened (never uploaded)\nsakha uninstall [--yes] [--keep-audit PATH]: list, then delete all Sakha data, keychain entries and the uv tool install\nsakha help [TOPIC]: show this text, or one topic from the catalogue\n/help: show the commands and keys\n/exit: leave Sakha\n/quit: leave Sakha\n/clear: start a new conversation and clear the screen\n/status: show the model, folders, tools and where the key came from\n/audit: show what happened in a task (the last one if no id is given)\n/tasks: list the most recent tasks\n/logs: show what the last task logged\n/agents: show or hide the agents panel (Ctrl+A)\n/orders: list, add, pause, resume, delete; stop pauses all and cancels runs\n/connectors: show outside tool servers; review tools; stop stops them all\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -479,7 +479,7 @@
           },
           {
             "name": "request_folder_access",
-            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Call it as soon as the user names a folder you may use (for example \"You can access ~/Projects/foo\"), before saying anything about access.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -550,7 +550,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -570,13 +570,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "I can do various tasks such as running text commands, listing recent tasks, auditing tasks, showing logs, checking setup and suggesting fixes, starting or stopping the server, managing devices, running remote tasks on paired servers, managing standing orders, handling connectors to outside tool servers, managing folders I may use, showing and changing configuration, exporting debug info, uninstalling Sakha data, and more.\n\nYou can ask me to do tasks or show specific information by using commands like /help or by telling me what you want to do. If you want to know about a specific command or feature, just ask!"
+            "text": "I can help you with a wide range of tasks. I can run commands, manage files, search and read files, write or edit text files, and interact with outside tool servers. I can also start and stop a background server, manage paired devices, and assist with setting up or diagnosing the Sakha system. If you want details about any specific command or feature, just ask!"
           }
         ],
-        "input_tokens": 2010,
-        "output_tokens": 121,
+        "input_tokens": 2067,
+        "output_tokens": 78,
         "cut_off_at": null,
-        "latency_ms": 2445
+        "latency_ms": 2146
       }
     }
   ]

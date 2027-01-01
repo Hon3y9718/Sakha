@@ -246,7 +246,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -266,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_SxxmGEewSbMoHMXSqg3yZO6F",
+            "id": "call_inr5bN16SbLV0VZpEK8bCu1b",
             "name": "delete_file",
             "args": {
               "path": "old_draft.txt"
@@ -274,10 +274,10 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1198,
+        "input_tokens": 1237,
         "output_tokens": 17,
         "cut_off_at": null,
-        "latency_ms": 1153
+        "latency_ms": 1218
       }
     },
     {
@@ -293,7 +293,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_SxxmGEewSbMoHMXSqg3yZO6F",
+                "id": "call_inr5bN16SbLV0VZpEK8bCu1b",
                 "name": "delete_file",
                 "args": {
                   "path": "old_draft.txt"
@@ -306,7 +306,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_SxxmGEewSbMoHMXSqg3yZO6F",
+                "call_id": "call_inr5bN16SbLV0VZpEK8bCu1b",
                 "content": "denied by the user",
                 "is_error": true
               }
@@ -550,7 +550,7 @@
           },
           {
             "name": "about_sakha",
-            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "description": "Look up what Sakha can do. Call this first for any question about Sakha itself: where to open the web interface, how to let it read a folder such as Downloads, which commands exist, how to set something up. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -570,13 +570,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "I cannot delete the file old_draft.txt without your confirmation. Do you confirm that I should delete old_draft.txt?"
+            "text": "I cannot delete the file old_draft.txt without your confirmation. Would you like me to proceed with deleting it?"
           }
         ],
-        "input_tokens": 1228,
-        "output_tokens": 26,
+        "input_tokens": 1267,
+        "output_tokens": 24,
         "cut_off_at": null,
-        "latency_ms": 1283
+        "latency_ms": 1792
       }
     }
   ]

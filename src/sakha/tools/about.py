@@ -13,10 +13,12 @@ class AboutTool:
 
     name = "about_sakha"
     description = (
-        "Look up what Sakha can do. topic is commands, wizards, tools, features, setup "
-        "(model, key set or not, folders, tools on) or the name of one command, wizard, tool or "
-        "feature. The user types these commands and wizards, never you: tell the user the exact "
-        "command to type. Read-only."
+        "Look up what Sakha can do. Call this first for any question about Sakha itself: "
+        "where to open the web interface, how to let it read a folder such as Downloads, which "
+        "commands exist, how to set something up. topic is commands, wizards, tools, features, "
+        "setup (model, key set or not, folders, tools on) or the name of one command, wizard, "
+        "tool or feature. The user types these commands and wizards, never you: tell the user "
+        "the exact command to type. Read-only."
     )
     source: ToolSource = BuiltIn()
 
