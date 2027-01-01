@@ -61,7 +61,7 @@ from agentos.core.task import (
     UserCommand,
 )
 from agentos.core.time import Clock, SystemClock, Timestamp
-from agentos.core.tools import Refused, Tool, ToolError, ToolRegistry
+from agentos.core.tools import Refused, Tool, ToolError, ToolRegistry, user_display
 from agentos.models.anthropic import AnthropicModel
 from agentos.models.gemini import GeminiModel
 from agentos.models.http import HttpTransport
@@ -296,6 +296,7 @@ class Runtime:
         questions: QuestionAsker | None = None,
         origin: Origin = FROM_CHAT,
         approval_timeout_secs: float | None = None,
+        show: Callable[[str], None] | None = None,
     ) -> tuple[Task, TaskStatus]:
         """Records the task, runs it and records how it ended, whichever way that was.
 
@@ -323,9 +324,11 @@ class Runtime:
                 always_yes=self.always_yes,
             )
             opened = loaded_skill_folders.set(set())
+            displayed = user_display.set(show)
             try:
                 return await agent.run(task, history, ctx)
             finally:
+                user_display.reset(displayed)
                 loaded_skill_folders.reset(opened)
 
         return await self._tracked(text, work, origin)
