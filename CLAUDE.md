@@ -1,4 +1,4 @@
-# AgentOS
+# Sakha
 
 ## What this is
 An open-source (Apache-2.0), agent-first personal assistant
@@ -53,7 +53,7 @@ decision changes it.
 - Core types are frozen dataclasses or enums. `pydantic` only at boundaries (config,
   model API JSON, runner protocol).
 - `asyncio` for concurrency. No threads unless a library requires it.
-- `agentos.core` does no network or disk I/O and never imports `store`, `models`,
+- `sakha.core` does no network or disk I/O and never imports `store`, `models`,
   `tools` or `cli`. A test enforces this.
 - Errors are explicit exception classes per module. Never a bare `except:`.
 - Minimal code: no speculative features, no exception subclass nobody catches separately,
@@ -79,10 +79,10 @@ decision changes it.
    the file and shell tools, the shell risk reader and the guard hook. All other code
    (screens, slash commands, glue) is covered once by the final mutation sweep (TODO item
    24), run one module at a time with no other agents running.
-8. Tests live in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`). Test
+8. Tests live in `tests/`, mirroring `src/sakha/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
-9. Test AgentOS behaviour, not Python, the standard library or what pyright and ruff already
+9. Test Sakha behaviour, not Python, the standard library or what pyright and ruff already
    enforce. No tests of private names, and no monkeypatching the module under test.
 10. One test per behaviour. Prefer one property test over a long example list; keep only
     examples that cover a distinct boundary or category. No duplicate cases or helpers.
@@ -119,7 +119,7 @@ Current stage: step 1 (with 1b) is built; later steps are on their own step bran
 
 ## Commands
 - Install: `uv sync`
-- Run: `uv run agentos` (`--help` lists commands, `--version` prints the version)
+- Run: `uv run sakha` (`--help` lists commands, `--version` prints the version)
 - Test: `uv run pytest` (live model tests are deselected; `uv run pytest -m live` runs them, only with the owner's yes)
 - Lint: `uv run ruff check`
 - Format: `uv run ruff format`
@@ -129,29 +129,29 @@ Current stage: step 1 (with 1b) is built; later steps are on their own step bran
 - API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
 - Runner install: `cd srt-runner && npm ci --ignore-scripts`
 - Runner tests: `cd srt-runner && node --test`
-- Evals: `uv run agentos eval`
+- Evals: `uv run sakha eval`
 - Mobile: `cd mobile && flutter test && flutter analyze && dart format .`
 
 ## Layout
 ```
 pyproject.toml          uv project, license field, tool config (ruff, pyright, pytest)
-src/agentos/core/       types, config, permission gate, redaction, agent loop. No I/O.
-src/agentos/store/      SQLite audit log and task records
-src/agentos/models/     model provider adapters
-src/agentos/tools/      file tools, shell tool (via srt-runner)
-src/agentos/cli/        the `agentos` command
-src/agentos/skills/     skill files: parser, lock file, install, catalogue
-src/agentos/connectors/ outside tool sources: any MCP server, and first-party connectors
-src/agentos/family/    agent family: supervisor, message bus, budget governor, spawn tools
-src/agentos/voice/      push-to-talk and wake word (text only leaves this package)
-src/agentos/web/        browser interface: server-rendered pages, templates, one static script
+src/sakha/core/       types, config, permission gate, redaction, agent loop. No I/O.
+src/sakha/store/      SQLite audit log and task records
+src/sakha/models/     model provider adapters
+src/sakha/tools/      file tools, shell tool (via srt-runner)
+src/sakha/cli/        the `sakha` command
+src/sakha/skills/     skill files: parser, lock file, install, catalogue
+src/sakha/connectors/ outside tool sources: any MCP server, and first-party connectors
+src/sakha/family/    agent family: supervisor, message bus, budget governor, spawn tools
+src/sakha/voice/      push-to-talk and wake word (text only leaves this package)
+src/sakha/web/        browser interface: server-rendered pages, templates, one static script
 mobile/                 Flutter app (Dart)
 evals/                  eval cases and recorded replies
 scripts/                developer scripts (license check, key check)
 docs/                   plan, TODO, decisions, state, design docs, feature pages
 srt-runner/             Node runner for srt (shell sandbox)
 docs-site/              documentation website (Astro Starlight), published to GitHub Pages
-tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
+tests/                  mirrors src/sakha/, fixtures in tests/fixtures/
 ```
 Update this when the layout changes.
 
@@ -177,7 +177,7 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/agentos/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. The documentation site in `docs-site/` uses Astro Starlight (Node, two pinned packages, owner-approved 2026-12-31); Node builds it in CI only, never at runtime, and nothing from it ships in the product. Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/sakha/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. The documentation site in `docs-site/` uses Astro Starlight (Node, two pinned packages, owner-approved 2026-12-31); Node builds it in CI only, never at runtime, and nothing from it ships in the product. Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
