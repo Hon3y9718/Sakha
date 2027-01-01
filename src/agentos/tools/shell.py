@@ -491,7 +491,10 @@ async def start_shell(
         if node is None:
             raise RunnerError("node was not found on the shell path")
         runner_command = [node, str(RUNNER_SCRIPT)]
-    runner = RunnerClient(runner_command, {"PATH": path, "HOME": real_home, "LANG": LANG})
+    env = {"PATH": path, "HOME": real_home, "LANG": LANG}
+    if os.environ.get("AGENTOS_IN_CONTAINER") == "1":  # the one fixed flag the runner may see
+        env["AGENTOS_IN_CONTAINER"] = "1"
+    runner = RunnerClient(runner_command, env)
     await runner.check()
     trusted = tuple(tuple(rule.split()) for rule in config.trusted)
     return ShellTool(folders, config, runner, trusted=trusted, home=home, agentos_home=agentos_home)

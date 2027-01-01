@@ -10,8 +10,27 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
     is done as `ubuntu`.
   - Shell commands use the same tiers and sandbox as on macOS.
   - Keep VPS snapshots or backups so a bad command can be rolled back.
-- **Shared server** (other apps or data on it): run AgentOS in a container, or use a
-  separate VPS.
+- **Docker** (headless, tested first, PLAN 29): `compose.yaml` and `Dockerfile` at the repo root,
+  built locally. Both paths are supported; the host path above is for a machine that is only
+  yours and for desktop mode, Docker for shared servers and least access.
+  - Data in the named volume `agentos-data` at `/data` (home of the container user, uid 10001);
+    no default mounts. A mounted folder is the only other place the agent can reach. First start:
+    the workspace `/data/AgentOS` is granted and, with the server's default scope `home`, so is `/data`
+    (minus `/data/.agentos`), so the agent has somewhere to work before any folder is mounted.
+  - Hardening: read-only root with a tmpfs `/tmp`, `cap_drop: ALL`, `no-new-privileges`, no
+    privileged, no host network, no docker socket, memory and pids limits, a custom seccomp
+    profile (`deploy/docker/seccomp.json`, allow by default with a deny list; the shell sandbox
+    needs user namespaces).
+  - Relaxed for the shell sandbox only, approved by the owner 2026-12-31 after the live test on
+    the VPS: `apparmor=unconfined` (Docker's profile stops bubblewrap making `/` a slave mount),
+    `systempaths=unconfined` (the masked `/proc` stops it mounting its own), and the runner allows
+    unix sockets when `AGENTOS_IN_CONTAINER=1` (srt's socket filter needs CAP_SYS_ADMIN). No
+    `cap_add`, no `privileged`, no Docker socket, seccomp never `unconfined`.
+  - The server refuses 0.0.0.0, so the entrypoint sets `[server] listen` to the container's own
+    private address on each start; compose publishes it on `127.0.0.1:8765` only, never 80/443.
+  - Keys come through a `0600` env file (`agentos.env`); the app reads keys from the environment,
+    not from `/run/secrets`. Container, network and volume names start with `agentos-`.
+- **Shared server** (other apps or data on it): use the Docker path, or a separate VPS.
 - Credentials live in the AgentOS secret store, never in the env of shell commands, and
   are never readable by sandboxed commands. The AgentOS process may read keys from its
   own env as a fallback when no keychain exists (the VPS); the shell env is always scrubbed.
