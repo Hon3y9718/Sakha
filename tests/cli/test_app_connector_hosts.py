@@ -8,15 +8,18 @@ from typing import Any
 from textual.screen import Screen
 from textual.widgets import Static
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.core.audit import AuditEvent
-from agentos.core.config import parse_config
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Timestamp
-from agentos.models.http import HttpResponse
-from agentos.tools.mcpservers import ACTOR
+from sakha.cli.confirm import ConfirmScreen
+from sakha.core.audit import AuditEvent
+from sakha.core.config import parse_config
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.time import Timestamp
+from sakha.models.http import HttpResponse
+from sakha.tools.mcpservers import ACTOR
 from tests.support.chat import CONFIG, Chat, drive, until
 from tests.support.replies import InOrder, text_reply
+
+# A home that has already had its workspace and default folders, so they are not written mid-test.
+ACCESS_SETTLED = "[access]\nworkspace_created = true\ndefault_reads = false\n"
 
 NOTES = '[connectors.mcp.notes]\ncommand = ["server"]\n'
 ASKED = (("notes", "cdn.example.com", 443), ("notes", "127.0.0.1", 8080))
@@ -118,7 +121,7 @@ def test_kh_4_a_host_allowed_for_a_connector_is_offered_and_yes_writes_it_to_its
             chat
         )  # the address on the user's own network and the old one are not offered
 
-    drive(tmp_path, scenario, transport, config=CONFIG + NOTES)
+    drive(tmp_path, scenario, transport, config=CONFIG + ACCESS_SETTLED + NOTES)
 
 
 def test_kh_4_no_and_escape_leave_the_config_alone_and_the_host_is_not_asked_again(

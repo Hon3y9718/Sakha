@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.keys import add_key
-from agentos.cli.secrets import SERVICE, LayeredSecretStore
-from agentos.core.config import default_secret_name
-from agentos.core.models import Provider
-from agentos.core.secrets import SecretNotFoundError
+from sakha.cli.keys import add_key
+from sakha.cli.secrets import SERVICE, LayeredSecretStore
+from sakha.core.config import default_secret_name
+from sakha.core.models import Provider
+from sakha.core.secrets import SecretNotFoundError
 from tests.support.keychain import FakeKeychain
 
 KEY = "sk-new-key-0123456789abcdef"
@@ -247,7 +247,7 @@ def test_sec_24_without_a_terminal_it_does_not_ask_anything_and_saves_nothing() 
 
 def test_sec_24_the_command_run_without_a_terminal_says_how_and_exits_with_one() -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "agentos.cli.keys"],
+        [sys.executable, "-m", "sakha.cli.keys"],
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
@@ -261,11 +261,11 @@ def test_sec_24_the_command_run_without_a_terminal_says_how_and_exits_with_one()
 def test_sec_20_the_prompt_loads_no_model_or_network_code() -> None:
     probe = (
         "import sys\n"
-        "from agentos.cli.keys import add_key\n"
-        "from agentos.cli.secrets import LayeredSecretStore\n"
+        "from sakha.cli.keys import add_key\n"
+        "from sakha.cli.secrets import LayeredSecretStore\n"
         "store = LayeredSecretStore(environ={}, dotenv=None, keychain=None, warn=print)\n"  # type: ignore
         "add_key(store, {}, ask=input, ask_secret=input, say=print, interactive=False)\n"
-        "print([m for m in sys.modules if m.startswith('agentos.models') or m == 'httpx'])"
+        "print([m for m in sys.modules if m.startswith('sakha.models') or m == 'httpx'])"
     )
     result = subprocess.run(
         [sys.executable, "-c", probe], capture_output=True, text=True, timeout=60, check=True

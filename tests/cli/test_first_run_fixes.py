@@ -6,22 +6,22 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.home import (
+from sakha.cli.home import (
     add_allowed_domain,
     add_allowed_folder,
     add_trusted_command,
     parse_home_config,
     set_default_model,
 )
-from agentos.cli.runtime import build_runtime
-from agentos.cli.startup import start_up
-from agentos.cli.wizards import doctor_lines
-from agentos.core.config import ConfigError, parse_config
-from agentos.core.ids import UserId
-from agentos.core.models import ModelSpec, Provider
-from agentos.core.secrets import Secret
-from agentos.core.time import Timestamp
-from agentos.store.grants import GrantStore
+from sakha.cli.runtime import build_runtime
+from sakha.cli.startup import start_up
+from sakha.cli.wizards import doctor_lines
+from sakha.core.config import ConfigError, parse_config
+from sakha.core.ids import UserId
+from sakha.core.models import ModelSpec, Provider
+from sakha.core.secrets import Secret
+from sakha.core.time import Timestamp
+from sakha.store.grants import GrantStore
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 from tests.support.terminal import KEY, Terminal, configured
@@ -45,15 +45,15 @@ def grants_only(tmp_path: Path, **environ: str) -> Terminal:
     """The home the owner ended up with: a grant was saved before any other setting."""
     term = Terminal(tmp_path)
     term.environ = {"OPENAI_API_KEY": KEY, **environ}
-    term.agentos.mkdir(mode=0o700)
-    (term.agentos / "config.toml").write_text(
+    term.sakha.mkdir(mode=0o700)
+    (term.sakha / "config.toml").write_text(
         '[[grants.folder]]\npath = "/x"\nmode = "read"\ngiven_at = 1\nchannel = "cli"\n'
     )
-    (term.agentos / "config.toml").chmod(0o600)
+    (term.sakha / "config.toml").chmod(0o600)
     return term
 
 
-# SET 18: a file AgentOS writes itself always parses
+# SET 18: a file Sakha writes itself always parses
 
 
 WRITERS: dict[str, Callable[[Path, Path], object]] = {
@@ -69,7 +69,7 @@ WRITERS: dict[str, Callable[[Path, Path], object]] = {
 def test_set_18_a_change_made_with_no_config_file_leaves_a_complete_file_that_parses(
     tmp_path: Path, name: str
 ) -> None:
-    home = tmp_path / ".agentos"
+    home = tmp_path / ".sakha"
     home.mkdir(mode=0o700)
     WRITERS[name](home, tmp_path)
     text = (home / "config.toml").read_text()
@@ -83,7 +83,7 @@ def test_set_18_adding_a_connector_with_no_config_file_leaves_a_complete_file(
 ) -> None:
     term = Terminal(tmp_path, "y", "n")
     assert term.run("connectors", "add", "notes", "--", "server") == 0
-    text = (term.agentos / "config.toml").read_text()
+    text = (term.sakha / "config.toml").read_text()
     assert "notes" in parse_config(text).connectors.mcp
     assert "[server]" in text
 
@@ -124,7 +124,7 @@ def test_set_18_a_file_without_a_model_gives_one_notice_naming_the_file_and_the_
     notices = [line for line in term.err if "model" in line and "config.toml" in line]
     assert len(notices) == 1
     assert 'model = "openai:gpt-4.1-mini"' in notices[0]
-    assert str(term.agentos / "config.toml") in notices[0]
+    assert str(term.sakha / "config.toml") in notices[0]
 
 
 def test_set_18_the_file_itself_still_reports_the_missing_model_in_plain_words(
@@ -139,7 +139,7 @@ def test_set_18_the_file_itself_still_reports_the_missing_model_in_plain_words(
     assert term.run("config", "validate") == 1
     printed = term.printed
     assert 'model = "openai:gpt-4.1-mini"' in printed
-    assert str(term.agentos / "config.toml") in printed
+    assert str(term.sakha / "config.toml") in printed
     assert "Field required" not in printed
 
 
@@ -156,7 +156,7 @@ def test_set_18_a_config_error_names_the_file_the_key_its_line_and_what_to_chang
     term = configured(tmp_path, text)
     assert term.run("config", "validate") == 1
     shown = "\n".join(term.err)
-    assert str(term.agentos / "config.toml") in shown
+    assert str(term.sakha / "config.toml") in shown
     assert key in shown
     assert "line 2" in shown
     assert words in shown
@@ -170,7 +170,7 @@ def test_set_18_starting_with_a_broken_file_names_the_file_not_a_validation_mess
     term = configured(tmp_path, 'model = "openai:g"\nmax_steps = "many"\n')
     assert term.run("serve", "--foreground") == 2
     shown = "\n".join(term.err)
-    assert str(term.agentos / "config.toml") in shown
+    assert str(term.sakha / "config.toml") in shown
     assert "max_steps" in shown
     assert "Input should" not in shown
 
@@ -181,7 +181,7 @@ def test_set_18_starting_with_a_broken_file_names_the_file_not_a_validation_mess
 def test_set_20_doctor_does_not_report_a_missing_folder_grant_as_a_problem(tmp_path: Path) -> None:
     term = configured(tmp_path, 'model = "openai:gpt-test"\n')
     assert "problem: allowed folders" not in doctor_lines(term.env())
-    grant(term.agentos, tmp_path)
+    grant(term.sakha, tmp_path)
     assert "problem: allowed folders" not in doctor_lines(term.env())
 
 

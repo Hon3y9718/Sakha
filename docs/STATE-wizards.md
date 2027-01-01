@@ -9,16 +9,16 @@ of record; the criteria are WIZ 1-17 in `docs/PLAN.md` section 14.
 
 Waves: 1 = 129; 2 = 130 (needs the engine). 131 is dropped (Google moves to Google's MCP
 servers, PLAN GMCP, PR #88). 132 waits for connectors Part A, 133 for deployment (76), 134 for
-`agentos serve` (70), 135 for voice and hands, 136 is last.
+`sakha serve` (70), 135 for voice and hands, 136 is last.
 
 Coordination with other steps (not merged into `main` yet):
 - `access` adds a command table (`cli/usage.py`) and a catalogue whose test fails when a command
   has no entry. Whichever of `access` and `wizards` reaches `main` second adds `doctor` and
   `setup` to that table (marked as wizards).
 - `access` brings the folder-trust question, suggested folders and grants in `config.toml`. Until
-  it is merged, `agentos setup` writes `[files] allowed` through `cli/home.py`; afterwards it
+  it is merged, `sakha setup` writes `[files] allowed` through `cli/home.py`; afterwards it
   offers the suggested folders and saves them as grants with the `access` writer.
-- `headless` brings `[server] daily_spend_limit_usd`. Until it is merged, `agentos setup` has no
+- `headless` brings `[server] daily_spend_limit_usd`. Until it is merged, `sakha setup` has no
   spend-limit step; the step is added once the setting exists on `main`.
 
 Merged: 129 (PR #101; 97 tests in its files; mutation on the engine 156 of 164 killed, the rest wording or equivalent); 130 (PR #102; 13 new tests; glue, left for the final mutation sweep). Whole suite on `wizards` 2026-12-24: 2965 passed, ruff, pyright and licenses clean.

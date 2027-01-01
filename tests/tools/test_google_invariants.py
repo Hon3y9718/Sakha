@@ -15,15 +15,15 @@ import pytest
 from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import AuditEvent
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.models import ModelResponse, ToolCall, ToolResultsMessage
-from agentos.core.task import Channel, Succeeded, Task, UserCommand
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import AuditEvent
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.models import ModelResponse, ToolCall, ToolResultsMessage
+from sakha.core.task import Channel, Succeeded, Task, UserCommand
 from tests.support.approval import ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
@@ -115,7 +115,7 @@ WRITES = {
     "google-calendar": ["create_event", "update_event"],
 }
 UNKNOWN = "frobnicate_everything"
-# Tools AgentOS knows and never offers, and delete-class ones, as each server lists them
+# Tools Sakha knows and never offers, and delete-class ones, as each server lists them
 NEVER = {
     "google-gmail": ["send_message", "forward", "reply", "trash_message", "delete_message"],
     "google-drive": ["share_file", "trash_file", "update_file", "request_access"],

@@ -5,13 +5,13 @@ import sys
 from collections.abc import Awaitable
 from pathlib import Path
 
-from agentos.cli.catalogue import about_text, entries, setup_text
-from agentos.cli.runtime import Runtime, build_runtime, switch_model
-from agentos.cli.slash import COMMANDS, WIZARDS
-from agentos.cli.usage import CLI_COMMANDS, USAGE
-from agentos.core.config import parse_config
-from agentos.core.models import ModelSpec, Provider
-from agentos.core.secrets import Secret
+from sakha.cli.catalogue import about_text, entries, setup_text
+from sakha.cli.runtime import Runtime, build_runtime, switch_model
+from sakha.cli.slash import COMMANDS, WIZARDS
+from sakha.cli.usage import CLI_COMMANDS, USAGE
+from sakha.core.config import parse_config
+from sakha.core.models import ModelSpec, Provider
+from sakha.core.secrets import Secret
 from tests.cli.test_runtime import FAKE_RUNNER, KEY, fixture
 from tests.support.approval import ScriptedApprover
 from tests.support.replies import InOrder, tool_call_reply
@@ -76,10 +76,10 @@ def test_acc_11_catalogue_text_is_escaped(tmp_path: Path) -> None:
 
 
 def test_acc_12_a_topic_gives_its_entries_and_a_name_gives_one() -> None:
-    assert "agentos keys" in about_text("wizards")
+    assert "sakha keys" in about_text("wizards")
     assert "read_file" in about_text("tools")
     assert about_text("/keys").startswith("/keys:")
-    assert about_text("agentos keys").startswith("agentos keys:")
+    assert about_text("sakha keys").startswith("sakha keys:")
     assert about_text("read_file").startswith("read_file:")
 
 
@@ -96,21 +96,21 @@ def test_acc_12_setup_shows_the_setup_and_never_the_key() -> None:
     assert "glob" in shown
 
 
-def test_acc_12_agentos_help_with_a_topic_prints_what_the_tool_returns(tmp_path: Path) -> None:
+def test_acc_12_sakha_help_with_a_topic_prints_what_the_tool_returns(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert term.run("help", "wizards") == 0
     assert term.out == [about_text("wizards")]
-    assert not term.agentos.exists()  # help writes nothing
+    assert not term.sakha.exists()  # help writes nothing
 
 
-def test_acc_12_agentos_help_with_no_topic_shows_the_usage_and_how_to_ask_for_topics() -> None:
+def test_acc_12_sakha_help_with_no_topic_shows_the_usage_and_how_to_ask_for_topics() -> None:
     assert "topics for help" in USAGE
 
 
-def test_acc_12_the_agent_can_call_about_agentos_without_asking_and_it_changes_nothing(
+def test_acc_12_the_agent_can_call_about_sakha_without_asking_and_it_changes_nothing(
     tmp_path: Path,
 ) -> None:
-    transport = InOrder(tool_call_reply("about_agentos", topic="wizards"), fixture("openai"))
+    transport = InOrder(tool_call_reply("about_sakha", topic="wizards"), fixture("openai"))
     approver = ScriptedApprover()
 
     async def go() -> str:
@@ -126,11 +126,11 @@ def test_acc_12_the_agent_can_call_about_agentos_without_asking_and_it_changes_n
     assert approver.requests == []
     assert output == about_text("wizards")
     assert list((tmp_path / "work").iterdir()) == []
-    assert "about_agentos" in str(transport.sent[0].body)
+    assert "about_sakha" in str(transport.sent[0].body)
 
 
 def test_acc_12_setup_names_the_model_chosen_after_a_switch(tmp_path: Path) -> None:
-    transport = InOrder(tool_call_reply("about_agentos", topic="setup"), fixture("openai"))
+    transport = InOrder(tool_call_reply("about_sakha", topic="setup"), fixture("openai"))
 
     async def go() -> str:
         runtime = await _started(tmp_path, transport)
@@ -148,18 +148,18 @@ def test_acc_12_setup_names_the_model_chosen_after_a_switch(tmp_path: Path) -> N
     assert KEY not in shown
 
 
-def test_acc_12_agentos_help_setup_names_what_the_doctor_found_and_never_the_key(
+def test_acc_12_sakha_help_setup_names_what_the_doctor_found_and_never_the_key(
     tmp_path: Path,
 ) -> None:
     term = configured(tmp_path)
     term.environ = {}
     assert term.run("help", "setup") == 0
     shown = "\n".join(term.out)
-    assert "agentos keys" in shown
+    assert "sakha keys" in shown
     assert KEY not in shown
 
 
-def test_acc_12_agentos_help_setup_on_a_good_setup_says_no_problems(tmp_path: Path) -> None:
+def test_acc_12_sakha_help_setup_on_a_good_setup_says_no_problems(tmp_path: Path) -> None:
     term = configured(tmp_path)
     assert term.run("help", "setup") == 0
     assert "no problems found" in "\n".join(term.out)
@@ -169,7 +169,7 @@ def test_acc_12_chat_setup_keeps_its_lines_and_adds_the_doctor_findings(tmp_path
     async def go() -> str:
         runtime = await _started(tmp_path)
         try:
-            runtime.findings = lambda: ["problem: the key", "  fix: run agentos keys"]
+            runtime.findings = lambda: ["problem: the key", "  fix: run sakha keys"]
             return runtime.setup()
         finally:
             runtime.close()
@@ -178,18 +178,17 @@ def test_acc_12_chat_setup_keeps_its_lines_and_adds_the_doctor_findings(tmp_path
     assert "Model: openai:gpt-test" in shown
     assert "Tools on:" in shown
     assert "problem: the key" in shown
-    assert "agentos keys" in shown
+    assert "sakha keys" in shown
 
 
 def test_self_6_the_web_topic_gives_address_start_pairing_and_the_commands() -> None:
     shown = about_text("web")
     assert "http://127.0.0.1:8765" in shown
-    assert "agentos serve" in shown
-    assert "agentos devices add NAME --kind device" in shown
+    assert "sakha serve" in shown
+    assert "sakha devices add NAME --kind device" in shown
     assert "pairing page" in shown
     assert all(
-        c in shown
-        for c in ("agentos stop", "agentos status", "agentos serve --logs", "agentos remote")
+        c in shown for c in ("sakha stop", "sakha status", "sakha serve --logs", "sakha remote")
     )
 
 
@@ -219,4 +218,4 @@ def test_self_6_the_system_prompt_describes_the_browser_interface(tmp_path: Path
     asyncio.run(go())
     sent = str(transport.sent[0].body)
     assert "http://127.0.0.1:8765" in sent
-    assert "agentos devices add NAME --kind device" in sent
+    assert "sakha devices add NAME --kind device" in sent

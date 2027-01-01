@@ -23,4 +23,4 @@ design/mockups/shots/
 # Local tool state
 .local/
 # The runner copied in at build time (scripts/stage_runner.py)
-src/agentos/srt-runner/
+src/sakha/srt-runner/

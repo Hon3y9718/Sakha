@@ -3,10 +3,10 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.agents import AgentRow, Agents, AgentState
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.ids import TaskId
-from agentos.core.reporter import (
+from sakha.cli.agents import AgentRow, Agents, AgentState
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.ids import TaskId
+from sakha.core.reporter import (
     AgentEvent,
     ApprovalAnswered,
     ApprovalAsked,
@@ -14,7 +14,7 @@ from agentos.core.reporter import (
     TaskFinished,
     TaskStarted,
 )
-from agentos.core.task import Cancelled, Failed, Succeeded, TaskStatus
+from sakha.core.task import Cancelled, Failed, Succeeded, TaskStatus
 
 NAMES = ("main", "mail", "web")
 

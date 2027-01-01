@@ -1,4 +1,4 @@
-# Ops log: commands run on the AgentOS instance by the coordinator
+# Ops log: commands run on the Sakha instance by the coordinator
 
 Every command the coordinator runs over SSH on the instance goes here, in order, with the date,
 the user it ran as, and the result in a few words. Commands only: never a key, secret, pairing code,

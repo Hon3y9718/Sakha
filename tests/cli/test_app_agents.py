@@ -11,11 +11,11 @@ from pathlib import Path
 from rich.text import Text
 from textual.widgets import OptionList, Static
 
-from agentos.cli.app import ChatApp
-from agentos.cli.approval import ApprovalScreen
-from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest
-from agentos.core.ids import TaskId, UserId
-from agentos.core.reporter import (
+from sakha.cli.app import ChatApp
+from sakha.cli.approval import ApprovalScreen
+from sakha.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest
+from sakha.core.ids import TaskId, UserId
+from sakha.core.reporter import (
     AgentEvent,
     ApprovalAnswered,
     ApprovalAsked,
@@ -25,7 +25,7 @@ from agentos.core.reporter import (
     ToolFinished,
     ToolStarted,
 )
-from agentos.core.task import Failed, Succeeded
+from sakha.core.task import Failed, Succeeded
 from tests.support.chat import Chat, drive, plain, until
 from tests.support.replies import text_reply
 from tests.support.transport import FixtureTransport

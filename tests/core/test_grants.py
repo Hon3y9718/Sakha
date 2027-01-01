@@ -6,15 +6,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.grants import refusal
+from sakha.core.grants import refusal
 
 HOME = ("Users", "me")
-AGENTOS = ("Users", "me", ".agentos")
+SAKHA = ("Users", "me", ".sakha")
 
 
 def refused(path: str) -> bool:
     parts = tuple(part for part in path.split("/") if part)
-    return refusal(parts, home=HOME, agentos_home=AGENTOS) is not None
+    return refusal(parts, home=HOME, sakha_home=SAKHA) is not None
 
 
 @pytest.mark.parametrize(
@@ -50,8 +50,8 @@ def refused(path: str) -> bool:
         "/Users/me/work/.ssh",
         "/Users/me/Desktop/old.keychain-db",
         "/Users/me/Desktop/Keychains",
-        "/Users/me/.agentos",
-        "/Users/me/.agentos/skills",
+        "/Users/me/.sakha",
+        "/Users/me/.sakha/skills",
     ],
 )
 def test_acc_4_places_that_may_never_be_granted_are_refused(path: str) -> None:
@@ -82,7 +82,7 @@ def test_acc_4_ordinary_folders_can_be_granted(path: str) -> None:
         "/users/me/LIBRARY/Mail",
         "/Users/ME/.SSH",
         "/SYSTEM",
-        "/Users/me/.AGENTOS/state",
+        "/Users/me/.SAKHA/state",
         "/PRIVATE/ETC",
     ],
 )
@@ -93,7 +93,7 @@ def test_acc_4_case_makes_no_difference(path: str) -> None:
 def test_acc_4_composed_and_decomposed_spellings_are_the_same_place() -> None:
     home = (unicodedata.normalize("NFD", "Users"), unicodedata.normalize("NFD", "m\u00e9"))
     spelled = (*home[:1], unicodedata.normalize("NFC", "m\u00e9"), "Library")
-    assert refusal(spelled, home=home, agentos_home=(*home, ".agentos")) is not None
+    assert refusal(spelled, home=home, sakha_home=(*home, ".sakha")) is not None
 
 
 _NAME = st.text(st.characters(codec="ascii", categories=("L", "N")), min_size=1, max_size=8)
@@ -108,6 +108,22 @@ def test_acc_4_everything_inside_a_protected_place_is_refused(below: list[str], 
 
 @given(depth=st.integers(0, 2))
 def test_acc_4_every_folder_above_a_protected_place_is_refused(depth: int) -> None:
-    for place in ("/Users/me/.agentos/state", "/private/etc", "/Users/me/.ssh"):
+    for place in ("/Users/me/.sakha/state", "/private/etc", "/Users/me/.ssh"):
         parts = place.split("/")[1:]
         assert refused("/" + "/".join(parts[: max(0, len(parts) - 1 - depth)]))
+
+
+ELSEWHERE = ("srv", "sakha")  # Sakha's own folder, away from the home folder
+
+
+@pytest.mark.parametrize("from_config", [False, True])
+def test_acc_4_the_folder_that_holds_the_home_folder_is_refused_even_from_the_config(
+    from_config: bool,
+) -> None:
+    why = refusal(("users",), home=HOME, sakha_home=ELSEWHERE, from_config=from_config)
+    assert why is not None
+
+
+def test_acc_4_the_home_folder_itself_is_refused_unless_the_user_wrote_it_in_the_config() -> None:
+    assert refusal(HOME, home=HOME, sakha_home=ELSEWHERE) is not None
+    assert refusal(HOME, home=HOME, sakha_home=ELSEWHERE, from_config=True) is None

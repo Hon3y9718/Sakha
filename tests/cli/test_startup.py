@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.runtime import StartupError
-from agentos.cli.startup import start_up
-from agentos.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
+from sakha.cli.runtime import StartupError
+from sakha.cli.startup import start_up
+from sakha.core.models import DEFAULT_MODEL, SUGGESTED_MODELS, ModelSpec, Provider
 from tests.support.terminal import KEY, Terminal, configured
 
 
@@ -18,7 +18,7 @@ def test_sta_5_startup_reports_where_the_key_came_from_for_the_screens_that_show
     assert started.key_source == "environment"
     assert started.key is not None
     assert started.config.model.model == "gpt-test"
-    assert started.home == term.agentos
+    assert started.home == term.sakha
 
 
 def test_sta_5_a_provider_that_needs_no_key_starts_with_none_and_no_source(tmp_path: Path) -> None:
@@ -39,7 +39,7 @@ def test_model_2_with_no_config_it_starts_on_the_default_without_a_question_or_a
     started = start_up(term.env())
     assert started.config.model == DEFAULT_MODEL
     assert started.key is not None
-    assert not (term.agentos / "config.toml").exists()
+    assert not (term.sakha / "config.toml").exists()
 
 
 def test_model_2_with_no_config_and_no_terminal_it_still_starts_on_the_default(
@@ -65,7 +65,7 @@ def test_model_3_enter_instead_of_a_key_then_a_provider_runs_on_that_providers_s
     started = start_up(term.env())
     assert started.config.model == ModelSpec(Provider.GEMINI, SUGGESTED_MODELS[Provider.GEMINI][0])
     assert started.key is not None
-    assert ("agentos", "GEMINI_API_KEY") in term.keychain.items
+    assert ("sakha", "GEMINI_API_KEY") in term.keychain.items
     assert KEY not in term.printed
 
 
@@ -92,10 +92,10 @@ def test_model_3_a_key_pasted_at_the_prompt_is_used_for_the_default_provider(
     term = Terminal(tmp_path, "", "y", KEY)
     started = start_up(term.env())
     assert started.config.model == DEFAULT_MODEL
-    assert ("agentos", "OPENAI_API_KEY") in term.keychain.items
+    assert ("sakha", "OPENAI_API_KEY") in term.keychain.items
 
 
-def test_model_3_with_no_terminal_and_no_key_it_says_to_run_agentos_keys(tmp_path: Path) -> None:
+def test_model_3_with_no_terminal_and_no_key_it_says_to_run_sakha_keys(tmp_path: Path) -> None:
     term = Terminal(tmp_path, interactive=False)
-    with pytest.raises(StartupError, match="agentos keys"):
+    with pytest.raises(StartupError, match="sakha keys"):
         start_up(term.env())

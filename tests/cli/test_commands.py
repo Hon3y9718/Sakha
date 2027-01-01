@@ -8,19 +8,22 @@ import sqlite3
 import stat
 import subprocess
 import sys
+import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-from agentos.cli.commands import USAGE
-from agentos.cli.home import prepare_home
-from agentos.cli.usage import CLI_COMMANDS, command_usage
-from agentos.core.ids import TaskId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Redactor
-from agentos.models.http import HttpResponse
-from agentos.store.logs import SqliteLogHandler
+from sakha.cli.commands import USAGE
+from sakha.cli.home import prepare_home
+from sakha.cli.usage import CLI_COMMANDS, command_usage
+from sakha.core.config import parse_config
+from sakha.core.ids import TaskId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import DEFAULT_MODEL
+from sakha.core.secrets import Redactor
+from sakha.models.http import HttpResponse
+from sakha.store.logs import SqliteLogHandler
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import (
     DEVELOPMENT,
@@ -61,7 +64,7 @@ def test_sta_1_anything_else_prints_the_usage_to_standard_error_and_exits_2(
     else:
         assert USAGE in term.err
     assert term.out == []
-    assert not term.agentos.exists()  # a typo leaves nothing behind
+    assert not term.sakha.exists()  # a typo leaves nothing behind
 
 
 @pytest.mark.parametrize("word", ["help", "--help", "-h"])
@@ -88,7 +91,7 @@ def test_sta_9_run_prints_the_reply_to_standard_output_and_the_task_id_to_standa
     assert term.out == ["Hello!"]
     (line,) = [line for line in term.err if line.startswith("task ")]
     assert len(line) > len("task ")
-    assert stat.S_IMODE((term.agentos / "agentos.db").stat().st_mode) == 0o600
+    assert stat.S_IMODE((term.sakha / "sakha.db").stat().st_mode) == 0o600
 
 
 def test_sta_9_run_dash_reads_the_request_from_standard_input(tmp_path: Path) -> None:
@@ -188,27 +191,31 @@ def test_sta_11_tasks_and_audit_need_no_config_and_no_key(tmp_path: Path) -> Non
     term = Terminal(tmp_path)
     assert term.run("tasks") == 0
     assert term.out == ["no tasks yet"]
-    assert not (term.agentos / "config.toml").exists()
+    assert not (term.sakha / "config.toml").exists()
 
 
 # STA 3, 4: the config
 
 
-def test_model_2_with_no_config_the_run_goes_on_with_the_default_and_writes_nothing(
+def test_model_2_with_no_config_the_run_goes_on_with_the_default_and_writes_a_basic_config(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path)
     term.environ = {"OPENAI_API_KEY": KEY}
     assert term.run("run", "hi") == 0
-    assert not (term.agentos / "config.toml").exists()
+    text = (term.sakha / "config.toml").read_text()
+    assert parse_config(text).model == DEFAULT_MODEL
+    assert KEY not in text
+    grants = tomllib.loads(text)["grants"]["folder"]
+    assert [grant["channel"] for grant in grants] == ["workspace"]
 
 
-def test_model_3_with_no_config_no_key_and_no_terminal_it_exits_2_saying_to_run_agentos_keys(
+def test_model_3_with_no_config_no_key_and_no_terminal_it_exits_2_saying_to_run_sakha_keys(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path, interactive=False)
     assert term.run("run", "hi") == 2
-    assert "agentos keys" in term.printed
+    assert "sakha keys" in term.printed
 
 
 def test_sta_4_an_invalid_config_exits_2_naming_the_problem_and_not_the_value(
@@ -223,14 +230,14 @@ def test_sta_4_an_invalid_config_exits_2_naming_the_problem_and_not_the_value(
 # STA 5: the key
 
 
-def test_sta_5_a_missing_key_with_no_terminal_exits_2_saying_to_run_agentos_keys(
+def test_sta_5_a_missing_key_with_no_terminal_exits_2_saying_to_run_sakha_keys(
     tmp_path: Path,
 ) -> None:
     term = configured(tmp_path)
     term.environ = {}
     term.interactive = False
     assert term.run("run", "hi") == 2
-    assert "agentos keys" in term.printed
+    assert "sakha keys" in term.printed
     assert "OPENAI_API_KEY" in term.printed
 
 
@@ -260,13 +267,13 @@ def test_sta_12_keys_runs_the_key_prompt_with_the_names_from_the_config(tmp_path
     term.environ = {}
     term.answers = ["openai", KEY]
     assert term.run("keys") == 0
-    assert ("agentos", "MY_OPENAI_KEY") in term.keychain.items
+    assert ("sakha", "MY_OPENAI_KEY") in term.keychain.items
 
 
 def test_sta_12_keys_works_with_no_config(tmp_path: Path) -> None:
     term = Terminal(tmp_path, "gemini", KEY)
     assert term.run("keys") == 0
-    assert ("agentos", "GEMINI_API_KEY") in term.keychain.items
+    assert ("sakha", "GEMINI_API_KEY") in term.keychain.items
 
 
 # STA 2: the home folder warnings
@@ -276,7 +283,7 @@ def test_sta_2_a_home_folder_other_users_can_read_gets_a_warning_and_the_run_goe
     tmp_path: Path,
 ) -> None:
     term = configured(tmp_path)
-    term.agentos.chmod(0o755)
+    term.sakha.chmod(0o755)
     assert term.run("run", "hi") == 0
     assert any("other users" in line and "chmod 700" in line for line in term.err)
 
@@ -313,11 +320,11 @@ def test_sta_14_the_key_is_in_no_output_even_when_the_model_reply_repeats_it(
 # STA 1: the real entry point
 
 
-def run_agentos(tmp_path: Path, *argv: str) -> subprocess.CompletedProcess[str]:
-    code = "import sys; from agentos.cli import main; raise SystemExit(main())"
+def run_sakha(tmp_path: Path, *argv: str) -> subprocess.CompletedProcess[str]:
+    code = "import sys; from sakha.cli import main; raise SystemExit(main())"
     return subprocess.run(
         [sys.executable, "-c", code, *argv],
-        env={**os.environ, "AGENTOS_HOME": str(tmp_path / "home")},
+        env={**os.environ, "SAKHA_HOME": str(tmp_path / "home")},
         capture_output=True,
         text=True,
         timeout=60,
@@ -328,12 +335,12 @@ def run_agentos(tmp_path: Path, *argv: str) -> subprocess.CompletedProcess[str]:
 def test_sta_1_the_installed_command_prints_help_and_lists_no_tasks_on_a_fresh_machine(
     tmp_path: Path,
 ) -> None:
-    helped = run_agentos(tmp_path, "help")
+    helped = run_sakha(tmp_path, "help")
     assert (helped.returncode, helped.stdout.strip()) == (0, USAGE)
-    listed = run_agentos(tmp_path, "tasks")
+    listed = run_sakha(tmp_path, "tasks")
     assert (listed.returncode, listed.stdout.strip()) == (0, "no tasks yet")
     assert stat.S_IMODE((tmp_path / "home").stat().st_mode) == 0o700
-    bad = run_agentos(tmp_path, "bogus")
+    bad = run_sakha(tmp_path, "bogus")
     assert (bad.returncode, bad.stdout) == (2, "")
 
 
@@ -394,9 +401,9 @@ def test_sta_8_a_damaged_database_exits_1_and_names_the_problem_not_a_crash(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path)
-    term.agentos.mkdir(mode=0o700)
-    (term.agentos / "agentos.db").write_bytes(b"this is not a database" * 100)
-    (term.agentos / "agentos.db").chmod(0o600)
+    term.sakha.mkdir(mode=0o700)
+    (term.sakha / "sakha.db").write_bytes(b"this is not a database" * 100)
+    (term.sakha / "sakha.db").chmod(0o600)
     assert term.run("tasks") == 1
     assert any("records" in line for line in term.err)
 
@@ -498,8 +505,8 @@ def test_log_6_a_bad_option_is_a_usage_error_and_prints_nothing_else(
 
 def test_log_6_what_is_printed_from_the_log_is_made_safe(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
-    prepare_home(term.agentos)
-    handler = SqliteLogHandler(term.agentos / "agentos.db", Redactor([]))
+    prepare_home(term.sakha)
+    handler = SqliteLogHandler(term.sakha / "sakha.db", Redactor([]))
     record = logging.getLogger("x").makeRecord(
         "x", logging.WARNING, "", 0, "bad\x1b[31m\ntext" + chr(0x202E), (), None
     )
@@ -514,8 +521,8 @@ def test_log_6_what_is_printed_from_the_log_is_made_safe(tmp_path: Path) -> None
 
 def test_log_6_a_log_table_that_cannot_be_read_gives_an_error_and_exit_1(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
-    prepare_home(term.agentos)
-    database = sqlite3.connect(term.agentos / "agentos.db")
+    prepare_home(term.sakha)
+    database = sqlite3.connect(term.sakha / "sakha.db")
     database.execute("CREATE TABLE logs (unrelated TEXT)")
     database.commit()
     database.close()
@@ -526,14 +533,14 @@ def test_log_6_a_log_table_that_cannot_be_read_gives_an_error_and_exit_1(tmp_pat
 def test_log_7_a_bad_log_level_in_the_environment_stops_a_run_and_names_the_variable(
     tmp_path: Path,
 ) -> None:
-    term = configured(tmp_path, AGENTOS_LOG="loud")
+    term = configured(tmp_path, SAKHA_LOG="loud")
     assert term.run("run", "hi") == 2
-    assert "AGENTOS_LOG" in term.printed
+    assert "SAKHA_LOG" in term.printed
     assert term.transport.sent == []
 
 
 def test_log_7_the_level_in_the_environment_decides_what_is_kept(tmp_path: Path) -> None:
-    term = configured(tmp_path, AGENTOS_LOG="warning")
+    term = configured(tmp_path, SAKHA_LOG="warning")
     assert term.run("run", "hi") == 0
     term.out.clear()
     assert term.run("logs") == 0
@@ -542,7 +549,7 @@ def test_log_7_the_level_in_the_environment_decides_what_is_kept(tmp_path: Path)
 
 def test_log_8_a_log_table_that_cannot_be_used_does_not_stop_a_run(tmp_path: Path) -> None:
     term = configured(tmp_path)
-    database = sqlite3.connect(term.agentos / "agentos.db")
+    database = sqlite3.connect(term.sakha / "sakha.db")
     database.execute("CREATE TABLE logs (unrelated TEXT)")
     database.commit()
     database.close()

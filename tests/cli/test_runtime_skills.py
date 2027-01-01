@@ -4,15 +4,15 @@ import asyncio
 import json
 from pathlib import Path
 
-from agentos.cli.runtime import Runtime
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import AuditEvent
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ToolCall
-from agentos.core.shellrisk import classify
-from agentos.core.task import Task, TaskStatus
-from agentos.skills.checks import check
-from agentos.skills.library import install, set_enabled
+from sakha.cli.runtime import Runtime
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import AuditEvent
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ToolCall
+from sakha.core.shellrisk import classify
+from sakha.core.task import Task, TaskStatus
+from sakha.skills.checks import check
+from sakha.skills.library import install, set_enabled
 from tests.cli.test_runtime import files_config, start
 from tests.support.approval import ScriptedApprover
 from tests.support.model import ScriptedModel, calls, says

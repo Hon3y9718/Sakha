@@ -1,7 +1,7 @@
-# AgentOS character: art brief
+# Sakha character: art brief
 
 A self-contained brief for an illustrator or an image or 3D generator. The placeholder in
-`src/agentos/web/static/vendor/character/` shows the idea; it is not the final art.
+`src/sakha/web/static/vendor/character/` shows the idea; it is not the final art.
 
 ## Who it is
 The calm, capable assistant that runs errands for one person: reads the mail, tidies files,
@@ -44,7 +44,7 @@ a task is done.
 ## Deliverables
 - For every pose: transparent PNG and WebP at 512, 256 and 64 px square (1:1, the character
   centred with the same baseline in every pose), plus a 2x version of each size.
-- An SVG wordmark lockup: the character's head beside the word "AgentOS", no other text.
+- An SVG wordmark lockup: the character's head beside the word "Sakha", no other text.
 - File names: `character-<pose>-<size>.webp` and `.png` (for example `character-waiting-256.webp`,
   `character-waiting-256@2x.webp`), and `character-lockup.svg`.
 - Budget: each WebP at 256 px under 40 KB; at 64 px under 8 KB.
@@ -62,6 +62,6 @@ tool whose terms give the owner those rights.
 - Review the six together at 64 px on light and dark before accepting any.
 
 ## Swapping it in
-Replace the files in `src/agentos/web/static/vendor/character/`, update their entries (version,
-licence, hashes) in `src/agentos/web/vendored.toml`, and the licence check verifies them. The pages
+Replace the files in `src/sakha/web/static/vendor/character/`, update their entries (version,
+licence, hashes) in `src/sakha/web/vendored.toml`, and the licence check verifies them. The pages
 pick a pose by class name, so no page changes.

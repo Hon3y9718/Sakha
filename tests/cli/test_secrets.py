@@ -9,13 +9,13 @@ from hypothesis import given
 from hypothesis import strategies as st
 from keyring.errors import KeyringLocked
 
-from agentos.cli.secrets import (
+from sakha.cli.secrets import (
     SERVICE,
     LayeredSecretStore,
     dotenv_path_for,
     read_dotenv_value,
 )
-from agentos.core.secrets import Secret, SecretError, SecretNotFoundError
+from sakha.core.secrets import Secret, SecretError, SecretNotFoundError
 from tests.support.keychain import FakeKeychain
 
 NAME = "ANTHROPIC_API_KEY"
@@ -110,7 +110,7 @@ def test_sec_9_other_secrets_are_not_mixed_up(tmp_path: Path) -> None:
     assert world.store.get(NAME).reveal() == CHAIN_KEY
 
 
-def test_sec_9_the_keychain_is_asked_under_the_agentos_service_and_only_if_needed(
+def test_sec_9_the_keychain_is_asked_under_the_sakha_service_and_only_if_needed(
     tmp_path: Path,
 ) -> None:
     world = World(tmp_path, environ={NAME: ENV_KEY})
@@ -118,7 +118,7 @@ def test_sec_9_the_keychain_is_asked_under_the_agentos_service_and_only_if_neede
     assert world.keychain.calls == []
     world = World(tmp_path, keychain=keychain_with(CHAIN_KEY))
     world.store.get(NAME)
-    assert world.keychain.calls == [("get", "agentos", NAME)]
+    assert world.keychain.calls == [("get", "sakha", NAME)]
 
 
 # SEC 12: production never reads .env
@@ -341,7 +341,7 @@ def test_sec_16_a_missing_secret_is_reported_by_name_with_how_to_add_it(tmp_path
     with pytest.raises(SecretNotFoundError) as caught:
         world.store.get(NAME)
     assert NAME in str(caught.value)
-    assert "agentos.cli.keys" in str(caught.value)
+    assert "sakha.cli.keys" in str(caught.value)
 
 
 # Saving

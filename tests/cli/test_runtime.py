@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.home import prepare_home
-from agentos.cli.runtime import (
+from sakha.cli.home import prepare_home
+from sakha.cli.runtime import (
     Runtime,
     StartupError,
     build_runtime,
@@ -24,18 +24,18 @@ from agentos.cli.runtime import (
     switch_model,
     typed_shell_result,
 )
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.config import Config, parse_config
-from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import Message, ModelSpec, Provider, UserMessage
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled, Failed, Succeeded
-from agentos.core.time import Timestamp
-from agentos.models.http import HttpResponse
-from agentos.store.logs import SqliteLogHandler
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.config import Config, parse_config
+from sakha.core.ids import UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import Message, ModelSpec, Provider, UserMessage
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Cancelled, Failed, Succeeded
+from sakha.core.time import Timestamp
+from sakha.models.http import HttpResponse
+from sakha.store.logs import SqliteLogHandler
 from tests.support.approval import ScriptedApprover
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import InOrder, tool_call_reply
@@ -51,6 +51,7 @@ FILE_TOOLS = (
     "glob",
     "list_dir",
     "read_file",
+    "request_folder_access",
     "search",
     "write_file",
 )
@@ -111,7 +112,7 @@ def test_sta_5_a_key_is_found_with_where_it_came_from_and_never_printed() -> Non
     secret, source = found
     assert (secret.reveal(), source) == (KEY, "environment")
     assert KEY not in repr(found)
-    kept = store({("agentos", "OPENAI_API_KEY"): KEY})
+    kept = store({("sakha", "OPENAI_API_KEY"): KEY})
     found = find_key(config_for("openai:g"), kept)
     assert found is not None
     assert found[1] == "keychain"
@@ -125,7 +126,7 @@ def test_sta_5_a_missing_key_is_a_startup_error_naming_it_and_saying_how_to_add_
     with pytest.raises(StartupError) as caught:
         find_key(config_for("gemini:g"), store())
     assert "GEMINI_API_KEY" in str(caught.value)
-    assert "agentos keys" in str(caught.value)
+    assert "sakha keys" in str(caught.value)
 
 
 # STA 7: the model adapter follows the provider
@@ -169,7 +170,7 @@ def test_sta_6_with_allowed_folders_the_file_tools_are_there_and_the_shell_if_it
     runtime = asyncio.run(start(files_config(tmp_path), tmp_path))
     runtime.close()
     assert runtime.tool_names == tuple(
-        sorted((*FILE_TOOLS, "shell", "use_skill", "propose_skill", "about_agentos"))
+        sorted((*FILE_TOOLS, "shell", "use_skill", "propose_skill", "about_sakha"))
     )
     assert runtime.notices == ()
 
@@ -181,6 +182,10 @@ def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_
     (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
     transport = InOrder(
         tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+    )
+    prepare_home(tmp_path / "home")  # a home with no workspace grant and no default reads
+    (tmp_path / "home" / "config.toml").write_text(
+        'model = "openai:g"\n[access]\nworkspace_created = true\ndefault_reads = false\n'
     )
 
     async def go() -> Runtime:
@@ -207,7 +212,7 @@ def test_sta_6_an_allowed_folder_that_does_not_exist_stops_startup_naming_it(
         asyncio.run(start(config, tmp_path))
 
 
-def test_sta_6_agentos_own_folder_as_an_allowed_folder_stops_startup_naming_it(
+def test_sta_6_sakha_own_folder_as_an_allowed_folder_stops_startup_naming_it(
     tmp_path: Path,
 ) -> None:
     prepare_home(tmp_path / "home")
@@ -230,7 +235,7 @@ def test_sta_6_a_shell_that_cannot_start_leaves_one_notice_and_everything_else_w
     runtime = asyncio.run(start(files_config(tmp_path), tmp_path, runner="check_old"))
     runtime.close()
     assert runtime.tool_names == tuple(
-        sorted((*FILE_TOOLS, "use_skill", "propose_skill", "about_agentos"))
+        sorted((*FILE_TOOLS, "use_skill", "propose_skill", "about_sakha"))
     )
     (notice,) = runtime.notices
     assert notice.startswith("The shell tool is off")
@@ -240,7 +245,7 @@ def test_sta_6_a_shell_turned_off_in_config_is_off_with_no_notice(tmp_path: Path
     runtime = asyncio.run(start(files_config(tmp_path, "[shell]\nenabled = false\n"), tmp_path))
     runtime.close()
     assert runtime.tool_names == tuple(
-        sorted((*FILE_TOOLS, "use_skill", "propose_skill", "about_agentos"))
+        sorted((*FILE_TOOLS, "use_skill", "propose_skill", "about_sakha"))
     )
     assert runtime.notices == ()
 
@@ -265,7 +270,7 @@ def test_sta_8_the_database_is_made_private_in_the_home_folder_and_a_task_is_rec
             runtime.close()
 
     asyncio.run(go())
-    assert stat.S_IMODE((tmp_path / "home" / "agentos.db").stat().st_mode) == 0o600
+    assert stat.S_IMODE((tmp_path / "home" / "sakha.db").stat().st_mode) == 0o600
 
 
 def test_sta_8_a_task_whose_model_fails_is_recorded_as_failed(tmp_path: Path) -> None:
@@ -547,7 +552,7 @@ def test_log_4_closing_the_runtime_takes_the_handler_off_and_gives_the_level_bac
     tmp_path: Path,
 ) -> None:
     prepare_home(tmp_path / "home")
-    logger = logging.getLogger("agentos")
+    logger = logging.getLogger("sakha")
     before = (list(logger.handlers), logger.level)
     runtime = logged(tmp_path, logging.DEBUG)
     assert len(logger.handlers) == len(before[0]) + 1
@@ -561,7 +566,7 @@ def test_log_7_the_level_decides_what_is_kept(tmp_path: Path) -> None:
     runtime = logged(tmp_path, logging.WARNING)
     try:
         asyncio.run(runtime.run_task("hi", approver=ScriptedApprover()))
-        logging.getLogger("agentos.test").warning("something odd")
+        logging.getLogger("sakha.test").warning("something odd")
         assert runtime.logs is not None
         assert [r.message for r in runtime.logs.handler.recent(None, None, 10)] == ["something odd"]
     finally:
@@ -571,11 +576,11 @@ def test_log_7_the_level_decides_what_is_kept(tmp_path: Path) -> None:
 def test_log_5_old_rows_are_deleted_when_the_runtime_starts(tmp_path: Path) -> None:
     home = tmp_path / "home"
     prepare_home(home)
-    old = SqliteLogHandler(home / "agentos.db", Redactor([]))
-    long_ago = logging.getLogger("agentos.old")
-    record = long_ago.makeRecord("agentos.old", logging.INFO, "", 0, "ancient", (), None)
+    old = SqliteLogHandler(home / "sakha.db", Redactor([]))
+    long_ago = logging.getLogger("sakha.old")
+    record = long_ago.makeRecord("sakha.old", logging.INFO, "", 0, "ancient", (), None)
     record.created = time.time() - 40 * 86_400
-    fresh = long_ago.makeRecord("agentos.old", logging.INFO, "", 0, "recent", (), None)
+    fresh = long_ago.makeRecord("sakha.old", logging.INFO, "", 0, "recent", (), None)
     old.handle(record)
     old.handle(fresh)
     old.close()
@@ -591,10 +596,10 @@ def test_log_4_a_key_in_a_log_call_never_reaches_the_database_file(tmp_path: Pat
     prepare_home(tmp_path / "home")
     runtime = logged(tmp_path)
     try:
-        logging.getLogger("agentos.test").warning("the key is %s", KEY)
+        logging.getLogger("sakha.test").warning("the key is %s", KEY)
     finally:
         runtime.close()
-    assert KEY not in (tmp_path / "home" / "agentos.db").read_bytes().decode("latin-1")
+    assert KEY not in (tmp_path / "home" / "sakha.db").read_bytes().decode("latin-1")
 
 
 def test_log_8_a_log_table_that_cannot_be_used_gives_a_notice_and_the_task_still_runs(
@@ -602,7 +607,7 @@ def test_log_8_a_log_table_that_cannot_be_used_gives_a_notice_and_the_task_still
 ) -> None:
     home = tmp_path / "home"
     prepare_home(home)
-    database = sqlite3.connect(home / "agentos.db")
+    database = sqlite3.connect(home / "sakha.db")
     database.execute("CREATE TABLE logs (unrelated TEXT)")  # not the table the log expects
     database.commit()
     database.close()
@@ -747,13 +752,13 @@ def test_chat_33_shared_output_keeps_only_the_newest_exchanges() -> None:
 
 
 def test_gmcp_7_starting_deletes_expired_google_text_from_the_database(tmp_path: Path) -> None:
-    from agentos.core.derived import DerivedSource
-    from agentos.core.task import Channel, Task, UserCommand
-    from agentos.store.tasks import SqliteTaskStore
+    from sakha.core.derived import DerivedSource
+    from sakha.core.task import Channel, Task, UserCommand
+    from sakha.store.tasks import SqliteTaskStore
     from tests.support.clock import FixedClock
 
     prepare_home(tmp_path / "home")
-    path = tmp_path / "home" / "agentos.db"
+    path = tmp_path / "home" / "sakha.db"
     clock = FixedClock(Timestamp(1_000))
     tasks = SqliteTaskStore(path, Redactor([]), clock)
     task = Task.new(UserId.local(), UserCommand(Channel.CLI), "read mail", clock)

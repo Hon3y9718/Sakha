@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.models import (
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.models import (
     ModelProvider,
     ModelRequest,
     ModelSpec,
@@ -17,11 +17,11 @@ from agentos.core.models import (
     TextPart,
     UserMessage,
 )
-from agentos.core.secrets import Secret
-from agentos.models.anthropic import AnthropicModel
-from agentos.models.gemini import GeminiModel
-from agentos.models.http import HttpTransport
-from agentos.models.openai_compatible import OpenAiCompatibleModel
+from sakha.core.secrets import Secret
+from sakha.models.anthropic import AnthropicModel
+from sakha.models.gemini import GeminiModel
+from sakha.models.http import HttpTransport
+from sakha.models.openai_compatible import OpenAiCompatibleModel
 from tests.support.streams import Call, anthropic_stream, gemini_stream, openai_stream
 from tests.support.transport import FixtureTransport, StreamingTransport
 

@@ -9,15 +9,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.ids import UserId
-from agentos.core.orders import OrderState, OrderStoreError, RunOutcome, StandingOrder
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import FromOrder, Task
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.orders import SqliteOrderStore
-from agentos.store.tasks import SqliteTaskStore
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.ids import UserId
+from sakha.core.orders import OrderState, OrderStoreError, RunOutcome, StandingOrder
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import FromOrder, Task
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.orders import SqliteOrderStore
+from sakha.store.tasks import SqliteTaskStore
 from tests.support.clock import FixedClock
 
 NO_SECRETS = Redactor([])
@@ -35,7 +35,7 @@ def make(
 def test_sched_7_orders_survive_reopening_and_each_user_sees_only_their_own(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     first, second, bobs = make("first"), make("second"), make("first", BOB)
     for order in (first, second, bobs):
@@ -54,7 +54,7 @@ def test_sched_7_orders_survive_reopening_and_each_user_sees_only_their_own(
 def test_sched_7_a_duplicate_name_for_the_same_user_is_refused_and_changes_nothing(
     tmp_path: Path,
 ) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     original = make("same", text="the original")
     store.add(original)
     with pytest.raises(OrderStoreError):
@@ -66,7 +66,7 @@ def test_sched_7_a_duplicate_name_for_the_same_user_is_refused_and_changes_nothi
 def test_sched_7_pause_and_resume_change_only_that_order_and_survive_reopening(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     one, two, bobs = make("one"), make("two"), make("one", BOB)
     for order in (one, two, bobs):
@@ -82,7 +82,7 @@ def test_sched_7_pause_and_resume_change_only_that_order_and_survive_reopening(
 
 
 def test_sched_7_pausing_resuming_or_deleting_an_unknown_name_raises(tmp_path: Path) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     store.add(make("mine", BOB))
     for act in (
         lambda: store.set_enabled(ALICE, "mine", False),
@@ -97,7 +97,7 @@ def test_sched_7_pausing_resuming_or_deleting_an_unknown_name_raises(tmp_path: P
 def test_sched_7_delete_removes_only_that_order_and_its_name_can_be_used_again(
     tmp_path: Path,
 ) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     gone, kept, bobs = make("gone"), make("kept"), make("gone", BOB)
     for order in (gone, kept, bobs):
         store.add(order)
@@ -109,7 +109,7 @@ def test_sched_7_delete_removes_only_that_order_and_its_name_can_be_used_again(
 
 
 def test_sched_7_a_new_order_has_no_run_state(tmp_path: Path) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     order = make()
     store.add(order)
     assert store.state(order.id) == OrderState(None, None, 0)
@@ -118,7 +118,7 @@ def test_sched_7_a_new_order_has_no_run_state(tmp_path: Path) -> None:
 def test_sched_7_run_state_is_kept_across_reopening_and_failures_count_in_a_row(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     order, other = make(), make("other")
     store.add(order)
@@ -139,7 +139,7 @@ def test_sched_7_run_state_is_kept_across_reopening_and_failures_count_in_a_row(
 
 
 def test_sched_7_resuming_an_order_starts_its_failures_in_a_row_again(tmp_path: Path) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     order = make()
     store.add(order)
     store.record_run(order.id, Timestamp(T0), RunOutcome.FAILED, 1, Timestamp(T0))
@@ -152,7 +152,7 @@ def test_sched_7_resuming_an_order_starts_its_failures_in_a_row_again(tmp_path: 
 def test_sched_7_tokens_are_counted_per_user_from_a_moment_on_and_outlive_a_delete(
     tmp_path: Path,
 ) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     mine, bobs = make("a"), make("a", BOB)
     store.add(mine)
     store.add(bobs)
@@ -168,7 +168,7 @@ def test_sched_7_tokens_are_counted_per_user_from_a_moment_on_and_outlive_a_dele
 
 
 def test_sched_7_a_closed_store_raises_instead_of_failing_silently(tmp_path: Path) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     order = make()
     store.add(order)
     store.close()
@@ -187,7 +187,7 @@ def test_sched_7_a_closed_store_raises_instead_of_failing_silently(tmp_path: Pat
 
 
 def test_sched_7_state_of_an_unknown_order_raises(tmp_path: Path) -> None:
-    store = SqliteOrderStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteOrderStore(tmp_path / "sakha.db", NO_SECRETS)
     with pytest.raises(OrderStoreError):
         store.state(uuid.uuid7())
     with pytest.raises(OrderStoreError):
@@ -200,7 +200,7 @@ def test_sched_7_a_registered_secret_in_the_text_never_reaches_the_database_file
 ) -> None:
     secret = "K" + tail
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "agentos.db"
+        path = Path(folder) / "sakha.db"
         store = SqliteOrderStore(path, Redactor([Secret(secret)]))
         store.add(make(text=f"use this key: {secret}"))
         store.close()
@@ -210,7 +210,7 @@ def test_sched_7_a_registered_secret_in_the_text_never_reaches_the_database_file
 def test_sched_8_deleting_an_order_keeps_its_past_tasks_and_audit_records(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     orders = SqliteOrderStore(path, NO_SECRETS)
     tasks = SqliteTaskStore(path, NO_SECRETS)
     audit = SqliteAuditLog(path, NO_SECRETS)
@@ -242,7 +242,7 @@ def test_sched_7_failures_in_a_row_count_failed_runs_since_the_last_success_only
     outcomes: list[RunOutcome],
 ) -> None:
     with tempfile.TemporaryDirectory() as folder:
-        store = SqliteOrderStore(Path(folder) / "agentos.db", NO_SECRETS)
+        store = SqliteOrderStore(Path(folder) / "sakha.db", NO_SECRETS)
         order = make()
         store.add(order)
         expected = 0
@@ -263,7 +263,7 @@ def test_sched_7_failures_in_a_row_count_failed_runs_since_the_last_success_only
 def test_sched_7_every_outcome_reads_back_exactly_after_reopening(
     tmp_path: Path, outcome: RunOutcome
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     order = make()
     store.add(order)
@@ -275,7 +275,7 @@ def test_sched_7_every_outcome_reads_back_exactly_after_reopening(
 
 
 def test_sched_7_an_unknown_stored_outcome_raises_when_read(tmp_path: Path) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     order = make()
     store.add(order)
@@ -293,7 +293,7 @@ def test_sched_7_an_unknown_stored_outcome_raises_when_read(tmp_path: Path) -> N
 def test_sched_11_the_time_an_order_was_resumed_is_kept_and_survives_reopening(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     store = SqliteOrderStore(path, NO_SECRETS)
     order = make()
     store.add(order)

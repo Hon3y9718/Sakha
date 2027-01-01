@@ -8,10 +8,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import UserId
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import (
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import UserId
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import (
     Cancelled,
     Channel,
     Failed,
@@ -23,8 +23,8 @@ from agentos.core.task import (
     TaskStoreError,
     UserCommand,
 )
-from agentos.core.time import Timestamp
-from agentos.store.tasks import SqliteTaskStore
+from sakha.core.time import Timestamp
+from sakha.store.tasks import SqliteTaskStore
 from tests.support.clock import FixedClock
 
 NO_SECRETS = Redactor([])
@@ -43,7 +43,7 @@ def new_task(clock: FixedClock, user: UserId = ALICE, text: str = "do it") -> Ta
 def test_aud_6_tasks_and_outcomes_come_back_exactly_newest_first_for_one_user(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     clock = FixedClock(Timestamp(T0))
     store = SqliteTaskStore(path, NO_SECRETS)
 
@@ -83,7 +83,7 @@ def test_aud_6_recent_is_newest_first_per_user_and_capped_by_the_limit(
     users = [UserId("u0"), UserId("u1"), UserId("u2")]
     clock = FixedClock(Timestamp(T0))
     with tempfile.TemporaryDirectory() as folder:
-        store = SqliteTaskStore(Path(folder) / "agentos.db", NO_SECRETS)
+        store = SqliteTaskStore(Path(folder) / "sakha.db", NO_SECRETS)
         tasks: list[Task] = []
         for user_index, pause in steps:
             clock.advance(pause)
@@ -102,7 +102,7 @@ def test_aud_10_an_outcome_is_recorded_once_and_only_for_a_stored_finished_task(
     tmp_path: Path,
 ) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteTaskStore(tmp_path / "sakha.db", NO_SECRETS)
     task = new_task(clock)
     store.insert(task)
 
@@ -123,7 +123,7 @@ def test_aud_10_an_outcome_is_recorded_once_and_only_for_a_stored_finished_task(
 
 def test_aud_10_a_closed_store_raises_instead_of_failing_silently(tmp_path: Path) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteTaskStore(tmp_path / "sakha.db", NO_SECRETS)
     task = new_task(clock)
     store.close()
     for action in (
@@ -137,7 +137,7 @@ def test_aud_10_a_closed_store_raises_instead_of_failing_silently(tmp_path: Path
 
 def test_aud_10_a_task_that_already_has_an_outcome_cannot_be_inserted(tmp_path: Path) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteTaskStore(tmp_path / "sakha.db", NO_SECRETS)
     with pytest.raises(TaskStoreError):
         store.insert(new_task(clock).finish(Succeeded("done"), clock))
     assert store.recent(ALICE, 5) == []
@@ -154,7 +154,7 @@ def test_aud_11_a_registered_secret_never_reaches_the_database_file(tail: str, w
     secret = "K" + tail
     clock = FixedClock(Timestamp(T0))
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "agentos.db"
+        path = Path(folder) / "sakha.db"
         store = SqliteTaskStore(path, Redactor([Secret(secret)]))
         task = new_task(clock, ALICE, f"use this key: {secret}")
         store.insert(task)
@@ -182,7 +182,7 @@ def test_aud_11_a_registered_secret_never_reaches_the_database_file(tail: str, w
 def test_sched_6_any_origin_comes_back_exactly(origin: Origin) -> None:
     clock = FixedClock(Timestamp(T0))
     with tempfile.TemporaryDirectory() as folder:
-        store = SqliteTaskStore(Path(folder) / "agentos.db", NO_SECRETS)
+        store = SqliteTaskStore(Path(folder) / "sakha.db", NO_SECRETS)
         task = Task.new(ALICE, origin, "from somewhere", clock)
         store.insert(task)
         store.finish(task.finish(Succeeded("ok"), clock))
@@ -194,7 +194,7 @@ def test_sched_6_any_origin_comes_back_exactly(origin: Origin) -> None:
 
 def test_srv_7_the_sender_of_an_api_task_is_stored_and_read_back_by_id(tmp_path: Path) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteTaskStore(tmp_path / "sakha.db", NO_SECRETS)
     sender = Sender("phone", DeviceKind.DEVICE)
     sent = Task.new(ALICE, UserCommand(Channel.API, sender), "from the phone", clock)
     typed = new_task(clock)
@@ -208,7 +208,7 @@ def test_srv_7_the_sender_of_an_api_task_is_stored_and_read_back_by_id(tmp_path:
 
 
 def test_srv_7_a_task_file_from_before_senders_existed_is_still_readable(tmp_path: Path) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     db = sqlite3.connect(path)
     db.executescript(
         "CREATE TABLE tasks (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, "
@@ -263,7 +263,7 @@ def test_conn_56_a_task_that_ended_denied_comes_back_with_what_was_refused(
     tmp_path: Path,
 ) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", NO_SECRETS)
+    store = SqliteTaskStore(tmp_path / "sakha.db", NO_SECRETS)
     task = new_task(clock)
     store.insert(task)
     finished = task.finish(Succeeded("please confirm", denied="delete /x/y"), clock)
@@ -274,7 +274,7 @@ def test_conn_56_a_task_that_ended_denied_comes_back_with_what_was_refused(
 
 def test_conn_56_what_was_refused_has_secrets_removed_before_it_is_stored(tmp_path: Path) -> None:
     clock = FixedClock(Timestamp(T0))
-    store = SqliteTaskStore(tmp_path / "agentos.db", Redactor([Secret("hunter2hunter2")]))
+    store = SqliteTaskStore(tmp_path / "sakha.db", Redactor([Secret("hunter2hunter2")]))
     task = new_task(clock)
     store.insert(task)
     store.finish(task.finish(Succeeded("ok", denied="delete hunter2hunter2"), clock))

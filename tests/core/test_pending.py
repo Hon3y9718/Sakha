@@ -8,17 +8,17 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer, ApprovalRequest, UserChannel
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import ToolCall, ToolResultsMessage
-from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
-from agentos.core.secrets import Redactor
-from agentos.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import Risky, ToolRegistry
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer, ApprovalRequest, UserChannel
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import ToolCall, ToolResultsMessage
+from sakha.core.pending import Answerer, AnswerResult, PendingApprovals
+from sakha.core.secrets import Redactor
+from sakha.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import Risky, ToolRegistry
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 from tests.support.model import ScriptedModel, calls, says

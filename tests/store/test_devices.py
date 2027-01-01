@@ -8,15 +8,15 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.devices import (
+from sakha.core.devices import (
     DeviceKind,
     DeviceNameError,
     DeviceSettingError,
     DeviceStoreError,
     hash_credential,
 )
-from agentos.core.time import Timestamp
-from agentos.store.devices import SqliteDeviceStore
+from sakha.core.time import Timestamp
+from sakha.store.devices import SqliteDeviceStore
 from tests.support.clock import FixedClock
 
 T0 = 1_766_000_000_000
@@ -25,7 +25,7 @@ MINUTE = 60_000
 
 def make(tmp_path: Path) -> tuple[SqliteDeviceStore, FixedClock]:
     clock = FixedClock(Timestamp(T0))
-    return SqliteDeviceStore(tmp_path / "agentos.db", clock), clock
+    return SqliteDeviceStore(tmp_path / "sakha.db", clock), clock
 
 
 def pair(
@@ -193,7 +193,7 @@ def test_srv_5_neither_token_nor_code_is_in_the_database_file(tmp_path: Path) ->
     paired = store.redeem_code(code)
     assert paired is not None
     store.lookup(paired.token)
-    raw = b"".join(p.read_bytes() for p in tmp_path.glob("agentos.db*"))
+    raw = b"".join(p.read_bytes() for p in tmp_path.glob("sakha.db*"))
     for secret in (code, waiting, paired.token):
         assert secret.encode() not in raw
 
@@ -210,11 +210,11 @@ def test_srv_5_errors_never_contain_the_code(tmp_path: Path) -> None:
 
 def test_srv_5_the_file_is_private_to_its_owner(tmp_path: Path) -> None:
     make(tmp_path)
-    assert (tmp_path / "agentos.db").stat().st_mode & 0o077 == 0
+    assert (tmp_path / "sakha.db").stat().st_mode & 0o077 == 0
 
 
 def test_srv_5_an_unopenable_file_raises_the_store_error(tmp_path: Path) -> None:
-    bad = tmp_path / "agentos.db"
+    bad = tmp_path / "sakha.db"
     bad.mkdir()
     with pytest.raises(DeviceStoreError):
         SqliteDeviceStore(bad, FixedClock(Timestamp(T0)))
@@ -222,7 +222,7 @@ def test_srv_5_an_unopenable_file_raises_the_store_error(tmp_path: Path) -> None
 
 def test_srv_5_a_broken_database_raises_the_store_error_not_a_raw_one(tmp_path: Path) -> None:
     store, _ = make(tmp_path)
-    db = sqlite3.connect(tmp_path / "agentos.db")
+    db = sqlite3.connect(tmp_path / "sakha.db")
     db.execute("DROP TABLE devices")
     db.commit()
     db.close()
@@ -253,10 +253,10 @@ def test_wrd_5_a_new_device_starts_with_the_default_look_and_assistant(tmp_path:
     found = store.lookup(token)
     assert found is not None
     assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
-    assert (found.assistant_name, found.character) == ("AgentOS", "clay")
+    assert (found.assistant_name, found.character) == ("Sakha", "clay")
     [listed] = store.list_devices()
     assert (listed.theme, listed.mode, listed.layout) == ("concierge", "system", "sidebar")
-    assert (listed.assistant_name, listed.character) == ("AgentOS", "clay")
+    assert (listed.assistant_name, listed.character) == ("Sakha", "clay")
 
 
 def test_wrd_5_every_allowed_theme_mode_and_layout_can_be_saved(tmp_path: Path) -> None:
@@ -280,7 +280,7 @@ def test_wrd_5_a_look_is_saved_for_one_device_only(tmp_path: Path) -> None:
     found = store.lookup(other)
     assert found is not None
     assert (found.theme, found.mode, found.layout) == ("concierge", "system", "sidebar")
-    assert (found.assistant_name, found.character) == ("AgentOS", "clay")
+    assert (found.assistant_name, found.character) == ("Sakha", "clay")
 
 
 def test_wrd_5_settings_survive_reopening_the_store(tmp_path: Path) -> None:
@@ -289,14 +289,14 @@ def test_wrd_5_settings_survive_reopening_the_store(tmp_path: Path) -> None:
     store.set_look("laptop", "signal", "light", "rail")
     store.set_assistant("laptop", "Muse", "none")
     store.close()
-    found = SqliteDeviceStore(tmp_path / "agentos.db", clock).lookup(token)
+    found = SqliteDeviceStore(tmp_path / "sakha.db", clock).lookup(token)
     assert found is not None
     assert (found.theme, found.mode, found.layout) == ("signal", "light", "rail")
     assert (found.assistant_name, found.character) == ("Muse", "none")
 
 
 def test_wrd_5_a_store_made_before_the_settings_existed_still_works(tmp_path: Path) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     old = sqlite3.connect(path)
     old.executescript(
         """
@@ -370,7 +370,7 @@ def test_wrd_14_only_a_clean_name_of_1_to_40_characters_is_saved(text: str) -> N
                 store.set_assistant("laptop", text, "clay")
             kept = store.lookup(token)
             assert kept is not None
-            assert kept.assistant_name == "AgentOS"
+            assert kept.assistant_name == "Sakha"
 
 
 @pytest.mark.parametrize("character", ["", "Clay", " clay", "clay ", "robot", "none\n", "x" * 100])
@@ -383,4 +383,4 @@ def test_wrd_14_a_character_other_than_clay_or_none_is_refused(
         store.set_assistant("laptop", "Muse", character)
     found = store.lookup(token)
     assert found is not None
-    assert (found.assistant_name, found.character) == ("AgentOS", "clay")
+    assert (found.assistant_name, found.character) == ("Sakha", "clay")

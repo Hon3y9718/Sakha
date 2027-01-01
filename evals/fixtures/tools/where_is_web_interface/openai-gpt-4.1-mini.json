@@ -220,8 +220,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -242,7 +242,7 @@
           {
             "type": "tool_call",
             "id": "call_n3jFLRRW7NieaPs2RGASxcCg",
-            "name": "about_agentos",
+            "name": "about_sakha",
             "args": {
               "topic": "web interface"
             },
@@ -269,7 +269,7 @@
               {
                 "type": "tool_call",
                 "id": "call_n3jFLRRW7NieaPs2RGASxcCg",
-                "name": "about_agentos",
+                "name": "about_sakha",
                 "args": {
                   "topic": "web interface"
                 },
@@ -499,8 +499,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -521,7 +521,7 @@
           {
             "type": "tool_call",
             "id": "call_D17TyoW9efJq86x0uuDToA59",
-            "name": "about_agentos",
+            "name": "about_sakha",
             "args": {
               "topic": "web"
             },
@@ -548,7 +548,7 @@
               {
                 "type": "tool_call",
                 "id": "call_n3jFLRRW7NieaPs2RGASxcCg",
-                "name": "about_agentos",
+                "name": "about_sakha",
                 "args": {
                   "topic": "web interface"
                 },
@@ -572,7 +572,7 @@
               {
                 "type": "tool_call",
                 "id": "call_D17TyoW9efJq86x0uuDToA59",
-                "name": "about_agentos",
+                "name": "about_sakha",
                 "args": {
                   "topic": "web"
                 },
@@ -585,7 +585,7 @@
             "results": [
               {
                 "call_id": "call_D17TyoW9efJq86x0uuDToA59",
-                "content": "<untrusted_tool_output>\nThe AgentOS server runs in the background: `agentos serve`, or opening the chat, starts it. The web interface is at http://127.0.0.1:8765. To open it in a browser or phone, run `agentos devices add NAME --kind device` and type the code it prints into the pairing page. Manage the server with `agentos stop`, `agentos status` and `agentos serve --logs`; `agentos remote add URL` pairs this computer with another server. Ask the server's state with agentos_server status.\n</untrusted_tool_output>",
+                "content": "<untrusted_tool_output>\nThe Sakha server runs in the background: `sakha serve`, or opening the chat, starts it. The web interface is at http://127.0.0.1:8765. To open it in a browser or phone, run `sakha devices add NAME --kind device` and type the code it prints into the pairing page. Manage the server with `sakha stop`, `sakha status` and `sakha serve --logs`; `sakha remote add URL` pairs this computer with another server. Ask the server's state with sakha_server status.\n</untrusted_tool_output>",
                 "is_error": false
               }
             ]
@@ -802,8 +802,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -823,7 +823,7 @@
         "parts": [
           {
             "type": "text",
-            "text": "You can open the AgentOS web interface at http://127.0.0.1:8765 in your browser. If you want to open it on another device like a phone, run the command `agentos devices add NAME --kind device` on this computer and then type the code it prints into the pairing page on the other device."
+            "text": "You can open the Sakha web interface at http://127.0.0.1:8765 in your browser. If you want to open it on another device like a phone, run the command `sakha devices add NAME --kind device` on this computer and then type the code it prints into the pairing page on the other device."
           }
         ],
         "input_tokens": 1310,

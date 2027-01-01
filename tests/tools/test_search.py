@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import Safe, ToolError, ToolOutput, ToolRegistry
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.search import GlobTool, SearchTool
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.tools import Safe, ToolError, ToolOutput, ToolRegistry
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.search import GlobTool, SearchTool
 from tests.support.schema import argument_types
 
 READ_LIMIT = 1000
@@ -28,7 +28,7 @@ class World:
 def world(tmp_path: Path) -> World:
     base = tmp_path.resolve()
     w = World(base, base / "work", base / "outside")
-    for folder in ("src/pkg", "tests", "docs", ".ssh", ".agentos-quarantine/old", ".git", "dir.py"):
+    for folder in ("src/pkg", "tests", "docs", ".ssh", ".sakha-quarantine/old", ".git", "dir.py"):
         (w.work / folder).mkdir(parents=True)
     w.outside.mkdir()
     (w.outside / "secret.py").write_text("NEEDLE outside")
@@ -43,7 +43,7 @@ def world(tmp_path: Path) -> World:
         ".git/config": "NEEDLE config\n",
         ".env": "NEEDLE=1\n",
         ".ssh/id_rsa": "NEEDLE key\n",
-        ".agentos-quarantine/old/x.py": "NEEDLE quarantined\n",
+        ".sakha-quarantine/old/x.py": "NEEDLE quarantined\n",
     }
     for name, text in files.items():
         (w.work / name).write_text(text)
@@ -54,7 +54,7 @@ def world(tmp_path: Path) -> World:
 
 @pytest.fixture
 def folders(world: World) -> Iterator[AllowedFolders]:
-    allowed = AllowedFolders([world.work], home=world.base, agentos_home=world.work / ".agentos")
+    allowed = AllowedFolders([world.work], home=world.base, sakha_home=world.work / ".sakha")
     yield allowed
     allowed.close()
 
@@ -100,7 +100,7 @@ def test_code_4_hidden_files_are_found_but_protected_names_never(folders: Allowe
     names = listed(out)
     assert ".gitignore" in names
     assert ".git/HEAD" in names
-    for hidden in (".env", ".git/config", ".ssh/id_rsa", ".agentos-quarantine/old/x.py"):
+    for hidden in (".env", ".git/config", ".ssh/id_rsa", ".sakha-quarantine/old/x.py"):
         assert hidden not in names
 
 

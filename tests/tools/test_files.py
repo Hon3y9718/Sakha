@@ -12,10 +12,10 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import Safe, ToolError, ToolRegistry
-from agentos.tools.files import MAX_ENTRIES, ListDirTool, ReadFileTool, read_head
-from agentos.tools.folders import AllowedFolders
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.tools import Safe, ToolError, ToolRegistry
+from sakha.tools.files import MAX_ENTRIES, ListDirTool, ReadFileTool, read_head
+from sakha.tools.folders import AllowedFolders
 from tests.support.schema import argument_types
 
 CAP = 100  # a small read limit so the tests can cross it
@@ -32,7 +32,7 @@ class World:
 def world(tmp_path: Path) -> World:
     base = tmp_path.resolve()
     w = World(base, base / "work", base / "outside")
-    for folder in ("sub", "empty", "mixed", ".ssh", ".git", ".agentos", ".agentos-quarantine"):
+    for folder in ("sub", "empty", "mixed", ".ssh", ".git", ".sakha", ".sakha-quarantine"):
         (w.work / folder).mkdir(parents=True)
     w.outside.mkdir()
     (w.outside / "secret.txt").write_text("SECRET")
@@ -42,7 +42,7 @@ def world(tmp_path: Path) -> World:
         ".env": "KEY=1",
         ".git/config": "[core]",
         ".git/HEAD": "ref",
-        ".agentos/config.toml": "x",
+        ".sakha/config.toml": "x",
         "exact.txt": "x" * CAP,
         "over.txt": "x" * (CAP + 1),
         "mixed/a.txt": "",
@@ -63,7 +63,7 @@ def world(tmp_path: Path) -> World:
 
 @pytest.fixture
 def folders(world: World) -> Iterator[AllowedFolders]:
-    allowed = AllowedFolders([world.work], home=world.base, agentos_home=world.work / ".agentos")
+    allowed = AllowedFolders([world.work], home=world.base, sakha_home=world.work / ".sakha")
     yield allowed
     allowed.close()
 
@@ -104,7 +104,7 @@ def test_file_8_a_name_with_a_control_character_is_one_escaped_line(
 
 
 @pytest.mark.parametrize(
-    "path", ["a.txt", "nothing_here", "../outside", ".ssh", ".env", ".agentos", "sub/../sub"]
+    "path", ["a.txt", "nothing_here", "../outside", ".ssh", ".env", ".sakha", "sub/../sub"]
 )
 def test_file_8_list_dir_refuses_what_is_not_a_listable_allowed_folder(
     path: str, folders: AllowedFolders

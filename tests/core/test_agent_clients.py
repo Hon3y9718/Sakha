@@ -4,17 +4,17 @@ import asyncio
 
 import pytest
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.config import PolicyConfig
-from agentos.core.devices import DeviceKind
-from agentos.core.escape import escape_for_display
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import ToolCall
-from agentos.core.reporter import ApprovalAsked, TaskFinished
-from agentos.core.secrets import Redactor
-from agentos.core.task import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.config import PolicyConfig
+from sakha.core.devices import DeviceKind
+from sakha.core.escape import escape_for_display
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import ToolCall
+from sakha.core.reporter import ApprovalAsked, TaskFinished
+from sakha.core.secrets import Redactor
+from sakha.core.task import (
     Cancelled,
     Channel,
     Failed,
@@ -24,8 +24,8 @@ from agentos.core.task import (
     TaskStatus,
     UserCommand,
 )
-from agentos.core.time import Timestamp
-from agentos.core.tools import Risky, ToolRegistry
+from sakha.core.time import Timestamp
+from sakha.core.tools import Risky, ToolRegistry
 from tests.support.approval import HangingApprover, ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock

@@ -1,13 +1,13 @@
 # Mobile app
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 **Status: proposal, 2026-12-23. Nothing here is built or approved.** The criteria are MOB 1-16 in
 docs/PLAN.md; the open decisions D1-D7 are listed there.
 
 ## What it is
 A Flutter app (iOS and Android, one Dart code base, CLAUDE.md rule 9) in `mobile/`. It is a thin
-client of the user's own AgentOS server (headless mode, step 4): it starts tasks, follows them,
+client of the user's own Sakha server (headless mode, step 4): it starts tasks, follows them,
 cancels them and answers approvals. All intelligence, tools, keys and the audit log stay on the
 server. The phone is one more user channel next to the terminal.
 

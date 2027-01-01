@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
-from agentos.core.models import ModelSpec, Provider
+from sakha.core.config import Config, ConfigError, default_secret_name, parse_config
+from sakha.core.models import ModelSpec, Provider
 
 FULL = """\
 model = "anthropic:claude-sonnet-5-5"
@@ -171,8 +171,8 @@ def test_cfg_2_and_5_the_message_starts_with_the_exact_key_path(text: str, path:
 
 def test_cfg_7_allowed_folders_are_a_list_of_text_and_default_to_none() -> None:
     assert parse_config(MODEL).files.allowed == ()
-    config = parse_config(MODEL + '[files]\nallowed = ["~/agentos-work", "/srv/data"]\n')
-    assert config.files.allowed == ("~/agentos-work", "/srv/data")
+    config = parse_config(MODEL + '[files]\nallowed = ["~/sakha-work", "/srv/data"]\n')
+    assert config.files.allowed == ("~/sakha-work", "/srv/data")
 
 
 @pytest.mark.parametrize(
@@ -663,7 +663,7 @@ def test_set_8_a_file_without_a_version_is_version_one() -> None:
 
 
 def test_set_8_a_newer_version_is_refused() -> None:
-    with pytest.raises(ConfigError, match="written by a newer AgentOS") as caught:
+    with pytest.raises(ConfigError, match="written by a newer Sakha") as caught:
         parse_config("config_version = 2\n" + MODEL)
     assert str(caught.value).startswith("config_version:")
 
@@ -672,3 +672,53 @@ def test_set_8_a_newer_version_is_refused() -> None:
 def test_set_8_a_bad_version_is_refused(value: str) -> None:
     with pytest.raises(ConfigError, match=r"^config_version:"):
         parse_config(f"config_version = {value}\n" + MODEL)
+
+
+# PRX 4: the public address
+
+
+def public_url_problem(url: str) -> bool:
+    try:
+        parse_config(MODEL + f'[server]\npublic_url = "{url}"\n')
+    except ConfigError:
+        return True
+    return False
+
+
+def test_prx_5_there_is_no_public_address_by_default() -> None:
+    assert parse_config(MODEL).server.public_url == ""
+
+
+def test_prx_4_a_plain_https_host_name_is_accepted() -> None:
+    assert not public_url_problem("https://access.sakha.dev")
+    assert not public_url_problem("https://a-b.example.co.uk")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://access.sakha.dev",
+        "access.sakha.dev",
+        "https://",
+        "https://access.sakha.dev/",
+        "https://access.sakha.dev/app",
+        "https://access.sakha.dev:8443",
+        "https://user@access.sakha.dev",
+        "https://user:pw@access.sakha.dev",
+        "https://*.sakha.dev",
+        "https://203.0.113.5",
+        "https://[2001:db8::1]",
+        "https://Access.Sakha.dev",
+        "https://access.sakha.dev ",
+        "https:// access.sakha.dev",
+        "https://access.sakha.dev\\n",
+        "https://access.sakha.dev\\t",
+        "https://access.sakha.dev?x=1",
+        "https://access.sakha.dev#x",
+        "https://localhost",
+        "https://-bad.sakha.dev",
+        "https://bad..sakha.dev",
+    ],
+)
+def test_prx_4_an_address_that_is_not_a_plain_https_host_name_is_refused(url: str) -> None:
+    assert public_url_problem(url)

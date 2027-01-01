@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.store.configfile import ConfigFileError, replace_config, with_item, with_value
+from sakha.store.configfile import ConfigFileError, replace_config, with_item, with_value
 
 OLD = '# mine\nmodel = "a:b"  # keep\n\n[shell]\ntrusted = ["ls"]  # also\n'
 NEW = OLD.replace('["ls"]', '["ls", "git status"]')

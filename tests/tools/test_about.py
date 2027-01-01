@@ -1,11 +1,11 @@
-"""Acceptance tests for the about_agentos tool (docs/PLAN.md, ACC 12)."""
+"""Acceptance tests for the about_sakha tool (docs/PLAN.md, ACC 12)."""
 
 import asyncio
 
 import pytest
 
-from agentos.core.tools import Safe, ToolError
-from agentos.tools.about import AboutTool
+from sakha.core.tools import Safe, ToolError
+from sakha.tools.about import AboutTool
 
 
 def test_acc_12_the_tool_is_always_safe_and_returns_what_the_catalogue_says() -> None:

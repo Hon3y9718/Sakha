@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakha: the system map</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf8f3,#16150f);--card:light-dark(#fff,#201e16);--ink:light-dark(#1d1b14,#ece8da);--mut:light-dark(#6b665a,#a39e8c);--line:light-dark(#d9d3c2,#3a3728);--ok:light-dark(#2f7d4f,#6bc48d);--warn:light-dark(#b7791f,#e0b050);--bad:light-dark(#b23a3a,#e07a7a);--acc:light-dark(#2a5fa8,#7aa8e8);--accbg:light-dark(#e6eefa,#1d2a3f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:30px;margin:8px 0}h2{font-size:22px;margin:44px 0 6px;border-top:1px solid var(--line);padding-top:24px}
+p.lead,.note{color:var(--mut);margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font:13px system-ui,sans-serif}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.boxa{fill:var(--accbg);stroke:var(--acc);stroke-width:1.5}
+.boxg{fill:var(--card);stroke:var(--ok);stroke-width:2}
+.boxw{fill:var(--card);stroke:var(--warn);stroke-width:2}
+.boxb{fill:var(--card);stroke:var(--bad);stroke-width:2}
+.arr{stroke:var(--mut);stroke-width:1.6;fill:none;marker-end:url(#h)}
+.sm{font-size:11px;fill:var(--mut)}
+.row{display:grid;grid-template-columns:200px 1fr 70px;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+ul.wrong{padding-left:0;list-style:none}ul.wrong li{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--bad);border-radius:8px;padding:10px 14px;margin:9px 0}
+ul.wrong li.w{border-left-color:var(--warn)}ul.wrong b{display:block}
+code{background:var(--accbg);padding:1px 5px;border-radius:4px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Sakha: the system map</h1>
+<p class="lead">One page, pictures first. It shows what each part does, how a request travels, where the safety rules sit, how far each step is, and where we are going wrong. The command and code are still called <code>sakha</code>. Where this page and <code>docs/TRACKER.md</code> disagree, the tracker is right.</p>
+
+<h2>1. The big picture</h2>
+<p class="note">Everything the user types or says becomes plain text. The server thinks, asks the permission gate, uses a tool, and writes to the audit log. Blue is the brain, green is a safety layer.</p>
+<div class="card"><svg viewBox="0 0 960 400" role="img" aria-label="System overview">
+<defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#888"/></marker></defs>
+<rect class="box" x="10" y="20" width="170" height="64" rx="10"/><text x="95" y="48" text-anchor="middle">Terminal (CLI)</text><text class="sm" x="95" y="66" text-anchor="middle">Mac or server</text>
+<rect class="box" x="10" y="110" width="170" height="64" rx="10"/><text x="95" y="138" text-anchor="middle">Web page</text><text class="sm" x="95" y="156" text-anchor="middle">access.sakha.dev</text>
+<rect class="box" x="10" y="200" width="170" height="64" rx="10"/><text x="95" y="228" text-anchor="middle">Phone app</text><text class="sm" x="95" y="246" text-anchor="middle">not built yet</text>
+<rect class="box" x="10" y="290" width="170" height="64" rx="10"/><text x="95" y="318" text-anchor="middle">Other agents</text><text class="sm" x="95" y="336" text-anchor="middle">MCP and API clients</text>
+<rect class="box" x="230" y="110" width="130" height="150" rx="10"/><text x="295" y="170" text-anchor="middle">nginx</text><text class="sm" x="295" y="190" text-anchor="middle">TLS, rate limits</text><text class="sm" x="295" y="206" text-anchor="middle">on the host</text>
+<rect class="boxa" x="410" y="20" width="330" height="340" rx="14"/><text x="575" y="46" text-anchor="middle" style="font-weight:600">Sakha server (one process)</text>
+<rect class="boxg" x="430" y="64" width="140" height="56" rx="8"/><text x="500" y="88" text-anchor="middle">Sign-in, pairing</text><text class="sm" x="500" y="106" text-anchor="middle">devices and tokens</text>
+<rect class="boxa" x="590" y="64" width="130" height="56" rx="8"/><text x="655" y="88" text-anchor="middle">Agent loop</text><text class="sm" x="655" y="106" text-anchor="middle">model + tools</text>
+<rect class="boxg" x="430" y="150" width="140" height="56" rx="8"/><text x="500" y="174" text-anchor="middle">Permission gate</text><text class="sm" x="500" y="192" text-anchor="middle">allow, ask, refuse</text>
+<rect class="box" x="590" y="150" width="130" height="56" rx="8"/><text x="655" y="174" text-anchor="middle">Tools</text><text class="sm" x="655" y="192" text-anchor="middle">files, shell, Google</text>
+<rect class="boxg" x="430" y="236" width="140" height="56" rx="8"/><text x="500" y="260" text-anchor="middle">Audit log</text><text class="sm" x="500" y="278" text-anchor="middle">who, what, when</text>
+<rect class="box" x="590" y="236" width="130" height="56" rx="8"/><text x="655" y="260" text-anchor="middle">Scheduler</text><text class="sm" x="655" y="278" text-anchor="middle">standing orders</text>
+<text class="sm" x="575" y="334" text-anchor="middle">data lives in one folder (SQLite + config)</text>
+<rect class="box" x="790" y="40" width="160" height="64" rx="10"/><text x="870" y="68" text-anchor="middle">Model provider</text><text class="sm" x="870" y="86" text-anchor="middle">OpenAI, Gemini ... (your key)</text>
+<rect class="boxg" x="790" y="150" width="160" height="64" rx="10"/><text x="870" y="178" text-anchor="middle">Shell sandbox</text><text class="sm" x="870" y="196" text-anchor="middle">srt: no network, folders only</text>
+<rect class="box" x="790" y="260" width="160" height="64" rx="10"/><text x="870" y="288" text-anchor="middle">Google MCP servers</text><text class="sm" x="870" y="306" text-anchor="middle">Gmail, Drive, Calendar</text>
+<path class="arr" d="M180 52H215V150H228"/><path class="arr" d="M180 142H228"/><path class="arr" d="M180 232H215V200H228"/><path class="arr" d="M180 322H215V220H228"/>
+<path class="arr" d="M360 185H408"/><path class="arr" d="M720 92H788"/><path class="arr" d="M720 178H788"/><path class="arr" d="M720 270Q760 290 788 290"/>
+</svg></div>
+
+<h2>2. One task, step by step</h2>
+<p class="note">Example: "send the report to Sam". The risky step stops and waits for a human.</p>
+<div class="card"><svg viewBox="0 0 960 190" role="img" aria-label="Task flow">
+<rect class="box" x="10" y="60" width="130" height="60" rx="10"/><text x="75" y="95" text-anchor="middle">1. You ask</text>
+<rect class="boxa" x="170" y="60" width="130" height="60" rx="10"/><text x="235" y="88" text-anchor="middle">2. Model plans</text><text class="sm" x="235" y="106" text-anchor="middle">text only</text>
+<rect class="boxg" x="330" y="60" width="130" height="60" rx="10"/><text x="395" y="88" text-anchor="middle">3. Gate checks</text><text class="sm" x="395" y="106" text-anchor="middle">risk tier</text>
+<rect class="boxw" x="490" y="60" width="140" height="60" rx="10"/><text x="560" y="88" text-anchor="middle">4. You approve</text><text class="sm" x="560" y="106" text-anchor="middle">only a human device</text>
+<rect class="box" x="660" y="60" width="130" height="60" rx="10"/><text x="725" y="88" text-anchor="middle">5. Tool runs</text><text class="sm" x="725" y="106" text-anchor="middle">in the sandbox</text>
+<rect class="boxg" x="820" y="60" width="130" height="60" rx="10"/><text x="885" y="88" text-anchor="middle">6. Audit entry</text><text class="sm" x="885" y="106" text-anchor="middle">result written</text>
+<path class="arr" d="M140 90H168"/><path class="arr" d="M300 90H328"/><path class="arr" d="M460 90H488"/><path class="arr" d="M630 90H658"/><path class="arr" d="M790 90H818"/>
+<path class="arr" d="M395 120V160H235V122" style="stroke-dasharray:5 4"/><text class="sm" x="315" y="176" text-anchor="middle">refused: the model is told why and tries again</text>
+</svg></div>
+
+<h2>3. Who may do what (the eight rules)</h2>
+<div class="card"><svg viewBox="0 0 960 150" role="img" aria-label="Safety rules">
+<rect class="boxg" x="10" y="20" width="225" height="110" rx="10"/><text x="122" y="46" text-anchor="middle" style="font-weight:600">Acts only on command</text><text class="sm" x="122" y="70" text-anchor="middle">a user command or a</text><text class="sm" x="122" y="86" text-anchor="middle">standing order the user made</text>
+<rect class="boxg" x="250" y="20" width="225" height="110" rx="10"/><text x="362" y="46" text-anchor="middle" style="font-weight:600">Risk needs a yes</text><text class="sm" x="362" y="70" text-anchor="middle">send, delete, pay, public:</text><text class="sm" x="362" y="86" text-anchor="middle">approved by the user only</text>
+<rect class="boxg" x="490" y="20" width="225" height="110" rx="10"/><text x="602" y="46" text-anchor="middle" style="font-weight:600">Everything is logged</text><text class="sm" x="602" y="70" text-anchor="middle">secrets never in logs,</text><text class="sm" x="602" y="86" text-anchor="middle">code, docs or prompts</text>
+<rect class="boxg" x="730" y="20" width="220" height="110" rx="10"/><text x="840" y="46" text-anchor="middle" style="font-weight:600">No self-approval</text><text class="sm" x="840" y="70" text-anchor="middle">no API client or coding</text><text class="sm" x="840" y="86" text-anchor="middle">agent can approve itself</text>
+</svg></div>
+<p class="note">Also: OS control only through one contract, the model only receives text, speech-to-text runs on the device, the wake word runs on the device.</p>
+
+<h2>4. Where it runs</h2>
+<div class="card"><svg viewBox="0 0 960 330" role="img" aria-label="Deployment">
+<rect class="box" x="10" y="20" width="270" height="290" rx="12"/><text x="145" y="46" text-anchor="middle" style="font-weight:600">Your Mac (local mode)</text>
+<rect class="boxa" x="30" y="64" width="230" height="52" rx="8"/><text x="145" y="95" text-anchor="middle">Sakha on the host</text>
+<rect class="box" x="30" y="130" width="230" height="52" rx="8"/><text x="145" y="161" text-anchor="middle">Hands (OS control) later</text>
+<rect class="box" x="30" y="196" width="230" height="52" rx="8"/><text x="145" y="227" text-anchor="middle">Voice, keychain later</text>
+<rect class="box" x="330" y="20" width="620" height="290" rx="12"/><text x="640" y="46" text-anchor="middle" style="font-weight:600">The VPS (headless mode, Ubuntu)</text>
+<rect class="boxw" x="350" y="64" width="150" height="70" rx="8"/><text x="425" y="94" text-anchor="middle">nginx on host</text><text class="sm" x="425" y="112" text-anchor="middle">ports 80 and 443</text>
+<rect class="boxa" x="540" y="64" width="190" height="70" rx="8"/><text x="635" y="94" text-anchor="middle">Docker: Sakha</text><text class="sm" x="635" y="112" text-anchor="middle">127.0.0.1:8765 only, user 10001</text>
+<rect class="box" x="770" y="64" width="165" height="70" rx="8"/><text x="852" y="94" text-anchor="middle">Other projects</text><text class="sm" x="852" y="112" text-anchor="middle">3 more sites, left alone</text>
+<rect class="box" x="540" y="160" width="190" height="60" rx="8"/><text x="635" y="188" text-anchor="middle">Volume /data</text><text class="sm" x="635" y="206" text-anchor="middle">database, config, workspace</text>
+<rect class="boxg" x="350" y="160" width="150" height="60" rx="8"/><text x="425" y="188" text-anchor="middle">TLS certificate</text><text class="sm" x="425" y="206" text-anchor="middle">Let's Encrypt</text>
+<path class="arr" d="M500 99H538"/><path class="arr" d="M635 134V158"/>
+<text class="sm" x="640" y="270" text-anchor="middle">Nothing but nginx listens on the internet. Sakha trusts one fixed public address (setting server.public_url).</text>
+<path class="arr" d="M280 90H348" style="stroke-dasharray:5 4"/><text class="sm" x="314" y="82" text-anchor="middle">https</text>
+</svg></div>
+
+<h2>5. How far each step is</h2>
+<p class="note">Rough counts from the tracker and pull requests. Green is merged into <code>main</code>.</p>
+<div class="card" id="bars"></div>
+
+<h2>6. How work reaches the product</h2>
+<div class="card"><svg viewBox="0 0 960 150" role="img" aria-label="Pipeline">
+<rect class="box" x="10" y="40" width="150" height="60" rx="10"/><text x="85" y="66" text-anchor="middle">Worker</text><text class="sm" x="85" y="84" text-anchor="middle">tests, code, PR</text>
+<rect class="boxa" x="200" y="40" width="150" height="60" rx="10"/><text x="275" y="66" text-anchor="middle">PM</text><text class="sm" x="275" y="84" text-anchor="middle">reviews, squash-merges</text>
+<rect class="box" x="390" y="40" width="150" height="60" rx="10"/><text x="465" y="66" text-anchor="middle">Step branch</text><text class="sm" x="465" y="84" text-anchor="middle">suite once, mutation on GitHub</text>
+<rect class="boxw" x="580" y="40" width="150" height="60" rx="10"/><text x="655" y="66" text-anchor="middle">You</text><text class="sm" x="655" y="84" text-anchor="middle">merge into main</text>
+<rect class="boxg" x="770" y="40" width="180" height="60" rx="10"/><text x="860" y="66" text-anchor="middle">main, then tag v0.0.1</text><text class="sm" x="860" y="84" text-anchor="middle">PyPI, npm, Homebrew</text>
+<path class="arr" d="M160 70H198"/><path class="arr" d="M350 70H388"/><path class="arr" d="M540 70H578"/><path class="arr" d="M730 70H768"/>
+</svg></div>
+
+<h2>7. What we are doing wrong, and what to do</h2>
+<p class="note">Honest list from the live VPS test and the release review. Red hurts the release date or safety, amber is a cost.</p>
+<ul class="wrong">
+<li><b>Too much sits in open pull requests, not in main.</b>Folder access, settings and the Docker install wait on each other. Only the owner can merge into main, so every wait is a day lost. Fix: merge in order (access, settings, Docker, public URL), one at a time, keep each small.</li>
+<li><b>The first real Linux server run came late.</b>Each live check found a real bug (missing path, sandbox mounts, a setting that never reached the runner, credential-name rules that do nothing on Linux). Fix: run a Linux container check in CI for every change to the sandbox, and keep the VPS check as the last step.</li>
+<li><b>Tests passed while the real system failed.</b>Unit tests can not see kernel and sandbox limits. Fix: one scripted end-to-end check per release (start container, run a shell command, read a denied file, pair a device).</li>
+<li class="w"><b>Mutation testing is slow and flaky on GitHub.</b>Timing-based tests fail on Linux and hung runs block others. Fix: stop timing assertions, cap run time, rerun a flaky target once.</li>
+<li class="w"><b>Agents wait on each other and on one tight Mac.</b>Parallel test runs fill an 8 GB Mac. Fix: one test process at a time per PM, mutation only on GitHub.</li>
+<li class="w"><b>Rules changed late.</b>Mutation moved to GitHub, delegation moved to v2, Docker became the headless default, all in the last days. Fix: freeze the scope for v0.0.1 and put every new idea after the tag.</li>
+<li class="w"><b>Public history and docs carry personal details.</b>A personal email on some commits and local paths in handoff docs. Fix: strip paths in a docs change after the rename; decide about the email.</li>
+</ul>
+
+<h2>8. Next, in order</h2>
+<div class="card"><svg viewBox="0 0 960 100" role="img" aria-label="Next steps">
+<rect class="boxw" x="10" y="20" width="160" height="56" rx="10"/><text x="90" y="52" text-anchor="middle">1. Merge folder access</text>
+<rect class="box" x="190" y="20" width="160" height="56" rx="10"/><text x="270" y="52" text-anchor="middle">2. Settings and web</text>
+<rect class="box" x="370" y="20" width="160" height="56" rx="10"/><text x="450" y="52" text-anchor="middle">3. Docker install</text>
+<rect class="box" x="550" y="20" width="160" height="56" rx="10"/><text x="630" y="52" text-anchor="middle">4. Public URL</text>
+<rect class="box" x="730" y="20" width="220" height="56" rx="10"/><text x="840" y="52" text-anchor="middle">5. Rename, evals, tag v0.0.1</text>
+<path class="arr" d="M170 48H188"/><path class="arr" d="M350 48H368"/><path class="arr" d="M530 48H548"/><path class="arr" d="M710 48H728"/>
+</svg></div>
+</main>
+<script>
+const rows=[["Core, agent loop, gate, audit",100,"in main"],["Web interface and wizards",100,"in main"],["Standing orders",100,"in main"],["MCP server",100,"in main"],["Install channels (PyPI, npm, brew)",90,"in review"],["Google connectors",100,"in main"],["Folder access",85,"held"],["Settings over the server",75,"waits"],["Docker install",85,"in review"],["Public URL",40,"building"],["Rename to sakha",70,"prepared"],["Family, hands, voice, mobile",0,"after v0.0.1"]];
+const c=document.getElementById("bars");
+for(const [n,p,t] of rows){const r=document.createElement("div");r.className="row";
+const a=document.createElement("span");a.textContent=n;
+const b=document.createElement("div");b.className="bar";const i=document.createElement("i");i.style.width=p+"%";i.style.background=p==100?"var(--ok)":p>=70?"var(--warn)":"var(--acc)";b.append(i);
+const d=document.createElement("span");d.className="tag "+(p==100?"ok":"warn");d.textContent=t;
+r.append(a,b,d);c.append(r);}
+</script>
+</body>
+</html>

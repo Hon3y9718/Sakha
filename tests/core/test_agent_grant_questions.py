@@ -6,16 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer, GrantAnswer
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import ToolCall, ToolResultsMessage
-from agentos.core.secrets import Redactor
-from agentos.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.tools.folders import AllowedFolders
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer, GrantAnswer
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import ToolCall, ToolResultsMessage
+from sakha.core.secrets import Redactor
+from sakha.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.tools.folders import AllowedFolders
 from tests.core.test_agent_grants import file_tools
 from tests.support.approval import ScriptedApprover
 from tests.support.audit import ListAuditLog
@@ -28,10 +28,10 @@ from tests.support.model import ScriptedModel, calls, says
 def places(tmp_path: Path) -> Iterator[tuple[Path, Path, AllowedFolders]]:
     base = tmp_path.resolve()
     work, outside, home = base / "work", base / "Downloads", base / "home"
-    for folder in (work, outside, home / ".agentos"):
+    for folder in (work, outside, home / ".sakha"):
         folder.mkdir(parents=True)
     (outside / "report.txt").write_text("quarterly numbers")
-    folders = AllowedFolders([work], home, home / ".agentos")
+    folders = AllowedFolders([work], home, home / ".sakha")
     yield work, outside, folders
     folders.close()
 
@@ -184,3 +184,21 @@ def test_acc_3_a_yes_that_does_not_cover_the_call_is_refused_with_no_second_ques
     assert str(outside) in text
     assert "/folders" in text
     assert len(grants.asked) == 1
+
+
+@pytest.mark.parametrize("answer", ["no", "nobody", "not_covered"])
+def test_acc_3_every_refused_folder_question_is_audited_under_the_outside_grants_rule(
+    places: tuple[Path, Path, AllowedFolders], answer: str
+) -> None:
+    _, outside, folders = places
+    read = ToolCall("c1", "read_file", {"path": f"{outside}/report.txt"})
+    model = ScriptedModel(calls(read), says("done"))
+    grants: ScriptedGrants | None = {
+        "no": ScriptedGrants(folders, GrantAnswer.NO),
+        "nobody": None,
+        "not_covered": ScriptedGrants(folders, GrantAnswer.READ_ONLY, apply=False),
+    }[answer]
+    _, log = run(model, folders, grants)
+    (rejected,) = [e for e in log.events if e.kind == "tool_rejected"]
+    assert rejected.detail["rule"] == "outside_grants"
+    assert rejected.outcome == "denied"

@@ -8,7 +8,7 @@ record; the criteria are CFGX 1-8 and DBG 1-10 in `docs/PLAN.md` sections 16 and
 | `config` (from `main`; PRs into `config`, then one PR into `main`) | config PM | done for now | none | none | 150 after item 112; 153 after the web redesign | the PR from `config` into `main` |
 
 Waves: 1 = 154 (gate, agent loop) and 148 (config commands; no shared file); 2 = 151 (debug
-timeline in core, after 154); 3 = 152 (`agentos debug export`, after 151). Waiting: 149 (needs the
+timeline in core, after 154); 3 = 152 (`sakha debug export`, after 151). Waiting: 149 (needs the
 `access` grants writer in `main` or in `config`), 150 (needs item 112), 153 (needs the web
 redesign merged).
 

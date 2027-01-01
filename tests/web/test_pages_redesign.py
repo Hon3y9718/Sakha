@@ -5,9 +5,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.core.devices import DeviceKind
-from agentos.web.guard import WebSettings
-from agentos.web.pages import StatusInfo
+from sakha.core.devices import DeviceKind
+from sakha.web.guard import WebSettings
+from sakha.web.pages import StatusInfo
 from tests.server.harness import Server, serving
 from tests.web.test_pages import FORM, put_task
 from tests.web.test_session import HEADERS, paired_browser, with_cookie
@@ -277,7 +277,7 @@ async def test_wrd_12_a_device_that_chose_no_character_sees_none_on_error_pages(
 ) -> None:
     async with serving(tmp_path, options=SETTINGS) as server:
         cookie = await paired_browser(server, "laptop")
-        assert server.devices.set_assistant("laptop", "AgentOS", "none")
+        assert server.devices.set_assistant("laptop", "Sakha", "none")
         for path in ("/nowhere", "/task/not-a-task"):
             response = await get(server, path, cookie)
             assert response.status_code == 404
@@ -384,7 +384,7 @@ async def test_wrd_16_a_revoked_or_unknown_cookie_lands_on_pairing_with_a_notice
             page = Shape(response.text)
             assert "Your session ended" in page.said()
             assert ("/session", "post", ["code", "form_token"]) in page.forms
-            assert "agentos_session=" in response.headers["set-cookie"]
+            assert "sakha_session=" in response.headers["set-cookie"]
 
 
 async def test_wrd_16_an_api_client_still_gets_a_plain_not_found(tmp_path: Path) -> None:

@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from agentos.cli.daemon import ServerLock
+from sakha.cli.daemon import ServerLock
 
 home, mode = Path(sys.argv[1]), sys.argv[2]
 print("out line", os.getpid(), flush=True)

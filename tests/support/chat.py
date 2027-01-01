@@ -13,14 +13,14 @@ from textual.pilot import Pilot
 from textual.widget import Widget
 from textual.widgets import Markdown, Static
 
-from agentos.cli.app import ChatApp, PromptBox
-from agentos.cli.history import History, history_path
-from agentos.cli.home import prepare_home
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.config import Config, parse_config
-from agentos.core.secrets import Redactor, Secret
-from agentos.models.http import HttpTransport
+from sakha.cli.app import ChatApp, PromptBox
+from sakha.cli.history import History, history_path
+from sakha.cli.home import prepare_home
+from sakha.cli.runtime import Runtime, build_runtime
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.config import Config, parse_config
+from sakha.core.secrets import Redactor, Secret
+from sakha.models.http import HttpTransport
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import text_reply
 from tests.support.transport import FixtureTransport
@@ -126,7 +126,6 @@ async def open_chat(
     app_class: type[ChatApp] = ChatApp,
     stream: bool = False,
     cwd: Path | None = None,
-    trust_cwd: bool = False,
 ) -> AsyncGenerator[Chat]:
     """Builds the runtime and the app the way startup does, and runs the app headless."""
     work = tmp_path / "work"
@@ -163,7 +162,6 @@ async def open_chat(
         clock=clock,
         stream_text=stream,
         home=home,
-        trust_cwd=trust_cwd,
     )
     try:
         async with app.run_test(size=size) as pilot:

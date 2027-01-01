@@ -10,13 +10,13 @@ import pytest
 from textual.screen import Screen
 from textual.widgets import Collapsible, OptionList, Static
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.skillscreen import SkillReviewScreen
-from agentos.core.audit import AuditError
-from agentos.skills.checks import check
-from agentos.skills.library import install
-from agentos.skills.lock import read_lock
-from agentos.store.audit import SqliteAuditLog
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.skillscreen import SkillReviewScreen
+from sakha.core.audit import AuditError
+from sakha.skills.checks import check
+from sakha.skills.library import install
+from sakha.skills.lock import read_lock
+from sakha.store.audit import SqliteAuditLog
 from tests.support.chat import Chat, drive, until
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.transport import FixtureTransport

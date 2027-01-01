@@ -18,11 +18,11 @@ from pathlib import Path
 
 import keyring
 
-from agentos.cli.runtime import make_model
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.config import default_secret_name
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import (
+from sakha.cli.runtime import make_model
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.config import default_secret_name
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import (
     ModelError,
     ModelRequest,
     ModelResponse,
@@ -33,8 +33,8 @@ from agentos.core.models import (
     ToolSpec,
     UserMessage,
 )
-from agentos.core.secrets import Secret, SecretError, SecretStore
-from agentos.models.http import HttpResponse, HttpStream, HttpTransport, HttpxTransport
+from sakha.core.secrets import Secret, SecretError, SecretStore
+from sakha.models.http import HttpResponse, HttpStream, HttpTransport, HttpxTransport
 
 CALL_SECONDS = 120.0
 TIERS = ("cheap", "good")

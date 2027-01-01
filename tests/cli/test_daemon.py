@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli import daemon
-from agentos.cli.daemon import DaemonError, ServerLock
+from sakha.cli import daemon
+from sakha.cli.daemon import DaemonError, ServerLock
 
 FAKE = Path(__file__).parents[1] / "support" / "fake_server.py"
 

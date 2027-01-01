@@ -6,15 +6,15 @@ import uuid
 
 import pytest
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ModelError, ModelResponse, TextPart, ToolCall, Usage
-from agentos.core.secrets import Redactor
-from agentos.core.task import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ModelError, ModelResponse, TextPart, ToolCall, Usage
+from sakha.core.secrets import Redactor
+from sakha.core.task import (
     Cancelled,
     Channel,
     Failed,
@@ -24,8 +24,8 @@ from agentos.core.task import (
     TaskStatus,
     UserCommand,
 )
-from agentos.core.time import Timestamp
-from agentos.core.tools import Risky, ToolError, ToolOutput, ToolRegistry
+from sakha.core.time import Timestamp
+from sakha.core.tools import Risky, ToolError, ToolOutput, ToolRegistry
 from tests.support.approval import ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
@@ -227,7 +227,7 @@ def test_log_2_every_record_in_a_task_carries_its_task_user_and_agent_and_the_st
 def test_log_2_after_the_task_nothing_is_bound_any_more() -> None:
     with capturing() as capture:
         run(ScriptedModel(says("hi")))
-        logging.getLogger("agentos.other").info("later")
+        logging.getLogger("sakha.other").info("later")
     assert capture.events()
     later = capture.records[-1]
     assert getattr(later, "task_id") is None  # noqa: B009

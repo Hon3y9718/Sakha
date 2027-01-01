@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.connectors import (
+from sakha.core.connectors import (
     ConnectorError,
     McpTool,
     ReviewStatus,
@@ -18,8 +18,8 @@ from agentos.core.connectors import (
     review,
     tool_risk,
 )
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.tools import Risky, Safe
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.tools import Risky, Safe
 
 OBJECT_SCHEMA: JsonObject = {"type": "object", "properties": {}}
 

@@ -1,4 +1,4 @@
-"""A real AgentOS runtime behind the real HTTP app, called in-process (no sockets)."""
+"""A real Sakha runtime behind the real HTTP app, called in-process (no sockets)."""
 
 from __future__ import annotations
 
@@ -12,20 +12,20 @@ from pathlib import Path
 import httpx
 from starlette.applications import Starlette
 
-from agentos.cli.home import prepare_home
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.core.approval import Approver
-from agentos.core.config import parse_config
-from agentos.core.devices import DeviceKind, FailureLimiter
-from agentos.core.models import ModelResponse
-from agentos.core.pending import PendingApprovals
-from agentos.core.secrets import Secret
-from agentos.core.time import Timestamp
-from agentos.server.app import create_app
-from agentos.server.events import KEEPALIVE_SECONDS
-from agentos.server.tasks import TaskRunner
-from agentos.store.devices import SqliteDeviceStore
-from agentos.web.guard import WebSettings
+from sakha.cli.home import prepare_home
+from sakha.cli.runtime import Runtime, build_runtime
+from sakha.core.approval import Approver
+from sakha.core.config import parse_config
+from sakha.core.devices import DeviceKind, FailureLimiter
+from sakha.core.models import ModelResponse
+from sakha.core.pending import PendingApprovals
+from sakha.core.secrets import Secret
+from sakha.core.time import Timestamp
+from sakha.server.app import create_app
+from sakha.server.events import KEEPALIVE_SECONDS
+from sakha.server.tasks import TaskRunner
+from sakha.store.devices import SqliteDeviceStore
+from sakha.web.guard import WebSettings
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FixedClock
 from tests.support.model import ScriptedModel, Streamed, says
@@ -199,7 +199,7 @@ class Server:
         return await stream.open()
 
     def pair_directly(self, name: str, kind: DeviceKind = DeviceKind.DEVICE) -> str:
-        """Pairs through the store, as `agentos devices add` and the pairing call would."""
+        """Pairs through the store, as `sakha devices add` and the pairing call would."""
         paired = self.devices.redeem_code(self.devices.create_pairing_code(name, kind))
         assert paired is not None
         return paired.token

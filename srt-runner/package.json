@@ -1,8 +1,8 @@
 {
-  "name": "agentos-srt-runner",
+  "name": "sakha-srt-runner",
   "version": "0.1.0",
   "private": true,
-  "description": "Runs one sandboxed shell command for AgentOS and reports through a strict JSON-lines protocol.",
+  "description": "Runs one sandboxed shell command for Sakha and reports through a strict JSON-lines protocol.",
   "license": "Apache-2.0",
   "type": "module",
   "engines": {

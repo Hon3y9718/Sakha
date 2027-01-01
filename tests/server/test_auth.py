@@ -9,10 +9,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.server.auth import PAIRING_BODY_LIMIT
+from sakha.core.audit import Actor
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.server.auth import PAIRING_BODY_LIMIT
 from tests.server.harness import HANG, Server, serving
 from tests.support.logs import capturing, data
 from tests.support.model import says

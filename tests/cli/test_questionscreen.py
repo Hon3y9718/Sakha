@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from textual.widgets import OptionList
 
-from agentos.cli.questionscreen import QuestionScreen, TerminalQuestionAsker
-from agentos.core.approval import QuestionAnswer, QuestionReply, UserCancelled, UserChannel
-from agentos.core.elicitation import FormQuestion, Question, UrlQuestion
+from sakha.cli.questionscreen import QuestionScreen, TerminalQuestionAsker
+from sakha.core.approval import QuestionAnswer, QuestionReply, UserCancelled, UserChannel
+from sakha.core.elicitation import FormQuestion, Question, UrlQuestion
 from tests.cli.test_app_domains import on_screen, screen_words
 from tests.support.chat import Chat, drive, until
 

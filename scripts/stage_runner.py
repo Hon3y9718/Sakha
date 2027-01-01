@@ -15,8 +15,8 @@ from pathlib import Path
 
 
 def stage(root: Path, install: bool = True) -> Path:
-    """Puts a clean runner folder at `src/agentos/srt-runner` and returns it."""
-    target = root / "src" / "agentos" / "srt-runner"
+    """Puts a clean runner folder at `src/sakha/srt-runner` and returns it."""
+    target = root / "src" / "sakha" / "srt-runner"
     shutil.rmtree(target, ignore_errors=True)
     shutil.copytree(
         root / "srt-runner", target, ignore=shutil.ignore_patterns("tests", "node_modules")

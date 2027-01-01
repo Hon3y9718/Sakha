@@ -11,9 +11,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.tools.mcp_http import HttpTransport
-from agentos.tools.mcpclient import McpClient, McpClientError, McpRateLimited
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.tools.mcp_http import HttpTransport
+from sakha.tools.mcpclient import McpClient, McpClientError, McpRateLimited
 from tests.tools.test_mcpclient import sync
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "mcp" / "http"
@@ -161,15 +161,13 @@ async def test_conn_22_a_refused_token_says_how_to_set_it_again(status: int) -> 
     async with await connect(server) as client:
         with pytest.raises(McpClientError) as caught:
             await client.call_tool("search", {})
-    assert str(caught.value) == (
-        "the server refused the token; run `agentos connectors secret docs`"
-    )
+    assert str(caught.value) == ("the server refused the token; run `sakha connectors secret docs`")
 
 
 @sync
 async def test_conn_22_a_refused_token_at_the_first_message_ends_the_connection() -> None:
     server = Server({"initialize": lambda _: httpx.Response(401)})
-    with pytest.raises(McpClientError, match="agentos connectors secret docs"):
+    with pytest.raises(McpClientError, match="sakha connectors secret docs"):
         await connect(server)
     assert server.methods() == ["initialize"]
 
@@ -692,7 +690,7 @@ async def test_gmcp_2_a_second_401_gives_up_with_the_way_to_sign_in_again() -> N
     async with client:
         with pytest.raises(McpClientError) as caught:
             await client.call_tool("search", {})
-    assert str(caught.value) == "Google refused the sign-in; run `agentos connect google`"
+    assert str(caught.value) == "Google refused the sign-in; run `sakha connect google`"
     assert bearer.renewed == 1
 
 
@@ -700,7 +698,7 @@ async def test_gmcp_2_a_second_401_gives_up_with_the_way_to_sign_in_again() -> N
 async def test_gmcp_2_a_server_without_a_bearer_source_keeps_the_old_401_message() -> None:
     server = Server({"tools/call": lambda _: httpx.Response(401)})
     async with await connect(server) as client:
-        with pytest.raises(McpClientError, match="agentos connectors secret docs"):
+        with pytest.raises(McpClientError, match="sakha connectors secret docs"):
             await client.call_tool("search", {})
     assert [body_of(r)["method"] for r in server.requests if r.method == "POST"].count(
         "tools/call"

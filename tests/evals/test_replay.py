@@ -11,11 +11,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import (
     AssistantMessage,
     ModelError,
     ModelProvider,
@@ -30,12 +30,12 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolRegistry
-from agentos.evals.cases import Category
-from agentos.evals.replay import (
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolRegistry
+from sakha.evals.cases import Category
+from sakha.evals.replay import (
     HoldsSecret,
     NotRecorded,
     RecordingError,
@@ -377,3 +377,27 @@ def test_eval_11_any_known_secret_blocks_the_save_and_is_never_quoted(
     assert refused is not None
     assert value not in str(refused)
     assert not path.exists()
+
+
+def test_eval_11_a_folder_in_a_recorded_reply_is_swapped_for_the_current_one_when_given(
+    tmp_path: Path,
+) -> None:
+    case_folder, home_folder = "/tmp/case-a", "/tmp/home-a"
+    reply = ModelResponse((TextPart(f"I listed {case_folder} and {home_folder}"),), Usage(1, 1))
+    recorder = RecordingModel(
+        ScriptedModel(reply), clock=lambda: 0.0, root=case_folder, home=home_folder
+    )
+    asyncio.run(recorder.complete(FIRST))
+    path = tmp_path / "rec.json"
+    recorder.save(path, ())
+
+    def replayed(root: str | None, home: str | None) -> str:
+        model = ReplayModel(load_recording(path), SPEC, root, home)
+        (part,) = asyncio.run(model.complete(FIRST)).parts
+        assert isinstance(part, TextPart)
+        return part.text
+
+    assert replayed("/tmp/case-b", "/tmp/home-b") == "I listed /tmp/case-b and /tmp/home-b"
+    assert replayed("/tmp/case-b", None) == "I listed /tmp/case-b and {home}"
+    assert replayed(None, "/tmp/home-b") == "I listed {case} and /tmp/home-b"
+    assert replayed(None, None) == "I listed {case} and {home}"

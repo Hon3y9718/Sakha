@@ -9,9 +9,9 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.widgets import Input, OptionList, Static
 
-from agentos.cli.approval import ApprovalScreen, TerminalApprover
-from agentos.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
-from agentos.core.ids import TaskId, UserId
+from sakha.cli.approval import ApprovalScreen, TerminalApprover
+from sakha.core.approval import ApprovalAnswer, ApprovalDecision, ApprovalRequest, UserChannel
+from sakha.core.ids import TaskId, UserId
 
 RLO = chr(0x202E)
 

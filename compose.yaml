@@ -1,0 +1,48 @@
+# Sakha headless server. Start: docker compose up -d --build
+# Keys go in ./sakha.env (chmod 0600, made by you), never in this file.
+name: sakha
+
+services:
+  sakha:
+    build: .
+    image: sakha-local
+    container_name: sakha-server
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Allow by default with a deny list of risky calls; user namespaces stay allowed for bubblewrap.
+      - seccomp=./deploy/docker/seccomp.json
+      # Docker's default AppArmor profile blocks bubblewrap from making / a slave mount.
+      - apparmor=unconfined
+      # The masked /proc stops bubblewrap mounting its own /proc.
+      - systempaths=unconfined
+    mem_limit: 1g
+    pids_limit: 256
+    # Writable scratch; the shell sandbox's per-run scratch dirs live under /tmp.
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    env_file:
+      - path: ./sakha.env
+        required: false
+    # Localhost only, never 80 or 443.
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [sakha-net]
+    volumes:
+      - sakha-data:/data
+      # Host data folder instead of the volume (chown it to 10001:10001):
+      #   - /var/lib/sakha:/data
+      # A folder the agent may read (use :rw to let it write):
+      #   - /home/you/projects:/mnt/projects:ro
+
+networks:
+  sakha-net:
+    name: sakha-net
+
+volumes:
+  sakha-data:
+    name: sakha-data

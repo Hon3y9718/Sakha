@@ -1,10 +1,10 @@
 # CLI
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 **Status: v7, 2026-12-22. Phase 1 (the spike) is done and the look is confirmed; the rest is proposal, for debate. Nothing here is built or approved.** It replaces
 the thin CLI sketched in docs/PLAN.md (items 19-21) with an interactive terminal app that
-looks and feels like Claude Code, built around AgentOS's own features: one main agent you talk
+looks and feels like Claude Code, built around Sakha's own features: one main agent you talk
 to, other agents you can watch, and approvals that always come from you.
 
 ## Decisions so far (user answers, 2026-12-22)
@@ -19,7 +19,7 @@ to, other agents you can watch, and approvals that always come from you.
 - Stack: Textual, judged by a spike against Claude Code's behaviour, with prompt_toolkit +
   Rich as the fallback. Yes. **Confirmed by the spike (2026-12-22): Textual it is, and you
   said the restyled spike looks good.**
-- Skills: run as `/<skill> your prompt`; found in `~/.agentos/skills/`, the bundled ones and
+- Skills: run as `/<skill> your prompt`; found in `~/.sakha/skills/`, the bundled ones and
   extra folders you list, never a project folder automatically; `allowed-tools` never skips
   an approval; **installable from a folder, a `.zip`, a git repository or a web address in
   the first version**; **the agent can choose and load skills itself, in the first version,
@@ -40,7 +40,7 @@ to, other agents you can watch, and approvals that always come from you.
 
 ## Goal
 
-Typing `agentos` opens a full-screen terminal app: the conversation scrolls above, an input
+Typing `sakha` opens a full-screen terminal app: the conversation scrolls above, an input
 box stays at the bottom, replies stream in as they are written, and a menu lets you switch
 between the main agent and the others to see what each is doing. `/`, `@` and `!` start
 commands, mentions and shell commands.
@@ -58,7 +58,7 @@ behaviour, not code.
 ## Which of its modes do we need? None of the permission modes.
 
 Claude Code's Shift+Tab cycles manual, accept-edits, plan, auto, don't-ask and bypass. Those
-trade safety for speed. AgentOS invariant 2 says risky actions always need your approval and
+trade safety for speed. Sakha invariant 2 says risky actions always need your approval and
 standing orders do not bypass it, so accept-edits, auto, don't-ask and bypass are **not
 built**. There is no mode switcher. What remains is:
 - `/`, `@` and `!` are input prefixes for one message, not modes.
@@ -127,7 +127,7 @@ Two throwaway versions in the scratch folder (not in the repo).
 Matches Claude Code's classic layout, using the terminal's own colours (Textual `ansi_color`)
 and one accent, orange `#d97757`:
 
-- **Welcome box** at the top: orange rounded border, `✻ Welcome to AgentOS!`, dim hints and the
+- **Welcome box** at the top: orange rounded border, `✻ Welcome to Sakha!`, dim hints and the
   working folder.
 - **Your messages:** a dim `>` then the text.
 - **Agent replies:** an orange `●` bullet, then markdown (headings bold, bullets plain, code
@@ -147,13 +147,13 @@ and one accent, orange `#d97757`:
   green done, dim idle), the name and the state.
 - **Approval dialog:** replaces the input area at the bottom: orange rounded border, a bold
   title (the tool, such as "Shell command"), `<agent> wants to:`, the escaped action,
-  `Do you want to proceed?`, then `1. Yes` and `2. No, and tell AgentOS what to do differently
+  `Do you want to proceed?`, then `1. Yes` and `2. No, and tell Sakha what to do differently
   (esc)` with a `❯` pointer on the current row. The pointer starts on "No".
 
 ## The screen
 
 ```
-+- AgentOS ---------------------------------------------- main - claude-sonnet-5-5 ----+
++- Sakha ---------------------------------------------- main - claude-sonnet-5-5 ----+
 | Agents          |  main                                                              |
 |  * main    idle |  you: summarise the files in ~/work                                |
 |  o research run |  > list_dir ~/work                      3 entries                  |
@@ -209,7 +209,7 @@ anything the log does not also have.
   reports it) add a line. Paste keeps its newlines. Invisible characters are removed on
   send, with a notice.
 - **Up/Down** at the first or last line move through history, saved per folder in
-  `~/.agentos/` (mode 0600). **Ctrl+R** searches it.
+  `~/.sakha/` (mode 0600). **Ctrl+R** searches it.
 - **Esc** interrupts the running task; **Ctrl+C** interrupts, then clears the input, then a
   second press exits; **Ctrl+D** exits on a second press.
 - **`/`** opens the command menu (filter as you type; Tab or Enter picks):
@@ -239,10 +239,10 @@ for it.
 ## Skills: `/<skill> your prompt`, and skills the agent picks itself
 
 A skill is a folder with a `SKILL.md` (YAML header, then instructions) that teaches the agent
-a job: "review this contract", "write the weekly report". AgentOS uses the Agent Skills
+a job: "review this contract", "write the weekly report". Sakha uses the Agent Skills
 format ([agentskills.io](https://agentskills.io), the open standard Claude Code also
 follows), so an existing skill can be reused unchanged. Skills are central here: they are how
-you teach AgentOS your own routines without code.
+you teach Sakha your own routines without code.
 
 ### Using one
 
@@ -278,7 +278,7 @@ do (below). Whatever a skill's scripts print is untrusted output as usual.
 - a **web address** of a `.zip` or `.tar.gz`, or of a single `SKILL.md`.
 
 Install is a review, never a silent copy:
-1. **Network first, with your say-so.** For a web or git source AgentOS first says which host
+1. **Network first, with your say-so.** For a web or git source Sakha first says which host
    it will contact (this is the "network call to a new host" you approve) and waits for a yes.
    HTTPS only; no credentials are sent; at most 5 MiB is downloaded; a redirect to another
    host is shown and needs a yes. For a git address, the branch or tag is resolved to one
@@ -290,12 +290,12 @@ Install is a review, never a silent copy:
 3. **A review screen** shows the name, description, source host and commit, what tools it says
    it uses, every file (scripts marked) and the content hash. You approve or cancel; only you
    can.
-4. It is copied to `~/.agentos/skills/<name>/` (private permissions) and recorded in
+4. It is copied to `~/.sakha/skills/<name>/` (private permissions) and recorded in
    `skills.lock` with source, commit and hash. Install, update and removal are audited as your
    actions. A file that changes after install disables the skill until you review it again.
 
 How a git address is fetched: for GitHub, GitLab and similar hosts that serve a repository
-archive over HTTPS, AgentOS downloads that archive itself (no `git` program, no hooks, no
+archive over HTTPS, Sakha downloads that archive itself (no `git` program, no hooks, no
 filters, nothing runs). For any other git host it runs `git clone --depth 1` inside the same
 sandbox as the shell tool, with only that host allowed. That second path is a later step if you
 would rather not wait for it; the archive path covers the common hosts first.
@@ -333,7 +333,7 @@ description_chars = 250      # each description
 warn_above = 10              # warn when more skills than this are enabled
 ```
 
-Whether a skill is enabled is state, not a setting, so it lives in `~/.agentos/skills.lock`
+Whether a skill is enabled is state, not a setting, so it lives in `~/.sakha/skills.lock`
 and is changed from the menu; `only` is the config override for people who want it fixed.
 Later, for large libraries, a `search_skills` tool would let the agent look skills up by
 keyword instead of carrying a catalogue (not in the first version).
@@ -341,14 +341,14 @@ keyword instead of carrying a catalogue (not in the first version).
 ### Skills the agent proposes (important, planned, not in the first version)
 
 When you keep asking for the same routine ("every Monday I ask you to summarise the week's
-mail in this format"), AgentOS can offer to turn it into a skill, and you can ask for one
+mail in this format"), Sakha can offer to turn it into a skill, and you can ask for one
 directly: "make a skill from what we just did." The agent drafts a `SKILL.md` with a
 `propose_skill` tool. The draft goes to a drafts folder, inert and invisible to the agent's
 catalogue. You then see it in the same review screen as any install, can edit it, and approve
 it; only your approval installs and enables it. The agent can never install, enable or edit an
 installed skill itself, so a skill can only come from you or be approved by you.
 
-### What AgentOS honours from a skill, and what it never does
+### What Sakha honours from a skill, and what it never does
 
 A skill is third-party text, so it can only narrow what the agent may do, never widen it:
 - Used: `name`, `description`, `when_to_use`, `argument-hint`, `arguments`,
@@ -367,13 +367,13 @@ A skill is third-party text, so it can only narrow what the agent may do, never 
 
 ### Where skills are found
 
-`~/.agentos/skills/`, the skills that ship with AgentOS, and extra folders you list in
+`~/.sakha/skills/`, the skills that ship with Sakha, and extra folders you list in
 `config.toml` (`[skills] folders`, see "Keeping the token cost low"). Not the current project's folder: a downloaded repository
 could otherwise carry instructions that steer your agent.
 
 ### Parts this needs
 
-A new `agentos.skills` package: the `SKILL.md` parser (YAML header, read with the `PyYAML`
+A new `sakha.skills` package: the `SKILL.md` parser (YAML header, read with the `PyYAML`
 package, MIT, safe loading only; adding it is confirmed when this is planned), the installer
 (download, safe unpack, review data, lock file), the catalogue builder and the `use_skill`
 tool. The loop is unchanged; `use_skill` is an ordinary tool, and the catalogue goes into the
@@ -393,7 +393,7 @@ system prompt.
    in this rule: model text, tool output and file names have control
    characters and terminal escape sequences removed before display; markup in them is not
    interpreted; markdown links show their address and are never opened by the app.
-3. The approval text is built by AgentOS from the real arguments, never from model prose.
+3. The approval text is built by Sakha from the real arguments, never from model prose.
    **Enter alone never approves.** Only the `1` or `y` key approves, or Enter after you moved
    the pointer onto "Yes" yourself. The first spike showed the pointer on "Yes" on a real
    terminal although the code set it to "No", so a safety default may not depend on where a
@@ -413,7 +413,7 @@ system prompt.
 3. **Core `Reporter`** in the loop, with tests (TODO item 19b).
 4. **App shell** (TODO items 20, 20a and 20a2): layout, input box, history, slash menu with `/help /exit /clear /status
    /keys /audit /tasks`, transcript with tool lines, status footer, Ctrl+C/Esc/Ctrl+D rules,
-   wiring (config, database, keys, model, tools, gate), and `agentos run "..."` for one task
+   wiring (config, database, keys, model, tools, gate), and `sakha run "..."` for one task
    (TODO item 20). Works with whole replies.
 5. **Streaming** end to end with the redaction guarantee. **The first release is phases 1-5.**
 6. **Skills**, in three parts: (a) the parser, the `/skill` menu and `/<skill> prompt`, local
@@ -476,7 +476,7 @@ one phase at a time, each with its own criteria, tests first, and one commit.
 ## Streaming, as built (items 20b and 20b2)
 
 - Providers stream through `complete(request, on_text)`; the agent asks for it only when the chat
-  sets `stream_text`, so `agentos run` and the tests keep whole replies.
+  sets `stream_text`, so `sakha run` and the tests keep whole replies.
 - A secret cut between pieces is never shown: the stream redactor keeps back the last `hold`
   characters (one less than the longest spelling of any secret). A short reply therefore shows
   all at once at the end; a long one trails by `hold` characters. If a call is cancelled or fails,
@@ -490,12 +490,12 @@ one phase at a time, each with its own criteria, tests first, and one commit.
 
 ## Help, version and wrong arguments (items 170-171, PLAN 19)
 
-- `agentos --help`, `-h` or `help`: the full command list on standard output, exit 0. `agentos COMMAND --help`: that command's usage, one line on what it does and an example, exit 0. Neither needs a config file, a key, the database or the network.
-- `agentos --version` or `-V`: `agentos <version>` from the installed package.
+- `sakha --help`, `-h` or `help`: the full command list on standard output, exit 0. `sakha COMMAND --help`: that command's usage, one line on what it does and an example, exit 0. Neither needs a config file, a key, the database or the network.
+- `sakha --version` or `-V`: `sakha <version>` from the installed package.
 - A typo in the command name names it and suggests the closest command with its usage; with nothing close, the full list.
 - A known command typed wrong says what is wrong in one line, then shows only its own usage, exit 2.
 - Everything is built from the one table in `cli/usage.py`; each row has its usage, its description and one example.
 
-## `agentos uninstall` (PLAN 23)
+## `sakha uninstall` (PLAN 23)
 
-Lists what it will remove (the AgentOS home, the connectors' state folder, the keychain entries it can name, a running server, the `uv tool` install) with sizes, then needs the typed word `uninstall` (`--yes` for scripts, still listing). It can keep a 0600 copy of the audit log first. Order: stop the server, data, keychain, program last; it stops at the first failure. It never follows a link out of the home, refuses `/`, the user's home or a folder not named like AgentOS's, never touches `.env` (one found inside the home is left and reported), the git clone or its `.venv`. The audit copy is a SQLite backup. No tool, chat, MCP or API path can run it.
+Lists what it will remove (the Sakha home, the connectors' state folder, the keychain entries it can name, a running server, the `uv tool` install) with sizes, then needs the typed word `uninstall` (`--yes` for scripts, still listing). It can keep a 0600 copy of the audit log first. Order: stop the server, data, keychain, program last; it stops at the first failure. It never follows a link out of the home, refuses `/`, the user's home or a folder not named like Sakha's, never touches `.env` (one found inside the home is left and reported), the git clone or its `.venv`. The audit copy is a SQLite backup. No tool, chat, MCP or API path can run it.

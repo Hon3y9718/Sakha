@@ -1,0 +1,10 @@
+<form method="post" action="/settings/keys" autocomplete="off">
+<fieldset><legend>Provider</legend>
+$providers
+</fieldset>
+<p><label for="key">API key</label>
+<input type="password" id="key" name="key" autocomplete="off" required></p>
+<input type="hidden" name="from" value="$origin">
+<input type="hidden" name="form_token" value="$form_token">
+<div class="actions"><button type="submit">Continue</button></div>
+</form>

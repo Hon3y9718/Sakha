@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.devices import (
+from sakha.core.devices import (
     PAIRING_CODE_TTL_MILLIS,
     DeviceKind,
     DeviceNameError,
@@ -16,7 +16,7 @@ from agentos.core.devices import (
     new_pairing_code,
     new_token,
 )
-from agentos.core.time import Timestamp
+from sakha.core.time import Timestamp
 from tests.support.clock import FixedClock
 
 T0 = 1_766_000_000_000

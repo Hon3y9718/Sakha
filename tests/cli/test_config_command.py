@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos config show`, `path` and `validate` (PLAN CFGX 1-3, 8)."""
+"""Acceptance tests for `sakha config show`, `path` and `validate` (PLAN CFGX 1-3, 8)."""
 
 import tempfile
 from pathlib import Path
@@ -7,8 +7,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.commands import USAGE
-from agentos.cli.usage import command_usage
+from sakha.cli.commands import USAGE
+from sakha.cli.usage import command_usage
 from tests.support.terminal import CONFIG, KEY, Terminal, configured
 
 FILE_KEY_TAILS = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789", min_size=12, max_size=40)
@@ -31,13 +31,13 @@ def test_cfgx_2_show_lists_each_setting_with_its_value_and_source(tmp_path: Path
 
 
 def test_cfgx_2_show_reports_the_settings_the_environment_gives(tmp_path: Path) -> None:
-    term = configured(tmp_path, AGENTOS_LOG="debug")
+    term = configured(tmp_path, SAKHA_LOG="debug")
     assert term.run("config", "show") == 0
     shown = "\n".join(term.out)
     assert "log_level = debug  (environment)" in shown
-    assert f"home = {term.agentos}  (default)" in shown
+    assert f"home = {term.sakha}  (default)" in shown
     other = tmp_path / "elsewhere"
-    term.environ["AGENTOS_HOME"] = str(other)
+    term.environ["SAKHA_HOME"] = str(other)
     term.out.clear()
     assert term.run("config", "show") == 0
     assert f"home = {other}  (environment)" in "\n".join(term.out)
@@ -48,7 +48,7 @@ def test_cfgx_2_show_with_no_file_lists_defaults_and_creates_nothing(tmp_path: P
     assert term.run("config", "show") == 0
     assert "(file)" not in "\n".join(term.out)
     assert "shell.enabled = true  (default)" in "\n".join(term.out)
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_cfgx_2_show_writes_hiding_characters_out(tmp_path: Path) -> None:
@@ -74,7 +74,7 @@ def test_cfgx_2_no_secret_ever_appears_in_show_or_validate(tail: str, prefix: st
     with tempfile.TemporaryDirectory() as root:
         term = configured(Path(root), CONFIG + '[secrets]\nopenai = "OPENAI_API_KEY"\n')
         term.environ["OPENAI_API_KEY"] = secret
-        term.keychain.items[("agentos", "OPENAI_API_KEY")] = secret
+        term.keychain.items[("sakha", "OPENAI_API_KEY")] = secret
         for command in ("show", "validate"):
             term.run("config", command)
         assert secret not in term.printed
@@ -127,7 +127,7 @@ def test_cfgx_3_show_of_a_bad_file_names_the_line_and_changes_nothing(tmp_path: 
 
 def test_cfgx_3_commands_keep_a_loose_file_mode_and_make_no_network_call(tmp_path: Path) -> None:
     term = configured(tmp_path)
-    (term.agentos / "config.toml").chmod(0o644)
+    (term.sakha / "config.toml").chmod(0o644)
     before = snapshot(tmp_path)
     for command in ("show", "validate", "path"):
         term.run("config", command)
@@ -139,19 +139,19 @@ def test_cfgx_3_validate_with_no_file_says_so_and_creates_nothing(tmp_path: Path
     term = Terminal(tmp_path)
     assert term.run("config", "validate") == 0
     assert "no config file" in term.out[0]
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_cfgx_3_path_prints_the_file_and_creates_nothing(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert term.run("config", "path") == 0
-    assert term.out == [str(term.agentos / "config.toml")]
-    assert not term.agentos.exists()
+    assert term.out == [str(term.sakha / "config.toml")]
+    assert not term.sakha.exists()
 
 
-def test_cfgx_3_path_follows_agentos_home(tmp_path: Path) -> None:
+def test_cfgx_3_path_follows_sakha_home(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
-    term.environ["AGENTOS_HOME"] = str(tmp_path / "x")
+    term.environ["SAKHA_HOME"] = str(tmp_path / "x")
     assert term.run("config", "path") == 0
     assert term.out == [str(tmp_path / "x" / "config.toml")]
 
@@ -185,7 +185,7 @@ def test_cfgx_3_other_config_arguments_print_the_usage(argv: list[str], tmp_path
     assert term.run(*argv) == 2
     assert command_usage("config") in term.err
     assert USAGE not in "\n".join(term.err)
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_cfgx_3_help_lists_the_config_commands() -> None:

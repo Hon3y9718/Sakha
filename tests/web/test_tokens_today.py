@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.web.guard import WebSettings
-from agentos.web.pages import StatusInfo
+from sakha.web.guard import WebSettings
+from sakha.web.pages import StatusInfo
 from tests.server.harness import T0, serving
 from tests.web.test_pages import Read, get, put_log
 from tests.web.test_session import paired_browser

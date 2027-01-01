@@ -12,18 +12,18 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.approval import (
+from sakha.core.approval import (
     ApprovalAnswer,
     ApprovalDecision,
     ApprovalRequest,
     UserChannel,
 )
-from agentos.core.audit import AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.models import ModelResponse, ToolCall
-from agentos.core.pending import Answerer, AnswerResult, PendingApprovals
-from agentos.core.time import Timestamp
-from agentos.web.guard import WebSettings
+from sakha.core.audit import AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.models import ModelResponse, ToolCall
+from sakha.core.pending import Answerer, AnswerResult, PendingApprovals
+from sakha.core.time import Timestamp
+from sakha.web.guard import WebSettings
 from tests.server.harness import KEY, T0, Server, serving
 from tests.support.clock import FixedClock
 from tests.support.model import calls, says

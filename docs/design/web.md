@@ -1,22 +1,22 @@
 # Web interface
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 **Status: built (WEB 1-24); redesigned 2026-12-24 on branch `web-redesign` (WRD 1-16 in docs/PLAN.md section 18).** The look
 is in `DESIGN.md` and `design/mockups/THEMES.md`; this page covers behaviour and security.
 
 ## What it is
-A browser client of the headless server's API (step 4), served by `agentos serve` itself on the same
-address and port. It works against a VPS (over Tailscale or an SSH tunnel) and against AgentOS on
-the Mac (`agentos serve` on `http://127.0.0.1:<port>`). It does what the terminal chat does: send a
+A browser client of the headless server's API (step 4), served by `sakha serve` itself on the same
+address and port. It works against a VPS (over Tailscale or an SSH tunnel) and against Sakha on
+the Mac (`sakha serve` on `http://127.0.0.1:<port>`). It does what the terminal chat does: send a
 task, follow it live, cancel it, read the transcript and tool calls, answer approvals, list and
 revoke devices, show `/status`, browse past tasks and logs. Everything stays on the server; the
 browser holds only its device token, in a cookie its script cannot read.
 
 ## Shape
 ```
-src/agentos/web/
-  app.py         routes, mounted on agentos.server.app
+src/sakha/web/
+  app.py         routes, mounted on sakha.server.app
   render.py      the one render function: string.Template, every value escaped
   guard.py       host check, origin and form-token check, security headers
   session.py     pairing, cookie, sign out, revoke ends the session
@@ -26,7 +26,7 @@ src/agentos/web/
   shell.py       the one page shell: sidebar or rail, top bar, details panel, sheet slot, the device's look
   settings.py    look and assistant settings, saved per device by plain forms
   templates/     one .html file per page, $name placeholders only
-  static/        agentos.js (the one script), agentos.css (shared rules), themes.css (eight themes,
+  static/        sakha.js (the one script), sakha.css (shared rules), themes.css (eight themes,
                  fonts), vendor/ (fonts, motion, the character), manifest.webmanifest, icons
 ```
 Web routes call the same server functions as the JSON API, with the same token-kind checks, limits
@@ -34,7 +34,7 @@ and audit. There is never a second path to a task or an approval.
 
 ## Rendering
 - Pages are rendered on the server. `render(template, **values)` escapes every value: control and
-  bidi characters made visible by `agentos.core.escape` (the terminal's function), then HTML escaping
+  bidi characters made visible by `sakha.core.escape` (the terminal's function), then HTML escaping
   with quotes. A rendered fragment is a `NewType` over `str` that only `render` returns, so a list
   of rows can be put into a page without escaping it twice and plain text can never be put in
   unescaped (pyright checks it).
@@ -60,13 +60,19 @@ plus `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Polic
 every page with the user's data.
 
 ## Sign-in and forged requests (recommended answers to W1, W2, W6)
-- Each browser pairs on its own with `agentos devices add <name> --kind device`; the code is typed
+- Each browser pairs on its own with `sakha devices add <name> --kind device`; the code is typed
   into the pairing page. A client code is refused.
 - The device token goes into a cookie: `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` over HTTPS,
   lasting until revoked. The cookie works only on web routes; the JSON API takes only the
   `Authorization` header.
 - A request whose `Host` is not the listen address is refused (DNS rebinding). Every POST needs the
   cookie, an `Origin` equal to the server's own, and the per-session form token. GET changes nothing.
+- Behind a TLS proxy, `[server] public_url = "https://access.example.com"` (a lowercase host name
+  only: no path, port, user name, wildcard or IP address) names the address people use. The web
+  interface then also accepts exactly that `Host` (never with a port), expects `Origin` to be
+  `https://` and that host for a request that came by it, and sets the cookie `Secure`. It trusts
+  no `X-Forwarded-*` header: the setting is the only source. The proxy listens outside and
+  proxies to the local address; the setting is console-only.
 - Revoking ends the session at once; "Sign out" revokes this browser's token on the server.
 
 ## Looks and settings (WRD)

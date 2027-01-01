@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.audit import AuditEvent
-from agentos.core.connectors import ConnectorError, McpTool, ReviewStatus, fingerprint, review
-from agentos.core.ids import UserId
-from agentos.core.time import Timestamp
-from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
+from sakha.core.audit import AuditEvent
+from sakha.core.connectors import ConnectorError, McpTool, ReviewStatus, fingerprint, review
+from sakha.core.ids import UserId
+from sakha.core.time import Timestamp
+from sakha.store.connectors import ConnectorStoreError, SqliteConnectorStore
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 
@@ -24,7 +24,7 @@ def make(
 ) -> tuple[SqliteConnectorStore, ListAuditLog, FixedClock]:
     log = audit or ListAuditLog()
     clock = FixedClock(Timestamp(T0))
-    return SqliteConnectorStore(tmp_path / "agentos.db", clock, UserId("me"), log), log, clock
+    return SqliteConnectorStore(tmp_path / "sakha.db", clock, UserId("me"), log), log, clock
 
 
 def tool(description: str = "reads") -> McpTool:
@@ -58,7 +58,7 @@ def test_conn_14_the_time_of_confirming_is_kept(tmp_path: Path) -> None:
     store.confirm("notes", "read_page", FP_A)
     clock.advance(5000)
     store.confirm("notes", "read_page", FP_B)
-    rows = sqlite3.connect(tmp_path / "agentos.db").execute("SELECT confirmed_at FROM fingerprints")
+    rows = sqlite3.connect(tmp_path / "sakha.db").execute("SELECT confirmed_at FROM fingerprints")
     assert rows.fetchall() == [(T0 + 5000,)]
 
 
@@ -136,12 +136,12 @@ def test_conn_5_when_the_audit_event_cannot_be_written_a_forget_changes_nothing(
 
 
 def test_conn_5_forgetting_never_deletes_stored_audit_records(tmp_path: Path) -> None:
-    from agentos.core.secrets import Redactor
-    from agentos.store.audit import SqliteAuditLog
+    from sakha.core.secrets import Redactor
+    from sakha.store.audit import SqliteAuditLog
 
-    audit = SqliteAuditLog(tmp_path / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(tmp_path / "sakha.db", Redactor([]))
     clock = FixedClock(Timestamp(T0))
-    store = SqliteConnectorStore(tmp_path / "agentos.db", clock, UserId("me"), audit)
+    store = SqliteConnectorStore(tmp_path / "sakha.db", clock, UserId("me"), audit)
     store.confirm("notes", "read_page", FP_A)
     store.forget("notes")
     kinds = [e.kind for e in audit.without_task()]
@@ -164,14 +164,14 @@ def test_conn_14_names_reaching_the_audit_log_have_no_control_characters(tmp_pat
 
 def test_conn_14_the_database_file_is_private_to_its_owner(tmp_path: Path) -> None:
     make(tmp_path)
-    assert stat.S_IMODE((tmp_path / "agentos.db").stat().st_mode) == 0o600
+    assert stat.S_IMODE((tmp_path / "sakha.db").stat().st_mode) == 0o600
 
 
 def test_conn_14_a_change_that_fails_after_the_audit_is_audited_as_an_error(
     tmp_path: Path,
 ) -> None:
     store, log, _ = make(tmp_path)
-    db = sqlite3.connect(tmp_path / "agentos.db")
+    db = sqlite3.connect(tmp_path / "sakha.db")
     db.execute(
         "CREATE TRIGGER stuck BEFORE INSERT ON fingerprints BEGIN SELECT RAISE(ABORT, 'x'); END"
     )

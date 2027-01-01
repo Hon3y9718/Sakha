@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos serve` (docs/PLAN.md, SRV 1, 21, 24 to 27)."""
+"""Acceptance tests for `sakha serve` (docs/PLAN.md, SRV 1, 21, 24 to 27)."""
 
 import asyncio
 import contextlib
@@ -18,22 +18,22 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.cli.home import DATABASE_NAME, prepare_home
-from agentos.cli.runtime import StartupError, build_runtime
-from agentos.cli.serve import TaskTracker, check_listen, recover_crashed_tasks, serve, sweep_daily
-from agentos.core.config import parse_config
-from agentos.core.derived import DerivedSource
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId, UserId
-from agentos.core.pending import PendingApprovals
-from agentos.core.pricing import DAY_MS, SpendMeter
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled, Channel, Failed, Running, Succeeded, Task, UserCommand
-from agentos.core.time import SystemClock, Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.devices import SqliteDeviceStore
-from agentos.store.logs import SqliteLogHandler
-from agentos.store.tasks import SqliteTaskStore
+from sakha.cli.home import DATABASE_NAME, prepare_home
+from sakha.cli.runtime import StartupError, build_runtime
+from sakha.cli.serve import TaskTracker, check_listen, recover_crashed_tasks, serve, sweep_daily
+from sakha.core.config import parse_config
+from sakha.core.derived import DerivedSource
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId, UserId
+from sakha.core.pending import PendingApprovals
+from sakha.core.pricing import DAY_MS, SpendMeter
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Cancelled, Channel, Failed, Running, Succeeded, Task, UserCommand
+from sakha.core.time import SystemClock, Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.devices import SqliteDeviceStore
+from sakha.store.logs import SqliteLogHandler
+from sakha.store.tasks import SqliteTaskStore
 from tests.server.harness import HANG, KEY, serving
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FakeSleep, FixedClock
@@ -59,7 +59,7 @@ def test_srv_27_it_refuses_to_run_as_root_with_one_line_and_starts_nothing(tmp_p
     assert serve(term.env(), 0) == 1
     assert len(term.err) == 1
     assert "root" in term.err[0]
-    assert list(term.agentos.glob("*.db")) == []
+    assert list(term.sakha.glob("*.db")) == []
 
 
 # SRV 24: the address
@@ -300,15 +300,15 @@ def test_srv_25_sigterm_stops_the_server_within_ten_seconds_and_cancels_the_runn
         process.wait()
     assert time.monotonic() - stopped_at < 10
     assert process.returncode == 0
-    lines = [line for line in err.splitlines() if line.startswith("agentos serve")]
+    lines = [line for line in err.splitlines() if line.startswith("sakha serve")]
     assert len(lines) == 2  # SRV 27: one start line and one stop line, no content
     assert "do it" not in err
-    assert lines[0].startswith("agentos serve ")
+    assert lines[0].startswith("sakha serve ")
     assert f"127.0.0.1:{port}" in lines[0]
     assert "shell sandbox ok" in lines[0]
-    assert lines[-1] == "agentos serve stopped"
-    tasks = SqliteTaskStore(home / "agentos.db", Redactor([]))
-    audit = SqliteAuditLog(home / "agentos.db", Redactor([]))
+    assert lines[-1] == "sakha serve stopped"
+    tasks = SqliteTaskStore(home / "sakha.db", Redactor([]))
+    audit = SqliteAuditLog(home / "sakha.db", Redactor([]))
     try:
         task = tasks.get(UserId.local(), TaskId.parse(task_id))
         assert task is not None
@@ -326,7 +326,7 @@ def test_srv_25_sigterm_stops_the_server_within_ten_seconds_and_cancels_the_runn
 
 @contextlib.contextmanager
 def serving_process(tmp_path: Path, model: str) -> Generator[tuple[str, str, int]]:
-    """Starts `agentos serve` for real; yields the base address, a pairing code and the port."""
+    """Starts `sakha serve` for real; yields the base address, a pairing code and the port."""
     home = tmp_path / "home"
     prepare_home(home)
     port = free_port()

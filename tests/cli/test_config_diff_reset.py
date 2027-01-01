@@ -1,18 +1,18 @@
-"""Acceptance tests for `agentos config diff` and `agentos config reset` (PLAN SET 9)."""
+"""Acceptance tests for `sakha config diff` and `sakha config reset` (PLAN SET 9)."""
 
 from pathlib import Path
 
-from agentos.cli.usage import command_usage
-from agentos.core.audit import Actor
-from agentos.core.models import Provider
-from agentos.core.secrets import Redactor
-from agentos.core.settings import default_config_text
-from agentos.store.audit import SqliteAuditLog
+from sakha.cli.usage import command_usage
+from sakha.core.audit import Actor
+from sakha.core.models import Provider
+from sakha.core.secrets import Redactor
+from sakha.core.settings import default_config_text
+from sakha.store.audit import SqliteAuditLog
 from tests.support.terminal import Terminal, configured
 
 
 def file_text(term: Terminal) -> str:
-    return (term.agentos / "config.toml").read_text()
+    return (term.sakha / "config.toml").read_text()
 
 
 def with_default_file(tmp_path: Path) -> Terminal:
@@ -20,7 +20,7 @@ def with_default_file(tmp_path: Path) -> Terminal:
 
 
 def kinds(term: Terminal) -> list[tuple[str, str, Actor]]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return [(e.kind, e.outcome, e.actor) for e in log.without_task()]
     finally:

@@ -8,14 +8,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import PolicyConfig
-from agentos.core.connectors import McpTool, accept_tools
-from agentos.core.gate import Allow, NeedsApproval, PermissionGate
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ToolCall
-from agentos.core.secrets import REDACTED, Redactor, Secret
-from agentos.core.tools import External, Risky, Safe, ToolError, ToolRegistry
-from agentos.tools.mcp import MAX_RESULT_BYTES, ConnectorTool
+from sakha.core.config import PolicyConfig
+from sakha.core.connectors import McpTool, accept_tools
+from sakha.core.gate import Allow, NeedsApproval, PermissionGate
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ToolCall
+from sakha.core.secrets import REDACTED, Redactor, Secret
+from sakha.core.tools import External, Risky, Safe, ToolError, ToolRegistry
+from sakha.tools.mcp import MAX_RESULT_BYTES, ConnectorTool
 
 SCHEMA: JsonObject = {"type": "object", "properties": {"q": {"type": "string"}}}
 

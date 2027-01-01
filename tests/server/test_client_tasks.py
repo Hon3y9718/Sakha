@@ -8,10 +8,10 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.config import ConfigError, parse_config
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.models import ToolCall
+from sakha.core.config import ConfigError, parse_config
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.models import ToolCall
 from tests.server.harness import KEY, Server, serving
 from tests.support.model import calls, says
 

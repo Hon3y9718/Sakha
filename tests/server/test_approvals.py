@@ -8,10 +8,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.audit import AuditEvent
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.models import ModelResponse, ToolCall
+from sakha.core.audit import AuditEvent
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.models import ModelResponse, ToolCall
 from tests.server.harness import KEY, Server, serving, yes_to_start
 from tests.support.model import calls, says
 
@@ -321,3 +321,19 @@ async def test_srv_10_a_known_key_in_a_command_is_not_listed_but_the_rest_is(
         seen = await asked(s, token)
         await s.request("POST", f"/approvals/{seen['id']}", token, json=reply("deny"))
         await s.ended(token, task_id)
+
+
+async def test_set_10_a_device_can_still_answer_a_tool_request_that_shares_its_name(
+    tmp_path: Path,
+) -> None:
+    target = made(tmp_path)
+    async with serving(
+        tmp_path / "home", *delete_then_say(target), approvals=True, allowed=target.parent
+    ) as s:
+        main = s.pair_directly("main")  # the agent that asks is also called "main"
+        task_id = await s.send(main, "clean up")
+        seen = await asked(s, main)
+        assert seen["tool"] == "delete_file"
+        answer = await s.request("POST", f"/approvals/{seen['id']}", main, json=reply("approve"))
+        assert (answer.status_code, answer.json()) == (200, {"result": "accepted"})
+        assert (await s.ended(main, task_id))["reply"] == "all done"

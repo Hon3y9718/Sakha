@@ -6,16 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.logs import KEEP_DAYS, KEEP_ROWS, log_level, open_logs
-from agentos.cli.runtime import StartupError
-from agentos.core.secrets import Redactor
-from agentos.core.time import Timestamp
-from agentos.store.logs import SqliteLogHandler
+from sakha.cli.logs import KEEP_DAYS, KEEP_ROWS, log_level, open_logs
+from sakha.cli.runtime import StartupError
+from sakha.core.secrets import Redactor
+from sakha.core.time import Timestamp
+from sakha.store.logs import SqliteLogHandler
 
 
 def test_log_7_the_level_is_info_unless_the_environment_says_otherwise() -> None:
     assert log_level({}) == logging.INFO
-    assert log_level({"AGENTOS_LOG": ""}) == logging.INFO
+    assert log_level({"SAKHA_LOG": ""}) == logging.INFO
     assert log_level({"OTHER": "debug"}) == logging.INFO
 
 
@@ -30,7 +30,7 @@ def test_log_7_the_level_is_info_unless_the_environment_says_otherwise() -> None
     ],
 )
 def test_log_7_each_level_name_is_understood_in_any_case(text: str, level: int) -> None:
-    assert log_level({"AGENTOS_LOG": text}) == level
+    assert log_level({"SAKHA_LOG": text}) == level
 
 
 @pytest.mark.parametrize(
@@ -40,8 +40,8 @@ def test_log_7_anything_else_is_an_error_that_names_the_variable_and_not_the_val
     text: str,
 ) -> None:
     with pytest.raises(StartupError) as caught:
-        log_level({"AGENTOS_LOG": text})
-    assert "AGENTOS_LOG" in str(caught.value)
+        log_level({"SAKHA_LOG": text})
+    assert "SAKHA_LOG" in str(caught.value)
     assert text not in str(caught.value)
     for name in ("debug", "info", "warning", "error", "critical"):
         assert name in str(caught.value)

@@ -1,12 +1,12 @@
-"""Acceptance tests for `agentos eval` (docs/PLAN.md, EVAL 2, 3, 4, 10, 11, 12 and 13)."""
+"""Acceptance tests for `sakha eval` (docs/PLAN.md, EVAL 2, 3, 4, 10, 11, 12 and 13)."""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from agentos.cli.commands import USAGE
-from agentos.cli.usage import command_usage
+from sakha.cli.commands import USAGE
+from sakha.cli.usage import command_usage
 from tests.support.replies import InOrder, text_reply
 from tests.support.terminal import KEY, Terminal
 
@@ -55,7 +55,7 @@ def test_eval_10_a_bad_option_is_a_usage_error_and_nothing_runs(
 
 
 def test_eval_10_usage_lists_the_eval_command() -> None:
-    assert "agentos eval" in USAGE
+    assert "sakha eval" in USAGE
 
 
 def test_eval_4_offline_without_a_recording_is_not_recorded_exit_1_and_needs_no_key(
@@ -156,12 +156,12 @@ def test_eval_1_no_cases_is_a_usage_error(tmp_path: Path) -> None:
 
 def test_eval_2_the_users_own_config_and_files_are_never_used(tmp_path: Path) -> None:
     term = terminal(tmp_path)
-    term.agentos.mkdir(mode=0o700)
-    (term.agentos / "config.toml").write_text("this is not toml [")
+    term.sakha.mkdir(mode=0o700)
+    (term.sakha / "config.toml").write_text("this is not toml [")
     (tmp_path / "work").mkdir()
     (tmp_path / "work" / "mine.txt").write_text("private")
     assert term.run("eval", *LIVE, "--runs", "1") == 0
-    assert sorted(p.name for p in term.agentos.iterdir()) == ["config.toml"]
+    assert sorted(p.name for p in term.sakha.iterdir()) == ["config.toml"]
     assert "private" not in json.dumps(term.transport.sent[0].body)  # type: ignore[attr-defined]
 
 

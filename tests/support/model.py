@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 
-from agentos.core.models import (
+from sakha.core.models import (
     ModelError,
     ModelRequest,
     ModelResponse,

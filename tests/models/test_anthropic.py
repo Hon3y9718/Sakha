@@ -8,8 +8,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonValue
-from agentos.core.models import (
+from sakha.core.jsonvalue import JsonValue
+from sakha.core.models import (
     AssistantMessage,
     ModelError,
     ModelRequest,
@@ -24,8 +24,8 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.secrets import Secret
-from agentos.models.anthropic import AnthropicModel
+from sakha.core.secrets import Secret
+from sakha.models.anthropic import AnthropicModel
 from tests.support.transport import FixtureTransport
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "anthropic"

@@ -4,8 +4,8 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from agentos.core.config import ShellConfig
-from agentos.core.shellrisk import Tier, classify, is_trusted, rule_for, rules_to_offer
+from sakha.core.config import ShellConfig
+from sakha.core.shellrisk import Tier, classify, is_trusted, rule_for, rules_to_offer
 
 READ_ONLY_LINES = [
     "ls -la src",
