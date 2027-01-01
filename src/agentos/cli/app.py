@@ -33,16 +33,13 @@ from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.connectorscreen import chat_connectors
 from agentos.cli.connectorscreen import status_line as connectors_status_line
 from agentos.cli.conversation import remember
-from agentos.cli.domains import approved_domains, offer_pattern
+from agentos.cli.domains import approved_connector_hosts, approved_domains, offer_pattern
 from agentos.cli.drafted import drafted_names
 from agentos.cli.foldergrants import (
     FOLDERS_USAGE,
-    START_CHOICES,
-    TRUST_QUESTION,
     FolderAccess,
     FolderCommand,
     TerminalGrantAsker,
-    never_trusted,
     suggested_places,
 )
 from agentos.cli.format import audit_lines, log_lines, task_lines
@@ -53,6 +50,7 @@ from agentos.cli.home import (
     DATABASE_NAME,
     HomeError,
     add_allowed_domain,
+    add_connector_host,
     add_trusted_command,
     set_default_model,
 )
@@ -340,7 +338,6 @@ class ChatApp(App[None]):
         stream_text: bool = False,
         home: Path,
         order_sleep: Sleep = asyncio.sleep,
-        trust_cwd: bool = False,
     ) -> None:
         super().__init__(ansi_color=True)
         self._runtime = runtime
@@ -357,6 +354,7 @@ class ChatApp(App[None]):
         self._scheduler: OrderScheduler | None = None
         self._log_failure_said = False
         self._offered: set[str] = set()  # addresses already offered for keeping this session
+        self._offered_hosts: set[tuple[str, str]] = set()  # likewise, per connector
         self._offered_rules: set[tuple[str, ...]] = set()  # commands already offered, likewise
         self._trusted = {tuple(rule.split()) for rule in config.shell.trusted}
         self._used = {config.model.provider}  # providers this session has already talked to
@@ -364,7 +362,6 @@ class ChatApp(App[None]):
         self._access = FolderAccess(runtime.grant_store, runtime.folders)
         self._grants = TerminalGrantAsker(self, self._access)
         self._questions = TerminalQuestionAsker(self)
-        self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
         self._memory: tuple[Message, ...] = ()
@@ -459,8 +456,6 @@ class ChatApp(App[None]):
         self._refresh_hint()
         self._panel.show_rows(self._agents.rows())
         self._prompt.focus()
-        if self._trust_cwd:
-            await self._ask_to_trust_cwd()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
         await self._start_orders()
@@ -487,26 +482,6 @@ class ChatApp(App[None]):
             await scheduler.close()
         if store is not None:
             store.close()
-
-    async def _ask_to_trust_cwd(self) -> None:
-        """Asks once about the current folder, unless it is already allowed or may never be."""
-        real = os.path.realpath(self._cwd)
-        if self._access.covers(real):
-            return
-        shown = escape_for_display(real)
-        why = never_trusted(real, user_home=self._runtime.user_home, agentos_home=self._home)
-        if why is not None:
-            await self.notice(
-                f"{shown} is not trusted: {why}. Allow a folder inside it "
-                "with /folders or `agentos folders add`."
-            )
-            return
-
-        async def answered(choice: str | None) -> None:
-            await self.notice(self._access.answer_start(real, choice or NO))
-
-        question = f"{TRUST_QUESTION}\n{shown}"
-        self.push_screen(GrantScreen("Folder trust", question, START_CHOICES), answered)
 
     def _welcome(self) -> Static:
         try:
@@ -591,6 +566,7 @@ class ChatApp(App[None]):
                 if item.shell:
                     await self._share_typed_output(item.text, item.status, item.task)
                 await self._offer_domains(item.task)
+                await self._offer_connector_hosts(item.task)
                 await self._announce_drafts(item.task)
                 await self._offer_commands(item.task)
             await self._send_next()
@@ -796,6 +772,34 @@ class ChatApp(App[None]):
             if await self.push_screen_wait(ConfirmScreen("Keep this address allowed?", question)):
                 await self._keep_domain(pattern, task)
 
+    async def _offer_connector_hosts(self, task: TaskId) -> None:
+        """Asks, for each host allowed for a connector during the task, whether to keep it."""
+        try:
+            began = self._runtime.audit.for_task(task)[0].at  # the connector's records have no task
+            events = self._runtime.audit.without_task()
+        except AuditError, IndexError:
+            return
+        path = self._home / CONFIG_NAME
+        for name, host, port in approved_connector_hosts(events, began):
+            pattern = offer_pattern(host, port)
+            server = self._config.connectors.mcp.get(name)
+            if (
+                pattern is None
+                or server is None
+                or pattern in server.hosts
+                or (name, pattern) in self._offered_hosts
+            ):
+                continue
+            self._offered_hosts.add((name, pattern))
+            question = (
+                f"Always allow {pattern} for the connector {escape_for_display(name)}? "
+                f"This adds it to its hosts in {path}."
+            )
+            if await self.push_screen_wait(
+                ConfirmScreen("Keep this host for the connector?", question)
+            ):
+                await self._keep_connector_host(name, pattern, task)
+
     async def _offer_commands(self, task: TaskId) -> None:
         """Asks, for each tier 1 command the user approved in the task, whether to trust it."""
         try:
@@ -877,6 +881,21 @@ class ChatApp(App[None]):
         if await self._change_config(detail, write, task):
             await self.notice(f"Added {pattern} to allowed_domains in {self._home / CONFIG_NAME}.")
 
+    async def _keep_connector_host(self, name: str, pattern: str, task: TaskId) -> None:
+        """Writes the host into the connector's hosts, after recording that the user asked."""
+        detail: JsonObject = {
+            "setting": f"connectors.mcp.{name}.hosts",
+            "added": pattern,
+        }
+
+        def write() -> None:
+            add_connector_host(self._home, name, pattern)
+
+        if await self._change_config(detail, write, task):
+            await self.notice(
+                f"Added {pattern} to the hosts of {name} in {self._home / CONFIG_NAME}."
+            )
+
     async def _trust_command(self, rule: tuple[str, ...], task: TaskId) -> None:
         """Writes the rule into the config, after recording that the user asked for it."""
         text = " ".join(rule)
@@ -907,6 +926,7 @@ class ChatApp(App[None]):
     def _folder_command(self) -> FolderCommand:
         return FolderCommand(
             self._runtime.grant_store,
+            home=self._home,
             user_home=self._runtime.user_home,
             cwd=self._cwd,
             configured=self._config.files.allowed,

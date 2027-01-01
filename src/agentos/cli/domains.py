@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from agentos.core.audit import AuditEvent
+from agentos.core.time import Timestamp
 from agentos.tools.shell import address_note
 
 
@@ -33,3 +34,22 @@ def offer_pattern(host: str, port: int | None) -> str | None:
         return None  # an address on the user's own machine or network is never offered
     name = host.lower()
     return name if port is None else f"{name}:{port}"
+
+
+def approved_connector_hosts(
+    events: Sequence[AuditEvent], since: Timestamp
+) -> list[tuple[str, str, int | None]]:
+    """The `(connector, host, port)` the user allowed a connector since `since`, once each."""
+    approved: list[tuple[str, str, int | None]] = []
+    for event in events:
+        if event.kind != "connector_host_asked" or event.at < since:
+            continue
+        name, host, port = (event.detail.get(key) for key in ("connector", "host", "port"))
+        if (
+            event.detail.get("allowed") is True
+            and isinstance(name, str)
+            and isinstance(host, str)
+            and (port is None or isinstance(port, int))
+        ):
+            approved.append((name, host, port))
+    return list(dict.fromkeys(approved))

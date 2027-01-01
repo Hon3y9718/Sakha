@@ -184,3 +184,21 @@ def test_acc_3_a_yes_that_does_not_cover_the_call_is_refused_with_no_second_ques
     assert str(outside) in text
     assert "/folders" in text
     assert len(grants.asked) == 1
+
+
+@pytest.mark.parametrize("answer", ["no", "nobody", "not_covered"])
+def test_acc_3_every_refused_folder_question_is_audited_under_the_outside_grants_rule(
+    places: tuple[Path, Path, AllowedFolders], answer: str
+) -> None:
+    _, outside, folders = places
+    read = ToolCall("c1", "read_file", {"path": f"{outside}/report.txt"})
+    model = ScriptedModel(calls(read), says("done"))
+    grants: ScriptedGrants | None = {
+        "no": ScriptedGrants(folders, GrantAnswer.NO),
+        "nobody": None,
+        "not_covered": ScriptedGrants(folders, GrantAnswer.READ_ONLY, apply=False),
+    }[answer]
+    _, log = run(model, folders, grants)
+    (rejected,) = [e for e in log.events if e.kind == "tool_rejected"]
+    assert rejected.detail["rule"] == "outside_grants"
+    assert rejected.outcome == "denied"

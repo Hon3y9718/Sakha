@@ -322,3 +322,76 @@ def test_conn_16_the_approval_lists_claims_and_arguments_in_a_fixed_order() -> N
     assert shown.index('"a"') < shown.index('"z"')
     assert "\\u00e9" in shown
     assert shown.index("idempotentHint") < shown.index("readOnlyHint")
+
+
+# GMCP 3, 5, 6 (a Google server's tools)
+
+GMAIL = "gmailmcp.googleapis.com"
+
+
+def google_tool(
+    name: str,
+    *,
+    annotations: JsonObject | None = None,
+    server: Server | None = None,
+    always_risky: tuple[str, ...] = (),
+    trusted: bool = True,
+    trusted_tools: tuple[str, ...] = (),
+    secrets: tuple[str, ...] = (),
+) -> ConnectorTool:
+    (offered,), _ = accept_tools(
+        "google_gmail", [McpTool(name, "d", SCHEMA, annotations or {})], (), google_host=GMAIL
+    )
+    return ConnectorTool(
+        "google_gmail",
+        offered,
+        server or Server(text_result("ok")),
+        Redactor([Secret(s) for s in secrets]),
+        trusted=trusted,
+        trusted_tools=trusted_tools,
+        always_risky=always_risky,
+        google_host=GMAIL,
+    )
+
+
+def test_gmcp_3_a_google_read_runs_and_a_write_or_unknown_tool_asks_every_time() -> None:
+    assert google_tool("get_message").assess({}) == Safe()
+    assert isinstance(google_tool("create_draft").assess({}), Risky)
+    assert isinstance(
+        google_tool("brand_new", annotations={"readOnlyHint": True}).assess({}), Risky
+    )
+
+
+def test_gmcp_3_a_google_write_asks_through_the_gate_even_when_the_user_trusts_the_tool() -> None:
+    tool = google_tool("create_draft", trusted_tools=("create_draft",))
+    decision = decide(tool, PolicyConfig(trusted_external=("google_gmail",)))
+    assert isinstance(decision, NeedsApproval)
+
+
+def test_gmcp_3_always_risky_makes_even_a_google_read_ask() -> None:
+    tool = google_tool("get_message", always_risky=("google_gmail__get_message",))
+    assert isinstance(tool.assess({}), Risky)
+
+
+def test_gmcp_5_the_audit_record_of_a_google_result_holds_only_its_size() -> None:
+    secret_mail = "Dear Umesh, your account number is 12345"
+    tool = google_tool("get_message", server=Server(text_result(secret_mail)))
+    out = run(tool)
+    assert secret_mail in out.for_model
+    assert out.for_model.startswith("[from the outside server google_gmail]")
+    assert out.for_audit == f"[from the outside server google_gmail] {len(secret_mail)} bytes"
+    assert "Dear" not in out.for_audit
+
+
+def test_gmcp_5_the_audit_record_of_any_other_server_keeps_the_result_text() -> None:
+    out = run(tool_of("lookup", server=Server(text_result("hello there"))))
+    assert "hello there" in out.for_audit
+
+
+def test_gmcp_9_only_a_trusted_google_read_may_be_tried_again() -> None:
+    assert google_tool("get_message").may_retry()
+    assert not google_tool("create_draft").may_retry()
+    assert not google_tool("brand_new").may_retry()
+    assert not google_tool("get_message", trusted=False).may_retry()
+    assert not google_tool("get_message", always_risky=("google_gmail__get_message",)).may_retry()
+    assert not tool_of("lookup", annotations={"readOnlyHint": True}, trusted=True).may_retry()

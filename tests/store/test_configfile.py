@@ -174,3 +174,17 @@ def test_cfgx_6_a_top_level_key_goes_above_the_comments_of_the_first_table() -> 
 
 def test_cfgx_6_an_item_can_be_added_to_a_list_outside_any_table() -> None:
     assert with_item('names = ["x"]\n', ("names",), "y") == 'names = ["x", "y"]\n'
+
+
+def test_cfgx_6_a_top_level_key_goes_above_the_first_table_when_the_file_ends_in_a_comment() -> (
+    None
+):
+    text = "# about the shell\n[shell]\n# last words\n"
+    assert with_value(text, ("max_steps",), 7) == "max_steps = 7\n" + text
+
+
+def test_cfgx_6_a_missing_nested_table_is_added_with_its_dotted_name() -> None:
+    assert (
+        with_value("model = 1\n", ("connectors", "mcp", "x"), 5)
+        == "model = 1\n\n[connectors.mcp]\nx = 5\n"
+    )

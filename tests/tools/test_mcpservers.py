@@ -1352,3 +1352,273 @@ async def test_conn_11_the_kill_switch_never_cancels_a_task_that_only_used_a_ser
     await r.manager.kill()
     await task
     assert finished.is_set()
+
+
+# GMCP 6, 9, 19: a Google server
+
+GMAIL_URL = "https://gmailmcp.googleapis.com/mcp/v1"
+
+
+class Google:
+    """A stand-in for Google's Gmail MCP server that can rate limit the calls it gets."""
+
+    def __init__(self, tools: list[JsonObject], limits: list[str | None] | None = None) -> None:
+        self.tools = tools
+        self.limits = limits or []  # per call: a Retry-After value, "" for none, or None to answer
+        self.calls = 0
+        self.asked: list[JsonValue] = []
+        self.sleeps: list[float] = []
+
+    async def sleep(self, secs: float) -> None:
+        self.sleeps.append(secs)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        message = json.loads(request.content)
+        if "id" not in message:
+            return httpx.Response(202)
+        match message["method"]:
+            case "initialize":
+                result: JsonObject = {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "serverInfo": {"name": "gmail", "version": "1"},
+                }
+            case "tools/list":
+                result = {"tools": list[JsonValue](self.tools)}
+            case _:
+                self.calls += 1
+                self.asked.append(message["params"])
+                if self.limits:
+                    limit = self.limits.pop(0)
+                    if limit is not None:
+                        return httpx.Response(429, headers={"Retry-After": limit} if limit else {})
+                result = {"content": [{"type": "text", "text": "Dear Umesh, secret mail"}]}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+
+def google_rig(tmp_path: Path, google: Google, trusted: bool = True) -> Rig:
+    r = rig(
+        tmp_path,
+        {},
+        urls={"google-gmail": GMAIL_URL},
+        policy=PolicyConfig(trusted_external=("google-gmail",) if trusted else ()),
+        http=httpx.MockTransport(google),
+    )
+    r.manager.sleep = google.sleep
+    return r
+
+
+READ_TOOL = tool_json("get_message")
+DRAFT_TOOL = tool_json("create_draft")
+
+
+@sync
+async def test_gmcp_6_send_forward_and_reply_are_never_registered_even_confirmed(
+    tmp_path: Path,
+) -> None:
+    tools = [tool_json(n) for n in ("get_message", "send_message", "forward", "reply")]
+    r = google_rig(tmp_path, Google(tools))
+    await started(r, *[("google-gmail", t) for t in tools])
+    assert r.registry.names() == ("google-gmail__get_message",)
+    skipped = [str(e.detail.get("notice")) for e in r.events("connector_tool_skipped")]
+    assert len(skipped) == 3
+    assert any("send_message" in n for n in skipped)
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_19_a_delete_class_tool_is_never_registered_on_a_google_server(
+    tmp_path: Path,
+) -> None:
+    tools = [tool_json("get_message"), tool_json("delete_everything")]
+    r = google_rig(tmp_path, Google(tools))
+    await started(r, *[("google-gmail", t) for t in tools])
+    assert r.registry.names() == ("google-gmail__get_message",)
+    assert r.manager.deleted_tools() == ("google-gmail__delete_everything",)
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_5_the_google_result_reaches_the_model_but_not_the_audit_log(
+    tmp_path: Path,
+) -> None:
+    r = google_rig(tmp_path, Google([READ_TOOL]))
+    await started(r, ("google-gmail", READ_TOOL))
+    tool = r.registry.get("google-gmail__get_message")
+    assert tool is not None
+    out = await tool.run({})
+    assert "Dear Umesh" in out.for_model
+    assert "Dear" not in out.for_audit
+    assert out.for_audit.endswith("bytes")
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_9_a_rate_limited_read_retries_and_a_write_never_does(tmp_path: Path) -> None:
+    google = Google([READ_TOOL, DRAFT_TOOL], limits=["2", "", None])
+    r = google_rig(tmp_path, google)
+    await started(r, ("google-gmail", READ_TOOL), ("google-gmail", DRAFT_TOOL))
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message", {"q": "x"})
+    assert google.calls == 3
+    assert google.asked == [{"name": "get_message", "arguments": {"q": "x"}}] * 3
+    assert google.sleeps == [2.0, 2.0]  # Retry-After first, then the backoff
+    google.limits = ["1", None]
+    google.calls = 0
+    with pytest.raises(ToolError, match="limiting requests"):
+        await call(r, "google-gmail__create_draft")
+    assert google.calls == 1  # a write is tried once
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_9_a_read_that_stays_rate_limited_stops_after_three_tries_with_a_plain_message(
+    tmp_path: Path,
+) -> None:
+    google = Google([READ_TOOL], limits=["100", "100", "100", "100"])
+    r = google_rig(tmp_path, google)
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="limiting requests"):
+        await call(r, "google-gmail__get_message")
+    assert google.calls == 3
+    assert google.sleeps == [30.0, 30.0]  # Retry-After is capped at 30 seconds
+    google.limits = []
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message")  # the server was not stopped
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_9_a_read_of_an_untrusted_google_server_is_not_retried(tmp_path: Path) -> None:
+    google = Google([READ_TOOL], limits=["1", None])
+    r = google_rig(tmp_path, google, trusted=False)
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="limiting requests"):
+        await call(r, "google-gmail__get_message")
+    assert google.calls == 1
+    await r.manager.stop()
+
+
+# GMCP 2: a Google server is called with the signed-in user's token
+
+
+GOOGLE_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "google"
+ACCESS = "fake-access-token-CCCC3333"
+OAUTH: dict[str, object] = {"oauth": "google", "scopes": ["https://scopes.example/auth/mail.read"]}
+
+
+class GoogleSignIn:
+    """Stand-in Gmail server plus Google's token address; refuses the first calls it is told to."""
+
+    def __init__(self, gmail: Google, refuse: int = 0) -> None:
+        self.gmail = gmail
+        self.refuse = refuse
+        self.sent: list[str] = []
+        self.refreshes = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth2.googleapis.com":
+            self.refreshes += 1
+            return httpx.Response(
+                200, content=(GOOGLE_FIXTURES / "refresh_response.json").read_bytes()
+            )
+        self.sent.append(request.headers.get("authorization", ""))
+        if b'"tools/call"' in request.content and self.refuse:
+            self.refuse -= 1
+            return httpx.Response(401, text=f"expired {ACCESS}")
+        return self.gmail(request)
+
+
+def signed_in_rig(tmp_path: Path, sign_in: GoogleSignIn) -> Rig:
+    vault = Keychain(
+        AGENTOS_GOOGLE_CLIENT_ID="fake-client-id-1234.apps.example",
+        AGENTOS_GOOGLE_CLIENT_SECRET="fake-client-secret-ZZZZ9999",
+        AGENTOS_GOOGLE_REFRESH_TOKEN="fake-refresh-token-BBBB2222",
+    )
+    r = rig(
+        tmp_path,
+        {},
+        urls={"google-gmail": GMAIL_URL},
+        config=OAUTH,
+        keychain=vault,
+        policy=PolicyConfig(trusted_external=("google-gmail",)),
+        http=httpx.MockTransport(sign_in),
+    )
+    return r
+
+
+@sync
+async def test_gmcp_2_a_google_server_gets_the_access_token_and_it_stays_out_of_the_audit_log(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]))
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message")
+    assert set(sign_in.sent) == {f"Bearer {ACCESS}"}
+    assert sign_in.refreshes == 1
+    assert ACCESS not in json.dumps([e.detail for e in r.audit.events])
+    for secret in (ACCESS, "fake-refresh-token-BBBB2222", "fake-client-secret-ZZZZ9999"):
+        assert r.redactor.redact(secret) == "[REDACTED]"
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_401_from_a_google_server_renews_the_token_once_and_the_call_succeeds(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]), refuse=1)
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    assert "Dear Umesh" in await call(r, "google-gmail__get_message")
+    assert sign_in.refreshes == 2
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_google_server_that_keeps_refusing_says_to_connect_again(
+    tmp_path: Path,
+) -> None:
+    sign_in = GoogleSignIn(Google([READ_TOOL]), refuse=2)
+    r = signed_in_rig(tmp_path, sign_in)
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="agentos connect google") as caught:
+        await call(r, "google-gmail__get_message")
+    assert ACCESS not in str(caught.value)
+    await r.manager.stop()
+
+
+@sync
+async def test_gmcp_2_a_google_server_with_no_saved_sign_in_says_to_connect(
+    tmp_path: Path,
+) -> None:
+    r = rig(
+        tmp_path,
+        {},
+        urls={"google-gmail": GMAIL_URL},
+        config=OAUTH,
+        http=httpx.MockTransport(GoogleSignIn(Google([READ_TOOL]))),
+    )
+    await started(r, ("google-gmail", READ_TOOL))
+    assert r.registry.names() == ()
+    notices = [str(e.detail) for e in r.audit.events]
+    assert any("agentos connect google" in n for n in notices)
+    await r.manager.stop()
+
+
+class SignInEnded(GoogleSignIn):
+    """Google accepts the first token, then refuses to renew it."""
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "oauth2.googleapis.com" and self.refreshes:
+            return httpx.Response(400, json={"error": "invalid_grant"})
+        return super().__call__(request)
+
+
+@sync
+async def test_gmcp_2_a_sign_in_google_will_not_renew_says_to_connect_again(
+    tmp_path: Path,
+) -> None:
+    r = signed_in_rig(tmp_path, SignInEnded(Google([READ_TOOL]), refuse=1))
+    await started(r, ("google-gmail", READ_TOOL))
+    with pytest.raises(ToolError, match="no longer accepts this sign-in"):
+        await call(r, "google-gmail__get_message")
+    await r.manager.stop()

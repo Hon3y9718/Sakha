@@ -17,7 +17,10 @@ COMMANDS: tuple[tuple[str, str], ...] = (
     ("logs", "show what the last task logged"),
     ("model", "choose the provider and model (or /model provider:name)"),
     ("skills", "list, install and manage skills (/skills install <folder or .zip>)"),
-    ("folders", "list, add and remove the folders AgentOS may use (/folders add PATH [--read])"),
+    (
+        "folders",
+        "list, add, remove or reset the folders AgentOS may use (/folders add PATH [--read])",
+    ),
     ("agents", "show or hide the agents panel (Ctrl+A)"),
     (
         "orders",

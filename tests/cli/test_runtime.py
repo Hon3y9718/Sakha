@@ -51,6 +51,7 @@ FILE_TOOLS = (
     "glob",
     "list_dir",
     "read_file",
+    "request_folder_access",
     "search",
     "write_file",
 )
@@ -181,6 +182,10 @@ def test_sta_6_with_no_allowed_folder_the_file_tools_are_there_and_refuse_until_
     (tmp_path / "Downloads" / "a.txt").write_text("quarterly numbers")
     transport = InOrder(
         tool_call_reply("read_file", path=str(tmp_path / "Downloads" / "a.txt")), fixture("openai")
+    )
+    prepare_home(tmp_path / "home")  # a home with no workspace grant and no default reads
+    (tmp_path / "home" / "config.toml").write_text(
+        'model = "openai:g"\n[access]\nworkspace_created = true\ndefault_reads = false\n'
     )
 
     async def go() -> Runtime:
@@ -744,3 +749,27 @@ def test_chat_33_shared_output_keeps_only_the_newest_exchanges() -> None:
     assert len(history) == 40
     assert "c29" in shared_texts(history)
     assert "`!c0`" not in shared_texts(history)
+
+
+def test_gmcp_7_starting_deletes_expired_google_text_from_the_database(tmp_path: Path) -> None:
+    from agentos.core.derived import DerivedSource
+    from agentos.core.task import Channel, Task, UserCommand
+    from agentos.store.tasks import SqliteTaskStore
+    from tests.support.clock import FixedClock
+
+    prepare_home(tmp_path / "home")
+    path = tmp_path / "home" / "agentos.db"
+    clock = FixedClock(Timestamp(1_000))
+    tasks = SqliteTaskStore(path, Redactor([]), clock)
+    task = Task.new(UserId.local(), UserCommand(Channel.CLI), "read mail", clock)
+    tasks.insert(task)
+    tasks.finish(task.finish(Succeeded("mail from Dana"), clock))
+    tasks.mark_derived(task.id, DerivedSource.GOOGLE_GMAIL)
+    tasks.close()
+
+    async def go() -> None:
+        runtime = await start(files_config(tmp_path), tmp_path)
+        runtime.close()
+
+    asyncio.run(go())
+    assert b"Dana" not in path.read_bytes()
