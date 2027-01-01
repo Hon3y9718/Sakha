@@ -360,8 +360,8 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 243. [x] Start here, Get started and install pages (DOC 2 to 7). After 242. Priority 1.
 244. [x] Connected devices, Networking and the System tour. After 242. Priority 1.
 245. [x] Safety pages (invariants with file and test, threat model, hosting checklist) and Troubleshooting by symptom (DOC 11). After 242. Priority 1.
-246. [ ] Architecture and Workflows pages. After 242. Priority 2.
-247. [ ] Usage, Recipes and Operations pages. After 242.
+246. [x] Architecture and Workflows pages. After 242. Priority 2.
+247. [x] Usage, Recipes and Operations pages. After 242.
 248. [ ] Files and folders and Maintainers pages (evals, roadmap, known issues, improve next). After 242.
 249. [ ] Generated Reference, FAQ, glossary, decision log and changelog (DOC 9, 12). After 242.
 250. [ ] Fill the "Arrives with v0.0.1" boxes (DOC 6). After the Docker, public URL, rename, folder-access and settings-over-server work merges.
