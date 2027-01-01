@@ -619,6 +619,15 @@ def test_set_2_the_first_config_makes_a_private_home_folder(tmp_path: Path) -> N
     assert stat.S_IMODE(fresh.home.stat().st_mode) == 0o700
 
 
+def test_prx_4_the_public_address_is_console_only(s: Setup) -> None:
+    before = s.config()
+    with pytest.raises(SettingsError, match="console"):
+        s.service.set(DEVICE, "server.public_url", "https://access.sakha.dev")
+    assert s.config() == before
+    assert s.service.set(CONSOLE, "server.public_url", "https://access.sakha.dev") is False
+    assert "https://access.sakha.dev" in s.config()
+
+
 def test_set_13_an_answer_that_is_not_an_approval_is_audited_with_its_reason_and_writes_nothing(
     s: Setup,
 ) -> None:

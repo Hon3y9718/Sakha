@@ -67,6 +67,12 @@ every page with the user's data.
   `Authorization` header.
 - A request whose `Host` is not the listen address is refused (DNS rebinding). Every POST needs the
   cookie, an `Origin` equal to the server's own, and the per-session form token. GET changes nothing.
+- Behind a TLS proxy, `[server] public_url = "https://access.example.com"` (a lowercase host name
+  only: no path, port, user name, wildcard or IP address) names the address people use. The web
+  interface then also accepts exactly that `Host` (never with a port), expects `Origin` to be
+  `https://` and that host for a request that came by it, and sets the cookie `Secure`. It trusts
+  no `X-Forwarded-*` header: the setting is the only source. The proxy listens outside and
+  proxies to the local address; the setting is console-only.
 - Revoking ends the session at once; "Sign out" revokes this browser's token on the server.
 
 ## Looks and settings (WRD)

@@ -672,3 +672,53 @@ def test_set_8_a_newer_version_is_refused() -> None:
 def test_set_8_a_bad_version_is_refused(value: str) -> None:
     with pytest.raises(ConfigError, match=r"^config_version:"):
         parse_config(f"config_version = {value}\n" + MODEL)
+
+
+# PRX 4: the public address
+
+
+def public_url_problem(url: str) -> bool:
+    try:
+        parse_config(MODEL + f'[server]\npublic_url = "{url}"\n')
+    except ConfigError:
+        return True
+    return False
+
+
+def test_prx_5_there_is_no_public_address_by_default() -> None:
+    assert parse_config(MODEL).server.public_url == ""
+
+
+def test_prx_4_a_plain_https_host_name_is_accepted() -> None:
+    assert not public_url_problem("https://access.sakha.dev")
+    assert not public_url_problem("https://a-b.example.co.uk")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://access.sakha.dev",
+        "access.sakha.dev",
+        "https://",
+        "https://access.sakha.dev/",
+        "https://access.sakha.dev/app",
+        "https://access.sakha.dev:8443",
+        "https://user@access.sakha.dev",
+        "https://user:pw@access.sakha.dev",
+        "https://*.sakha.dev",
+        "https://203.0.113.5",
+        "https://[2001:db8::1]",
+        "https://Access.Sakha.dev",
+        "https://access.sakha.dev ",
+        "https:// access.sakha.dev",
+        "https://access.sakha.dev\\n",
+        "https://access.sakha.dev\\t",
+        "https://access.sakha.dev?x=1",
+        "https://access.sakha.dev#x",
+        "https://localhost",
+        "https://-bad.sakha.dev",
+        "https://bad..sakha.dev",
+    ],
+)
+def test_prx_4_an_address_that_is_not_a_plain_https_host_name_is_refused(url: str) -> None:
+    assert public_url_problem(url)
