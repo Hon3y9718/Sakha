@@ -20,7 +20,14 @@ from pathlib import Path
 _GUARD = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "guard.py"
 _RELEASE = re.compile(r"\d+(\.\d+){2,3}")
 # The only files the packaged shell runner may hold besides its installed dependencies.
-_RUNNER = {"runner.mjs", "denials.mjs", "protocol.mjs", "package.json", "package-lock.json"}
+_RUNNER = {
+    "runner.mjs",
+    "denials.mjs",
+    "network.mjs",
+    "protocol.mjs",
+    "package.json",
+    "package-lock.json",
+}
 
 
 def _guard_patterns() -> tuple[re.Pattern[str], re.Pattern[str]]:
