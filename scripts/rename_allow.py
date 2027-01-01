@@ -17,7 +17,7 @@ REPLACEMENTS: tuple[tuple[str, str], ...] = (
 )
 
 # Files that keep the old name everywhere (paths use the new name).
-ALLOWED_FILES: frozenset[str] = frozenset({"LICENSE"})
+ALLOWED_FILES: frozenset[str] = frozenset({"LICENSE", "docs/upgrading.md"})
 ALLOWED_PREFIXES: tuple[str, ...] = ("docs/handoff/",)
 
 # Code that must name the old name: only import lines and package paths are renamed in them.

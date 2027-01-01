@@ -18,7 +18,6 @@ OLD_KEYCHAIN_SERVICE = "agentos"
 OLD_COMMAND = "agentos"
 OLD_STOP_COMMAND = "agentos stop"
 OLD_PID_NAME = "server.pid"
-OLD_QUARANTINE_NAME = ".agentos-quarantine"  # user files put aside by the old build
 OLD_REMOTE_SERVICE = "agentos-remote"
 
 _UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]")

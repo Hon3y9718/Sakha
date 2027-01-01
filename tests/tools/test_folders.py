@@ -10,11 +10,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from sakha.cli.oldnames import OLD_QUARANTINE_NAME
 from sakha.core.gate import NeedsGrant
 from sakha.core.models import ToolCall
 from sakha.core.tools import ToolError
-from sakha.tools.folders import AllowedFolders, Target, folder_refusal
+from sakha.tools.folders import OLD_QUARANTINE_NAME, AllowedFolders, Target, folder_refusal
 
 
 @dataclass(frozen=True)

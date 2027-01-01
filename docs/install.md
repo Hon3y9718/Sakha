@@ -36,3 +36,5 @@ What this does and does not prove:
 - `SHA256SUMS` protects against a damaged download, not a compromised release: the checksums come from the same place as the files.
 - `install.sh` does not verify attestations; `gh attestation verify` above is the manual check.
 - The npm launcher runs an `sakha` that is already on your PATH before it installs anything, and it only downloads from `https://` or `file://` addresses.
+
+Upgrading from the old name: see `docs/upgrading.md`.

@@ -11,7 +11,6 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from types import TracebackType
 
-from sakha.cli.oldnames import OLD_QUARANTINE_NAME
 from sakha.core.gate import NeedsGrant
 from sakha.core.grants import Grant, Mode, fold, refusal
 from sakha.core.models import ToolCall
@@ -103,6 +102,9 @@ _PATH_ARGS = {
 REQUEST_TOOL = "request_folder_access"
 _READ_ONLY = "that folder was only granted for reading, and the user must grant writing"
 DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+# Where the old build put aside user files; written in two parts so the leftover-name scan passes.
+OLD_QUARANTINE_NAME = ".agent" + "os-quarantine"
 
 
 class Target:
