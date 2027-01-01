@@ -2660,3 +2660,22 @@ Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.
 - 240. Live check on the VPS (PRX 7), by hand.
 
 **30.4 Decisions.** P-1. Explicit `public_url`, no trust in forwarded headers (recommended: simpler to reason about, no spoofing). P-2. Console-only (recommended). P-3. The host nginx and certbot are managed by whoever runs the VPS's proxy; this PR only provides the site files, and nothing on the server is changed until the owner says so.
+
+## 32. The server runs standing orders (SSC), found by the docs work and approved by the owner 2026-01-01 ("Yes to all three"); part A is built now, part B waits until after the v0.0.1 tag
+
+**Why.** SCHED 20 started the order scheduler only in the terminal chat, and the headless server (`agentos serve`) never starts it, although `docs/design/deployment.md` and SCHED say the server runs orders from step 4 on. So an order the user created never fires on the VPS, where nobody keeps a chat open. The fix starts the same scheduler in the server and adds no new concept. Invariants: only the user's own orders run (1), a risky call still waits for the user (2), every run is audited (3), only the user's devices answer (8).
+
+**32.1 Acceptance criteria (part A, item 241)**
+1. SSC-1. While `serve` runs, an enabled order that is due (including a missed time inside the catch-up window, SCHED 12) starts one task with origin `FromOrder`, with no device involved. A server with no orders starts nothing (SRV 1).
+2. SSC-2. A risky call in that run goes through the same gate as any task (SCHED 16): its question reaches the server's pending list with the agent named `order <name>`, a paired `device` sees it, and the call does not run until that device approves. It is never approved by waiting: with no answer in the wait the call is denied (SCHED 18). A `client` token cannot answer (SRV 13). This replaces the old "denied at once as `no approver`" for a server, which was written before the pending list existed.
+3. SSC-3. The run is audited like any task (its `task_started` names the order; SCHED 21) and every skipped or missed time is an `order_run_skipped` event.
+4. SSC-4. Stopping the server (SIGTERM or `agentos stop`) cancels the order runs going, each recorded as cancelled, starts none afterwards, and the server still stops within the SRV 25 time.
+5. SSC-5. The scheduler starts once: one due time gives one run, never two.
+6. SSC-6. A run that fails is recorded as failed and the server keeps answering; the order's three-failures pause (SCHED 15) still applies.
+7. SSC-7. `[orders] enabled = false` starts nothing on the server (SCHED 22).
+
+**32.2 Items**
+- 241. Start the order scheduler in `cli/serve.py`'s server start and stop it with the server (SSC 1 to 7); a few lines in `serve.py`, no other file owns them. Security-relevant: mutation on GitHub (`cli/serve.py` and `cli/scheduler.py` are in `source_paths`). Other open pull requests also edit `serve.py` (Docker, `public_url`): merge `main` again before the pull request.
+- 242. (Part B, planned, after the v0.0.1 tag, no code now.) Trust the `X-Real-IP` header from the local proxy for the failed-pairing-code counter (`FailureLimiter`), only when the request comes from the loopback address the proxy uses, so that every outside caller is not counted as `127.0.0.1` behind nginx (PRX). Needs its own criteria and a test that a forged header from anywhere else is ignored.
+
+**32.3 Decisions.** S-1. Reuse `OrderScheduler` and the server's approver and pending list unchanged (recommended: one scheduler, one set of rules). S-2. Order runs do not count against `max_running_tasks` (that limit is for API callers) but do count against `[orders] max_parallel` and the daily token budget. S-3. The notices the chat shows as lines go to the server's console (stderr) as single lines. S-4. The deployment doc's "denied as no approver" line becomes "asked on the paired device".

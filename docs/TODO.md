@@ -372,3 +372,5 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 238. [ ] `server.public_url` setting; host guard, POST origin check and Secure cookie use it (PRX 1-5). After PR #241 merges.
 239. [ ] Static test and docs for the nginx site files; owner steps for DNS, certbot and reload (PRX 6, 7). After 238.
 240. [ ] Live check at https://access.sakha.dev (PRX 7). By hand, after DNS and the certificate.
+241. [ ] Start the order scheduler in the server and stop it with the server (SSC 1-7). Security-relevant: mutation on GitHub. Merge `main` again first (`serve.py` is also edited by 233, 238).
+242. [ ] After the v0.0.1 tag: trust `X-Real-IP` from the local proxy for the failed-pairing-code counter (SSC part B, PLAN 32). No code before the tag.

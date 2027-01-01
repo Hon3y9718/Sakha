@@ -17,9 +17,10 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   own env as a fallback when no keychain exists (the VPS); the shell env is always scrubbed.
 - The API is never exposed without auth and TLS. Prefer a private tunnel (for example
   Tailscale).
-- Standing orders (step 3, PLAN SCHED) will run in the server process from step 4, with the
-  same scheduler as the chat. Until a phone approver exists, every risky call in an order run
-  on the server is denied as "no approver"; nothing is approved by waiting.
+- Standing orders (step 3, PLAN SCHED) run in the server process (PLAN 32, SSC), started and stopped
+  with the server and using the same scheduler as the chat. A risky call in an order run is asked on
+  the paired device (the agent is named `order <name>`); nothing is approved by waiting, and
+  with no answer in the wait the call is denied.
 
 ## Step 4 plan (proposed 2026-12-23, see SRV and questions Q1-Q11 in docs/PLAN.md)
 - `agentos serve` runs with no screen; devices pair with a one-time code printed on the server's

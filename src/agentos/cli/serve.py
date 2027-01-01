@@ -22,6 +22,7 @@ from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
 from agentos.cli.devices import CONSOLE, DEVICES_NAME
 from agentos.cli.home import DATABASE_NAME, HomeError, read_config
 from agentos.cli.runtime import Runtime, StartupError, build_runtime, find_key, switch_model
+from agentos.cli.scheduler import OrderScheduler
 from agentos.cli.secrets import LayeredSecretStore
 from agentos.cli.settingsvc import SettingsService
 from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
@@ -37,8 +38,10 @@ from agentos.core.secrets import Redactor
 from agentos.core.task import Origin, Task, TaskStatus, TaskStoreError
 from agentos.core.time import Clock, SystemClock
 from agentos.server.app import create_app
+from agentos.server.approvals import ServerApprover
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.devices import SqliteDeviceStore
+from agentos.store.orders import SqliteOrderStore
 from agentos.store.tasks import SqliteTaskStore
 from agentos.web.guard import WebSettings
 from agentos.web.pages import StatusInfo
@@ -268,9 +271,20 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         where = f"{limits.listen}:{limits.port}"
         env.err(f"agentos serve {version('agentos')} on {where}, shell sandbox {sandbox}")
         sweeper = asyncio.create_task(sweep_daily(runtime.tasks, runtime.clock))
+        orders = SqliteOrderStore(started.home / DATABASE_NAME, runtime.redactor)
+        stack.callback(orders.close)
+
+        async def say(text: str) -> None:
+            env.err(text)
+
+        scheduler = OrderScheduler(
+            runtime, orders, ServerApprover(pending, limits.approval_timeout_secs), say
+        )
+        scheduler.start()
         try:
             await server.serve([sock])
         finally:
+            await scheduler.close()
             sweeper.cancel()
             await asyncio.gather(sweeper, return_exceptions=True)
         tracker.stop()
