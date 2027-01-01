@@ -1,18 +1,18 @@
 #!/bin/sh
-# Installs AgentOS from a release: checks the wheel against SHA256SUMS first, then `uv tool install`.
+# Installs Sakha from a release: checks the wheel against SHA256SUMS first, then `uv tool install`.
 #
 #   sh install.sh [--version X.Y.Z] [--base URL_OR_FOLDER]
 #
-# --version  default AGENTOS_VERSION, else the constant below.
-# --base     default AGENTOS_RELEASE_BASE, else the GitHub release for that version. A local
+# --version  default SAKHA_VERSION, else the constant below.
+# --base     default SAKHA_RELEASE_BASE, else the GitHub release for that version. A local
 #            folder holding the wheel and SHA256SUMS works too (used by the tests).
-# Needs no root rights. Writes only under ~/.local. Reads no secrets, does not touch ~/.agentos, sends no data.
+# Needs no root rights. Writes only under ~/.local. Reads no secrets, does not touch ~/.sakha, sends no data.
 # Everything sits in one function, called on the last line, so a cut-off download runs nothing.
 
 main() {
     default_version="0.0.1"
-    version="${AGENTOS_VERSION:-$default_version}"
-    base="${AGENTOS_RELEASE_BASE:-}"
+    version="${SAKHA_VERSION:-$default_version}"
+    base="${SAKHA_RELEASE_BASE:-}"
 
     while [ $# -gt 0 ]; do
         case "$1" in
@@ -33,7 +33,7 @@ main() {
         *) remote=0 ;;
     esac
     base="${base%/}"
-    wheel="agentos-$version-py3-none-any.whl"
+    wheel="sakha-$version-py3-none-any.whl"
 
     # Everything lands under ~/.local, including uv's own files.
     local_dir="$HOME/.local"
@@ -52,7 +52,7 @@ main() {
     fi
     echo "  - fetch $wheel and SHA256SUMS from $base"
     echo "  - check the wheel's SHA-256 against SHA256SUMS, and stop if it differs"
-    echo "  - install AgentOS $version with uv under $local_dir (no root rights, nothing else is touched)"
+    echo "  - install Sakha $version with uv under $local_dir (no root rights, nothing else is touched)"
 
     work="$(TMPDIR="$local_dir/tmp" mktemp -d)" || return 1
     trap 'rm -rf "$work"' EXIT INT TERM
@@ -93,11 +93,11 @@ main() {
     fi
 
     uv tool install --force "$work/$wheel" >/dev/null || { echo "install.sh: uv could not install the wheel" >&2; return 1; }
-    installed="$("$local_dir/bin/agentos" --version 2>/dev/null)" || installed="AgentOS $version"
+    installed="$("$local_dir/bin/sakha" --version 2>/dev/null)" || installed="Sakha $version"
     echo "Installed: $installed"
     case ":$original_path:" in
         *":$local_dir/bin:"*) ;;
-        *) echo "Add $local_dir/bin to your PATH to run agentos." ;;
+        *) echo "Add $local_dir/bin to your PATH to run sakha." ;;
     esac
 }
 

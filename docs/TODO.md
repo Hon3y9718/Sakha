@@ -9,7 +9,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 
 - [x] Spike: srt 0.0.84 settings, `allowRead` inside `denyRead`, violation output, HOME/TMPDIR.
   Results in `docs/design/shell.md` and the SH criteria; fixtures in `tests/fixtures/srt/`.
-- [x] Python project: uv, `pyproject.toml`, `.python-version`, `src/agentos/` layout, Rust code removed.
+- [x] Python project: uv, `pyproject.toml`, `.python-version`, `src/sakha/` layout, Rust code removed.
 
 1. [x] License checker `scripts/check_licenses.py` with its tests and `tests/license_overrides.toml` (LIC 1-6); command added to CLAUDE.md.
 2. [x] core: ids, `Timestamp`, `Clock`, `Task`, `TaskStatus`, `Origin` (TASK 1-9), `tests/support/clock.py`, architecture tests (ARCH 1-2).
@@ -19,7 +19,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 4a. [x] Audit cleanup (PLAN section 13, approved 2026-12-21): groups A-E done. Still waiting for the user: A6 (Bash deny rules for `.env` in settings.json) and E19 (CLAUDE.md says Python 3.13+, should say 3.14): groups A-E, each ending with a 3-line summary and line counts for src/, scripts/ and tests/.
 5. [x] core: `parse_config` and `Config` (CFG 1, 2, 5, 6): model, `max_steps`, `[secrets]`, `[policy]`; pydantic added. Reading the file and its permissions (CFG 3-4) move to item 20.
 6. [x] core: `Tool` (name, source, assess), `ToolRegistry`, `PermissionGate` with hypothesis (GATE 1-6, 9, 10). GATE 7-8 come with items 15 and 17.
-7. [x] store: SQLite audit log, append-only triggers (AUD 3-5, 7-9). Branch `audit-log`. The generic event type lives in `agentos.core.audit`.
+7. [x] store: SQLite audit log, append-only triggers (AUD 3-5, 7-9). Branch `audit-log`. The generic event type lives in `sakha.core.audit`.
 8. [x] store: task records (AUD 6, 10, 11). Continues on branch `audit-log`; shares the private-file opening code with the audit log.
 9. [x] core: `ToolLoopAgent` with a scripted model and approver, in three commits on branch `agent-loop`:
    - 9a. [x] the loop, model and tool types, audit events, redaction (AG 1, 2, 7, 8, 10, 12, 14-17, AUD 1). The approval branch is left for 9b.
@@ -33,12 +33,12 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 15. [x] tools: `write_file`, `delete_file` via quarantine then Trash; adds `send2trash` (GATE 7-8, FILE 5-7, 11, 20-25).
 16. [x] srt-runner (branch `shell-tool`). Node runner on srt 0.0.84; control channel is the runner's own stdin/stdout (Linux leaks inherited fds to commands and macOS does not, so stdio is safe on both). First test: the command sees only fds 0-2. Then `package.json` (PolyForm license), `npm ci --ignore-scripts` with lockfile (npm registry download, needs approval), `.gitignore` for `srt-runner/node_modules/`, protocol v1 with the in-sandbox `$TMPDIR` check, `node:test` tests in `srt-runner/tests/` (RUN 1-12).
 17. [x] tools + core: shell tool on the runner: `Refused` risk and gate rule (GATE 11), `[shell]` config (CFG 9), runner client, startup check, cwd check, sandbox config, scratch dir, env, timeout, output cap, violations in the result, fail closed, unforgeable reports (SH 1-5, 7-15, 16-22).
-18. [x] cli: secret store (process environment, then `./.env` in development mode only, then the keychain via `keyring`) and the first-run key prompt `agentos.cli.keys`; adds the `mode` config setting and the `keyring` package; adds `SecretStore`, `SecretNotFoundError` and `default_secret_name` to core (SEC 1-2, 9-24, CFG 10). Branch `cli`.
+18. [x] cli: secret store (process environment, then `./.env` in development mode only, then the keychain via `keyring`) and the first-run key prompt `sakha.cli.keys`; adds the `mode` config setting and the `keyring` package; adds `SecretStore`, `SecretNotFoundError` and `default_secret_name` to core (SEC 1-2, 9-24, CFG 10). Branch `cli`.
 19. [x] cli: terminal approver for the interactive app: the one escape function, the approval dialog (Claude Code style, numbered options, pointer starts on No, Enter alone never approves), a denial comment to the model, an approval queue, `textual` becomes a runtime package (APR 1-10; replaces CLI 2, 3, 5, 6, 7). Branch `cli`.
 19b. [x] core: agent event stream so the interface can show progress: `Reporter`, events, redaction, audit-first order, `ToolOutput.brief` (REP 1-7). Branch `cli`.
-20. [x] cli: startup and the plain commands: home folder and permissions, first-run setup, config reading, the keys, the wiring of model, tools and stores, `agentos run`, `tasks`, `audit`, `keys`, `[shell] enabled`, `tomli-w` (STA 1-14; supersedes CLI 1, 8 and CFG 3-4). Branch `cli`. Branch `cli`.
+20. [x] cli: startup and the plain commands: home folder and permissions, first-run setup, config reading, the keys, the wiring of model, tools and stores, `sakha run`, `tasks`, `audit`, `keys`, `[shell] enabled`, `tomli-w` (STA 1-14; supersedes CLI 1, 8 and CFG 3-4). Branch `cli`. Branch `cli`.
 20a. [x] cli: the logic behind the chat screen: history file, slash commands, conversation memory, event rendering and `/status` text, all pure and mutation tested (CHT 1-12). Branch `cli`.
-20a2. [x] cli: the chat screen, the first thing you can run: layout, input, history, the `/` menu, tool lines, spinner, display safety, Ctrl+C/Esc/Ctrl+D, `agentos` opening it (APP 1-19; adds `strip_hiding` to core; supersedes CLI 4). Branch `cli`.
+20a2. [x] cli: the chat screen, the first thing you can run: layout, input, history, the `/` menu, tool lines, spinner, display safety, Ctrl+C/Esc/Ctrl+D, `sakha` opening it (APP 1-19; adds `strip_hiding` to core; supersedes CLI 4). Branch `cli`.
 20b. [x] models: streaming from the providers: stream transport, server-sent events, the three adapters, `on_text` (STM 1-12). Branch `cli`..
 20b2. [x] cli: streaming reaches the screen and secrets stay out: `StreamRedactor`, the agent's `ModelSaying`, the markdown stream, interrupt mid-reply (STR 1-10). The first release is items 19, 19b, 20, 20a, 20a2, 20b, 20b2.
 20c. [x] skills: parser, `/<skill> prompt`, `/skills` menu, local install, lock file, enable/disable/use, token estimates (phase 6a; CHAT 1-11). Branch `chat`.
@@ -49,7 +49,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 20h. [x] cli: `@` completion, queued messages, transcript view, `!` shell, history search (phase 8; CHAT 30-34). Branch `chat`.
 20i. [x] cli: OpenAI `gpt-4.1-mini` default that starts with no questions, a key prompt that offers adding the key or changing provider, and a `/model` picker (MODEL 1-10). Done 2026-12-22 with mutation tests.
 21. [x] shell: live blocked-domain approval, the offer to keep a domain, and `[shell] domain_approval_timeout_secs` (NET 1-12; supersedes SH 18). Built 2026-12-22.
-22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `agentos logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
+22. [x] Logging in the database: records, the task context, the redaction filter, the `logs` table with expiry, `sakha logs` (LOG 1-10; supersedes TR 1-2). Built 2026-12-22.
 23. [x] blind-test-review, time-boxed 2026-12-24 (see DECISIONS): blind tests from Gemini `gemini-2.5-flash` for the shell risk reader and the file tools, and from OpenAI `gpt-4.1-mini` for the gate, shell tool and agent loop. Found one real bug (23b). No failing blind test showed a code defect; the open spec questions are in DECISIONS. The gate, shell tool and agent loop got no usable blind tests and are left for a later review with a stronger model.
 23b. [x] Gemini tool use: send Gemini's `thoughtSignature` back with each tool call (found by item 23; PR #52).
 24. [ ] Moved out of step 1 (user, 2026-12-23): the full `mutmut` sweep runs once at the very end of the whole project (CLAUDE.md testing rule 7); security-critical items are mutation tested as they are built.
@@ -58,7 +58,7 @@ Done before the switch to Python (kept): decisions, plan, srt spike.
 27. [x] Step 1b, tools: `edit_file` with its approval view and audit detail (CODE 1-3).
 28. [x] Step 1b, tools: `glob` and `search` (CODE 4-6).
 29. [x] Step 1b, tools: `read_file` in line ranges (CODE 7).
-30. [x] Step 1b, agent: project notes `AGENTOS.md` (CODE 8-9).
+30. [x] Step 1b, agent: project notes `SAKHA.md` (CODE 8-9).
 31. [x] Step 1b, models: `max_output_tokens`, cut-off replies, bad tool calls answered (CODE 10-12).
 32. [x] Step 1b, live: an agent builds and changes a small project through the real chat (CODE 13). Passed 2026-12-23 on `gpt-4.1-mini`.
 33. [x] Step 1b, shell: the command reader and risk tiers in core (ASK 1-4, 7-8, 11).
@@ -101,8 +101,8 @@ The MCP client part of connectors goes first on these files because it is build 
 | 1 | 44, 55, 56 orders/headless core; 45 headless; 46, 47, 48 evals; 50 delegation; 51, 52 hands; 53 voice; 54 mobile; 58 Linux sandbox (VPS); 100, 101, 103, 106 connectors (MCP client) | New files, plus the first change to each shared core file |
 | 2 | 57, 63, 64, 65; 59, 60; 61, 62; 102 | The headless API (65); the MCP client core |
 | 3 | 66, 67, 68; 107 | Outside MCP servers as tools (107) |
-| 4 | 71, 72, 73, 74, 80, 111, 112, 113; 121 | `agentos connectors` (112); web base (121) after the API and its event stream (65, 68) |
-| 5 | 69, 70, 77, 78, 84, 85, 86; 122 | `agentos serve` (70); web pairing and session (122) |
+| 4 | 71, 72, 73, 74, 80, 111, 112, 113; 121 | `sakha connectors` (112); web base (121) after the API and its event stream (65, 68) |
+| 5 | 69, 70, 77, 78, 84, 85, 86; 122 | `sakha serve` (70); web pairing and session (122) |
 | 6 | 75, 76, 82, 83, 87; 123, 124, 125 | Web chat, approvals, devices/status/history in parallel |
 | 7 | 79, 81, 88; 126, 127 | Web install and invariant tests; mobile's server side (79) after the web's channel in `core/approval.py` |
 | 8 | 89, 90, 116; 104, 105 | After the web interface: the MCP server side (116) and the Google sign-in and transport |
@@ -138,22 +138,22 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 63. [x] Step 3, core: deciding which orders run now: missed times, no overlap, token budget, pause after failures (SCHED 11-15). After 44 and 55. PR #98.
 64. [x] Step 3, agent: approvals for order runs: same gate, named in the question, denied when nobody answers (SCHED 16-19). After 55 and 56. PR #114.
 65. [x] Step 4, headless: the HTTP API: token check, pairing, tasks, who sent each task, limits, audit of API actions (SRV 1, 3, 7-10). After 45 and 55. PR #58.
-66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `agentos eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
+66. [x] Step 5, evals: running a case in throwaway folders with the scripted user, and the `sakha eval` command with live runs and a token limit (EVAL 2, 3, 10). After 47, 48 and 59. First in the `cli/commands.py` line.
 67. [ ] Step 7, core: the delegation request, its approval text, the coding-agent interface and the `[coding_agents]` config (DELEG 1-4). After 57.
 68. [x] Step 4, headless: approvals and the event stream over the API, with resume and revoke (SRV 11-19). After 56 and 65. PR #67.
-69. [x] Step 4, headless: metrics, health and `agentos monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `agentos monitor` command is registered with item 70).
-70. [x] Step 4, headless: `agentos serve` and `agentos devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
+69. [x] Step 4, headless: metrics, health and `sakha monitor` (SRV 22-23). After 57 and 65; its line in `server/app.py` after 68. PR #64 (the `sakha monitor` command is registered with item 70).
+70. [x] Step 4, headless: `sakha serve` and `sakha devices`: listen address rule, shutdown, crash recovery, no root (SRV 24-27). After 45, 65 and 66.
 71. [ ] Step 7, tools: Claude Code command line and event reader (DELEG 8-9). After 49 and 67.
 72. [ ] Step 7, tools: Codex command line and event reader (DELEG 8-9). After 49 and 67.
 73. [ ] Step 7, tools: the `delegate_coding` tool: sandbox, launch, limits, cancel, audit, result (DELEG 2, 7, 9-14). After 67.
 74. [ ] Step 9, voice: listening states, limits, the wake gate rule and transcript cleaning in core, `[voice]` config, spoken commands marked as such (VOICE 1, 2, 4, 6, 7). After 65 and 67.
-75. [x] Step 4, headless: the desktop as a device, `agentos remote` pair, run and approve (SRV 36-38). After 68 and 70.
+75. [x] Step 4, headless: the desktop as a device, `sakha remote` pair, run and approve (SRV 36-38). After 68 and 70.
 76. [ ] Step 4, headless: deployment: service file, keys from the credentials folder, no root for the agent, `serve --check`, the guide (SRV 31-35). After 58 and 70. The guide is `docs/deploy/QUICKSTART.md` (written 2026-12-25); 76 turns its stand-ins (keys file, inline unit) into code.
 77. [x] Step 3, cli: the scheduler inside the chat, audit of runs and skipped times, `[orders]` config, the kill switch (SCHED 20-23). After 63, 64 and 74. PR #121.
 78. [ ] Step 9, voice: a push-to-talk turn from microphone to text, audio kept only in memory (VOICE 3, 5, 8, 10, 11). After 53 and 74.
 79. [x] Step 10, server: pair and revoke phones, the phone as an approval channel, approvals only from paired devices, first answer wins (MOB 3, 8, 9). On `mcp-server` (2026-12-25): only the late-answer channel was left; PR #169. Builds on the headless devices, pending approvals and API (45, 56, 68, 70) and adds only what the phone needs on top. After 64.
 80. [ ] Step 10, mobile: pairing, the token in secure storage, the server connection, the fake server, safe display of server text (MOB 1, 2, 13, 14). After 54; its fake server is recorded from the real API of 65 and 68.
-81. [x] Step 3, cli: `agentos orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75. PR #111.
+81. [x] Step 3, cli: `sakha orders` and `/orders`: add with confirmation, list, pause, resume, delete; no tool for the model (SCHED 9-10, 24-25). After 75. PR #111.
 82. [ ] Step 8, hands, config and chat: `[hands]` settings, registration only on macOS in local mode, `/status`, the per-task action limit (HANDS 2, 3, 14). After 61, 62 and 77.
 83. [ ] Step 9, voice: the wake-word session: rolling window, nothing before the wake passed on, false wake-ups (VOICE 13, 15). After 78.
 84. [ ] Step 10, mobile: send a task, follow it live, cancel it (MOB 4-6). After 80.
@@ -161,7 +161,7 @@ Live checks may run as soon as their own step is merged (95, the evals recording
 86. [ ] Step 10, mobile: push-to-talk with on-device speech to text only (MOB 11). After 80.
 87. [ ] Step 10, mobile: what the app does when the server cannot be reached (MOB 12). After 84.
 88. [ ] Step 7, chat: register the tool, progress, the result view, `/status` (DELEG 14-16). After 73 and 82.
-89. [ ] Step 9, voice: `agentos voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12). After 81 (`cli/commands.py`).
+89. [ ] Step 9, voice: `sakha voice setup` downloads the engine models after a yes, checks them and records it (VOICE 12). After 81 (`cli/commands.py`).
 90. [ ] Step 9, voice: push-to-talk in the chat: key, indicator, transcript into the input, never into an approval (VOICE 4, 6, 7, 9, 10, 16). After 78 and 88.
 91. [ ] Step 9, voice: wake word in the chat: `/voice`, always-visible status, countdown before sending (VOICE 14, 15). After 83 and 90.
 
@@ -196,22 +196,22 @@ Part B, Google on top:
 
 Part A, finishing:
 111. [~] SUPERSEDED by 142 (2026-12-24): Step 2, tools: remote MCP servers over HTTPS with a token from the keychain (CONN 8, 9, 22). Only if the user says yes to Q2.
-112. [x] Step 2, cli: `agentos connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status`, the question allowlist answer at add (CONN 1, 3-5, 11, 14, 15, 21, ELI 1).
+112. [x] Step 2, cli: `sakha connectors` and `/connectors`: add with the plain-words dialog, secrets, tool review and re-confirm, enable, disable, remove, kill switch, registration, `/status`, the question allowlist answer at add (CONN 1, 3-5, 11, 14, 15, 21, ELI 1).
 113. [x] Step 2, tests: the MCP client's invariants through the real gate: unknown tools ask, claims never lower a risk, server text and questions never approve, delete-class tools never offered, secrets never leak (CONN 9, 16-18, 20, ELI 6, DEL 2).
 
 Part B, finishing:
-114. [~] SUPERSEDED by 144 (2026-12-24): Step 2, cli: `agentos connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
+114. [~] SUPERSEDED by 144 (2026-12-24): Step 2, cli: `sakha connect google`, `disconnect`, `connections`, keychain storage and removal, audit, registration, `/status` (CONN 27, 30, 32-34, 48).
 115. [~] SUPERSEDED by 146 (2026-12-24): Step 2, tests: the Google connectors' risky calls always ask through the real gate, and text in mail, files or events never approves anything (CONN 49, 50).
 
 Part C, the MCP server:
 116. [x] Step 6, server: tasks from client tokens wait for the user's yes, the per-client limit, callers' waiting approvals (CONN 55-58, 62). After 65, 68, 70 and 79.
-117. [x] Step 6, cli: the `agentos mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
+117. [x] Step 6, cli: the `sakha mcp` bridge: initialize, the four task tools on the server's API, token check, own tasks only, cancel, redaction, audit (CONN 52-54, 56, 57, 59-61, 63). After 102 and 116.
 
 Live (PM only, one at a time, after the user's yes):
 118. [x] Step 2, live: one real MCP server through the chat (CONN 23). Passed 2026-12-25 on `openai:gpt-4.1-mini` with the `npx` form, after 163 (first run found 163).
 119. [~] SUPERSEDED by 147 (2026-12-24): Step 2, live: the real Google account end to end (CONN 51).
 163. [x] Step 2, bug: `connectors add` caches only the named package, not its dependencies, so an `npx` server fails at its offline start ("ENOTCACHED", found by live 118). Start with a failing test, then fetch the whole dependency tree inside the sandbox at add time.
-120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `agentos mcp`, start and one step approved from the desktop, a denied step comes back denied.
+120. [ ] Step 6, live: Claude Code or Claude Desktop as a caller through `sakha mcp`, start and one step approved from the desktop, a denied step comes back denied.
 
 # TODO: web interface (draft, waiting for the user)
 
@@ -243,7 +243,7 @@ Started 2026-12-25 on `connectors-b`, offline only (no Google contact, no OAuth 
 156. [x] Core question rules: what a server's question may hold, the address check, the Always-yes key (ELI 3, 4). Part A, security-critical.
 158. [x] The question screen in the chat, opening an address on a yes, audit of every question and answer (ELI 5, 7). After 107.
 143. [x] Google remote server configuration, the tool classification table, drafts-only registration, rate-limit handling, no delete-class tools (GMCP 3, 5, 6, 9, 19). After 142.
-144. [x] `agentos connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129). Split 2026-12-25: 144a the Google sign-in (PKCE, state, token exchange, refresh into the HTTP transport, revoke; recorded fixtures only; GMCP 2, 15), 144b the commands (GMCP 10-13). `calendar-ical` reads the pasted iCal address on `calendar.google.com` (approved by the owner 2026-12-26 for that command only).
+144. [x] `sakha connect google`, `disconnect google`, `connect drive-folder`, `connect calendar-ical` (GMCP 10-13). After 143 and the wizard engine (129). Split 2026-12-25: 144a the Google sign-in (PKCE, state, token exchange, refresh into the HTTP transport, revoke; recorded fixtures only; GMCP 2, 15), 144b the commands (GMCP 10-13). `calendar-ical` reads the pasted iCal address on `calendar.google.com` (approved by the owner 2026-12-26 for that command only).
 145. [x] 30-day time to live for data derived from Google, enforced on read and on a schedule (GMCP 7, 8).
 145b. [x] Mark a task that used a Google tool as derived from that source, and sweep once a day while `serve` runs (GMCP 7). After 143 and 145.
 146. [x] Tests: no Workspace REST host anywhere, MCP output cannot approve, every write gated and audited (GMCP 1, 4, 5). After 143.
@@ -252,24 +252,24 @@ Started 2026-12-25 on `connectors-b`, offline only (no Google contact, no OAuth 
 ## Folder trust, grants and self-knowledge (ACC, approved 2026-12-24, see PLAN 15)
 137. [x] Grants core: rules, store, deny list, unsafe roots refused, audit (ACC 3-6, 9, 10). Security-critical.
 138. [x] Trust question at chat start and the in-chat ask for other paths; `serve` and orders use saved grants only (ACC 1, 2, 7). After 137.
-139. [x] `agentos folders`, `/folders`, suggested places (ACC 8). After 137.
-140. [x] Catalogue, `about_agentos` tool, `agentos help`, `/help` (ACC 11, 12). Can start now.
+139. [x] `sakha folders`, `/folders`, suggested places (ACC 8). After 137.
+140. [x] Catalogue, `about_sakha` tool, `sakha help`, `/help` (ACC 11, 12). Can start now.
 141. [x] Eval cases: self-knowledge answers and the hostile grant request (ACC 13, 6). After 138 and 140.
 ## One config file and debug export (CFGX, DBG, approved 2026-12-24, see PLAN 16 and 17)
-148. [x] `agentos config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
-149. [x] The safe config writer: marked blocks, atomic 0600 write, no tool can write the AgentOS home (CFGX 4-6). Security-critical. Before 137's write path is finished.
-150. [x] `agentos connectors`: one view over `[connectors.*]` (with 112).
+148. [x] `sakha config show/path/validate/set` with the source of each value (CFGX 1-3, 7, 8).
+149. [x] The safe config writer: marked blocks, atomic 0600 write, no tool can write the Sakha home (CFGX 4-6). Security-critical. Before 137's write path is finished.
+150. [x] `sakha connectors`: one view over `[connectors.*]` (with 112).
 151. [x] Debug timeline builder, redaction and summary or full levels in core (DBG 2-4, 8). Security-critical.
-152. [x] `agentos debug export` and its audit (DBG 1, 5-7). After 151.
+152. [x] `sakha debug export` and its audit (DBG 1, 5-7). After 151.
 153. [x] API route and web "Download debug file" button (DBG 6, 9). After 152.
 154. [x] Every gate decision records its rule and reason in the audit log (DBG 10). First of this group.
 ## Setup wizards (WIZ, approved 2026-12-24, see PLAN 14)
-129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `agentos doctor` (WIZ 1-3, 16, 17).
-130. [x] `agentos setup`: first-run wizard (WIZ 5). After 129.
-131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `agentos connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
-132. [ ] `agentos connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
-133. [ ] `agentos server setup` on the VPS (WIZ 12). After 129 and 76.
-134. [x] `agentos pair` with code and QR (WIZ 13). After 129 and 70.
+129. [x] Wizard engine (steps as data in core, check/explain/do/verify, resume, `--check`, audit) and `sakha doctor` (WIZ 1-3, 16, 17).
+130. [x] `sakha setup`: first-run wizard (WIZ 5). After 129.
+131. [-] (dropped 2026-12-24: Google moves to Google's MCP servers, PLAN GMCP) `sakha connect google`: OAuth wizard, list, remove (WIZ 6-10). After 129 and connectors Part A. Live check needs the user's OAuth app and a yes.
+132. [ ] `sakha connect mcp <name>` (WIZ 11). After 129 and connectors Part A.
+133. [ ] `sakha server setup` on the VPS (WIZ 12). After 129 and 76.
+134. [x] `sakha pair` with code and QR (WIZ 13). After 129 and 70.
 135. [ ] Wizards for `voice setup` and `hands setup` (WIZ 14, 15). After 129 and their steps.
 136. [ ] Doctor completeness and one docs page per wizard (WIZ 16). Last.
 ## Plain answers from every command (CLH, asked for by the owner 2026-12-25, see PLAN 19)
@@ -279,29 +279,29 @@ Step branch `cli-help`.
 172. [ ] Open, not approved: the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
 173. [x] Fix: `main` crashed on every command after the connectors and help changes met (the `connectors` row had no example); `connectors` typed wrong now says what is wrong before its usage and creates nothing (CLH 2, 5).
 172. [x] Fixed by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
-## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
+## Config at first use, background server, Sakha commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
 173. [x] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
 174. [x] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
 175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
 176. [x] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
 177. [x] (second PR) Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
 178. [x] (second PR) Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
-179. [x] (second PR) `agentos remote config` (SET 16). After 177 and PR #156.
+179. [x] (second PR) `sakha remote config` (SET 16). After 177 and PR #156.
 180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
 182. [x] The chat starts the background server (BGS 7, 8). After 180.
-183. [x] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
+183. [x] Sakha's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
 184. [x] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [x] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
-187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
-188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
-189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
+187. [x] `sakha uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+188. [ ] First run that cannot break: a file Sakha writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
+189. [ ] Sakha knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
 
 192. [x] Access defaults (PLAN 25, not approved): workspace creation, its checks and the shell's default folder (ACD 1-3).
 193. [x] Access defaults: default read grants, the marker, `reset` and the first-start notice (ACD 4, 5, 12, 13). After 192.
 194. [x] Access defaults: the confirm dialog and grant-on-confirm (`request_folder_access`, gate prompt for a named path, grant used at once, one plain refusal where nothing can ask), repeat handling, system-prompt lines (ACD 6, 7, 9). After 192 and 193.
-195. [x] Access defaults: `agentos folders reset` and the source column in `list` (ACD 8); no rename.
+195. [x] Access defaults: `sakha folders reset` and the source column in `list` (ACD 8); no rename.
 196. [x] Access defaults: the headless server scope (ACD 9-11). After 192 and 193.
 197. [ ] Access defaults: eval cases (ACD 14). After 194.
 198. [ ] Access defaults: remove the start-of-chat trust question; its tests move to the dialog (ACD 13). After 194; needs the owner's approval of the listed tests.
@@ -316,7 +316,7 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 205. [ ] Agent tools, tool narrowing, reasons, hostile-result tests (FAM 10-12, 16). Security-critical. After 203.
 206. [ ] Helpers' approvals: forwarding approver, agent identity, session scope, no-approver denial (FAM 15-19). Security-critical. After 203.
 207. [ ] A free main agent: result injection, notices, main tool time limit, prompt (FAM 28-30). After 205.
-208. [ ] Family members: definitions, creation with approval, persistence, wake rules, `agentos family` (FAM 25-27). Security-critical. After 205 and orders.
+208. [ ] Family members: definitions, creation with approval, persistence, wake rules, `sakha family` (FAM 25-27). Security-critical. After 205 and orders.
 209. [ ] Terminal: panel tree and cost, `/agents` sub-commands, talk to an agent (FAM 36-39). After 207 and the owner's CHAT 27 decision.
 210. [ ] Headless API, events and the web Agents page (FAM 36-39). After 207 and the headless and web steps.
 211. [ ] Eval cases: spawn for a big job, hostile spawn, budget stop (FAM 4, 12). After 205 and 207.
@@ -325,42 +325,42 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 214. [ ] Memory core: window clearing and compaction, caps, source tags, consolidation rules (FAM 47-49, 52, 53). Security-critical. After 199.
 215. [ ] Memory store: history, notes file, archive with search, board file, cascading deletes (FAM 50-52, 55). After 202 and 214.
 216. [ ] Memory upkeep and tools on the budget tree: consolidation, `recall`, `write_board`, none for helpers (FAM 53-55). After 201, 214, 215.
-217. [ ] `agentos memory` and the view, edit, forget and reset screens (FAM 51). After 215.
+217. [ ] `sakha memory` and the view, edit, forget and reset screens (FAM 51). After 215.
 218. [ ] `[memory]` config and registry. Parallel with 214.
 219. [ ] Memory eval cases (FAM 49, 51). After 216.
 172. [x] Fixed by 173 and 174 in step `setup-ux` (owner decision 2026-12-25): the default config sets `server.daily_spend_limit_usd = 1.00` but ships an empty `[prices]` table, so every task on the default model `openai:gpt-4.1-mini` fails with "no price for openai:gpt-4.1-mini while a spend limit is set". Needs the owner's choice of fix.
-## Config at first use, background server, AgentOS commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
+## Config at first use, background server, Sakha commands from chat (SET, BGS, SELF, approved 2026-12-25, see PLAN 20 and 21, step branch `setup-ux`)
 173. [x] Core: settings registry, token budget, optional dollar limit, the default config text (SET 2, 5-8). Security-critical (pricing).
 174. [x] The token budget and "cost unknown" end to end; fixes the default-limit bug (SET 3-5). After 173.
 175. [x] The shared settings and keys service: set, reset, diff, write-only keys, the key file, audit (SET 9-13). After 173. Security-critical.
 176. [x] CLI: `config set` from the registry, `config diff`, `config reset`, a short `setup`, the first-run file (SET 1, 2, 9). After 175 and PR #156.
 177. [ ] (second PR) Server: config and key endpoints, widening requests as approvals, reload (SET 10, 13, 14). After 175.
 178. [ ] (second PR) Web: first-run, Settings and Keys pages, tokens today (SET 15). After 177.
-179. [ ] (second PR) `agentos remote config` (SET 16). After 177 and PR #156.
+179. [ ] (second PR) `sakha remote config` (SET 16). After 177 and PR #156.
 180. [x] The background server module: lock, detached start, stop, status, log tail (BGS 1-5).
 181. [x] The commands `serve`, `serve --foreground`, `serve --logs`, `stop`, `status`, and the deploy docs (BGS 1-6). After 180 and PR #156.
 182. [x] The chat starts the background server (BGS 7, 8). After 180.
-183. [ ] AgentOS's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
+183. [ ] Sakha's own commands as chat tools, with their risks (SELF 1, 2, 4). After 175 and 180.
 184. [ ] (second PR) Pairing codes from chat, shown to the user only (SELF 3). After 183.
 185. [ ] (second PR) Tests: the commands that must never run from chat (SELF 5). After 183 and 184.
 186. [x] Casing never matters for command words and flags, `-v` prints the version (CASE 1-5). Before 176.
-187. [x] `agentos uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
-188. [ ] First run that cannot break: a file AgentOS writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
-189. [ ] AgentOS knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
+187. [x] `sakha uninstall`: list, typed confirmation, optional audit copy, stop, delete, keychain, program last (UNIN 1-7). After 186.
+188. [ ] First run that cannot break: a file Sakha writes always parses, a file without `model` still starts, plain config errors, and calm onboarding that names the provider, the key and where to get it (SET 18-20; doctor counts folder grants). After 176. High priority (the owner hit both on a clean first run).
+189. [ ] Sakha knows its own browser interface: the catalogue and system prompt describe serve, the address, pairing, stop, status, logs and remote from the command table and config defaults; an offline eval case (SELF 6, 7). After 183.
 
 ## Step: install channels (PLAN 27, INS; built 2026-12-31 on branch install-channels, 225 waits for the owner's fresh-machine check; numbers from 220, renumber at merge)
 220. [x] Wheel carries `srt-runner/`; `doctor` and the shell tool find it in an installed copy (INS 1, 2). After the setup-ux step is in `main`.
 221. [x] `install.sh`, release checks, attestations, link check and the owner's redirect rule (INS 3, 7, 9, 10). After 220; the short link also waits for decision I-8 (the owner's domain).
 222. [x] Trusted publishing to PyPI, README install lines (INS 6, 7). After 220, decisions I-1, I-2.
-223. [x] `scripts/make_formula.py`, Homebrew tap docs, `agentos uninstall` names the right command (INS 4, 8). After 221.
+223. [x] `scripts/make_formula.py`, Homebrew tap docs, `sakha uninstall` names the right command (INS 4, 8). After 221.
 224. [x] npm launcher, no install scripts (INS 5, 6). After 222 and decision I-5. Optional.
 225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
 
-## Step: rename `agentos` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)
-226. [ ] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
-227. [ ] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
-228. [ ] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
-229. [ ] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
+## Step: rename `sakha` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)
+226. [x] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
+227. [x] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
+228. [x] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
+229. [x] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
 230. [ ] Re-record evals whose prompt changed, after the owner's yes and budget (REN 8). After 227.
 231. [ ] Owner's fresh-machine and upgrade check; runbooks updated (REN 2, 3, 4). After 228.
 232. [ ] Dockerfile and entrypoint, non-root, `/data` volume (DKR 1, 2, 7). After 227 (rename).

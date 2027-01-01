@@ -7,8 +7,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.core.devices import DeviceKind
-from agentos.web.guard import WebSettings
+from sakha.core.devices import DeviceKind
+from sakha.web.guard import WebSettings
 from tests.server.harness import Server, serving
 from tests.support.logs import capturing, data
 
@@ -18,7 +18,7 @@ OPTIONS = {"web": WebSettings("127.0.0.1", 8765)}
 ORIGIN = "http://127.0.0.1:8765"
 HOST = {"Host": "127.0.0.1:8765"}
 HEADERS = {**HOST, "Origin": ORIGIN}
-COOKIE = "agentos_session"
+COOKIE = "sakha_session"
 TEN_MINUTES = 10 * 60 * 1000
 
 
@@ -474,11 +474,11 @@ async def test_web_3_the_start_pages_have_their_own_titles_and_mark_the_start_li
 ) -> None:
     async with serving(tmp_path, options=OPTIONS) as server:
         pairing = (await pairing_page(server)).text
-        assert "<title>Pair this browser - AgentOS</title>" in pairing
+        assert "<title>Pair this browser - Sakha</title>" in pairing
         assert 'data-page="pairing"' in pairing
         cookie = await paired_browser(server)
         home = (await server.request("GET", "/", headers=with_cookie(cookie))).text
-        assert "<title>Home - AgentOS</title>" in home
+        assert "<title>Home - Sakha</title>" in home
         assert 'data-page="home"' in home
         assert '<a href="/" aria-current="page"' in home
 

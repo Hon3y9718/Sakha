@@ -1,6 +1,6 @@
 """A stand-in for the agent's asker: records every question about a network address."""
 
-from agentos.core.approval import UserCancelled
+from sakha.core.approval import UserCancelled
 
 
 class Asker:

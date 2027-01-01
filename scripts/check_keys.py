@@ -107,7 +107,7 @@ def request_for(target: Target, key: str) -> urllib.request.Request:
         headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
     else:
         headers = {"Authorization": f"Bearer {key}"}
-    headers["User-Agent"] = "agentos-key-check"
+    headers["User-Agent"] = "sakha-key-check"
     return urllib.request.Request(target.url, headers=headers, method="GET")
 
 

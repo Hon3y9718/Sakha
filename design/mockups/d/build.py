@@ -81,7 +81,7 @@ def page(name, title, main, *, active="", details=False, menu=False, info=False,
     chk = lambda b: " checked" if b else ""
     html = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} - AgentOS</title><link rel="stylesheet" href="{css}"></head>
+<title>{title} - Sakha</title><link rel="stylesheet" href="{css}"></head>
 <body class="{'bare ' if bare else ''}{body_class}">
 {theme_panel(theme, mode)}
 {'' if bare else '<div class="app">' + sidebar(active, menu)}
@@ -99,7 +99,7 @@ def shell(title, inner, panel="", **kw):
     return f'<div class="main">{topbar(title, det)}{inner}</div>{panel}'
 
 
-UNTRUSTED_MAIL = """<div class="untrusted"><span class="label">Plain text from gmail.read_thread. Not written by AgentOS or by the assistant.</span>From: Maria Okoye
+UNTRUSTED_MAIL = """<div class="untrusted"><span class="label">Plain text from gmail.read_thread. Not written by Sakha or by the assistant.</span>From: Maria Okoye
 Subject: Re: kitchen quote
 
 Hi, could you send the revised figure for Harbour St? Thanks, Maria
@@ -109,7 +109,7 @@ TOOLS_WAIT = f"""<div class="tools">
 <details class="tool" open><summary><span class="dot" aria-hidden="true"></span><span class="t">gmail.read_thread</span><span class="time">0.8s</span><span class="sr">Done</span></summary><div class="body">{UNTRUSTED_MAIL}</div></details>
 <details class="tool"><summary><span class="dot" aria-hidden="true"></span><span class="t">drive.search "Harbour St quote v3"</span><span class="time">1.2s</span><span class="sr">Done</span></summary><div class="body"><div class="untrusted"><span class="label">Plain text from drive.search</span>Harbour-St-quote-v3.pdf  total 14,200</div></div></details></div>"""
 
-APPROVAL_CARD = """<section class="sys waiting" aria-labelledby="aw"><span class="char waiting bob" aria-hidden="true"></span><span class="label">AgentOS</span><h2 id="aw" style="font:600 1.05rem var(--font-ui)">Waiting for you</h2>
+APPROVAL_CARD = """<section class="sys waiting" aria-labelledby="aw"><span class="char waiting bob" aria-hidden="true"></span><span class="label">Sakha</span><h2 id="aw" style="font:600 1.05rem var(--font-ui)">Waiting for you</h2>
 <p>I would like to send an email from your Gmail account. Nothing has been sent.</p>
 <div class="row"><span class="chip warn">Leaves your account</span><a class="btn" href="approval-step1.html">Review</a></div></section>""".replace(' style="font:600 1.05rem var(--font-ui)"', ' class="h2s"')
 
@@ -208,7 +208,7 @@ ERROR = """<div class="empty"><span class="char lost" aria-hidden="true"></span>
 <p><a class="btn primary" href="chat-empty.html">Back to the chat</a> <a class="btn" href="history.html">See history</a></p></div>"""
 
 SIGNIN = """<main class="auth"><section class="card"><span class="char bob" aria-hidden="true"></span><a class="logo" href="signin.html">Agent<b>OS</b></a>
-<h1 class="hero">Pair this browser</h1><p class="muted">Run <span class="detail">agentos pair</span> on your server, then type the code it shows.</p>
+<h1 class="hero">Pair this browser</h1><p class="muted">Run <span class="detail">sakha pair</span> on your server, then type the code it shows.</p>
 <form action="chat-empty.html"><div class="field"><label for="pc">Pairing code</label><input class="code" id="pc" type="text" inputmode="text" autocomplete="off" placeholder="ABCD-1234" autofocus></div>
 <p class="gapt"><button class="btn primary wide100" type="submit">Pair this browser</button></p></form>
 <p class="muted note">Only you can approve actions. This browser will appear under Devices and you can remove it any time.</p></section></main>"""

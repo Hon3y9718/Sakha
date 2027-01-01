@@ -1,10 +1,10 @@
-# AgentOS web interface: design brief
+# Sakha web interface: design brief
 
 Hand this file to a design agent or designer. It says what to design, what each screen must show,
 and the limits the design must respect. Nothing here asks for a feature that does not exist.
 
 ## 1. The product in one paragraph
-AgentOS is a personal AI assistant that runs on the owner's own computer or server. It does tasks for
+Sakha is a personal AI assistant that runs on the owner's own computer or server. It does tasks for
 them: reads and edits files, runs commands in a sandbox, and (later) uses Gmail, Drive and Calendar.
 This web interface is how the **one owner** reaches it from any browser, most often **a phone**. They
 send a task, watch it work live, and, above all, **approve or refuse risky actions** (send, delete,
@@ -77,7 +77,7 @@ The current reference mockups are in `design/mockups/d/` (direction D) on the `w
   screen-reader order matches visual order.
 - **Untrusted text:** anything written by a model, a tool, an email or a file is shown as **plain
   text**, never styled as part of the interface, never as a button or link, and never allowed to look
-  like AgentOS's own approval wording. Design a clear visual difference between "AgentOS says" and
+  like Sakha's own approval wording. Design a clear visual difference between "Sakha says" and
   "the assistant/tool wrote this".
 - **No new features.** Design only what is listed here. If you think something is missing, say so
   in a note; do not add it to the screens.
@@ -96,7 +96,7 @@ For each: desktop 1280, phone 390, light and dark, and the listed states.
 
 ### 6.1 Sign in (pairing)
 - Purpose: pair this browser with the server using a one-time code the owner creates on their server
-  (`agentos devices add <name> --kind device`). The code is typed here once.
+  (`sakha devices add <name> --kind device`). The code is typed here once.
 - Shows: wordmark, one short sentence of what this is, a field for the code, a field for the device
   name (optional), a button, and one line explaining where the code comes from.
 - States: empty, wrong or expired code (plain message, no hints about which), too many tries (wait
@@ -135,7 +135,7 @@ For each: desktop 1280, phone 390, light and dark, and the listed states.
 
 ### 6.5 Approval: step one (review)
 - Purpose: let the owner read what is being asked **before** any approve control appears.
-- Shows: a prominent headline in AgentOS's own voice ("The assistant wants to run a command"),
+- Shows: a prominent headline in Sakha's own voice ("The assistant wants to run a command"),
   the **exact action** in a wrapping monospace block that is never clipped (the command, the file path
   and change, the recipient and body), **why it was asked** (a risk label and a one-line reason such as
   "Deletes files" or "Needs network access"), which task and agent, and the time.

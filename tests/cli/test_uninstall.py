@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos uninstall` (docs/PLAN.md section 23, UNIN 1 to 7)."""
+"""Acceptance tests for `sakha uninstall` (docs/PLAN.md section 23, UNIN 1 to 7)."""
 
 import os
 import sqlite3
@@ -11,9 +11,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
-from agentos.cli.uninstall import run_uninstall
-from agentos.cli.usage import CLI_COMMANDS
+from sakha.cli.daemon import DaemonError, ServerInfo, ServerLock
+from sakha.cli.uninstall import run_uninstall
+from sakha.cli.usage import CLI_COMMANDS
 from tests.support.keychain import FakeKeychain
 from tests.support.terminal import Terminal
 
@@ -39,29 +39,29 @@ class Outside:
         return self.server
 
     def run_uv(self, command: Sequence[str]) -> int:
-        self.seen.append(f"uv (home exists: {self.term.agentos.exists()})")
+        self.seen.append(f"uv (home exists: {self.term.sakha.exists()})")
         self.uv_calls.append(command)
         return self.uv_code
 
 
 def make(tmp_path: Path, *answers: str, interactive: bool = True) -> tuple[Terminal, Outside]:
     term = Terminal(tmp_path, *answers, interactive=interactive)
-    term.agentos.mkdir(mode=0o700, parents=True)
-    (term.agentos / "config.toml").write_text(CONFIG)
-    db = sqlite3.connect(term.agentos / "agentos.db")
+    term.sakha.mkdir(mode=0o700, parents=True)
+    (term.sakha / "config.toml").write_text(CONFIG)
+    db = sqlite3.connect(term.sakha / "sakha.db")
     db.execute("create table audit (what text)")
     db.execute("insert into audit values ('sent a note')")
     db.commit()
     db.close()
-    (term.agentos / "logs").mkdir()
-    (term.agentos / "logs" / "a.log").write_text("x" * 2048)
-    (tmp_path / ".agentos-connectors" / "files").mkdir(parents=True)
-    (tmp_path / ".agentos-connectors" / "files" / "state").write_text("state")
+    (term.sakha / "logs").mkdir()
+    (term.sakha / "logs" / "a.log").write_text("x" * 2048)
+    (tmp_path / ".sakha-connectors" / "files").mkdir(parents=True)
+    (tmp_path / ".sakha-connectors" / "files" / "state").write_text("state")
     term.keychain = FakeKeychain(
         {
-            ("agentos", "MY_OPENAI_NAME"): SECRET_VALUE,
-            ("agentos", "GEMINI_API_KEY"): SECRET_VALUE,
-            ("agentos-remote", "server"): SECRET_VALUE,
+            ("sakha", "MY_OPENAI_NAME"): SECRET_VALUE,
+            ("sakha", "GEMINI_API_KEY"): SECRET_VALUE,
+            ("sakha-remote", "server"): SECRET_VALUE,
             ("other-app", "token"): SECRET_VALUE,
         }
     )
@@ -69,7 +69,7 @@ def make(tmp_path: Path, *answers: str, interactive: bool = True) -> tuple[Termi
 
 
 def uv_tool_prefix(tmp_path: Path) -> str:
-    tools = tmp_path / ".local" / "share" / "uv" / "tools" / "agentos"
+    tools = tmp_path / ".local" / "share" / "uv" / "tools" / "sakha"
     tools.mkdir(parents=True)
     return str(tools)
 
@@ -84,23 +84,23 @@ def test_unin_1_lists_everything_with_sizes_and_deletes_nothing_before_the_word(
     tmp_path: Path,
 ) -> None:
     term, outside = make(tmp_path, "", "no")
-    lock = ServerLock.acquire(term.agentos)
+    lock = ServerLock.acquire(term.sakha)
     lock.record("127.0.0.1", 8123, 0.0, "1")
     uninstall(term, outside)
     lock.release()
     text = term.printed
-    assert str(term.agentos) in text
-    assert str(tmp_path / ".agentos-connectors") in text
+    assert str(term.sakha) in text
+    assert str(tmp_path / ".sakha-connectors") in text
     assert "MY_OPENAI_NAME" in text
     assert "GEMINI_API_KEY" in text
-    assert "agentos-remote" in text
+    assert "sakha-remote" in text
     assert str(os.getpid()) in text
     assert "KB" in text
     assert "git clone" in text
     assert ".venv" in text
     assert SECRET_VALUE not in text
-    assert (term.agentos / "agentos.db").exists()
-    assert (tmp_path / ".agentos-connectors").exists()
+    assert (term.sakha / "sakha.db").exists()
+    assert (tmp_path / ".sakha-connectors").exists()
     assert len(term.keychain.items) == 4
 
 
@@ -114,7 +114,7 @@ def test_unin_1_a_home_that_is_not_there_is_said_plainly(tmp_path: Path) -> None
 def test_unin_2_a_plain_y_deletes_nothing(tmp_path: Path) -> None:
     term, outside = make(tmp_path, "", "y")
     assert uninstall(term, outside) != 0
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert len(term.keychain.items) == 4
     assert outside.seen == []
     assert "nothing was deleted" in term.printed
@@ -125,8 +125,8 @@ def test_unin_2_the_typed_word_deletes_the_home_the_connector_state_and_the_keyc
 ) -> None:
     term, outside = make(tmp_path, "", "uninstall")
     assert uninstall(term, outside) == 0
-    assert not term.agentos.exists()
-    assert not (tmp_path / ".agentos-connectors").exists()
+    assert not term.sakha.exists()
+    assert not (tmp_path / ".sakha-connectors").exists()
     assert term.keychain.items == {("other-app", "token"): SECRET_VALUE}
     assert SECRET_VALUE not in term.printed
     assert tmp_path.exists()
@@ -135,8 +135,8 @@ def test_unin_2_the_typed_word_deletes_the_home_the_connector_state_and_the_keyc
 def test_unin_2_yes_still_prints_the_list_and_asks_nothing(tmp_path: Path) -> None:
     term, outside = make(tmp_path)
     assert uninstall(term, outside, "--yes") == 0
-    assert str(term.agentos) in term.printed
-    assert not term.agentos.exists()
+    assert str(term.sakha) in term.printed
+    assert not term.sakha.exists()
 
 
 def test_unin_2_without_a_terminal_and_without_yes_it_refuses_and_deletes_nothing(
@@ -145,7 +145,7 @@ def test_unin_2_without_a_terminal_and_without_yes_it_refuses_and_deletes_nothin
     term, outside = make(tmp_path, interactive=False)
     assert uninstall(term, outside) != 0
     assert "--yes" in term.printed
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert len(term.keychain.items) == 4
     assert outside.seen == []
 
@@ -164,7 +164,7 @@ def test_unin_3_keep_audit_writes_a_private_readable_copy_first(tmp_path: Path) 
     copy = sqlite3.connect(target)
     assert copy.execute("select what from audit").fetchall() == [("sent a note",)]
     copy.close()
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
     assert str(target) in term.printed
 
 
@@ -174,7 +174,7 @@ def test_unin_3_keep_audit_never_replaces_a_file_and_then_deletes_nothing(tmp_pa
     target.write_text("mine")
     assert uninstall(term, outside, "--yes", "--keep-audit", str(target)) != 0
     assert target.read_text() == "mine"
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert outside.seen == []
 
 
@@ -186,14 +186,14 @@ def test_unin_3_keep_audit_never_writes_through_a_link(tmp_path: Path) -> None:
     link.symlink_to(victim)
     assert uninstall(term, outside, "--yes", "--keep-audit", str(link)) != 0
     assert victim.read_text() == "mine"
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
 
 
 def test_unin_3_keep_audit_refuses_a_place_that_is_about_to_be_deleted(tmp_path: Path) -> None:
     term, outside = make(tmp_path)
-    inside = term.agentos / "logs" / "k.db"
+    inside = term.sakha / "logs" / "k.db"
     assert uninstall(term, outside, "--yes", "--keep-audit", str(inside)) != 0
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert outside.seen == []
 
 
@@ -218,7 +218,7 @@ def test_unin_4_order_is_server_then_data_then_keychain_then_program(tmp_path: P
     original = term.keychain.delete_password
 
     def watch(service: str, username: str, /) -> None:
-        home_present_at_delete.append(term.agentos.exists())
+        home_present_at_delete.append(term.sakha.exists())
         original(service, username)
 
     term.keychain.delete_password = watch  # type: ignore[method-assign]
@@ -226,7 +226,7 @@ def test_unin_4_order_is_server_then_data_then_keychain_then_program(tmp_path: P
     assert outside.seen == ["stop (home exists: True)", "uv (home exists: False)"]
     assert home_present_at_delete
     assert not any(home_present_at_delete)
-    assert outside.uv_calls == [["uv", "tool", "uninstall", "agentos"]]
+    assert outside.uv_calls == [["uv", "tool", "uninstall", "sakha"]]
     assert "stopped the server" in term.printed
     assert term.keychain.items == {("other-app", "token"): SECRET_VALUE}
 
@@ -242,7 +242,7 @@ def test_unin_4_a_server_that_will_not_stop_means_nothing_is_deleted(tmp_path: P
     term, outside = make(tmp_path)
     outside.stop_error = DaemonError("process 7 did not stop")
     assert uninstall(term, outside, "--yes") != 0
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert len(term.keychain.items) == 4
     assert "did not stop" in term.printed
 
@@ -253,7 +253,7 @@ def test_unin_4_a_keychain_failure_stops_before_the_program_is_removed(tmp_path:
     term.keychain = FakeKeychain(error=RuntimeError("locked"))
     assert uninstall(term, outside, "--yes", prefix=prefix) != 0
     assert outside.uv_calls == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_unin_4_a_failed_program_removal_is_reported(tmp_path: Path) -> None:
@@ -277,11 +277,11 @@ def test_unin_5_a_link_inside_the_home_is_removed_and_its_target_is_untouched(
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "precious").write_text("keep me")
-    (term.agentos / "folder-link").symlink_to(elsewhere, target_is_directory=True)
-    (term.agentos / "file-link").symlink_to(elsewhere / "precious")
+    (term.sakha / "folder-link").symlink_to(elsewhere, target_is_directory=True)
+    (term.sakha / "file-link").symlink_to(elsewhere / "precious")
     assert uninstall(term, outside, "--yes") == 0
     assert (elsewhere / "precious").read_text() == "keep me"
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_unin_5_a_connector_folder_that_is_a_link_is_removed_without_touching_its_target(
@@ -291,7 +291,7 @@ def test_unin_5_a_connector_folder_that_is_a_link_is_removed_without_touching_it
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "precious").write_text("keep me")
-    state = tmp_path / ".agentos-connectors"
+    state = tmp_path / ".sakha-connectors"
     for child in sorted(state.rglob("*"), reverse=True):
         child.rmdir() if child.is_dir() else child.unlink()
     state.rmdir()
@@ -304,32 +304,32 @@ def test_unin_5_a_connector_folder_that_is_a_link_is_removed_without_touching_it
 def test_unin_5_a_home_that_is_itself_a_link_is_refused(tmp_path: Path) -> None:
     term, outside = make(tmp_path)
     real = tmp_path / "real"
-    term.agentos.rename(real)
-    term.agentos.symlink_to(real, target_is_directory=True)
+    term.sakha.rename(real)
+    term.sakha.symlink_to(real, target_is_directory=True)
     assert uninstall(term, outside, "--yes") == 2
-    assert (real / "agentos.db").exists()
+    assert (real / "sakha.db").exists()
 
 
 def test_unin_5_the_users_own_home_folder_is_refused(tmp_path: Path) -> None:
     term, outside = make(tmp_path)
     (tmp_path / "config.toml").write_text(CONFIG)
-    term.environ["AGENTOS_HOME"] = str(tmp_path)
+    term.environ["SAKHA_HOME"] = str(tmp_path)
     assert uninstall(term, outside, "--yes") == 2
     assert (tmp_path / "config.toml").exists()
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
 
 
 def test_unin_5_a_folder_that_holds_the_users_home_is_refused(tmp_path: Path) -> None:
     term, outside = make(tmp_path / "inner")
     (tmp_path / "config.toml").write_text(CONFIG)
-    term.environ["AGENTOS_HOME"] = str(tmp_path)
+    term.environ["SAKHA_HOME"] = str(tmp_path)
     assert uninstall(term, outside, "--yes") == 2
-    assert (tmp_path / "inner" / ".agentos" / "agentos.db").exists()
+    assert (tmp_path / "inner" / ".sakha" / "sakha.db").exists()
 
 
 @settings(max_examples=25, deadline=None)
-@given(name=st.from_regex(r"[a-z]{1,8}", fullmatch=True).filter(lambda n: n != "agentos"))
-def test_unin_5_a_folder_not_named_like_agentos_and_holding_none_of_its_files_is_refused(
+@given(name=st.from_regex(r"[a-z]{1,8}", fullmatch=True).filter(lambda n: n != "sakha"))
+def test_unin_5_a_folder_not_named_like_sakha_and_holding_none_of_its_files_is_refused(
     name: str,
 ) -> None:
     with tempfile.TemporaryDirectory() as directory:
@@ -337,59 +337,59 @@ def test_unin_5_a_folder_not_named_like_agentos_and_holding_none_of_its_files_is
         other = Path(directory) / name
         other.mkdir()
         (other / "photo.jpg").write_text("x")
-        term.environ["AGENTOS_HOME"] = str(other)
+        term.environ["SAKHA_HOME"] = str(other)
         assert uninstall(term, Outside(term), "--yes") == 2
         assert (other / "photo.jpg").exists()
 
 
-def test_unin_5_a_folder_holding_agentos_files_is_accepted_whatever_it_is_called(
+def test_unin_5_a_folder_holding_sakha_files_is_accepted_whatever_it_is_called(
     tmp_path: Path,
 ) -> None:
     term, outside = make(tmp_path)
     custom = tmp_path / "my-agent-data"
-    term.agentos.rename(custom)
-    term.environ["AGENTOS_HOME"] = str(custom)
+    term.sakha.rename(custom)
+    term.environ["SAKHA_HOME"] = str(custom)
     assert uninstall(term, outside, "--yes") == 0
     assert not custom.exists()
 
 
-@pytest.mark.parametrize("own_file", ["config.toml", "agentos.db"])
-def test_unin_5_one_of_agentos_own_files_is_enough_to_accept_a_differently_named_folder(
+@pytest.mark.parametrize("own_file", ["config.toml", "sakha.db"])
+def test_unin_5_one_of_sakha_own_files_is_enough_to_accept_a_differently_named_folder(
     tmp_path: Path, own_file: str
 ) -> None:
     term = Terminal(tmp_path)
     custom = tmp_path / "data"
     custom.mkdir()
     (custom / own_file).write_text("x")
-    term.environ["AGENTOS_HOME"] = str(custom)
+    term.environ["SAKHA_HOME"] = str(custom)
     assert uninstall(term, Outside(term), "--yes") == 0
     assert not custom.exists()
 
 
-def test_unin_5_a_folder_named_dot_agentos_is_accepted_even_when_it_holds_little(
+def test_unin_5_a_folder_named_dot_sakha_is_accepted_even_when_it_holds_little(
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path)
-    term.agentos.mkdir()
-    (term.agentos / "server.log").write_text("x")
+    term.sakha.mkdir()
+    (term.sakha / "server.log").write_text("x")
     assert uninstall(term, Outside(term), "--yes") == 0
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_unin_5_a_dotenv_file_in_the_home_is_never_deleted(tmp_path: Path) -> None:
     term, outside = make(tmp_path)
-    (term.agentos / "logs" / ".env").write_text(f"KEY={SECRET_VALUE}")
+    (term.sakha / "logs" / ".env").write_text(f"KEY={SECRET_VALUE}")
     assert uninstall(term, outside, "--yes") == 0
-    assert (term.agentos / "logs" / ".env").read_text() == f"KEY={SECRET_VALUE}"
-    assert not (term.agentos / "agentos.db").exists()
-    assert str(term.agentos / "logs" / ".env") in term.printed
+    assert (term.sakha / "logs" / ".env").read_text() == f"KEY={SECRET_VALUE}"
+    assert not (term.sakha / "sakha.db").exists()
+    assert str(term.sakha / "logs" / ".env") in term.printed
     assert SECRET_VALUE not in term.printed
 
 
 def test_unin_7_it_has_a_table_row_with_an_example() -> None:
     rows = [c for c in CLI_COMMANDS if c.name == "uninstall"]
     assert rows
-    assert all(c.example.startswith("agentos uninstall") for c in rows)
+    assert all(c.example.startswith("sakha uninstall") for c in rows)
 
 
 @pytest.mark.parametrize(
@@ -407,7 +407,7 @@ def test_unin_7_wrong_arguments_say_what_is_wrong_and_delete_nothing(
     term, _ = make(tmp_path)
     assert term.run("uninstall", *words) == 2
     assert reason in term.err[0]
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
     assert len(term.keychain.items) == 4
 
 
@@ -416,7 +416,7 @@ def test_unin_7_help_shows_its_usage_and_example(tmp_path: Path) -> None:
     assert term.run("uninstall", "--help") == 0
     assert "--keep-audit" in term.printed
     assert "example:" in term.printed
-    assert (term.agentos / "agentos.db").exists()
+    assert (term.sakha / "sakha.db").exists()
 
 
 def test_unin_7_any_casing_of_the_command_and_its_options_reaches_it(tmp_path: Path) -> None:
@@ -426,20 +426,20 @@ def test_unin_7_any_casing_of_the_command_and_its_options_reaches_it(tmp_path: P
     term2, _ = make(tmp_path / "b", interactive=False)
     assert term2.run("Uninstall") != 0
     assert "--yes" in term2.printed
-    assert (term2.agentos / "agentos.db").exists()
+    assert (term2.sakha / "sakha.db").exists()
 
 
 def test_unin_5_the_test_terminal_never_runs_a_real_outside_program(tmp_path: Path) -> None:
     run = Terminal(tmp_path).env().run_program
     assert run is not None
     with pytest.raises(AssertionError, match="outside program"):
-        run(["uv", "tool", "uninstall", "agentos"])
+        run(["uv", "tool", "uninstall", "sakha"])
 
 
 REMOVE_COMMANDS = {
-    ".local/share/uv/tools/agentos": "uv tool uninstall agentos",
-    ".local/pipx/venvs/agentos": "pipx uninstall agentos",
-    "opt/homebrew/Cellar/agentos/0.0.1/libexec": "brew uninstall agentos",
+    ".local/share/uv/tools/sakha": "uv tool uninstall sakha",
+    ".local/pipx/venvs/sakha": "pipx uninstall sakha",
+    "opt/homebrew/Cellar/sakha/0.0.1/libexec": "brew uninstall sakha",
 }
 
 
@@ -460,7 +460,7 @@ def test_ins_8_an_unknown_way_of_installing_gets_a_plain_note_and_no_command(
 ) -> None:
     term, outside = make(tmp_path)
     assert uninstall(term, outside, "--yes", prefix=str(tmp_path / "somewhere")) == 0
-    assert "cannot tell how AgentOS was installed" in term.printed
+    assert "cannot tell how Sakha was installed" in term.printed
     assert not any(f"`{c}`" in term.printed for c in REMOVE_COMMANDS.values())
 
 
@@ -480,5 +480,5 @@ def test_ins_8_a_uv_tool_install_also_names_the_npm_launcher_remove_command(
 ) -> None:
     term, outside = make(tmp_path)
     assert uninstall(term, outside, "--yes", prefix=uv_tool_prefix(tmp_path)) == 0
-    assert "`uv tool uninstall agentos`" in term.printed
+    assert "`uv tool uninstall sakha`" in term.printed
     assert "npm uninstall -g @sakha-ai/sakha" in term.printed

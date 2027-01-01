@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos pair` (docs/PLAN.md, WIZ 13)."""
+"""Acceptance tests for `sakha pair` (docs/PLAN.md, WIZ 13)."""
 
 import re
 from contextlib import closing
@@ -7,13 +7,13 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 
-from agentos.cli.pair import pair
-from agentos.core.devices import PAIRING_CODE_TTL_MILLIS, DeviceKind
-from agentos.core.ids import UserId
-from agentos.core.secrets import Redactor
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.devices import SqliteDeviceStore
+from sakha.cli.pair import pair
+from sakha.core.devices import PAIRING_CODE_TTL_MILLIS, DeviceKind
+from sakha.core.ids import UserId
+from sakha.core.secrets import Redactor
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.devices import SqliteDeviceStore
 from tests.support.qrdecode import decode_text
 from tests.support.terminal import CONFIG, Terminal, configured
 
@@ -36,7 +36,7 @@ def code_of(term: Terminal) -> str:
 
 
 def redeem(term: Terminal, code: str, clock: FakeClock) -> None:
-    with closing(SqliteDeviceStore(term.agentos / "devices.db", clock)) as devices:
+    with closing(SqliteDeviceStore(term.sakha / "devices.db", clock)) as devices:
         assert devices.redeem_code(code) is not None
 
 
@@ -64,10 +64,10 @@ def test_wiz_13_the_code_works_once_for_a_device_and_is_audited(tmp_path: Path) 
     term = configured(tmp_path)
     waits_until_paired(term, None)
     code = code_of(term)
-    with closing(SqliteDeviceStore(term.agentos / "devices.db", FakeClock())) as devices:
+    with closing(SqliteDeviceStore(term.sakha / "devices.db", FakeClock())) as devices:
         assert [d.kind for d in devices.list_devices()] == [DeviceKind.DEVICE]
         assert devices.redeem_code(code) is None
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         events = [e for e in audit.without_task() if e.kind == "device_pairing_started"]
     finally:
@@ -91,7 +91,7 @@ def test_wiz_13_a_server_address_gives_a_qr_code_that_decodes_to_the_pairing_lin
     waits_until_paired(term, PHONE_URL)
     drawing = next(line for line in term.out if "\u2588" in line or "\u2580" in line)
     payload = decode_text(drawing).decode()
-    assert payload == f"agentos://pair?server={quote(PHONE_URL, safe='')}&code={code_of(term)}"
+    assert payload == f"sakha://pair?server={quote(PHONE_URL, safe='')}&code={code_of(term)}"
     query = parse_qs(urlsplit(payload).query)
     assert query["server"] == [PHONE_URL]
 
@@ -113,7 +113,7 @@ def test_wiz_13_an_unused_code_is_reported_expired_with_exit_1(tmp_path: Path) -
         clock.millis += PAIRING_CODE_TTL_MILLIS // 2
 
     assert pair(term.env(), "phone", None, clock, sleep) == 1
-    assert term.err == ["the code expired; run agentos pair again"]
+    assert term.err == ["the code expired; run sakha pair again"]
     assert len(slept) == 2
 
 
@@ -140,7 +140,7 @@ def test_wiz_13_a_public_plain_http_address_is_refused_before_any_code_is_made(
 def test_wiz_13_a_program_is_refused_and_pointed_to_devices_add(tmp_path: Path) -> None:
     term = configured(tmp_path)
     assert term.run("pair", "bot", "--kind", "client") == 2
-    assert "agentos devices add NAME --kind client" in term.err[0]
+    assert "sakha devices add NAME --kind client" in term.err[0]
     assert term.out == []
 
 
@@ -158,7 +158,7 @@ def test_wiz_13_wrong_arguments_say_what_is_wrong(
     term = configured(tmp_path)
     assert term.run(*argv) == 2
     assert term.err[0] == reason
-    assert term.err[1].startswith("usage: agentos pair")
+    assert term.err[1].startswith("usage: sakha pair")
 
 
 def test_wiz_13_a_bad_device_name_is_refused(tmp_path: Path) -> None:
@@ -170,5 +170,5 @@ def test_wiz_13_a_bad_device_name_is_refused(tmp_path: Path) -> None:
 def test_wiz_13_help_shows_the_usage_and_an_example(tmp_path: Path) -> None:
     term = configured(tmp_path)
     assert term.run("pair", "--help") == 0
-    assert "agentos pair NAME [--server URL]" in term.out[0]
-    assert "example: agentos pair phone --server http://100.101.102.103:8765" in term.out[0]
+    assert "sakha pair NAME [--server URL]" in term.out[0]
+    assert "example: sakha pair phone --server http://100.101.102.103:8765" in term.out[0]

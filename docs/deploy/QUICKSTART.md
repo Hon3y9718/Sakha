@@ -1,4 +1,4 @@
-# Hosted AgentOS on one EC2 instance: quick start
+# Hosted Sakha on one EC2 instance: quick start
 
 You (the owner) can do every step alone. If you let the coordinator help, it uses only the
 `setup-admin` user from step 3. It never gets your AWS keys or console, and never sees a model key or
@@ -56,70 +56,70 @@ stand-in shown in that step.
    ```
    Check it: `bwrap --unshare-user --ro-bind / / true && echo ok` prints `ok`.
 
-7. **Users.** `agentos` runs the server and cannot log in. `agentos-ops` is for checking and
-   restarting the service; it cannot read AgentOS's files or keys.
+7. **Users.** `sakha` runs the server and cannot log in. `sakha-ops` is for checking and
+   restarting the service; it cannot read Sakha's files or keys.
    ```
-   sudo adduser --system --group --home /var/lib/agentos --shell /usr/sbin/nologin agentos
-   sudo chmod 700 /var/lib/agentos
-   sudo adduser --disabled-password --gecos "" agentos-ops
-   sudo usermod -aG systemd-journal agentos-ops
-   sudo tee /etc/sudoers.d/agentos-ops <<'EOF'
-   agentos-ops ALL=(root) NOPASSWD: /usr/bin/systemctl restart agentos, /usr/bin/systemctl --no-pager status agentos
+   sudo adduser --system --group --home /var/lib/sakha --shell /usr/sbin/nologin sakha
+   sudo chmod 700 /var/lib/sakha
+   sudo adduser --disabled-password --gecos "" sakha-ops
+   sudo usermod -aG systemd-journal sakha-ops
+   sudo tee /etc/sudoers.d/sakha-ops <<'EOF'
+   sakha-ops ALL=(root) NOPASSWD: /usr/bin/systemctl restart sakha, /usr/bin/systemctl --no-pager status sakha
    EOF
-   sudo chmod 440 /etc/sudoers.d/agentos-ops && sudo visudo -c
+   sudo chmod 440 /etc/sudoers.d/sakha-ops && sudo visudo -c
    ```
-   `agentos-ops` reads logs through the journal group, so it needs no sudo for that. Every sudo
+   `sakha-ops` reads logs through the journal group, so it needs no sudo for that. Every sudo
    command has a fixed form with no pager, because a pager running as root can start a shell.
 
 8. **Get the code from `main`.**
    ```
-   sudo install -d -o agentos -g agentos /opt/agentos
-   sudo -u agentos git clone https://github.com/Hon3y9718/Sakha.git /opt/agentos
-   sudo -u agentos sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
-   cd /opt/agentos && sudo -u agentos -H sh -c '~/.local/bin/uv sync --frozen && cd srt-runner && npm ci --ignore-scripts'
+   sudo install -d -o sakha -g sakha /opt/sakha
+   sudo -u sakha git clone https://github.com/Hon3y9718/Sakha.git /opt/sakha
+   sudo -u sakha sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+   cd /opt/sakha && sudo -u sakha -H sh -c '~/.local/bin/uv sync --frozen && cd srt-runner && npm ci --ignore-scripts'
    ```
 
 9. **Settings and keys. Type these on the box yourself, never in a chat.**
-   `sudo -u agentos -H /opt/agentos/.venv/bin/agentos setup` writes the settings to
-   `/var/lib/agentos/.agentos/config.toml`. If it asks for a key, skip that step: keys go in the file below. Then set this in its `[server]` section:
+   `sudo -u sakha -H /opt/sakha/.venv/bin/sakha setup` writes the settings to
+   `/var/lib/sakha/.sakha/config.toml`. If it asks for a key, skip that step: keys go in the file below. Then set this in its `[server]` section:
    `listen = "100.x.y.z"`, which is your `tailscale ip -4`.
-   Keys: `sudo install -d -m 700 /etc/agentos && sudo nano /etc/agentos/keys.env`. Put one line per
-   key, for example `OPENAI_API_KEY=...`. Then run `sudo chmod 600 /etc/agentos/keys.env`.
+   Keys: `sudo install -d -m 700 /etc/sakha && sudo nano /etc/sakha/keys.env`. Put one line per
+   key, for example `OPENAI_API_KEY=...`. Then run `sudo chmod 600 /etc/sakha/keys.env`.
    Give the box its own key with a low spending limit at the provider.
    *(After 76, keys move to the systemd credentials folder. The file stays root-only.)*
 
 10. **Run it as a service.**
     ```
-    sudo tee /etc/systemd/system/agentos.service <<'EOF'
+    sudo tee /etc/systemd/system/sakha.service <<'EOF'
     [Unit]
-    Description=AgentOS headless server
+    Description=Sakha headless server
     After=network-online.target tailscaled.service
     Wants=network-online.target
     [Service]
-    User=agentos
-    Group=agentos
-    EnvironmentFile=/etc/agentos/keys.env
-    ExecStart=/opt/agentos/.venv/bin/agentos serve --foreground
+    User=sakha
+    Group=sakha
+    EnvironmentFile=/etc/sakha/keys.env
+    ExecStart=/opt/sakha/.venv/bin/sakha serve --foreground
     Restart=on-failure
     NoNewPrivileges=yes
     ProtectSystem=strict
-    ReadWritePaths=/var/lib/agentos
+    ReadWritePaths=/var/lib/sakha
     PrivateTmp=yes
     ProtectKernelModules=yes
     ProtectControlGroups=yes
     [Install]
     WantedBy=multi-user.target
     EOF
-    sudo systemctl daemon-reload && sudo systemctl enable --now agentos
+    sudo systemctl daemon-reload && sudo systemctl enable --now sakha
     ```
-    Check it: `sudo journalctl -u agentos -n 5` shows one start line with the address and the
-    sandbox state. *(After 76: `agentos serve --check` must pass first. This unit becomes
-    `deploy/agentos.service`.)* Do not add `RestrictNamespaces=`, because the sandbox needs namespaces.
+    Check it: `sudo journalctl -u sakha -n 5` shows one start line with the address and the
+    sandbox state. *(After 76: `sakha serve --check` must pass first. This unit becomes
+    `deploy/sakha.service`.)* Do not add `RestrictNamespaces=`, because the sandbox needs namespaces.
 
 11. **Pair your Mac.** On the box:
-    `sudo -u agentos -H /opt/agentos/.venv/bin/agentos devices add mac --kind device`
-    prints a one-time code. On the Mac: `agentos remote add http://100.x.y.z:8765`, then type the
-    code. Test it: `agentos remote run "say hello"`. The phone pairs the same way once its app
+    `sudo -u sakha -H /opt/sakha/.venv/bin/sakha devices add mac --kind device`
+    prints a one-time code. On the Mac: `sakha remote add http://100.x.y.z:8765`, then type the
+    code. Test it: `sakha remote run "say hello"`. The phone pairs the same way once its app
     exists (step 10 of the build order).
 
 12. **Finish.** Delete the temporary admin, as `ubuntu` in your own session:
@@ -128,12 +128,12 @@ stand-in shown in that step.
     sudo rm /etc/sudoers.d/setup-admin && sudo visudo -c
     ```
     If you want the coordinator to keep restarting and reading logs, put its public key in
-    `/home/agentos-ops/.ssh/authorized_keys`, and nothing more. Automatic updates from `main`:
+    `/home/sakha-ops/.ssh/authorized_keys`, and nothing more. Automatic updates from `main`:
     see "Continuous deployment" in `docs/design/deployment.md` *(after 162)*.
 
 **Google (Gmail, Drive, Calendar), later.** Google's sign-in sends your browser back to a
 `127.0.0.1` address on the box. Do not open a port for it. Forward it over Tailscale SSH from the Mac:
-`ssh -L PORT:127.0.0.1:PORT agentos-ops@100.x.y.z`, then open the sign-in link on the Mac.
+`ssh -L PORT:127.0.0.1:PORT sakha-ops@100.x.y.z`, then open the sign-in link on the Mac.
 This is better than a Tailscale HTTPS name because nothing new is published and the Google client
 stays a loopback one. You type the Google OAuth secret on the box yourself.
 
@@ -142,7 +142,7 @@ stays a loopback one. You type the Google OAuth secret on the box yourself.
 - Tailscale's control and download hosts (`*.tailscale.com`, `pkgs.tailscale.com`, `login.tailscale.com`): the private network.
 - `nodejs.org`: Node 22 for the shell sandbox's runner.
 - `astral.sh`: the uv installer.
-- `github.com`: the AgentOS code, and the Python builds that uv downloads.
+- `github.com`: the Sakha code, and the Python builds that uv downloads.
 - `registry.npmjs.org`: the runner's one npm package (srt).
 - `api.github.com`: whether CI passed on a commit, for the updater (item 162).
 - The model providers you configured, for example `api.openai.com` or `generativelanguage.googleapis.com`.

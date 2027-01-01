@@ -6,7 +6,7 @@ Run by hand by the PM, one browser at a time, because each test makes real model
     uv run pytest -m live tests/web/test_web_live.py -k chrome
 
 Safari needs `safaridriver --enable` once. Chrome is driven over the DevTools protocol (there is no
-chromedriver). Each test starts `agentos serve` on 127.0.0.1 in a temporary home with a 0.20 USD
+chromedriver). Each test starts `sakha serve` on 127.0.0.1 in a temporary home with a 0.20 USD
 daily limit, pairs the browser through its page, sends one small task whose shell commands need
 approval, answers them in the browser (refuse one, approve one through both steps) and through the
 API (a second device), revokes the browser, and fails on any content-security-policy violation.
@@ -34,14 +34,14 @@ import httpx
 import keyring
 import pytest
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.secrets import SecretError
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.secrets import SecretError
 from tests.support.cdp import CdpClient
 
 pytestmark = pytest.mark.live
 
-CODE = "from agentos.cli import main; raise SystemExit(main())"
-ROOT = Path(os.environ.get("AGENTOS_LIVE_ROOT", Path(__file__).resolve().parents[2]))
+CODE = "from sakha.cli import main; raise SystemExit(main())"
+ROOT = Path(os.environ.get("SAKHA_LIVE_ROOT", Path(__file__).resolve().parents[2]))
 MODELS = (("openai:gpt-4.1-mini", "OPENAI_API_KEY"), ("gemini:gemini-2.5-flash", "GEMINI_API_KEY"))
 PRICES = {
     "openai:gpt-4.1-mini": (0.40, 1.60),
@@ -343,7 +343,7 @@ class Served:
     work: Path
     environ: dict[str, str]
 
-    def agentos(self, *args: str) -> str:
+    def sakha(self, *args: str) -> str:
         done = subprocess.run(
             [sys.executable, "-c", CODE, *args],
             env=self.environ,
@@ -353,17 +353,17 @@ class Served:
             timeout=60,
             check=False,
         )
-        assert done.returncode == 0, f"agentos {' '.join(args[:2])} failed: {done.stderr[-300:]}"
+        assert done.returncode == 0, f"sakha {' '.join(args[:2])} failed: {done.stderr[-300:]}"
         return done.stdout
 
     def pairing_code(self, name: str) -> str:
-        shown = self.agentos("devices", "add", name, "--kind", "device")
+        shown = self.sakha("devices", "add", name, "--kind", "device")
         found = re.search(r"pairing code for \S+: (\S+)", shown)
         assert found, "no pairing code was printed"
         return found.group(1)
 
     def audit(self, sql: str) -> list[tuple[object, ...]]:
-        with sqlite3.connect(f"file:{self.home / 'agentos.db'}?mode=ro", uri=True) as database:
+        with sqlite3.connect(f"file:{self.home / 'sakha.db'}?mode=ro", uri=True) as database:
             return database.execute(sql).fetchall()
 
 
@@ -385,7 +385,7 @@ def _serving(tmp: Path, model: str, key_name: str, key: str) -> Generator[Served
     (home / "config.toml").chmod(0o600)
     names = {name for _, name in MODELS}
     clean = {k: v for k, v in os.environ.items() if k not in names}
-    served = Served(f"http://127.0.0.1:{port}", home, work, {**clean, "AGENTOS_HOME": str(home)})
+    served = Served(f"http://127.0.0.1:{port}", home, work, {**clean, "SAKHA_HOME": str(home)})
     # Only the server gets the key.
     process = subprocess.Popen(
         [sys.executable, "-c", CODE, "serve"],
@@ -397,13 +397,13 @@ def _serving(tmp: Path, model: str, key_name: str, key: str) -> Generator[Served
     try:
 
         def listening() -> bool:
-            assert process.poll() is None, "agentos serve stopped at start"
+            assert process.poll() is None, "sakha serve stopped at start"
             try:
                 return httpx.get(f"{served.base}/", timeout=2).status_code < 500
             except httpx.TransportError:
                 return False
 
-        _until("agentos serve to listen", 60, listening)
+        _until("sakha serve to listen", 60, listening)
         yield served
     finally:
         _stop(process)
@@ -532,7 +532,7 @@ def _scenario(browser: Browser, served: Served) -> None:
     assert "refused" in page.lower()
 
     # Revoking the browser sends its next page to pairing.
-    served.agentos("devices", "revoke", "browser")
+    served.sakha("devices", "revoke", "browser")
     browser.open(f"{base}/approve")
     assert browser.run("!!document.querySelector('input[name=code]')") is True
 

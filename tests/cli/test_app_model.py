@@ -6,21 +6,21 @@ from typing import Any
 from textual.screen import Screen
 from textual.widgets import Input, OptionList, Static
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.keyscreen import KeyScreen
-from agentos.cli.modelscreen import ModelScreen
-from agentos.core.audit import AuditEvent
-from agentos.core.config import parse_config
-from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
-from agentos.core.secrets import REDACTED
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.keyscreen import KeyScreen
+from sakha.cli.modelscreen import ModelScreen
+from sakha.core.audit import AuditEvent
+from sakha.core.config import parse_config
+from sakha.core.models import SUGGESTED_MODELS, ModelSpec, Provider
+from sakha.core.secrets import REDACTED
 from tests.support.chat import KEY, Chat, drive, until
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import text_reply
 from tests.support.transport import FixtureTransport
 
 TOGETHER_KEY = "tg-test-0123456789abcdef0123456789"
-WITH_OPENAI = {("agentos", "OPENAI_API_KEY"): KEY}
-WITH_TOGETHER = {**WITH_OPENAI, ("agentos", "TOGETHER_API_KEY"): TOGETHER_KEY}
+WITH_OPENAI = {("sakha", "OPENAI_API_KEY"): KEY}
+WITH_TOGETHER = {**WITH_OPENAI, ("sakha", "TOGETHER_API_KEY"): TOGETHER_KEY}
 
 
 def on_screen(chat: Chat, kind: type[Screen[Any]]) -> bool:
@@ -211,7 +211,7 @@ def test_model_6_a_key_given_there_is_saved_hidden_everywhere_and_the_switch_goe
         await answer(chat, ConfirmScreen, "1")
         await answer(chat, ConfirmScreen, "2")
         await until(lambda: current(chat).provider is Provider.TOGETHER, chat)
-        assert ("agentos", "TOGETHER_API_KEY") in chat.keychain.items
+        assert ("sakha", "TOGETHER_API_KEY") in chat.keychain.items
         assert chat.runtime.redactor.redact(f"x {TOGETHER_KEY} y") == f"x {REDACTED} y"
         assert chat.runtime.redactor.redact(f"x {KEY} y") == f"x {REDACTED} y"  # the old one too
         assert TOGETHER_KEY not in chat.screen_text()

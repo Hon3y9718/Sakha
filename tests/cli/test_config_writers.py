@@ -8,18 +8,18 @@ from pathlib import Path
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.home import (
+from sakha.cli.home import (
     add_allowed_domain,
     add_allowed_folder,
     add_trusted_command,
     set_default_model,
 )
-from agentos.core.config import parse_config
-from agentos.core.ids import UserId
-from agentos.core.models import ModelSpec, Provider
-from agentos.core.settings import default_config_text, differences
-from agentos.core.time import Timestamp
-from agentos.store.grants import GrantStore
+from sakha.core.config import parse_config
+from sakha.core.ids import UserId
+from sakha.core.models import ModelSpec, Provider
+from sakha.core.settings import default_config_text, differences
+from sakha.core.time import Timestamp
+from sakha.store.grants import GrantStore
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 from tests.support.terminal import Terminal
@@ -106,7 +106,7 @@ def write_grant(home: Path, user: Path) -> None:
 def setter(name: str, value: str) -> Callable[[Path, Path], None]:
     def write(home: Path, user: Path) -> None:
         term = Terminal(user)
-        term.environ = {"AGENTOS_HOME": str(home)}
+        term.environ = {"SAKHA_HOME": str(home)}
         assert term.run("config", "set", name, value) == 0
 
     return write
@@ -115,7 +115,7 @@ def setter(name: str, value: str) -> Callable[[Path, Path], None]:
 def check(writer: Callable[[Path, Path], None], key: str, text: str) -> None:
     with tempfile.TemporaryDirectory() as folder:
         user = Path(folder).resolve()
-        home = user / ".agentos"
+        home = user / ".sakha"
         home.mkdir(mode=0o700)
         (home / "config.toml").write_text(text)
         writer(home, user)
@@ -163,13 +163,13 @@ def test_cfgx_6_config_set_changes_only_its_own_line(text: str) -> None:
     check(setter("server.port", "9100"), "port", text)
 
 
-# Every writer works on the complete file AgentOS writes at first use (SET 2)
+# Every writer works on the complete file Sakha writes at first use (SET 2)
 
 
 def on_default_file(writer: Callable[[Path, Path], None]) -> str:
     with tempfile.TemporaryDirectory() as folder:
         user = Path(folder).resolve()
-        home = user / ".agentos"
+        home = user / ".sakha"
         home.mkdir(mode=0o700)
         (home / "config.toml").write_text(default_config_text(Provider.OPENAI))
         writer(home, user)
@@ -210,7 +210,7 @@ def test_set_2_config_set_changes_the_default_file_and_reset_puts_it_back() -> N
 
     def reset(home: Path, user: Path) -> None:
         term = Terminal(user)
-        term.environ = {"AGENTOS_HOME": str(home)}
+        term.environ = {"SAKHA_HOME": str(home)}
         term.interactive = True
         term.answers = ["y"]
         assert term.run("config", "set", "server.port", "9100") == 0

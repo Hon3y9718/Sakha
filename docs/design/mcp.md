@@ -1,8 +1,8 @@
 # MCP: outside tool sources (client side)
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 All MCP client design lives here: connectors, Google Workspace through Google's MCP servers,
-elicitation, browser-opening requests, and the candidate server list. AgentOS exposing itself
+elicitation, browser-opening requests, and the candidate server list. Sakha exposing itself
 as an MCP server, and the HTTP API, stay in `integrations.md`.
 
 ### Connectors (steps 2 and 6, PLAN "Connectors and MCP (CONN)"; Part A built 2026-12-25, see "Part A resumed")
@@ -11,18 +11,18 @@ as an MCP server, and the HTTP API, stay in `integrations.md`.
   and Google Workspace (Gmail, Drive, Calendar), which is just Google's own remote MCP servers
   added as configuration. All off until added and enabled. Order: MCP client first (stdio and
   streamable HTTP; a token header in Part A, OAuth with Google in Part B), Google on top, the MCP server last.
-- **One MCP client.** The hands client (`agentos.tools.mcpclient`) gains a transport
-  interface; the message reader lives in `agentos.core.mcp` and is shared by the hands
+- **One MCP client.** The hands client (`sakha.tools.mcpclient`) gains a transport
+  interface; the message reader lives in `sakha.core.mcp` and is shared by the hands
   driver, connectors and the MCP server. No MCP package: our own client on the standard
   library, pydantic at the boundary and `httpx` for remote servers.
 - **Adding a server:** `[connectors.mcp.<name>]` with `command` (a program and its
   arguments, never a shell line) or `url` (https only), `hosts`, `read`/`write` folders
   (inside `[files] allowed`), `secrets` (names only), `timeout_secs`, `trusted_tools`.
-  `agentos connectors add` shows in plain words what will run, where, with which hosts and
+  `sakha connectors add` shows in plain words what will run, where, with which hosts and
   secrets, and asks.
 - **Sandbox:** a stdio server runs only inside srt through the runner's long-running mode:
-  scrubbed env plus its own secrets, writes only to its state folder `<parent of the AgentOS home>/.agentos-connectors/<name>/`
-  (outside the AgentOS home, which stays denied both ways) and its
+  scrubbed env plus its own secrets, writes only to its state folder `<parent of the Sakha home>/.sakha-connectors/<name>/`
+  (outside the Sakha home, which stays denied both ways) and its
   listed folders, the shell's deny list unchanged, network only to its hosts (others asked
   live as NET). Fails closed. A remote server: its own host only, no redirects.
 - **Launchers (`npx`, `uvx`, `docker run` ...):** exact version required, fetched once at
@@ -43,7 +43,7 @@ as an MCP server, and the HTTP API, stay in `integrations.md`.
 - **Secrets:** keychain only; read when that server starts; only in that server's process
   env or its requests; in the `Redactor` at once; never in config, prompts, logs or audit.
 - **Limits:** per-call timeout, 1 MiB message cap, no retries, kill switch
-  (`/connectors stop`, `agentos connectors off --all`), Esc cancels a call.
+  (`/connectors stop`, `sakha connectors off --all`), Esc cancels a call.
 - **Audit:** every call, start, stop, tool review or change, refused request, host asked.
 
 #### Google Workspace: only through Google's MCP servers (decided 2026-12-24, GMCP)
@@ -79,7 +79,7 @@ Re-check before building; the spike records what the live servers say.
   redirects), the scopes, the secret names and the tool classification. No Google-specific code
   path in the client.
 - **Endpoints:** Google's `/mcp/v1` asks the user for sensitive actions through form elicitation;
-  `/mcp/v1self` is for hosts that cannot. AgentOS starts on `/mcp/v1self` and moves a server to
+  `/mcp/v1self` is for hosts that cannot. Sakha starts on `/mcp/v1self` and moves a server to
   `/mcp/v1` only when the user chooses. See Elicitation and Deleting below; the spike confirms
   which tools each form leaves us.
 - **Auth, each user brings their own OAuth client.** In Google Cloud: enable the APIs and the
@@ -100,7 +100,7 @@ Re-check before building; the spike records what the live servers say.
   - All MCP tool output is untrusted data, like web content: text only, labelled as external,
     capped, escaped, redacted. Nothing an MCP server returns can approve, deny or change an
     approval (invariant 8).
-  - Every Google tool is classified read or write in AgentOS's own table. A tool not in the table,
+  - Every Google tool is classified read or write in Sakha's own table. A tool not in the table,
     or new, is write (risky, asks every time) until classified; the server's tool list and hints
     never lower a risk.
   - Every write goes through the gate and the audit log, standing orders included.
@@ -110,7 +110,7 @@ Re-check before building; the spike records what the live servers say.
     and `copy_file`. Not registered even if the server lists them: `send_message`, `forward`,
     `reply`, `share_file`, `request_access`, `add_comment_reply` and every delete-class tool. The owner can allow
     one later by config, and it still asks every time.
-- **Gmail: drafts only.** AgentOS creates drafts; the user sends. "Open draft in Gmail" is the
+- **Gmail: drafts only.** Sakha creates drafts; the user sends. "Open draft in Gmail" is the
   handoff. This is **our policy**, not a limit of Google's servers (which list `send_message`,
   `forward` and `reply`). No sending feature and no workaround.
 - **Data kept from Google:** anything stored that is derived from Google data (summaries,
@@ -119,39 +119,39 @@ Re-check before building; the spike records what the live servers say.
   not stored unless a feature needs it.
 - **Quotas:** Google's rate-limit errors get a backoff and a plain message. A write is never
   retried automatically (no double write); a read may be.
-- **Connect, disconnect:** `agentos connect google` (wizard, PLAN GMCP, WIZ plan): explains what it
+- **Connect, disconnect:** `sakha connect google` (wizard, PLAN GMCP, WIZ plan): explains what it
   needs; links Google's "Quick setup for personal use"
   (`developers.google.com/workspace/guides/configure-mcp-servers#quick-setup`) and falls back to
   the manual steps; takes the client ID and secret through a hidden prompt into the secret store;
   runs the browser sign-in; checks each server (lists tools, one read call, shows the result);
   prints exactly which scopes were granted. On a headless VPS: sign in on another machine and move
-  the token, or use an SSH port forward (both documented in `deployment.md`). `agentos disconnect
-  google` deletes the tokens and revokes them at Google. `agentos connect drive-folder` and
-  `agentos connect calendar-ical` stay as options with no OAuth that never touch Google's APIs.
+  the token, or use an SSH port forward (both documented in `deployment.md`). `sakha disconnect
+  google` deletes the tokens and revokes them at Google. `sakha connect drive-folder` and
+  `sakha connect calendar-ical` stay as options with no OAuth that never touch Google's APIs.
 - **Elicitation (owner's decision 2026-12-24).** An MCP server can ask the user a question through
-  `elicitation` (the server sends text and fields, the client draws them). AgentOS handles it so
+  `elicitation` (the server sends text and fields, the client draws them). Sakha handles it so
   that it can never approve anything (invariant 8):
   - **Who may ask:** only servers whose config says `elicitation = "allow"`. Preloaded as allowed:
     Google's three hosts. Other well-known partners (the owner named Figma and Facebook) are
     preloaded only after their official MCP host is checked and written down here; until then they
-    are asked about at install like any other. For every other server, `agentos connectors add`
+    are asked about at install like any other. For every other server, `sakha connectors add`
     asks "Allow this server to ask you questions? yes / no" (default no). Not in the allowlist:
     refused and audited.
   - **What a question may hold:** form mode, a plain accept, decline or cancel and at most a choice
     from a fixed list. Any other field (text, number, a secret, a password, a payment detail) refuses
     the whole question. **URL mode** (the server wants a browser opened, for sign-in or a payment
     page) is not refused outright: the user is asked, with the full address shown and its domain
-    in bold, "Open this in your browser? yes once / no"; AgentOS opens it only on a yes, never
+    in bold, "Open this in your browser? yes once / no"; Sakha opens it only on a yes, never
     for a non-http(s) address or one with a user name in it, and never fills anything in. It is
     still an extra step that approves nothing (invariant 8), and with no one to ask it is refused.
-  - **How it is shown:** in AgentOS's own approval screen on the user's own devices (CLI, desktop,
-    web, phone), as "<server name> asks: <escaped text>", beside AgentOS's own exact action. It
+  - **How it is shown:** in Sakha's own approval screen on the user's own devices (CLI, desktop,
+    web, phone), as "<server name> asks: <escaped text>", beside Sakha's own exact action. It
     is an extra check only: it never approves, denies or changes an approval. The gate still asks
     for every write, and a "no" to the question blocks the call. With no one to ask (standing
     orders, headless with no device), a question is refused.
   - **The user's answers:** Yes, Always yes (for this server and this kind of question), No, and a
     server setting "ask every time" (default). An Always yes only skips the extra question, never
-    AgentOS's own approval.
+    Sakha's own approval.
   - **Log:** every question (server, text as shown, fields), every answer and who gave it, every
     refusal, for every server.
   - **Approvals for any MCP stay on:** every write from any server asks through the gate and is
@@ -161,17 +161,17 @@ Re-check before building; the spike records what the live servers say.
     answered "declined" and dialogs that dismiss themselves; Hermes' docs do not mention elicitation
     and rely on reviewed, disabled-by-default servers and OS-level limits. The MCP spec forbids
     asking for secrets in form mode and says URL mode must show the target domain and get consent;
-    AgentOS is stricter (allowlist, no free text, URL mode only after a yes with the full address).
+    Sakha is stricter (allowlist, no free text, URL mode only after a yes with the full address).
 - **Deleting (owner's decision 2026-12-24).** No delete-class action is ever done through an MCP server:
   tools whose names or classification mean delete, trash, remove, purge, wipe or destroy
   (`delete_event`, `trash_message`, `trash_thread`, `trash_file`, and the like) are never
   registered, even if the server lists them, even with an Always yes. When the user asks for one,
-  AgentOS says plainly that it cannot do that through a connector and gives the link or the steps
+  Sakha says plainly that it cannot do that through a connector and gives the link or the steps
   to do it themselves (for example the event's link in Google Calendar and where the Delete
   button is). The owner decided 2026-12-24: no triple-approval path. The built-in file tools' own
   delete (which always asks) is a separate thing.
 - **Known outside MCP servers (candidates, checked 2026-12-24 by web search; each is added only by the user
-  with `agentos connectors add`, which asks about questions, hosts and secrets; none is on until then).**
+  with `sakha connectors add`, which asks about questions, hosts and secrets; none is on until then).**
   An official endpoint here is a lead to verify against the vendor's own docs at add time, not a promise.
   | Service | Endpoint found | Notes |
   |---|---|---|
@@ -183,8 +183,8 @@ Re-check before building; the spike records what the live servers say.
   | Facebook / Meta, Slack | nothing found | not preloaded |
   The MCP project's official registry (`registry.modelcontextprotocol.io`, `GET /v0.1/servers`) is a place to look servers up; a registry entry is never trusted for its risk.
 - **Known limitations (also in the README):** no sending, replying or forwarding email through
-  AgentOS (our choice; Google's servers can); Gmail attachment download is not in Gmail's tool list;
-  Drive can share, trash and copy at Google but AgentOS does not expose share or any delete in v1, and
+  Sakha (our choice; Google's servers can); Gmail attachment download is not in Gmail's tool list;
+  Drive can share, trash and copy at Google but Sakha does not expose share or any delete in v1, and
   has no explicit move or rename tool to rely on; everything depends on Google's hosted servers
   being up. The Google Workspace CLI (`gwscli`, mentioned on Google's pages) is a possible later
   option, not planned.

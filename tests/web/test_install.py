@@ -15,7 +15,7 @@ from tests.web.test_session import paired_browser, with_cookie
 
 pytestmark = pytest.mark.anyio
 
-STATIC = Path(__file__).parents[2] / "src/agentos/web/static"
+STATIC = Path(__file__).parents[2] / "src/sakha/web/static"
 MOTION = "/static/vendor/motion-15.0.3.js"
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -58,7 +58,7 @@ async def test_web_22_the_page_links_a_manifest_served_from_this_origin(tmp_path
         assert response.status_code == 200
         assert response.headers["content-type"].split(";")[0] == "application/manifest+json"
         manifest = json.loads(response.text)
-        assert manifest["name"] == "AgentOS"
+        assert manifest["name"] == "Sakha"
         assert manifest["display"] == "standalone"
         assert manifest["start_url"] == "/"
         assert manifest["scope"] == "/"

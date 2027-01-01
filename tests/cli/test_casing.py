@@ -7,8 +7,8 @@ from pathlib import Path
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.slash import parse
-from agentos.cli.usage import CLI_COMMANDS, matchable_words
+from sakha.cli.slash import parse
+from sakha.cli.usage import CLI_COMMANDS, matchable_words
 from tests.support.terminal import Terminal, configured
 
 
@@ -38,7 +38,7 @@ def test_case_1_dash_v_prints_the_version_like_the_long_and_capital_forms(tmp_pa
         term = Terminal(tmp_path)
         results.append((term.run(flag), term.out, term.err))
     assert results[0][0] == 0
-    assert results[0][1][0].startswith("agentos ")
+    assert results[0][1][0].startswith("sakha ")
     assert results[1] == results[0]
     assert results[2] == results[0]
 

@@ -2,7 +2,7 @@
 
 import asyncio
 
-from agentos.core.approval import (
+from sakha.core.approval import (
     ApprovalAnswer,
     ApprovalDecision,
     ApprovalRequest,

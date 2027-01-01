@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.skills.checks import (
+from sakha.skills.checks import (
     MAX_BYTES,
     CheckedSkill,
     CheckError,

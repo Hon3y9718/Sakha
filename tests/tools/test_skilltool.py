@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import Safe, ToolError, ToolOutput
-from agentos.skills.checks import check
-from agentos.skills.drafts import drafts_dir, list_drafts, read_draft
-from agentos.skills.library import (
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.tools import Safe, ToolError, ToolOutput
+from sakha.skills.checks import check
+from sakha.skills.drafts import drafts_dir, list_drafts, read_draft
+from sakha.skills.library import (
     State,
     approve,
     find,
@@ -18,7 +18,7 @@ from agentos.skills.library import (
     skill_message,
     skills_dir,
 )
-from agentos.tools.skilltool import ProposeSkillTool, UseSkillTool
+from sakha.tools.skilltool import ProposeSkillTool, UseSkillTool
 from tests.support.schema import argument_types
 
 NOW = 1_700_000_000_000
@@ -44,7 +44,7 @@ def install_skill(
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
-    path = tmp_path / "agentos"
+    path = tmp_path / "sakha"
     path.mkdir()
     return path
 

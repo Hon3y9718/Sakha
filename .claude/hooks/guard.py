@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse guard for AgentOS: keeps the agent's git and gh commands off `main`.
+"""PreToolUse guard for Sakha: keeps the agent's git and gh commands off `main`.
 
 Commits, merges and pushes are allowed on other branches. Anything that would change `main`,
 force a push, delete a remote branch, push a secret or call GitHub in an unlisted way is refused
@@ -275,7 +275,7 @@ def main() -> None:
 
     reason = check(command, branch, pr_base, lambda: pushed_secrets(cwd), branch_of, live_runs)
     if reason:
-        print(f"Blocked by AgentOS guard: {reason}.", file=sys.stderr)
+        print(f"Blocked by Sakha guard: {reason}.", file=sys.stderr)
         sys.exit(2)
 
 

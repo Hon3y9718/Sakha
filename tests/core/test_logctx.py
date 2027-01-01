@@ -6,22 +6,22 @@ from collections.abc import Iterator
 
 import pytest
 
-from agentos.core.ids import TaskId, UserId
-from agentos.core.logctx import bind_step, bind_task, log_event, unbind
+from sakha.core.ids import TaskId, UserId
+from sakha.core.logctx import bind_step, bind_task, log_event, unbind
 from tests.support.logs import LogCapture
 
 
 @pytest.fixture
 def capture() -> Iterator[LogCapture]:
     handler = LogCapture()
-    logger = logging.getLogger("agentos.test.logctx")
+    logger = logging.getLogger("sakha.test.logctx")
     logger.setLevel(logging.DEBUG)
     logger.addHandler(handler)
     yield handler
     logger.removeHandler(handler)
 
 
-LOGGER = logging.getLogger("agentos.test.logctx")
+LOGGER = logging.getLogger("sakha.test.logctx")
 
 
 def stamped(record: logging.LogRecord) -> tuple[object, object, object, object]:
@@ -127,7 +127,7 @@ def test_log_1_an_event_carries_its_name_and_its_fields_and_uses_the_level_given
 
 
 def test_log_1_an_event_below_the_loggers_level_is_not_made(capture: LogCapture) -> None:
-    quiet = logging.getLogger("agentos.test.quiet")
+    quiet = logging.getLogger("sakha.test.quiet")
     quiet.setLevel(logging.ERROR)
     quiet.addHandler(capture)
     try:

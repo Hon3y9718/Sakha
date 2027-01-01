@@ -9,15 +9,15 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.gate import NeedsGrant
-from agentos.core.grants import Grant, refusal
-from agentos.core.models import ToolCall
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolError
-from agentos.tools.files import ListDirTool, ReadFileTool
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.search import GlobTool, SearchTool
-from agentos.tools.writes import DeleteFileTool, EditFileTool, WriteFileTool
+from sakha.core.gate import NeedsGrant
+from sakha.core.grants import Grant, refusal
+from sakha.core.models import ToolCall
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolError
+from sakha.tools.files import ListDirTool, ReadFileTool
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.search import GlobTool, SearchTool
+from sakha.tools.writes import DeleteFileTool, EditFileTool, WriteFileTool
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class World:
     desktop: Path  # granted for reading, holds an .env
     outside: Path
     home: Path
-    agentos: Path
+    sakha: Path
 
 
 @pytest.fixture
@@ -35,14 +35,14 @@ def world(tmp_path: Path) -> World:
     base = tmp_path.resolve()
     w = World(
         base, base / "work", base / "home" / "Desktop", base / "outside", base / "home",
-        base / "home" / ".agentos",
+        base / "home" / ".sakha",
     )  # fmt: skip
     for folder in (
         w.work,
         w.desktop / "sub",
         w.outside,
         w.home / ".ssh",
-        w.agentos,
+        w.sakha,
         w.work / "sub",
     ):
         folder.mkdir(parents=True, exist_ok=True)
@@ -56,7 +56,7 @@ def world(tmp_path: Path) -> World:
 @pytest.fixture
 def folders(world: World) -> Iterator[AllowedFolders]:
     grant = Grant(str(world.desktop), "read", Timestamp(1), "cli")
-    allowed = AllowedFolders([world.work], world.home, world.agentos, [grant])
+    allowed = AllowedFolders([world.work], world.home, world.sakha, [grant])
     yield allowed
     allowed.close()
 
@@ -166,7 +166,7 @@ def test_acc_4_a_link_to_a_refused_place_cannot_be_added(
 def test_acc_4_a_grant_list_with_a_refused_place_does_not_start(world: World) -> None:
     bad = Grant(str(world.home), "write", Timestamp(1), "cli")
     with pytest.raises(ToolError):
-        AllowedFolders([world.work], world.home, world.agentos, [bad])
+        AllowedFolders([world.work], world.home, world.sakha, [bad])
 
 
 def test_acc_3_a_path_outside_every_folder_needs_a_grant_with_its_resolved_path(
@@ -223,7 +223,7 @@ def test_acc_3_a_place_that_may_never_be_granted_is_not_offered_a_grant(
         str(world.home),
         f"{world.home}/.ssh",
         f"{world.home}/.ssh/id",
-        str(world.agentos),
+        str(world.sakha),
         "/",
         "/etc",
     ):
@@ -241,7 +241,7 @@ def test_acc_3_calls_that_name_no_path_or_other_tools_need_no_grant(
 
 
 def test_acc_3_with_no_folder_a_relative_path_names_nothing_to_grant(world: World) -> None:
-    empty = AllowedFolders([], world.home, world.agentos)
+    empty = AllowedFolders([], world.home, world.sakha)
     assert empty.outside(call("list_dir", path="sub")) is None
     empty.close()
 
@@ -255,13 +255,13 @@ _PIECES = st.sampled_from(
 def tree(tmp_path_factory: pytest.TempPathFactory) -> World:
     base = tmp_path_factory.mktemp("tree").resolve()
     w = World(base, base / "work", base / "home" / "Desktop", base / "outside", base / "home",
-              base / "home" / ".agentos")  # fmt: skip
+              base / "home" / ".sakha")  # fmt: skip
     for folder in (
         w.work / "sub" / "deep",
         w.desktop,
         w.outside / "sub",
         w.home / ".ssh",
-        w.agentos,
+        w.sakha,
     ):
         folder.mkdir(parents=True)
     for file in (w.work / "note.txt", w.outside / "other.txt", w.desktop / "note.txt"):
@@ -289,7 +289,7 @@ def test_acc_3_no_spelling_of_a_path_lets_a_tool_reach_a_file_outside_the_folder
     prefix = f"{named[root]}/" if root in named and start == "/" else start
     raw = prefix + "/".join(pieces)
     grant = Grant(str(tree.desktop), "read", Timestamp(1), "cli")
-    folders = AllowedFolders([tree.work], tree.home, tree.agentos, [grant])
+    folders = AllowedFolders([tree.work], tree.home, tree.sakha, [grant])
     try:
         for name, write in (("read_file", False), ("write_file", True)):
             try:
@@ -305,30 +305,30 @@ def test_acc_3_no_spelling_of_a_path_lets_a_tool_reach_a_file_outside_the_folder
                 never = refusal(
                     _parts(need.path),
                     home=_parts(str(tree.home)),
-                    agentos_home=_parts(str(tree.agentos)),
+                    sakha_home=_parts(str(tree.sakha)),
                 )
                 assert never is None
     finally:
         folders.close()
 
 
-def test_acc_6_no_file_tool_can_write_or_edit_inside_the_agentos_home_even_in_a_write_grant(
+def test_acc_6_no_file_tool_can_write_or_edit_inside_the_sakha_home_even_in_a_write_grant(
     world: World,
 ) -> None:
-    config = world.agentos / "config.toml"
+    config = world.sakha / "config.toml"
     config.write_text('model = "ollama:llama"\n')
-    allowed = AllowedFolders([world.home / "Desktop", world.home], world.home, world.agentos)
+    allowed = AllowedFolders([world.home / "Desktop", world.home], world.home, world.sakha)
     try:
         for tool, args in (
             (WriteFileTool(allowed), {"path": str(config), "content": "x", "overwrite": True}),
-            (WriteFileTool(allowed), {"path": str(world.agentos / "new"), "content": "x"}),
+            (WriteFileTool(allowed), {"path": str(world.sakha / "new"), "content": "x"}),
             (EditFileTool(allowed, 1000), {"path": str(config), "old": "model", "new": "x"}),
             (DeleteFileTool(allowed, lambda _: None), {"path": str(config)}),
         ):
             with pytest.raises(ToolError, match="protected"):
                 asyncio.run(tool.run(args))  # type: ignore[arg-type]
         with pytest.raises(ToolError):
-            allowed.add(world.agentos, "write")
+            allowed.add(world.sakha, "write")
     finally:
         allowed.close()
     assert config.read_text() == 'model = "ollama:llama"\n'
@@ -348,7 +348,7 @@ def test_acc_4_a_write_outside_every_folder_says_so_and_a_relative_or_refused_ad
 
 
 def test_acc_4_a_bare_tilde_means_the_home_folder(world: World) -> None:
-    allowed = AllowedFolders([world.home], world.home, world.agentos)
+    allowed = AllowedFolders([world.home], world.home, world.sakha)
     try:
         with allowed.resolve("~") as target:
             assert target.path == str(world.home)
@@ -360,7 +360,7 @@ def test_acc_4_writing_to_a_read_folder_is_refused_whatever_way_the_path_is_writ
     world: World,
 ) -> None:
     grant = Grant(str(world.desktop), "read", Timestamp(1), "cli")
-    allowed = AllowedFolders([], world.home, world.agentos, [grant])
+    allowed = AllowedFolders([], world.home, world.sakha, [grant])
     try:
         for raw in ("~/Desktop/new.txt", "new.txt", f"{world.desktop}/new.txt"):
             with pytest.raises(ToolError, match="only granted for reading"):

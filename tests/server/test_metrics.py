@@ -12,14 +12,14 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 
-from agentos.core.approval import ApprovalRequest
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.pending import PendingApprovals
-from agentos.core.time import Timestamp
-from agentos.server.app import create_app
-from agentos.server.metrics import Metrics, monitor_lines
-from agentos.store.logs import ModelCalls
+from sakha.core.approval import ApprovalRequest
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.pending import PendingApprovals
+from sakha.core.time import Timestamp
+from sakha.server.app import create_app
+from sakha.server.metrics import Metrics, monitor_lines
+from sakha.store.logs import ModelCalls
 from tests.server.harness import Server, serving
 from tests.support.approval import ScriptedApprover
 from tests.support.model import says
@@ -84,7 +84,7 @@ async def run_task(app: Starlette, server: Server, token: str, text: str) -> Non
 
 def put_log(server: Server, at: int, level: int, event: str, **data: object) -> None:
     """Writes a log row stamped at a chosen time."""
-    record = logging.LogRecord("agentos.test", level, __file__, 1, event, None, None)
+    record = logging.LogRecord("sakha.test", level, __file__, 1, event, None, None)
     record.created = at / 1000
     record.event = event
     record.data = data

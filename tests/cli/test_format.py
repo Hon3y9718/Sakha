@@ -6,10 +6,10 @@ import uuid
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.format import audit_lines, clock_text, task_lines
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.task import (
+from sakha.cli.format import audit_lines, clock_text, task_lines
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.task import (
     Cancelled,
     Channel,
     Failed,
@@ -18,7 +18,7 @@ from agentos.core.task import (
     Task,
     UserCommand,
 )
-from agentos.core.time import Timestamp
+from sakha.core.time import Timestamp
 from tests.support.clock import FixedClock
 
 # 2026-12-22 14:03:11 UTC
@@ -133,15 +133,15 @@ def test_sta_13_no_line_ever_holds_a_hiding_character_or_a_line_break(
 # LOG 6: log lines
 
 
-from agentos.cli.format import log_lines  # noqa: E402
-from agentos.store.logs import LogRow  # noqa: E402
+from sakha.cli.format import log_lines  # noqa: E402
+from sakha.store.logs import LogRow  # noqa: E402
 
 
 def row(**changes: object) -> LogRow:
     values: dict[str, object] = {
         "at": Timestamp(T0),
         "level": "INFO",
-        "logger": "agentos.events",
+        "logger": "sakha.events",
         "event": "model_call",
         "task": "0198-task",
         "user": "local",

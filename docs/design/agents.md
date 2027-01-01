@@ -1,10 +1,10 @@
 # The family of agents
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence. Full plan and criteria: `docs/PLAN.md` section 26 (FAM). Proposed 2026-12-27, not built.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence. Full plan and criteria: `docs/PLAN.md` section 26 (FAM). Proposed 2026-12-27, not built.
 
 ## Shape
 - One root (the main agent, which talks to the user), helpers (one job, then gone) and family members (named, long-lived, idle until woken). Every agent is an ordinary `ToolLoopAgent` with its own gate, audit trail and a narrower-or-equal tool list.
-- Core (`core/family.py`, `core/budget.py`, `core/loopguard.py`): types, the budget tree, the loop guard, the slot rule. No I/O. `agentos.family` (supervisor, bus, governor, spawn tools) holds the asyncio code; `store/family.py` holds SQLite tables.
+- Core (`core/family.py`, `core/budget.py`, `core/loopguard.py`): types, the budget tree, the loop guard, the slot rule. No I/O. `sakha.family` (supervisor, bus, governor, spawn tools) holds the asyncio code; `store/family.py` holds SQLite tables.
 
 ## Rules that never bend
 - Authority: an agent exists only under a user command or a standing order (its mandate, copied from its parent, never from model text). Members sleep until woken.

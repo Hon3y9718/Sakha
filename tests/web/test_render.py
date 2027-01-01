@@ -5,8 +5,8 @@ from html.parser import HTMLParser
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.escape import escape_for_display
-from agentos.web.render import EMPTY, render
+from sakha.core.escape import escape_for_display
+from sakha.web.render import EMPTY, render
 
 Attrs = tuple[tuple[str, str | None], ...]
 

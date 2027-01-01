@@ -8,8 +8,8 @@ from textual.app import App, ComposeResult
 from textual.pilot import Pilot
 from textual.widgets import OptionList, Static
 
-from agentos.cli.approval import POINTER
-from agentos.cli.confirm import ConfirmScreen
+from sakha.cli.approval import POINTER
+from sakha.cli.confirm import ConfirmScreen
 
 RLO = chr(0x202E)
 

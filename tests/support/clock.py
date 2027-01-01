@@ -2,7 +2,7 @@
 
 import asyncio
 
-from agentos.core.time import Timestamp
+from sakha.core.time import Timestamp
 
 
 class FixedClock:

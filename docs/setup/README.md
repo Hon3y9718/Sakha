@@ -1,7 +1,7 @@
-# Setup: steps outside AgentOS
+# Setup: steps outside Sakha
 
-Everything the owner has to do **outside** the AgentOS code lives here: websites, consoles and
-accounts that AgentOS needs but cannot create for you. One page per task, plain steps, in order.
+Everything the owner has to do **outside** the Sakha code lives here: websites, consoles and
+accounts that Sakha needs but cannot create for you. One page per task, plain steps, in order.
 
 Rules for these pages:
 - Never put a key, secret, token, password, client secret, account id or personal address in them.
@@ -12,7 +12,7 @@ Rules for these pages:
 
 | Page | What it sets up | Needed for |
 |---|---|---|
-| `google-oauth.md` | Google Cloud project, consent screen and an OAuth client | Gmail, Drive and Calendar through Google's MCP servers (`agentos connect google`) |
+| `google-oauth.md` | Google Cloud project, consent screen and an OAuth client | Gmail, Drive and Calendar through Google's MCP servers (`sakha connect google`) |
 
 Setup steps that already exist elsewhere:
 - Hosting the server on a VPS: `docs/deploy/QUICKSTART.md` and `docs/deploy/OPS.md`.

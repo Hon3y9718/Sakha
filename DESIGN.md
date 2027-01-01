@@ -1,5 +1,5 @@
 ---
-name: AgentOS web
+name: Sakha web
 description: A chat-first assistant in one shell, eight themes; approvals are the careful, plain part.
 themes: [concierge, command, studio, midnight, clear, atelier, grove, signal]
 default_theme: concierge
@@ -17,8 +17,8 @@ server by plain forms (`/settings/theme`, `/settings/assistant`). The server wri
 Every theme defines the same tokens: thirteen colours as `light-dark()` pairs, fonts, type size,
 radius, spacing, border weight, label case, shadow, motion amount and the wordmark. The list, the
 contrast pairs and the look rules (no purple, gradients, glows, glass or generic blue-button look) are
-in `design/mockups/THEMES.md`; the values in `src/agentos/web/static/themes.css`, shared rules in
-`static/agentos.css`. Every pair meets WCAG AA (text 4.5:1, control borders and focus rings 3:1) in
+in `design/mockups/THEMES.md`; the values in `src/sakha/web/static/themes.css`, shared rules in
+`static/sakha.css`. Every pair meets WCAG AA (text 4.5:1, control borders and focus rings 3:1) in
 all sixteen variants, checked by `tests/web/test_themes.py`.
 
 ## Typography
@@ -43,7 +43,7 @@ approval steps. The final art follows `docs/design/character-brief.md`.
   focused and outlined in the danger colour; Approve neutral, never the primary style. The exact
   action is shown whole, as plain text.
 - **Plain text from outside:** tool output, email and file text sit in a dashed, labelled block in
-  the monospace; AgentOS's own words never use it.
+  the monospace; Sakha's own words never use it.
 - **State words:** every dot or colour has its word (Running, Waiting for you, Done, Failed,
   Cancelled); colour never carries meaning alone.
 

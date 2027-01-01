@@ -110,7 +110,7 @@ test('RUN 5: a write outside the allowed folders is blocked and reported', () =>
 
 test('RUN 5: the denied home folder cannot be read and the attempt is reported', () =>
   inWorld(async (world) => {
-    const canary = path.join(os.homedir(), `.agentos-runner-test-${crypto.randomUUID()}`);
+    const canary = path.join(os.homedir(), `.sakha-runner-test-${crypto.randomUUID()}`);
     const secret = `secret-${crypto.randomUUID()}`;
     fs.writeFileSync(canary, secret, { mode: 0o600 });
     try {

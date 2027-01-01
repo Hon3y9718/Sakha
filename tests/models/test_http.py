@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 
-from agentos.models.http import HttpResponse, HttpxTransport, TransportError
+from sakha.models.http import HttpResponse, HttpxTransport, TransportError
 
 
 def post(handler: httpx.MockTransport) -> HttpResponse:

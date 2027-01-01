@@ -2,8 +2,8 @@
 **What:** run a single task without the chat.
 
 **Use**
-- `agentos run "what files are in my work folder?"`
-- `echo "summarise this" | agentos run -`
+- `sakha run "what files are in my work folder?"`
+- `echo "summarise this" | sakha run -`
 - Exit code: 0 done, 1 task failed, 2 bad settings, 130 Ctrl+C.
 
 **Consequences**

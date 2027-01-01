@@ -10,12 +10,12 @@ import httpx
 import pytest
 from textual.screen import ModalScreen
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.skillscreen import SkillReviewScreen
-from agentos.skills.fetch import FetchedSkill, FetchError, HostNotApproved
-from agentos.skills.hostask import fetch_approved, update_header
-from agentos.skills.lock import read_lock
-from agentos.skills.sources import parse_source
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.skillscreen import SkillReviewScreen
+from sakha.skills.fetch import FetchedSkill, FetchError, HostNotApproved
+from sakha.skills.hostask import fetch_approved, update_header
+from sakha.skills.lock import read_lock
+from sakha.skills.sources import parse_source
 from tests.cli.test_app_skills import CONFIG, answer, command, on_screen
 from tests.support.chat import Chat, drive, until
 

@@ -1,6 +1,6 @@
 ---
 name: blind-test-review
-description: Use after a feature's tests pass in AgentOS. An independent blind-tester subagent writes adversarial tests from the spec without seeing the implementation, then mutation testing checks the suite catches bugs.
+description: Use after a feature's tests pass in Sakha. An independent blind-tester subagent writes adversarial tests from the spec without seeing the implementation, then mutation testing checks the suite catches bugs.
 ---
 
 # Blind test review

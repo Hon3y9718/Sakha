@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos connectors` (docs/PLAN.md, CONN 1, 3, 4, 5, 21 and ELI 1)."""
+"""Acceptance tests for `sakha connectors` (docs/PLAN.md, CONN 1, 3, 4, 5, 21 and ELI 1)."""
 
 import json
 import stat
@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.audit import AuditEvent
-from agentos.core.ids import UserId
-from agentos.core.models import Provider
-from agentos.core.secrets import Redactor
-from agentos.core.settings import default_config_text
-from agentos.core.time import SystemClock
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.connectors import SqliteConnectorStore
+from sakha.core.audit import AuditEvent
+from sakha.core.ids import UserId
+from sakha.core.models import Provider
+from sakha.core.secrets import Redactor
+from sakha.core.settings import default_config_text
+from sakha.core.time import SystemClock
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.connectors import SqliteConnectorStore
 from tests.support.keychain import FakeKeychain
 from tests.support.terminal import Terminal, configured
 
@@ -51,7 +51,7 @@ def connectors(term: Terminal, *words: str) -> int:
 
 
 def config_of(term: Terminal) -> dict[str, object]:
-    return tomllib.loads((term.agentos / "config.toml").read_text())
+    return tomllib.loads((term.sakha / "config.toml").read_text())
 
 
 def servers(term: Terminal) -> dict[str, dict[str, object]]:
@@ -61,7 +61,7 @@ def servers(term: Terminal) -> dict[str, dict[str, object]]:
 
 
 def audited(term: Terminal) -> list[AuditEvent]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return [e for e in log.without_task() if e.kind.startswith("connector_")]
     finally:
@@ -96,8 +96,8 @@ def test_conn_5_list_shows_name_kind_state_hosts_trusted_tools_and_questions(
     tmp_path: Path,
 ) -> None:
     term = term_in(tmp_path)
-    (term.agentos / "config.toml").write_text(
-        (term.agentos / "config.toml").read_text()
+    (term.sakha / "config.toml").write_text(
+        (term.sakha / "config.toml").read_text()
         + '[connectors.mcp.docs]\nurl = "https://mcp.example.com/x"\nenabled = true\n'
         + 'hosts = ["cdn.example.com"]\ntrusted_tools = ["search"]\nelicitation = "allow"\n'
         + '[connectors.mcp.notes]\ncommand = ["server"]\n'
@@ -134,7 +134,7 @@ def test_conn_3_add_shows_what_it_means_then_adds_it_switched_off_on_yes(tmp_pat
     for part in (
         "server --flag",
         "sandbox",
-        str(term.agentos.parent / ".agentos-connectors" / "notes"),
+        str(term.sakha.parent / ".sakha-connectors" / "notes"),
         "~/work",
         "api.example.com",
         "NOTES_TOKEN",
@@ -146,15 +146,15 @@ def test_conn_3_add_shows_what_it_means_then_adds_it_switched_off_on_yes(tmp_pat
     assert block["command"] == ["server", "--flag"]
     assert block["enabled"] is False
     assert block["secrets"] == {"NOTES_TOKEN": "NOTES_API_TOKEN"}
-    assert term.keychain.items[("agentos", "NOTES_TOKEN")] == VALUE
-    state = term.agentos.parent / ".agentos-connectors" / "notes"
+    assert term.keychain.items[("sakha", "NOTES_TOKEN")] == VALUE
+    state = term.sakha.parent / ".sakha-connectors" / "notes"
     assert stat.S_IMODE(state.stat().st_mode) == 0o700
-    assert stat.S_IMODE((term.agentos / "config.toml").stat().st_mode) == 0o600
+    assert stat.S_IMODE((term.sakha / "config.toml").stat().st_mode) == 0o600
 
 
 def test_conn_3_add_keeps_the_rest_of_the_config_file_as_it_was(tmp_path: Path) -> None:
     term = term_in(tmp_path)
-    path = term.agentos / "config.toml"
+    path = term.sakha / "config.toml"
     before = "# my notes\n" + path.read_text()
     path.write_text(before)
     add_one(term)
@@ -175,20 +175,20 @@ def test_conn_3_add_for_a_url_server_says_the_models_arguments_go_to_that_host(
 @pytest.mark.parametrize("answer", ["", "n", "no", "anything"])
 def test_conn_3_anything_but_yes_adds_nothing(tmp_path: Path, answer: str) -> None:
     term = term_in(tmp_path, answer)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, "add", "notes", "--", "server") == 1
-    assert (term.agentos / "config.toml").read_text() == before
-    assert not (term.agentos / "connectors").exists()
+    assert (term.sakha / "config.toml").read_text() == before
+    assert not (term.sakha / "connectors").exists()
     assert audited(term) == []
     assert term.keychain.items == {}
 
 
 def test_conn_3_with_no_terminal_it_refuses_and_adds_nothing(tmp_path: Path) -> None:
     term = term_in(tmp_path, interactive=False)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, "add", "notes", "--", "server") == 1
     assert "terminal" in "\n".join(term.err)
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
 
 
 @pytest.mark.parametrize(
@@ -208,10 +208,10 @@ def test_conn_3_a_server_the_config_would_refuse_is_named_and_adds_nothing(
     tmp_path: Path, words: tuple[str, ...]
 ) -> None:
     term = term_in(tmp_path, "y", "n", VALUE)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, *words) != 0
     assert term.err
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
     assert audited(term) == []
     assert term.keychain.items == {}
 
@@ -236,9 +236,9 @@ def test_eli_1_yes_to_questions_is_written_and_the_default_is_no(tmp_path: Path)
 def test_conn_3_a_secret_that_cannot_be_kept_adds_nothing(tmp_path: Path) -> None:
     term = term_in(tmp_path, "y", "n", VALUE)
     term.keychain = FakeKeychain(absent=True)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, "add", "notes", "--secret", "NOTES_TOKEN=T", "--", "server") != 0
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
 
 
 # CONN 4: a launcher is fetched once, inside the sandbox, with only its registry host
@@ -290,7 +290,7 @@ def test_conn_4_the_fetch_can_write_only_the_connectors_own_folder(tmp_path: Pat
     record = fake_runner(tmp_path, term)
     assert connectors(term, "add", "notes", "--", "npx", "p@1.0.0") == 0
     request = json.loads(record.read_text().splitlines()[0])
-    state = str(term.agentos.parent / ".agentos-connectors" / "notes")
+    state = str(term.sakha.parent / ".sakha-connectors" / "notes")
     scratch = request["env"]["HOME"].rsplit("/", 1)[0]
     assert request["config"]["filesystem"]["allowWrite"] == [state, scratch]
 
@@ -298,10 +298,10 @@ def test_conn_4_the_fetch_can_write_only_the_connectors_own_folder(tmp_path: Pat
 def test_conn_4_a_failed_fetch_adds_nothing(tmp_path: Path) -> None:
     term = term_in(tmp_path, "y", "n", VALUE)
     fake_runner(tmp_path, term, code=1)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     code = connectors(term, "add", "notes", "--secret", "NOTES_TOKEN=T", "--", "npx", "p@1.0.0")
     assert code != 0
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
     assert term.keychain.items == {}
 
 
@@ -359,9 +359,9 @@ def test_conn_11_off_all_turns_every_connector_off_and_audits_it_as_the_user(
 def test_conn_11_off_all_with_nothing_on_says_so_and_changes_nothing(tmp_path: Path) -> None:
     term = term_in(tmp_path)
     add_one(term)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, "off", "--all") == 0
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
     assert "no connector is on" in "\n".join(term.out)
     assert "connector_all_off" not in [e.kind for e in audited(term)]
 
@@ -388,14 +388,14 @@ def test_conn_21_every_change_is_an_action_of_the_user_and_never_holds_a_secret(
 def test_conn_21_if_the_audit_cannot_be_written_nothing_changes(tmp_path: Path) -> None:
     term = term_in(tmp_path)
     add_one(term)
-    (term.agentos / "agentos.db").chmod(0o400)
-    before = (term.agentos / "config.toml").read_text()
+    (term.sakha / "sakha.db").chmod(0o400)
+    before = (term.sakha / "config.toml").read_text()
     assert connectors(term, "enable", "notes") != 0
     term.answers[:0] = ["y", "n", VALUE]
     assert connectors(term, "add", "more", "--secret", "A_TOKEN=T", "--", "server") != 0
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
     assert term.keychain.items == {}
-    assert not (term.agentos.parent / ".agentos-connectors" / "more").exists()
+    assert not (term.sakha.parent / ".sakha-connectors" / "more").exists()
 
 
 # remove and secret
@@ -413,26 +413,26 @@ def test_conn_5_remove_deletes_its_secrets_and_fingerprints_but_keeps_audit_and_
     tmp_path: Path,
 ) -> None:
     term = term_in(tmp_path, "y", "n", VALUE)
-    term.keychain.items[("agentos", "KEEP_ME")] = "other-value-123"
+    term.keychain.items[("sakha", "KEEP_ME")] = "other-value-123"
     assert connectors(term, "add", "notes", "--secret", "NOTES_TOKEN=T", "--", "server") == 0
     add_one(term, "other")
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
-    store = SqliteConnectorStore(term.agentos / "agentos.db", SystemClock(), UserId.local(), audit)
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
+    store = SqliteConnectorStore(term.sakha / "sakha.db", SystemClock(), UserId.local(), audit)
     store.confirm("notes", "search", "f" * 64)
     store.confirm("other", "search", "e" * 64)
     term.answers[:0] = ["y"]
     assert connectors(term, "remove", "notes") == 0
     assert "notes" not in servers(term)
     assert "other" in servers(term)
-    assert ("agentos", "NOTES_TOKEN") not in term.keychain.items
-    assert ("agentos", "KEEP_ME") in term.keychain.items
+    assert ("sakha", "NOTES_TOKEN") not in term.keychain.items
+    assert ("sakha", "KEEP_ME") in term.keychain.items
     assert store.confirmed("notes") == {}
     assert store.confirmed("other") == {"search": "e" * 64}
     store.close()
     audit.close()
     assert "connector_added" in [e.kind for e in audited(term)]
     assert "connector_removed" in [e.kind for e in audited(term)]
-    assert (term.agentos.parent / ".agentos-connectors" / "notes").is_dir()
+    assert (term.sakha.parent / ".sakha-connectors" / "notes").is_dir()
     assert "left" in "\n".join(term.out)
 
 
@@ -442,7 +442,7 @@ def test_conn_5_remove_leaves_a_secret_another_connector_still_uses(tmp_path: Pa
     assert connectors(term, "add", "b", "--secret", "SHARED_TOKEN=T", "--", "server") == 0
     term.answers[:0] = ["y"]
     assert connectors(term, "remove", "a") == 0
-    assert ("agentos", "SHARED_TOKEN") in term.keychain.items
+    assert ("sakha", "SHARED_TOKEN") in term.keychain.items
 
 
 def test_conn_3_remove_and_secret_with_no_terminal_change_nothing(tmp_path: Path) -> None:
@@ -462,7 +462,7 @@ def test_conn_3_secret_saves_a_new_value_with_hidden_input(tmp_path: Path) -> No
     assert connectors(term, "add", "notes", "--secret", "NOTES_TOKEN=T", "--", "server") == 0
     term.answers[:0] = ["new-value-98765"]
     assert connectors(term, "secret", "notes") == 0
-    assert term.keychain.items[("agentos", "NOTES_TOKEN")] == "new-value-98765"
+    assert term.keychain.items[("sakha", "NOTES_TOKEN")] == "new-value-98765"
     assert "new-value-98765" not in term.printed
 
 

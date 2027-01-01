@@ -66,7 +66,7 @@ def well_formed(message):
 
 
 if scenario.get("log_env"):
-    log.write("env:" + repr(sorted(k for k in os.environ if k.startswith("AGENTOS_TEST"))) + "\n")
+    log.write("env:" + repr(sorted(k for k in os.environ if k.startswith("SAKHA_TEST"))) + "\n")
 
 for line in sys.stdin:
     message = json.loads(line)

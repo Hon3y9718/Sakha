@@ -1,6 +1,6 @@
 ---
 name: agent-evals
-description: Use when adding, running or reviewing AgentOS evals. Covers agent task success, tool choice, safety and prompt-injection cases, cost and latency, with recorded model responses for offline runs.
+description: Use when adding, running or reviewing Sakha evals. Covers agent task success, tool choice, safety and prompt-injection cases, cost and latency, with recorded model responses for offline runs.
 ---
 
 # Agent evals

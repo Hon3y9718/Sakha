@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.history import MAX_CHARS, MAX_ENTRIES, History, history_path
-from agentos.core.secrets import Redactor, Secret
+from sakha.cli.history import MAX_CHARS, MAX_ENTRIES, History, history_path
+from sakha.core.secrets import Redactor, Secret
 
 KEY = "sk-test-0123456789abcdef0123456789"
 NO_SECRETS = Redactor([])

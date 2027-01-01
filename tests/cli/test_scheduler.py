@@ -12,19 +12,19 @@ from uuid import UUID
 
 import pytest
 
-from agentos.cli.app import ChatApp
-from agentos.cli.home import prepare_home
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.cli.scheduler import OrderScheduler
-from agentos.core.approval import Approver
-from agentos.core.config import parse_config
-from agentos.core.ids import UserId
-from agentos.core.orders import RunOutcome, StandingOrder
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled, Channel, FromOrder, Succeeded, UserCommand
-from agentos.core.time import Timestamp
-from agentos.store.orders import SqliteOrderStore
-from agentos.store.tasks import SqliteTaskStore
+from sakha.cli.app import ChatApp
+from sakha.cli.home import prepare_home
+from sakha.cli.runtime import Runtime, build_runtime
+from sakha.cli.scheduler import OrderScheduler
+from sakha.core.approval import Approver
+from sakha.core.config import parse_config
+from sakha.core.ids import UserId
+from sakha.core.orders import RunOutcome, StandingOrder
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Cancelled, Channel, FromOrder, Succeeded, UserCommand
+from sakha.core.time import Timestamp
+from sakha.store.orders import SqliteOrderStore
+from sakha.store.tasks import SqliteTaskStore
 from tests.support.approval import HangingApprover, ScriptedApprover
 from tests.support.chat import Chat, drive, until
 from tests.support.clock import FakeSleep, FixedClock
@@ -111,7 +111,7 @@ async def rig(
     )
     clock = FixedClock(now)
     runtime.clock = clock
-    store = SqliteOrderStore(tmp_path / "home" / "agentos.db", runtime.redactor)
+    store = SqliteOrderStore(tmp_path / "home" / "sakha.db", runtime.redactor)
     said: list[str] = []
 
     async def say(text: str) -> None:
@@ -568,7 +568,7 @@ def seed_and_fake(
             runtime: Runtime = kwargs["runtime"]
             clock = FixedClock(now)
             runtime.clock = clock
-            store = SqliteOrderStore(kwargs["home"] / "agentos.db", runtime.redactor)
+            store = SqliteOrderStore(kwargs["home"] / "sakha.db", runtime.redactor)
             for name, text in orders:
                 store.add(
                     StandingOrder.new(
@@ -626,20 +626,20 @@ def test_sched_20_the_chat_with_orders_turned_off_starts_nothing(tmp_path: Path)
     )
 
 
-def test_sched_20_agentos_run_never_starts_an_order(tmp_path: Path) -> None:
+def test_sched_20_sakha_run_never_starts_an_order(tmp_path: Path) -> None:
     term = configured(tmp_path)
     day_ago = Timestamp(int(time.time() * 1000) - DAY)
     order = StandingOrder.new(
         USER, "often", "do the order thing", "every 15 minutes", "UTC", FixedClock(day_ago)
     )
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     store.add(order)
     assert term.run("run", "say hello") == 0
     assert len(term.transport.sent) == 1
     state = store.state(order.id)
     store.close()
     assert state.last_scheduled is None
-    tasks = SqliteTaskStore(term.agentos / "agentos.db", Redactor([]))
+    tasks = SqliteTaskStore(term.sakha / "sakha.db", Redactor([]))
     found = tasks.recent(USER, 5)
     tasks.close()
     assert [(t.input, t.origin) for t in found] == [("say hello", UserCommand(Channel.CLI))]

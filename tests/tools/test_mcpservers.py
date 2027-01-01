@@ -18,30 +18,30 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import (
     ApprovalAnswer,
     QuestionAnswer,
     QuestionReply,
     UserCancelled,
     UserChannel,
 )
-from agentos.core.audit import AuditEvent
-from agentos.core.config import Config, McpServerConfig, PolicyConfig
-from agentos.core.connectors import McpTool, ReviewStatus, fingerprint
-from agentos.core.elicitation import FormQuestion, Question
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.models import ToolCall
-from agentos.core.prompt import connector_line
-from agentos.core.secrets import Redactor, Secret, SecretNotFoundError
-from agentos.core.task import Channel, Succeeded, Task, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolError, network_asker, server_question_asker
-from agentos.store.connectors import SqliteConnectorStore
-from agentos.tools.mcpservers import ServerManager, ServerRegistry
-from agentos.tools.runner import RunnerClient
+from sakha.core.audit import AuditEvent
+from sakha.core.config import Config, McpServerConfig, PolicyConfig
+from sakha.core.connectors import McpTool, ReviewStatus, fingerprint
+from sakha.core.elicitation import FormQuestion, Question
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.models import ToolCall
+from sakha.core.prompt import connector_line
+from sakha.core.secrets import Redactor, Secret, SecretNotFoundError
+from sakha.core.task import Channel, Succeeded, Task, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolError, network_asker, server_question_asker
+from sakha.store.connectors import SqliteConnectorStore
+from sakha.tools.mcpservers import ServerManager, ServerRegistry
+from sakha.tools.runner import RunnerClient
 from tests.cli.test_runtime import config_for, fixture, start
 from tests.support.approval import ScriptedApprover
 from tests.support.asker import Asker
@@ -377,7 +377,7 @@ async def test_conn_7_a_server_runs_in_the_sandbox_with_only_its_folders_hosts_a
     )
     await started(r)
     request = request_of(tmp_path)
-    state = os.path.realpath(tmp_path / ".agentos-connectors" / "notes")
+    state = os.path.realpath(tmp_path / ".sakha-connectors" / "notes")
     assert oct(os.stat(state).st_mode & 0o777) == "0o700"
     assert oct(os.stat(os.path.dirname(state)).st_mode & 0o777) == "0o700"
     env = cast("dict[str, str]", request["env"])
@@ -415,7 +415,7 @@ async def test_conn_7_a_launcher_starts_offline_from_the_cache_in_its_state_fold
     await started(r)
     env = request_of(tmp_path)["env"]
     assert isinstance(env, dict)
-    state = os.path.realpath(tmp_path / ".agentos-connectors" / "notes")
+    state = os.path.realpath(tmp_path / ".sakha-connectors" / "notes")
     assert env["npm_config_cache"] == f"{state}/cache"
     assert env["UV_CACHE_DIR"] == f"{state}/cache"
     assert env["npm_config_offline"] == "true"
@@ -456,7 +456,7 @@ async def test_conn_9_a_missing_secret_stops_that_server_only_and_says_how_to_ad
         config={"secrets": {"NOTES_TOKEN": "TOKEN_ENV"}},
     )
     notices = await r.manager.start()
-    assert any("agentos connectors secret notes" in n for n in notices)
+    assert any("sakha connectors secret notes" in n for n in notices)
     assert not (tmp_path / "pids").exists()
 
 
@@ -643,7 +643,7 @@ async def test_conn_11_the_kill_switch_stops_every_server_cancels_calls_and_keep
     assert (asyncio.current_task() or running).cancelling() == 0
 
 
-# CONN 12, 21: what a server asks of AgentOS
+# CONN 12, 21: what a server asks of Sakha
 
 
 @sync
@@ -1056,7 +1056,7 @@ def test_conn_7_the_servers_folder_and_the_folder_above_it_are_private(tmp_path:
 
     os.umask(0o022)
     asyncio.run(go())
-    for folder in (tmp_path / ".agentos-connectors", tmp_path / ".agentos-connectors" / "notes"):
+    for folder in (tmp_path / ".sakha-connectors", tmp_path / ".sakha-connectors" / "notes"):
         assert oct(os.stat(folder).st_mode & 0o777) == "0o700"
 
 
@@ -1178,9 +1178,9 @@ async def test_conn_10_a_restart_that_cannot_start_says_why_in_the_tool_error(
         await call(r, "notes__read_note")
     assert r.events("connector_stopped")[-1].detail["reason"] == "the server did not answer in time"
     value = keys.drop("NOTES_TOKEN")
-    with pytest.raises(ToolError, match="agentos connectors secret notes"):
+    with pytest.raises(ToolError, match="sakha connectors secret notes"):
         await call(r, "notes__read_note")
-    assert "agentos connectors secret notes" in r.manager.status()[0].problem
+    assert "sakha connectors secret notes" in r.manager.status()[0].problem
     keys.put("NOTES_TOKEN", value)
     assert "second try" in await call(r, "notes__read_note")
     assert r.manager.status()[0].problem == ""
@@ -1328,7 +1328,7 @@ async def test_conn_22_a_remote_server_that_refuses_the_token_names_the_command_
         http=refusing,
     )
     notices = await r.manager.start()
-    assert any("agentos connectors secret afar" in notice for notice in notices)
+    assert any("sakha connectors secret afar" in notice for notice in notices)
 
 
 @sync
@@ -1529,9 +1529,9 @@ class GoogleSignIn:
 
 def signed_in_rig(tmp_path: Path, sign_in: GoogleSignIn) -> Rig:
     vault = Keychain(
-        AGENTOS_GOOGLE_CLIENT_ID="fake-client-id-1234.apps.example",
-        AGENTOS_GOOGLE_CLIENT_SECRET="fake-client-secret-ZZZZ9999",
-        AGENTOS_GOOGLE_REFRESH_TOKEN="fake-refresh-token-BBBB2222",
+        SAKHA_GOOGLE_CLIENT_ID="fake-client-id-1234.apps.example",
+        SAKHA_GOOGLE_CLIENT_SECRET="fake-client-secret-ZZZZ9999",
+        SAKHA_GOOGLE_REFRESH_TOKEN="fake-refresh-token-BBBB2222",
     )
     r = rig(
         tmp_path,
@@ -1580,7 +1580,7 @@ async def test_gmcp_2_a_google_server_that_keeps_refusing_says_to_connect_again(
     sign_in = GoogleSignIn(Google([READ_TOOL]), refuse=2)
     r = signed_in_rig(tmp_path, sign_in)
     await started(r, ("google-gmail", READ_TOOL))
-    with pytest.raises(ToolError, match="agentos connect google") as caught:
+    with pytest.raises(ToolError, match="sakha connect google") as caught:
         await call(r, "google-gmail__get_message")
     assert ACCESS not in str(caught.value)
     await r.manager.stop()
@@ -1600,7 +1600,7 @@ async def test_gmcp_2_a_google_server_with_no_saved_sign_in_says_to_connect(
     await started(r, ("google-gmail", READ_TOOL))
     assert r.registry.names() == ()
     notices = [str(e.detail) for e in r.audit.events]
-    assert any("agentos connect google" in n for n in notices)
+    assert any("sakha connect google" in n for n in notices)
     await r.manager.stop()
 
 

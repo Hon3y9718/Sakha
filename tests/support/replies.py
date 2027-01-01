@@ -4,8 +4,8 @@ import asyncio
 import json
 from collections.abc import Mapping
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.models.http import HttpResponse
+from sakha.core.jsonvalue import JsonObject
+from sakha.models.http import HttpResponse
 from tests.support.transport import FixtureTransport, Sent
 
 

@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.errors import StartupError
-from agentos.cli.home import read_config, write_config
-from agentos.cli.runtime import build_runtime
-from agentos.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
-from agentos.cli.serve import apply_config
-from agentos.cli.settingsvc import SettingsService
-from agentos.core.config import default_secret_name, parse_config
-from agentos.core.models import Provider
-from agentos.core.secrets import Secret
-from agentos.core.settings import default_config_text
+from sakha.cli.errors import StartupError
+from sakha.cli.home import read_config, write_config
+from sakha.cli.runtime import build_runtime
+from sakha.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
+from sakha.cli.serve import apply_config
+from sakha.cli.settingsvc import SettingsService
+from sakha.core.config import default_secret_name, parse_config
+from sakha.core.models import Provider
+from sakha.core.secrets import Secret
+from sakha.core.settings import default_config_text
 from tests.server.harness import Server
 from tests.support.approval import ScriptedApprover
 from tests.support.keychain import FakeKeychain

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.models import (
+from sakha.core.models import (
     ModelProvider,
     ModelRequest,
     ModelResponse,
@@ -22,10 +22,10 @@ from agentos.core.models import (
     ToolSpec,
     UserMessage,
 )
-from agentos.core.secrets import Secret
-from agentos.models.gemini import GeminiModel
-from agentos.models.http import HttpTransport
-from agentos.models.openai_compatible import OpenAiCompatibleModel
+from sakha.core.secrets import Secret
+from sakha.models.gemini import GeminiModel
+from sakha.models.http import HttpTransport
+from sakha.models.openai_compatible import OpenAiCompatibleModel
 from tests.support.transport import FixtureTransport, StreamingTransport
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"

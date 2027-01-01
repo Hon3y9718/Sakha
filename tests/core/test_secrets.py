@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonValue
-from agentos.core.secrets import REDACTED, Redactor, Secret, SecretError, StreamRedactor
+from sakha.core.jsonvalue import JsonValue
+from sakha.core.secrets import REDACTED, Redactor, Secret, SecretError, StreamRedactor
 
 VALUE = "sk-live-7f3a9c0d1e2b4a56"
 OTHER = "tok-other-98d7c6b5a4f30211"
@@ -33,7 +33,7 @@ def test_sec_3_a_secret_never_shows_its_value(tail: str) -> None:
 
 def test_sec_3_a_logged_secret_stays_hidden(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO):
-        logging.getLogger("agentos.test").warning("using key %s", Secret(VALUE))
+        logging.getLogger("sakha.test").warning("using key %s", Secret(VALUE))
     assert VALUE not in caplog.text
     assert REDACTED in caplog.text
 

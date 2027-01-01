@@ -1,6 +1,6 @@
 """Acceptance tests for the grants block in the config (docs/PLAN.md, ACC 4)."""
 
-from agentos.core.config import parse_config
+from sakha.core.config import parse_config
 
 
 def test_acc_4_a_config_with_grants_validates_and_keeps_its_entries() -> None:

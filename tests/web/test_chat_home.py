@@ -112,7 +112,7 @@ async def test_wrd_6_the_home_shows_no_persons_name_only_the_devices_name_in_the
 async def test_wrd_6_with_no_character_the_home_has_no_character(tmp_path: Path) -> None:
     async with serving(tmp_path, options=OPTIONS) as server:
         cookie = await paired_browser(server)
-        assert server.devices.set_assistant("laptop", "AgentOS", "none")
+        assert server.devices.set_assistant("laptop", "Sakha", "none")
         main = main_of((await get(server, "/", cookie)).text)
         assert not any("char" in c for c in classes_in(main))
         assert "Hello there." in main

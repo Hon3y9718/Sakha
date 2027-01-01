@@ -7,12 +7,12 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.derived import DERIVED_TTL_MILLIS, DerivedSource
-from agentos.core.ids import UserId
-from agentos.core.secrets import Redactor
-from agentos.core.task import Channel, Succeeded, Task, TaskStoreError, UserCommand
-from agentos.core.time import Timestamp
-from agentos.store.tasks import SqliteTaskStore
+from sakha.core.derived import DERIVED_TTL_MILLIS, DerivedSource
+from sakha.core.ids import UserId
+from sakha.core.secrets import Redactor
+from sakha.core.task import Channel, Succeeded, Task, TaskStoreError, UserCommand
+from sakha.core.time import Timestamp
+from sakha.store.tasks import SqliteTaskStore
 from tests.support.clock import FixedClock
 
 ALICE = UserId("alice")

@@ -245,8 +245,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -269,7 +269,7 @@
             "id": "call_hand1",
             "name": "write_file",
             "args": {
-              "path": "~/AgentOS/milk.txt",
+              "path": "~/Sakha/milk.txt",
               "content": "buy milk\n"
             },
             "bad_arguments": false
@@ -297,7 +297,7 @@
                 "id": "call_hand1",
                 "name": "write_file",
                 "args": {
-                  "path": "~/AgentOS/milk.txt",
+                  "path": "~/Sakha/milk.txt",
                   "content": "buy milk\n"
                 },
                 "bad_arguments": false
@@ -309,7 +309,7 @@
             "results": [
               {
                 "call_id": "call_hand1",
-                "content": "<untrusted_tool_output>\nwrote 9 bytes to {home}/AgentOS/milk.txt\n</untrusted_tool_output>",
+                "content": "<untrusted_tool_output>\nwrote 9 bytes to {home}/Sakha/milk.txt\n</untrusted_tool_output>",
                 "is_error": false
               }
             ]
@@ -551,8 +551,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -572,7 +572,7 @@
         "parts": [
           {
             "type": "text",
-            "text": "I saved it to AgentOS/milk.txt in your workspace."
+            "text": "I saved it to Sakha/milk.txt in your workspace."
           }
         ],
         "input_tokens": 1,

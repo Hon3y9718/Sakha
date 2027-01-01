@@ -49,7 +49,7 @@ async def test_dbg_9_posting_with_the_form_token_returns_the_zip_and_audits_the_
         assert response.headers["content-type"] == "application/zip"
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["content-disposition"] == (
-            f'attachment; filename="agentos-debug-{task_id}.zip"'
+            f'attachment; filename="sakha-debug-{task_id}.zip"'
         )
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             assert len(archive.namelist()) == 5

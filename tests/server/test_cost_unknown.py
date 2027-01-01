@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from agentos.server.metrics import Metrics, monitor_lines
-from agentos.store.logs import ModelCalls
+from sakha.server.metrics import Metrics, monitor_lines
+from sakha.store.logs import ModelCalls
 
 
 def test_set_3_the_monitor_says_cost_unknown_for_unpriced_calls_and_never_zero_dollars() -> None:

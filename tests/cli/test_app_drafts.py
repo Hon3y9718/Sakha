@@ -7,16 +7,16 @@ import json
 import uuid
 from pathlib import Path
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.drafted import drafted_names
-from agentos.cli.runtime import GitSandbox
-from agentos.cli.skillscreen import SkillReviewScreen
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Timestamp
-from agentos.skills.drafts import drafts_dir, list_drafts, save_draft
-from agentos.skills.lock import read_lock
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.drafted import drafted_names
+from sakha.cli.runtime import GitSandbox
+from sakha.cli.skillscreen import SkillReviewScreen
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.time import Timestamp
+from sakha.skills.drafts import drafts_dir, list_drafts, save_draft
+from sakha.skills.lock import read_lock
 from tests.cli.test_app_skills import CONFIG, answer, command, on_screen
 from tests.skills.test_gitclone import COMMIT, HOST, FakeRunner, report
 from tests.support.chat import Chat, drive, until

@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.qr import QrError, capacity, encode, format_bits, reed_solomon_remainder, render
+from sakha.core.qr import QrError, capacity, encode, format_bits, reed_solomon_remainder, render
 from tests.support.qrdecode import FORMAT_M, decode, decode_text
 
 BYTES = st.binary(max_size=213)

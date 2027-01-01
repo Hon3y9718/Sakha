@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.skills.sources import (
+from sakha.skills.sources import (
     CloneSource,
     GitSource,
     SourceError,

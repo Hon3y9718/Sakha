@@ -11,14 +11,14 @@ import httpx
 import pytest
 from starlette.responses import Response
 
-from agentos.core.approval import ApprovalRequest
-from agentos.core.task import Cancelled, Failed, Succeeded, Task
-from agentos.server.metrics import Observer
-from agentos.store.devices import Device
-from agentos.web.guard import WebSettings
-from agentos.web.pages import StatusInfo
-from agentos.web.render import Fragment
-from agentos.web.shell import Look, Shell
+from sakha.core.approval import ApprovalRequest
+from sakha.core.task import Cancelled, Failed, Succeeded, Task
+from sakha.server.metrics import Observer
+from sakha.store.devices import Device
+from sakha.web.guard import WebSettings
+from sakha.web.pages import StatusInfo
+from sakha.web.render import Fragment
+from sakha.web.shell import Look, Shell
 from tests.server.harness import T0, Server, serving
 from tests.web.test_app import HOST, Page
 from tests.web.test_pages import DAY, put_log, put_task
@@ -419,9 +419,7 @@ async def test_wrd_15_the_rail_has_icon_links_that_each_say_what_they_are(tmp_pa
         assert "Chats" in shape.said()
         assert [a.get("id") for a in shape.attrs_of("input") if a.get("id") == "nav-show"]
         assert [a for a in shape.attrs_of("aside") if a.get("aria-label") == "Tasks"]
-        assert [a for a in shape.attrs_of("script")] == [
-            {"src": "/static/agentos.js", "defer": None}
-        ]
+        assert [a for a in shape.attrs_of("script")] == [{"src": "/static/sakha.js", "defer": None}]
 
 
 async def test_wrd_12_the_character_is_in_the_sidebar_header_unless_the_device_has_none(
@@ -467,7 +465,7 @@ async def test_wrd_1_text_from_a_task_is_text_in_the_sidebar(tmp_path: Path) -> 
 def test_wrd_1_the_shell_lists_the_eight_themes_three_modes_two_layouts_and_two_characters() -> (
     None
 ):
-    from agentos.web.shell import CHARACTERS, LAYOUTS, MODES, THEMES
+    from sakha.web.shell import CHARACTERS, LAYOUTS, MODES, THEMES
 
     assert THEMES == (
         "concierge", "command", "studio", "midnight", "clear", "atelier", "grove", "signal",
@@ -475,4 +473,4 @@ def test_wrd_1_the_shell_lists_the_eight_themes_three_modes_two_layouts_and_two_
     assert MODES == ("system", "light", "dark")
     assert LAYOUTS == ("sidebar", "rail")
     assert CHARACTERS == ("clay", "none")
-    assert Look() == Look("concierge", "system", "sidebar", "AgentOS", "clay")
+    assert Look() == Look("concierge", "system", "sidebar", "Sakha", "clay")

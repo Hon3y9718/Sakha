@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.slash import (
+from sakha.cli.slash import (
     COMMANDS,
     complete,
     complete_with_skills,
@@ -16,7 +16,7 @@ from agentos.cli.slash import (
     parse_skill_call,
     unknown_notice,
 )
-from agentos.core.config import SKILL_NAME_PATTERN
+from sakha.core.config import SKILL_NAME_PATTERN
 
 NAMES = [
     "help",

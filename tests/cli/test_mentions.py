@@ -8,8 +8,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.mentions import MAX_COMPLETIONS, Mention, completions, mention_at
-from agentos.tools.folders import AllowedFolders
+from sakha.cli.mentions import MAX_COMPLETIONS, Mention, completions, mention_at
+from sakha.tools.folders import AllowedFolders
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def folders(tmp_path: Path) -> Iterator[AllowedFolders]:
     for folder in (
         work / "sub" / "deep",
         work / ".ssh",
-        work / ".agentos-quarantine",
+        work / ".sakha-quarantine",
         other,
         outside,
     ):
@@ -31,7 +31,7 @@ def folders(tmp_path: Path) -> Iterator[AllowedFolders]:
     (work / "filelink").symlink_to(work / "a.txt")
     (work / "a\nb").write_text("x")
     (other / "o.txt").write_text("x")
-    allowed = AllowedFolders([work, other], home=base / "home", agentos_home=base / "state")
+    allowed = AllowedFolders([work, other], home=base / "home", sakha_home=base / "state")
     yield allowed
     allowed.close()
 
@@ -57,7 +57,7 @@ def test_chat_30_an_absolute_path_inside_another_allowed_folder_completes(
 
 
 @pytest.mark.parametrize(
-    "partial", [".", ".e", ".s", ".a", "sub/.e", ".ssh/", ".agentos-quarantine/"]
+    "partial", [".", ".e", ".s", ".a", "sub/.e", ".ssh/", ".sakha-quarantine/"]
 )
 def test_chat_30_protected_names_and_the_quarantine_folder_are_never_listed(
     folders: AllowedFolders, partial: str
@@ -90,7 +90,7 @@ def test_chat_30_at_most_fifty_are_listed(tmp_path: Path) -> None:
     (base / "w").mkdir()
     for number in range(MAX_COMPLETIONS + 10):
         (base / "w" / f"f{number:03}").write_text("")
-    allowed = AllowedFolders([base / "w"], home=base, agentos_home=base / "s")
+    allowed = AllowedFolders([base / "w"], home=base, sakha_home=base / "s")
     try:
         listed = completions("", allowed)
     finally:
@@ -106,7 +106,7 @@ def test_chat_30_anything_listed_is_a_real_non_symlink_inside_the_folders(partia
         (base / "w" / "f").write_text("")
         (base / "o").mkdir()
         (base / "w" / "l").symlink_to(base / "o")
-        allowed = AllowedFolders([base / "w"], home=base, agentos_home=base / "s")
+        allowed = AllowedFolders([base / "w"], home=base, sakha_home=base / "s")
         try:
             listed = completions(partial, allowed)
         finally:

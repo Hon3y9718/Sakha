@@ -8,10 +8,10 @@ from zoneinfo import ZoneInfo
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.ids import UserId
-from agentos.core.orders import OrderState, RunOutcome, StandingOrder
-from agentos.core.scheduler import Limits, Skip, SkipReason, due
-from agentos.core.time import Timestamp
+from sakha.core.ids import UserId
+from sakha.core.orders import OrderState, RunOutcome, StandingOrder
+from sakha.core.scheduler import Limits, Skip, SkipReason, due
+from sakha.core.time import Timestamp
 
 MINUTE = 60_000
 HOUR = 60 * MINUTE

@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.skills.lock import LockEntry, LockError, read_lock, write_lock
+from sakha.skills.lock import LockEntry, LockError, read_lock, write_lock
 
 HASH = "ab" * 32
 COMMIT = "0123456789abcdef0123456789abcdef01234567"

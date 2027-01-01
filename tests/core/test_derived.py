@@ -3,8 +3,8 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.derived import DERIVED_TTL_MILLIS, expires_at, is_expired
-from agentos.core.time import Timestamp
+from sakha.core.derived import DERIVED_TTL_MILLIS, expires_at, is_expired
+from sakha.core.time import Timestamp
 
 DAY = 24 * 60 * 60 * 1000
 

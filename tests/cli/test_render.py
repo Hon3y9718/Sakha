@@ -7,7 +7,7 @@ import uuid
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.render import (
+from sakha.cli.render import (
     Failure,
     Interrupted,
     Say,
@@ -16,11 +16,11 @@ from agentos.cli.render import (
     block_for,
     transcript_lines,
 )
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonValue
-from agentos.core.reporter import (
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonValue
+from sakha.core.reporter import (
     AgentEvent,
     ApprovalAnswered,
     ApprovalAsked,
@@ -31,8 +31,8 @@ from agentos.core.reporter import (
     ToolFinished,
     ToolStarted,
 )
-from agentos.core.task import Cancelled, Failed, Succeeded
-from agentos.core.time import Timestamp
+from sakha.core.task import Cancelled, Failed, Succeeded
+from sakha.core.time import Timestamp
 
 TASK = TaskId.new()
 HIDING = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}

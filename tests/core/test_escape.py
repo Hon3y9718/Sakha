@@ -7,7 +7,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.escape import escape_for_display, strip_hiding
+from sakha.core.escape import escape_for_display, strip_hiding
 
 HIDING = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 ESCAPE = re.compile(r"\\\\|\\n|\\r|\\t|\\u\{([0-9A-F]{4,})\}")

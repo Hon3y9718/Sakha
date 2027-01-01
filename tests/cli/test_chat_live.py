@@ -1,4 +1,4 @@
-"""The real `agentos` command in a pseudo-terminal (docs/PLAN.md, APP 1, 12). Run with `-m live`."""
+"""The real `sakha` command in a pseudo-terminal (docs/PLAN.md, APP 1, 12). Run with `-m live`."""
 
 import os
 import pty
@@ -11,12 +11,12 @@ from pathlib import Path
 import keyring
 import pytest
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.secrets import SecretError
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.secrets import SecretError
 
 pytestmark = pytest.mark.live
 
-CODE = "from agentos.cli import main; raise SystemExit(main())"
+CODE = "from sakha.cli import main; raise SystemExit(main())"
 CONFIG = 'model = "openai:gpt-test"\n[shell]\nenabled = false\n'
 
 
@@ -43,7 +43,7 @@ def test_app_1_live_the_real_command_opens_the_chat_and_ctrl_c_twice_leaves_clea
     master, slave = pty.openpty()
     env = {
         **os.environ,
-        "AGENTOS_HOME": str(home),
+        "SAKHA_HOME": str(home),
         "OPENAI_API_KEY": "sk-test-0123456789abcdef0123456789",
     }
     process = subprocess.Popen(
@@ -98,7 +98,7 @@ def test_live_4_the_real_chat_answers_a_real_question_and_leaves_cleanly_with_no
         stdin=slave,
         stdout=slave,
         stderr=slave,
-        env={**env, "AGENTOS_HOME": str(home)},
+        env={**env, "SAKHA_HOME": str(home)},
         cwd=project,
         close_fds=True,
     )

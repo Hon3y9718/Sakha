@@ -8,17 +8,17 @@ from pathlib import Path
 
 import httpx
 
-from agentos.cli.home import DATABASE_NAME
-from agentos.core.agent import ToolLoopAgent
-from agentos.core.config import PolicyConfig
-from agentos.core.derived import DERIVED_TTL_MILLIS
-from agentos.core.gate import PermissionGate
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.models import ModelResponse, ToolCall
-from agentos.core.secrets import Redactor
-from agentos.core.task import Succeeded, Task
-from agentos.core.time import Timestamp
-from agentos.store.tasks import SqliteTaskStore
+from sakha.cli.home import DATABASE_NAME
+from sakha.core.agent import ToolLoopAgent
+from sakha.core.config import PolicyConfig
+from sakha.core.derived import DERIVED_TTL_MILLIS
+from sakha.core.gate import PermissionGate
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.models import ModelResponse, ToolCall
+from sakha.core.secrets import Redactor
+from sakha.core.task import Succeeded, Task
+from sakha.core.time import Timestamp
+from sakha.store.tasks import SqliteTaskStore
 from tests.cli.test_runtime import config_for, start
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FixedClock

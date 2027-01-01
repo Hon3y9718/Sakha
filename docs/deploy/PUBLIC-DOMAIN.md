@@ -37,10 +37,10 @@ Open ports 80 and 443 in the VPS firewall. Do not open 8765.
 On the console of the container (this setting cannot be changed from a phone, the web interface or chat):
 
 ```
-docker exec -it agentos-server agentos config set server.public_url https://access.sakha.dev
+docker exec -it sakha-server sakha config set server.public_url https://access.sakha.dev
 ```
 
-Restart the container so the server reads it: `docker restart agentos-server`.
+Restart the container so the server reads it: `docker restart sakha-server`.
 
 ## 6. Check
 
