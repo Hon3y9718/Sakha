@@ -355,11 +355,11 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 240. [ ] Live check at https://access.sakha.dev (PRX 7). By hand, after DNS and the certificate.
 
 ## Step: documentation site (PLAN 31, DOC; approved by the owner 2026-12-31; branch docs-site)
-241. [ ] Plan, TODO and DECISIONS for the docs site (docs only).
-242. [ ] Skeleton, full sidebar, theme, workflow, CNAME, owner steps, npm license check, static tests (DOC 1, 2, 5, 7, 8, 10). After 241.
-243. [ ] Start here, Get started and install pages (DOC 2 to 7). After 242. Priority 1.
-244. [ ] Connected devices, Networking and the System tour. After 242. Priority 1.
-245. [ ] Safety pages (invariants with file and test, threat model, hosting checklist) and Troubleshooting by symptom (DOC 11). After 242. Priority 1.
+241. [x] Plan, TODO and DECISIONS for the docs site (docs only).
+242. [x] Skeleton, full sidebar, theme, workflow, CNAME, owner steps, npm license check, static tests (DOC 1, 2, 5, 7, 8, 10). After 241.
+243. [x] Start here, Get started and install pages (DOC 2 to 7). After 242. Priority 1.
+244. [x] Connected devices, Networking and the System tour. After 242. Priority 1.
+245. [x] Safety pages (invariants with file and test, threat model, hosting checklist) and Troubleshooting by symptom (DOC 11). After 242. Priority 1.
 246. [ ] Architecture and Workflows pages. After 242. Priority 2.
 247. [ ] Usage, Recipes and Operations pages. After 242.
 248. [ ] Files and folders and Maintainers pages (evals, roadmap, known issues, improve next). After 242.
