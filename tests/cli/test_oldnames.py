@@ -414,7 +414,7 @@ def test_ren_5_failed_delete_is_reported_by_name_and_not_called_moved() -> None:
     result = migrate_keychain(kc, OLD, NEW, ["a", "b"], Answers(True, True))
     assert result.outcome is KeychainOutcome.FAILED
     assert len(result.messages) == 1
-    assert "b" in result.messages[0]
+    assert result.messages[0].startswith("b:")
     assert SECRET not in result.messages[0]
     assert (OLD, "b") in kc.entries
 
