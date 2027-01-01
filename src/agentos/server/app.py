@@ -103,7 +103,7 @@ def create_app(
     events = Events(auth, hub, devices, sleep)
     observer = Observer(tasks, logs, pending, clock, sandbox_works)
     shell = Shell(tasks, user, pending, observer, status, clock)
-    sessions = Sessions(devices, auth, api_audit, shell)
+    sessions = Sessions(devices, auth, api_audit, shell, bool(web and web.public_url))
     config_api = (
         ConfigApi(auth, settings, pending, user, reload, approval_timeout_secs, max_body_bytes)
         if settings

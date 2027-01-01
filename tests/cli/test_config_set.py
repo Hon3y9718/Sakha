@@ -268,3 +268,15 @@ def test_cfgx_5_a_file_that_cannot_be_replaced_is_reported_audited_and_left_as_i
         "reason": "No space left on device",
     }
     assert [p.name for p in term.agentos.iterdir() if p.name.startswith(".")] == []
+
+
+def test_prx_4_the_public_address_can_be_set_on_the_console(tmp_path: Path) -> None:
+    term = configured(tmp_path, FILE)
+    assert term.run("config", "set", "server.public_url", "https://access.sakha.dev") == 0
+    assert parse_config(file_of(term).read_text()).server.public_url == "https://access.sakha.dev"
+
+
+def test_prx_4_a_bad_public_address_is_refused_and_not_written(tmp_path: Path) -> None:
+    term = configured(tmp_path, FILE)
+    assert term.run("config", "set", "server.public_url", "http://access.sakha.dev") != 0
+    assert file_of(term).read_text() == FILE

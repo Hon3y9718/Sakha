@@ -129,6 +129,12 @@ class Price(BaseModel):
     output: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 
+# https:// and a dotted lowercase host name whose last label is not all digits (so no IPv4).
+_PUBLIC_URL = re.compile(
+    r"https://(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?!\d+\Z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
+
+
 class ServerConfig(BaseModel):
     """The headless server: where it listens, how much it may spend, how much it runs at once."""
 
@@ -144,6 +150,17 @@ class ServerConfig(BaseModel):
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900
+    public_url: str = ""
+
+    @field_validator("public_url")
+    @classmethod
+    def _plain_https_host(cls, value: str) -> str:
+        if value and _PUBLIC_URL.fullmatch(value) is None:
+            raise ValueError(
+                "must be https:// and a lowercase DNS host name only, such as "
+                "https://access.example.com: no path, port, user name, wildcard or IP address"
+            )
+        return value
 
     @field_validator("listen")
     @classmethod

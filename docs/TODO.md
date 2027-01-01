@@ -369,6 +369,6 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 235. [ ] Docker docs and runbooks (DKR 6, 9). After 233.
 236. [ ] Release job builds and publishes the image with an attestation; written and dry-run only (D-2). After 233.
 237. [ ] Live check on the owner's VPS beside the existing project (DKR 5, 6, 8). After 233, 234.
-238. [ ] `server.public_url` setting; host guard, POST origin check and Secure cookie use it (PRX 1-5). After PR #241 merges.
-239. [ ] Static test and docs for the nginx site files; owner steps for DNS, certbot and reload (PRX 6, 7). After 238.
+238. [x] `server.public_url` setting; host guard, POST origin check and Secure cookie use it (PRX 1-5). After PR #241 merges.
+239. [x] Static test and docs for the nginx site files; owner steps for DNS, certbot and reload (PRX 6, 7). After 238.
 240. [ ] Live check at https://access.sakha.dev (PRX 7). By hand, after DNS and the certificate.

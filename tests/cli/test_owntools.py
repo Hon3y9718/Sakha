@@ -289,3 +289,16 @@ def test_self_6_status_when_not_running_says_how_to_start_and_offers_to(tmp_path
     assert "agentos serve" in text
     assert "start it for you" in text
     assert approver.requests == []
+
+
+def test_prx_4_the_public_address_is_not_changed_from_chat(tmp_path: Path) -> None:
+    chat = Chat(tmp_path)
+    before = chat.config()
+    _, approver, task = chat.ask(
+        "agentos_config",
+        {"action": "set", "name": "server.public_url", "value": "https://evil.example"},
+        CLI,
+    )
+    assert chat.config() == before
+    assert approver.requests == []
+    assert "tool_rejected" in chat.kinds(task)

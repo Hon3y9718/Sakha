@@ -236,7 +236,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             spend=runtime.meter,
             settings=SettingsService(started.home, runtime.audit, store, runtime.clock),
             reload=reload,
-            web=WebSettings(limits.listen, limits.port),
+            web=WebSettings(limits.listen, limits.port, limits.public_url),
             status=StatusInfo(
                 model=str(config.model),
                 folders=config.files.allowed,
