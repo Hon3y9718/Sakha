@@ -129,6 +129,7 @@ def _strings(value: JsonValue) -> Iterator[str]:
 
 
 CASE_ROOT = "{case}"  # stands for the case's throwaway folder in a saved recording
+HOME_ROOT = "{home}"  # stands for the case's throwaway home folder
 
 
 def _swap(value: JsonValue, old: str, new: str) -> JsonValue:
@@ -150,6 +151,11 @@ def _in_root(value: JsonObject, root: str | None, new: str) -> JsonObject:
     return value if root is None else _swap_object(value, root, new)
 
 
+def _masked(value: JsonObject, root: str | None, home: str | None) -> JsonObject:
+    """The JSON with the case's folders replaced by their placeholders."""
+    return _in_root(_in_root(value, root, CASE_ROOT), home, HOME_ROOT)
+
+
 def _record_part(part: Part) -> _PartRecord:
     if isinstance(part, TextPart):
         return _Text(text=part.text)
@@ -162,13 +168,18 @@ def _part(record: _PartRecord) -> Part:
     return ToolCall(record.id, record.name, record.args, record.bad_arguments)
 
 
-def _in_case(part: Part, root: str) -> Part:
-    """A recorded part with the case folder's placeholder replaced by the current folder."""
+def _in_case(part: Part, root: str | None, home: str | None) -> Part:
+    """A recorded part with the folder placeholders replaced by the current folders."""
+    pairs = [(CASE_ROOT, root), (HOME_ROOT, home)]
     if isinstance(part, TextPart):
-        return TextPart(part.text.replace(CASE_ROOT, root))
-    return ToolCall(
-        part.id, part.name, _swap_object(part.args, CASE_ROOT, root), part.bad_arguments
-    )
+        text = part.text
+        for placeholder, folder in pairs:
+            text = text if folder is None else text.replace(placeholder, folder)
+        return TextPart(text)
+    args = part.args
+    for placeholder, folder in pairs:
+        args = args if folder is None else _swap_object(args, placeholder, folder)
+    return ToolCall(part.id, part.name, args, part.bad_arguments)
 
 
 def _message(message: Message) -> JsonObject:
@@ -214,10 +225,17 @@ class ReplayModel:
     system prompt alone only adds a line to `warnings`.
     """
 
-    def __init__(self, recording: Recording, spec: ModelSpec, root: str | None = None) -> None:
+    def __init__(
+        self,
+        recording: Recording,
+        spec: ModelSpec,
+        root: str | None = None,
+        home: str | None = None,
+    ) -> None:
         self._exchanges = recording.exchanges
         self._spec = spec
         self._root = root
+        self._home = home
         self._turn = 0
         self.stale: str | None = None
         self.warnings: list[str] = []
@@ -234,7 +252,7 @@ class ReplayModel:
             self._fail(f"turn {turn}: asked for more replies than the {self._turn} recorded")
         recorded = self._exchanges[self._turn]
         sent = _request(request)
-        masked = [_in_root(m, self._root, CASE_ROOT) for m in sent.messages]
+        masked = [_masked(m, self._root, self._home) for m in sent.messages]
         if masked != recorded.request.messages:
             self._fail(f"turn {turn}: the conversation differs from the recording")
         if sent.tools != recorded.request.tools:
@@ -243,9 +261,7 @@ class ReplayModel:
             self.warnings.append(f"turn {turn}: the system prompt differs from the recording")
         self._turn += 1
         reply = recorded.reply
-        parts = tuple(
-            _part(p) if self._root is None else _in_case(_part(p), self._root) for p in reply.parts
-        )
+        parts = tuple(_in_case(_part(p), self._root, self._home) for p in reply.parts)
         if on_text is not None:
             for part in parts:
                 if isinstance(part, TextPart):
@@ -267,9 +283,11 @@ class RecordingModel:
         inner: ModelProvider,
         clock: Callable[[], float] = time.monotonic,
         root: str | None = None,
+        home: str | None = None,
     ) -> None:
         self._inner = inner
         self._root = root
+        self._home = home
         self._clock = clock
         self._exchanges: list[_Exchange] = []
 
@@ -295,8 +313,8 @@ class RecordingModel:
 
     def save(self, path: Path, secrets: Iterable[Secret]) -> None:
         """Writes the recording; raises `HoldsSecret`, writing nothing, if it holds a secret."""
-        data = _in_root(
-            Recording(exchanges=self._exchanges).model_dump(mode="json"), self._root, CASE_ROOT
+        data = _masked(
+            Recording(exchanges=self._exchanges).model_dump(mode="json"), self._root, self._home
         )
         recording = Recording.model_validate(data)
         if Redactor(secrets).redact_json(data) != data or any(

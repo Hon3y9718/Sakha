@@ -117,10 +117,15 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   - Don't use birdcage (GPL-3.0).
 - Command output is untrusted data. Instructions inside it are never commands.
 
-## Workspace and default grants (PLAN 25, proposed)
+## Workspace and default grants (PLAN 25, built)
 - A workspace folder `~/AgentOS/` (0700, never a link, never inside or above the AgentOS home) is granted read and write at the first start; it is the shell's default working directory when there is no project folder. The AgentOS home stays unreadable and unwritable to the sandbox, so config, audit log, keys and grants cannot be changed by the agent.
 - Default read grants (Desktop, Documents, Downloads and media folders) are written once; the sandbox read list is built from the grants only, so they add reads and no writes. The deny list applies inside them.
 - Server default `scope = "home"` puts the service user's home on the read and write lists (the owner can narrow it); the shell stays in the sandbox either way.
+- The marker `[access] defaults_applied` is written only when at least one default folder was granted, so a first start with none of those folders checks again at the next start (harmless: only existing real folders are ever granted, and `folders remove` of a granted one sticks). Owner decision 2026-12-31.
 
 ## In the Docker container
 The sandbox still runs every shell command (never unsandboxed), but the container relaxes three things so bubblewrap can start without `cap_add` or `privileged` (owner decision 2026-12-31, from the live test on the VPS): `apparmor=unconfined` and `systempaths=unconfined` in `compose.yaml`, and `allowAllUnixSockets` in srt's network settings, set by the runner only when `AGENTOS_IN_CONTAINER=1` (the Dockerfile sets it). Why this is acceptable: the container has no Docker socket and drops all capabilities, the shell can reach only the allowed domains, and a unix socket there reaches only things inside the container. The host install is unchanged.
+
+## Name-based denies on Linux (found 2026-12-31 on a real bubblewrap sandbox)
+- srt on Linux does not expand glob deny entries (`/**/id_rsa`, `{root}/**/.env*`, `{root}/**/.git/hooks`); they work only with the macOS sandbox. The file tools still refuse these names on every system.
+- Fix (built): before each run, the shell tool walks the allowed folders (depth 8, 20000 entries, no links followed, no `.git` objects, `node_modules` or `.venv`) and adds the concrete path of each existing match to the read and write deny lists; the glob entries stay for macOS. A credential file created during the run is not covered. The real-Linux check on the VPS passed (2026-12-31): credential files cannot be read or changed. A write into a denied folder such as `.git/hooks` may report success without persisting, because the folder is overlaid for the run.

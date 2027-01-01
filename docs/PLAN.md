@@ -1999,7 +1999,7 @@ Item 186 (CASE 1-5), early in step `setup-ux`, before 176.
 6. (UNIN-6) It can never run from chat, MCP, the API or any tool; it is in the cannot-run-from-chat tests (SELF-5).
 7. (UNIN-7) It follows the CLI rules: a row with an example in the command table, specific argument errors, `--help`, any casing for the command and flags.
 
-## 24. One short onboarding for `agentos setup` and the first run (ONB), asked for by the owner 2026-12-26; PLAN ONLY, awaiting approval
+## 24. One short onboarding for `agentos setup` and the first run (ONB), asked for by the owner 2026-12-26; approved and built on step branch `access-defaults`
 
 **Why.** Today `agentos setup` is a four-step wizard (model, key, folders, sandbox check) and the first run of `agentos` is a separate key loop in `start_up`. They ask different things in different words, and a new user meets two flows. The owner wants both to run the same short onboarding with a few questions. This replaces the earlier idea of shortening `setup` to two questions.
 
@@ -2418,6 +2418,7 @@ Settings: `[memory]` with `window_tokens`, `summary_tokens`, `notes_chars`, `boa
 Order: 218 and 214 together; 215; 216 and 217 in parallel; 213 beside 208; 219 last. 213 shares `core/prompt.py` with 207, so after it; 216 shares `core/agent.py` with 201, so after it.
 - Mutation scope adds: the memory core (caps, source tagging, redaction on write), `store/memory.py` deletes, the identity block builder.
 - Out of scope: graph memory (the owner said leave graphs for now), vector search and any new package, memory shared between users, helpers with memory.
+## 20. Config that works at first use (SET), approved by the owner 2026-12-25
 
 ## 27. Installing Sakha: downloadable, pip, Homebrew and npm (INS), asked for by the owner 2026-12-31; PLAN ONLY; decisions I-1 to I-7 approved by the owner 2026-12-31 as recommended (written with the old name `agentos`; after section 28 read it as `sakha`)
 
@@ -2528,6 +2529,71 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 - R-4. **Editing `CLAUDE.md`, the hook, the settings and the agent files.** Recommended yes, for this rename only, with you reading the diff of item 229 before it merges.
 - R-5. **The workspace folder** `~/Sakha/` instead of `~/AgentOS/` (recommended, to match the name; the section 25 build is still in progress, so it can be built with the final name if the rename comes first, see R-1).
 
+**Why.** The owner wants to start over as a first-time user, and to remove AgentOS completely, without hunting for its files and keys.
+
+**Criteria.**
+1. (UNIN-1) It first lists exactly what it will delete, with sizes, deleting nothing yet: the AgentOS home (`$AGENTOS_HOME` or `~/.agentos`: databases, history, config, logs), the connectors' state folder beside it, the keychain entries AgentOS can name (services `agentos` and `agentos-remote`; names only, never values), a running background server, and the installed program (`uv tool uninstall agentos` when it was installed that way). It says that the git clone and its `.venv` are the user's own and are not touched.
+2. (UNIN-2) It goes on only after the user types the word `uninstall`; a plain y is not enough. `--yes` is for scripts and still prints the list. With no terminal and no `--yes` it refuses and deletes nothing.
+3. (UNIN-3) It offers to keep a copy of the audit log first (`--keep-audit PATH`, or a question), written 0600, never replacing a file.
+4. (UNIN-4) Order: stop the server, delete the data, delete the keychain entries, remove the program last. Each step is reported plainly; at the first failure it stops and deletes nothing more.
+5. (UNIN-5) Safety: it deletes only the exact paths it listed; it never follows a symlink out of the home; it refuses when the home is `/`, the user's home folder, or not named like an AgentOS folder (`.agentos`, or a folder holding AgentOS's own files); it never touches `.env` or anything it did not list.
+6. (UNIN-6) It can never run from chat, MCP, the API or any tool; it is in the cannot-run-from-chat tests (SELF-5).
+7. (UNIN-7) It follows the CLI rules: a row with an example in the command table, specific argument errors, `--help`, any casing for the command and flags.
+
+## 24. One short onboarding for `agentos setup` and the first run (ONB), asked for by the owner 2026-12-26; PLAN ONLY, awaiting approval
+
+**Why.** Today `agentos setup` is a four-step wizard (model, key, folders, sandbox check) and the first run of `agentos` is a separate key loop in `start_up`. They ask different things in different words, and a new user meets two flows. The owner wants both to run the same short onboarding with a few questions. This replaces the earlier idea of shortening `setup` to two questions.
+
+**One flow.** `agentos setup` and the first run (interactive, no key found) both call the one setup wizard from the wizard engine (section 14). `start_up` stops running its own key loop: it runs that wizard, then continues into the chat. Non-interactive starts keep the plain numbered steps (`no_terminal_steps`) and create nothing.
+
+**Questions (owner decision 2026-12-26: two, everything else defaulted).**
+1. Provider and model: a numbered list, default OpenAI with its suggested model (`DEFAULT_MODEL`); one Enter accepts. The model name is not asked: the provider's suggested model is used and `agentos config set model ...` changes it.
+2. API key: hidden input, says what it is for, where to get it, and where it is kept (the existing key question text). Enter skips this provider and goes back to question 1 (as today). Skipped when a key is already found.
+There is no folder question: AgentOS has its own workspace folder that needs no question, and any other folder is asked for at the moment it is needed, with a confirm dialog (existing folder-grant flow). Defaulted without asking, and said in the last line: the workspace folder, shell commands ask first, no daily spend limit beyond the built-in token budget, the sandbox check (run, reported, never asked), server on 127.0.0.1:8765.
+
+**Re-run.** Steps whose check passes are skipped, so a finished setup asks nothing and changes nothing (the current second-run behaviour). `agentos setup` on a partly done home asks only the missing questions. Changing an answer later is `agentos config set` and `agentos keys` (no new path).
+
+**Acceptance criteria (proposed).**
+1. (ONB-1) `agentos setup` on a fresh home asks at most the two questions above (provider, then key; the engine's yes/no confirm before saving the key counts as part of the key question, owner 2026-12-26), in that order, and nothing else, and never asks about folders; the provider has a default that Enter accepts.
+2. (ONB-2) The first run of `agentos` on a fresh home with a terminal runs the same wizard (same questions, same words), then opens the chat; it never asks a question that setup would not.
+3. (ONB-3) A finished home: both entry points ask nothing and change nothing.
+4. (ONB-4) A partly done home asks only the unfinished questions.
+5. (ONB-5) No terminal: no question, no file or keychain change, the plain steps are printed, exit 1.
+6. (ONB-6) The typed key never reaches the screen, the logs, the audit log or the config (as WIZ-5).
+7. (ONB-7) The config written is the complete default file with the chosen model (SET criteria), with no folder entries added; the audit log has one wizard start and finish event.
+8. (ONB-8) Every question text has no raw control characters and escapes names it shows.
+
+**Existing tests that would change (each an exact-answers update, listed for the owner).** `test_wiz_5_setup_on_a_fresh_home_saves_the_model_key_and_folder_and_checks_the_sandbox` (no folder is saved or asked any more, so its folder assertion goes and it is renamed) and the shared `FRESH_ANSWERS` (the folder answer goes; the answers feed the two questions); the folder tests (`test_wiz_5_the_home_folder_and_root_are_refused...`, the control-character folder name test, the declined-folder test) move from the setup wizard to the folder-grant flow they exercise and are otherwise unchanged; the second-run and check-only `test_wiz_5_*` tests should pass unchanged. The setup wizard's folder step and its "done" check (`files.allowed` or saved folders) are removed from `agentos doctor` too, so any doctor test that expects the folder problem changes the same way. The first-run key prompt tests that feed a key into the old `start_up` loop change to answer the provider question first. No test is dropped or loosened.
+
+**Open decisions (recommendation).**
+- Ask the provider, or assume the default and only ask the key? Recommend ask (one Enter), since the owner has credit with Gemini, Together and OpenAI only.
+- Folders: settled by the owner (no question; own workspace plus a confirm dialog when another folder is needed).
+- Ask for a daily spend limit? Recommend no (the token budget from item 170 already protects the first run).
+- Keep the sandbox check inside the wizard? Recommend yes, as a report line, not a question.
+
+Items (numbers after 189): 190 the shared two-question onboarding flow and `agentos setup`, with the folder step removed (ONB 1, 3, 4, 5, 7, 8; reuses `onboarding.py` from item 188); 191 the first run calls it (ONB 2, 6; after 190). No code until the owner approves this plan.
+
+### 24b. The onboarding questions on an interactive screen (ONB-S), asked for by the owner 2026-12-26; PLAN ONLY, awaiting approval
+
+**Why.** The two onboarding questions are plain line prompts. The owner wants the Claude Code feel: a screen where the provider is picked from a list with the arrow keys or the mouse, the key goes into a hidden field, and the confirm is a pair of choices. No new package: Textual is already a dependency and already runs `keyscreen.py`, `modelscreen.py` and `grantscreen.py`; this reuses their patterns (`OptionList` for the list, `Input(password=True)` for the key, mouse support is on by default in Textual).
+
+**Shape.** One screen module (`onboardingscreen.py`) used by the one wizard (section 24), so `agentos setup` and the first run look the same. The wizard engine already takes its questions from a `Screen` object (`say`, `confirm`, `ask`, `ask_secret`); the new screen is a second implementation of it, chosen when stdin and stdout are a terminal, `TERM` is not `dumb` or empty and `NO_COLOR`/`CI` are not forcing plain output. Otherwise the existing plain prompts run unchanged.
+
+**Acceptance criteria (proposed).**
+1. (ONBS-1) With a terminal, the provider question is a list: arrow keys and Enter pick, a mouse click picks, the default (OpenAI) is highlighted and Enter alone accepts it.
+2. (ONBS-2) The key question is a hidden field (password mode): the typed characters are never drawn, never kept in the screen's text, and the screen's saved transcript, if any, holds no key.
+3. (ONBS-3) The confirm and the skip are choices (Yes, No, Skip this provider) that work by key and by click; Escape or Ctrl-C ends the wizard with nothing saved.
+4. (ONBS-4) With no terminal, a dumb TERM, piped output or `NO_COLOR`/`CI` set, the plain prompts run and behave exactly as in section 24 (all ONB criteria hold on both paths).
+5. (ONBS-5) The key reaches only the secret store: not the screen text, the logs, the audit log, the config, an exception message or the debug export.
+6. (ONBS-6) Provider names, key page URLs and any text from the environment shown on the screen are escaped (no raw control characters).
+7. (ONBS-7) The screen answers the same questions in the same order as the plain path, so a scripted run of the pilot (Textual's test driver) with the same answers produces the same config and keychain as the plain path.
+8. (ONBS-8) The first run opens the screen in place of the plain questions and then continues into the chat; the screen is closed before the chat draws.
+
+**Tests it changes.** None of the existing tests change: they run without a terminal, so they use the plain path. New tests drive the screen with Textual's pilot (key presses and a mouse click) and run the same scenarios on the plain path. Terminal screens are covered by headless driving and screenshots, not mutation (CLAUDE.md Testing 7), except the choice of path and the key handling, which are small functions and get mutation.
+
+**Items and recommendation.** 200 the onboarding screen and the path choice (ONBS 1-7); 201 the first run uses it (ONBS 8; after 200 and 191). Recommend yes: it reuses Textual, keeps the plain path as the tested fallback, and costs one new module of about 150 lines. Open point: Textual's mouse reporting does not work over some SSH or tmux setups; the arrow keys always work, so no question depends on the mouse. No code until the owner approves.
+
+Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.md`.
 **28.7 Risks.** Lost keys or settings on upgrade (28.3). A missed `agentos` in a string, a path or a regular expression that only shows at run time (REN-1's scan and the full suite catch most; the owner's upgrade check catches the rest). Recorded eval replies that no longer match (R-3). The mutation configuration and CI paths (REN-6). A half-renamed branch: the rename lands as one pull request or not at all.
 
 ## 29. Run Sakha in Docker from day one (DKR), asked for by the owner 2026-12-31; PLAN ONLY, waits for the owner's approval of decisions D-1 to D-6
@@ -2573,3 +2639,25 @@ Workers must not publish anything or create accounts: pushing a tag and approvin
 **29.5 Tests and mutation.** The Dockerfile and compose file get static tests (no Docker needed in CI); a build test runs only where Docker exists and is skipped otherwise. Python changes (mounts as grants, item 234) are security-relevant and get mutation on GitHub. No existing test changes are expected. No new package is added.
 
 **29.6 Risks.** Relaxed seccomp weakens the outer wall slightly (D-1); anyone in the `docker` group is root-equivalent on the host (documented, the compose file never mounts the Docker socket); a bind-mounted folder with the wrong owner makes the non-root user unable to write (documented fix: `chown` to the container's user id).
+
+## 30. Sakha behind a public domain: `access.sakha.dev` (PRX), asked for by the owner 2026-12-31; PLAN ONLY, waits for the owner's approval
+
+**Why.** The owner bought `sakha.dev` and wants the client (the browser interface and the device API) at `https://access.sakha.dev`, served by the host nginx that is being set up on the VPS (all containers publish on 127.0.0.1 only; nginx handles outside traffic). Today the web interface cannot sit behind a TLS proxy (found by reading `web/guard.py` and `web/session.py` on 2026-12-31): the host guard accepts only the server's own `host:port` (421 otherwise), the POST origin check compares `Origin` with `{request scheme}://{Host}`, which is `http://...` at the app behind a proxy, so every form POST (approvals, settings) would be 403, and the session cookie would not be marked `Secure`.
+
+**30.1 What changes.** One new setting `[server] public_url` (default empty; console-only, never changeable by a device or the chat, because it widens who can reach the server): a `https://` URL with a plain host name, no path, no port, no credentials. When set: (a) the host guard also accepts exactly that host name (nothing else, no wildcard); (b) the POST origin check expects `https://<that host>`, not the request's own scheme; (c) the session cookie is `Secure`; (d) the server does NOT trust `X-Forwarded-*` headers (the URL is explicit); (e) the listen address stays loopback or private, a public listen address is still refused. Everything stays authenticated as now (cookie session, two-step approvals, device tokens; invariants 2, 3, 8).
+
+**30.2 Acceptance criteria**
+1. PRX-1. With `public_url` set, a request with `Host: access.sakha.dev` is served; any other host (including the old `127.0.0.1:8765` from outside the proxy) behaves as before; a host that merely contains the name, or has a port, is refused with 421.
+2. PRX-2. A form POST with `Origin: https://access.sakha.dev` and a valid form token succeeds; the same with `http://` or another host is 403.
+3. PRX-3. The session cookie carries `Secure`, `HttpOnly`, `SameSite=Strict` when `public_url` is set.
+4. PRX-4. `public_url` is refused if it is `http://`, has a path, port, userinfo, a wildcard, an IP address, or control characters; `agentos config set server.public_url` works only on the console; the settings API and chat refuse it (console-only, like `server.listen`).
+5. PRX-5. Without `public_url`, nothing changes for local use.
+6. PRX-6. `docs/deploy/nginx-access.conf` and `nginx-sakha-proxy.conf` (in this PR) are checked by a static test (TLS only, HTTP redirects to HTTPS, proxy target is 127.0.0.1:8765, no `0.0.0.0` upstream, rate limits on pairing and sign-in paths).
+7. PRX-7. Live, by hand, after DNS and the certificate: pair a device and approve a request through `https://access.sakha.dev`, and see the audit log name the device.
+
+**30.3 Items**
+- 238. `server.public_url` setting and its use in `web/guard.py`, `web/session.py` and the settings registry (PRX 1 to 5). After PR #241 merges (it changes `core/settings.py`). Security-relevant: mutation on GitHub.
+- 239. Static test and docs for the nginx files; the owner steps (DNS A record `access` to `88.222.241.72`, certbot, enable the site, reload) in `docs/deploy/` (PRX 6, 7).
+- 240. Live check on the VPS (PRX 7), by hand.
+
+**30.4 Decisions.** P-1. Explicit `public_url`, no trust in forwarded headers (recommended: simpler to reason about, no spoofing). P-2. Console-only (recommended). P-3. The host nginx and certbot are managed by whoever runs the VPS's proxy; this PR only provides the site files, and nothing on the server is changed until the owner says so.

@@ -12,7 +12,7 @@ Sakha needs Python 3.14 or newer; `uv` installs it for you. Node is needed for t
 
 ## Docker (headless server)
 For a shared server or a machine where you want to decide exactly what Sakha can reach. It needs Docker with the compose plugin and a clone of this repository. The image is built on your machine (nothing is pulled from a Sakha registry).
-1. Run it from the repository folder (the seccomp profile path is relative): `docker compose up -d --build` starts the server. Data (config, audit log, tasks, workspace) lives in the named volume `agentos-data`; nothing else on the host is touched and no folder is shared by default.
+1. Run it from the repository folder (the seccomp profile path is relative): `docker compose up -d --build` starts the server. Data (config, audit log, tasks, workspace) lives in the named volume `agentos-data`; nothing else on the host is touched and no host folder is shared by default. On the first start the server grants the workspace `/data/AgentOS` (the shell starts there), and because the server's default `scope` is `home`, the agent can read and write under `/data`; the AgentOS folder `/data/.agentos` (config, audit log, keys, grants) stays off limits to it.
 2. Keys: make `./agentos.env` next to `compose.yaml` (`chmod 600 agentos.env`) with lines such as `OPENAI_API_KEY=...` for the key names your config uses. Never put a key in `compose.yaml`. Docker secrets are not read yet.
 3. Pair a device: `docker exec -it agentos-server agentos devices add NAME`.
 4. The server is published on `127.0.0.1:8765` only. Reach it through an SSH tunnel or Tailscale, never by opening a port.

@@ -14,7 +14,9 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   built locally. Both paths are supported; the host path above is for a machine that is only
   yours and for desktop mode, Docker for shared servers and least access.
   - Data in the named volume `agentos-data` at `/data` (home of the container user, uid 10001);
-    no default mounts. A mounted folder is the only other place the agent can reach.
+    no default mounts. A mounted folder is the only other place the agent can reach. First start:
+    the workspace `/data/AgentOS` is granted and, with the server's default scope `home`, so is `/data`
+    (minus `/data/.agentos`), so the agent has somewhere to work before any folder is mounted.
   - Hardening: read-only root with a tmpfs `/tmp`, `cap_drop: ALL`, `no-new-privileges`, no
     privileged, no host network, no docker socket, memory and pids limits, a custom seccomp
     profile (`deploy/docker/seccomp.json`, allow by default with a deny list; the shell sandbox

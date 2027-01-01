@@ -30,6 +30,12 @@ from agentos.cli.devices import devices_add, devices_list, devices_revoke, monit
 from agentos.cli.foldergrants import FOLDERS_USAGE, FolderCommand
 from agentos.cli.foldergrants import usage_reason as folders_reason
 from agentos.cli.format import audit_lines, log_lines, task_lines
+from agentos.cli.googlecmd import (
+    connect_calendar_ical,
+    connect_drive_folder,
+    connect_google,
+    disconnect_google,
+)
 from agentos.cli.home import (
     DATABASE_NAME,
     HomeError,
@@ -200,6 +206,7 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         )
         command = FolderCommand(
             store,
+            home=home,
             user_home=env.user_home,
             cwd=env.cwd,
             configured=config.files.allowed,
@@ -278,6 +285,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return "serve takes only --foreground or --logs"
         case "help", _:
             return "help takes at most one TOPIC"
+        case "connect", _:
+            return "connect needs google, drive-folder or calendar-ical"
+        case "disconnect", _:
+            return "disconnect takes only google"
         case "pair", []:
             return "pair needs a NAME"
         case "pair", [_, *words] if any(w.startswith("--kind") for w in words):
@@ -408,6 +419,14 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return monitor(env)
             case ["connectors", *words]:
                 return run_connectors(env, words)
+            case ["connect", "google", *options]:
+                return connect_google(env, options)
+            case ["connect", "drive-folder", *words]:
+                return connect_drive_folder(env, words, _folders)
+            case ["connect", "calendar-ical", *words]:
+                return connect_calendar_ical(env, words)
+            case ["disconnect", "google"]:
+                return disconnect_google(env)
             case ["orders", *words]:
                 return run_orders(env, words)
             case ["debug", "export", *options]:
