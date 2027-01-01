@@ -37,7 +37,7 @@ class Sessions:
         auth: Authenticator,
         audit: ApiAudit,
         shell: Shell,
-        public: bool = False,
+        public: bool,
     ) -> None:
         self._devices = devices
         self._auth = auth

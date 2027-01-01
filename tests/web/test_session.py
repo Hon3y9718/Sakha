@@ -552,3 +552,27 @@ async def test_prx_5_without_a_public_address_the_cookie_is_not_secure_over_http
     async with serving(tmp_path, options=OPTIONS) as server:
         code = server.devices.create_pairing_code("laptop", DeviceKind.DEVICE)
         assert "secure" not in public_flags(await pair(server, code))
+
+
+async def test_prx_5_without_a_public_address_clearing_the_cookie_is_not_secure(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=OPTIONS) as server:
+        cookie = await paired_browser(server)
+        signed_out = await sign_out(server, cookie)
+        assert "secure" not in public_flags(signed_out)
+        assert "path=/" in public_flags(signed_out)
+        server.devices.revoke("laptop")
+        ended = await server.request("GET", "/", headers=with_cookie(cookie))
+        assert "secure" not in public_flags(ended)
+        assert "path=/" in public_flags(ended)
+
+
+async def test_prx_3_the_ended_session_page_clears_the_cookie_as_secure_behind_the_public_address(
+    tmp_path: Path,
+) -> None:
+    async with serving(tmp_path, options=PUBLIC) as server:
+        ended = await server.request(
+            "GET", "/", headers={**PUBLIC_HEADERS, "Cookie": f"{COOKIE}=gone"}
+        )
+        assert {"secure", "path=/"} <= public_flags(ended)
