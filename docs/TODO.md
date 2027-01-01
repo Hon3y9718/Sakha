@@ -357,10 +357,10 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 225. [ ] `docs/install.md` and a fresh-machine check by the owner (INS 2, 9). After 221 to 224.
 
 ## Step: rename `sakha` to `sakha` (PLAN 28, REN; awaiting approval; numbers from 226, renumber at merge)
-226. [ ] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
-227. [ ] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
-228. [ ] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
-229. [ ] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
+226. [x] `scripts/rename.py`, repeatable, with an allow-list (REN 1). After the plan is approved.
+227. [x] Run the rename on a clean branch from `main`; fix the rest by hand; green suite (REN 1, 2, 3, 6, 7). After 226 and decision R-1.
+228. [x] Migration of the old home, variables and keychain, with one question each (REN 4, 5). Security-critical. After 227.
+229. [x] `CLAUDE.md`, hooks, settings and agent files renamed; owner reads the diff first (REN 6). After 227.
 230. [ ] Re-record evals whose prompt changed, after the owner's yes and budget (REN 8). After 227.
 231. [ ] Owner's fresh-machine and upgrade check; runbooks updated (REN 2, 3, 4). After 228.
 232. [ ] Dockerfile and entrypoint, non-root, `/data` volume (DKR 1, 2, 7). After 227 (rename).
