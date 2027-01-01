@@ -771,9 +771,7 @@ def test_gmcp_12_disconnect_audits_the_names_it_deletes_and_a_failed_revoke(
     disconnect_google(term.env(), http=httpx.MockTransport(google))
     (outcome, detail), *_ = audit_rows(term, "google_disconnected")
     assert outcome == "ok"
-    assert detail == {
-        "secrets": [CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, "SAKHA_GOOGLE_ICAL_URL"]
-    }
+    assert detail == {"secrets": [CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, "SAKHA_GOOGLE_ICAL_URL"]}
     assert audit_rows(term, "google_revoke_failed") == [("error", {})]
 
 

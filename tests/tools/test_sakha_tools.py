@@ -231,9 +231,7 @@ def test_self_4_keys_are_refused_with_where_to_type_them(name: str) -> None:
 def test_self_4_a_token_limit_setting_is_asked_about_not_taken_for_a_key(
     name: str, value: str
 ) -> None:
-    assert isinstance(
-        risk("sakha_config", {"action": "set", "name": name, "value": value}), Risky
-    )
+    assert isinstance(risk("sakha_config", {"action": "set", "name": name, "value": value}), Risky)
 
 
 @pytest.mark.parametrize("name", ["server.listen", "mode"])
@@ -382,9 +380,7 @@ def test_self_4_a_plain_change_is_recorded_for_the_chat_that_asked_and_for_a_pho
 
 
 def test_self_4_a_widening_change_is_applied_with_the_users_own_approval() -> None:
-    call = ToolCall(
-        "c1", "sakha_config", {"action": "set", "name": "files.allowed", "value": "/w"}
-    )
+    call = ToolCall("c1", "sakha_config", {"action": "set", "name": "files.allowed", "value": "/w"})
     _, f, _, approver = loop(call, CLI, ApprovalAnswer.APPROVED)
     assert f.done == [
         ("widen", Actor("user", "chat"), "files.allowed", "/w", ApprovalAnswer.APPROVED)

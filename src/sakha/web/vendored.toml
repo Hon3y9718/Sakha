@@ -214,22 +214,22 @@ license = "Apache-2.0"
 license_file = "character/LICENSE.txt"
 [[package.file]]
 path = "character/LICENSE.txt"
-sha256 = "c08a707fb967131a027072d77f949a2af6a83eba109c67fa8c232790456ee591"
+sha256 = "4c6826be18c668fe990dc0dd1c66f5d7eb0b692be71b4c82bd69916a8ed4c47c"
 [[package.file]]
 path = "character/character-done.svg"
-sha256 = "b2434dd1b4c95215487db6659175390ef01a5e2756bde7fd51147f2e1876d6c4"
+sha256 = "6bcb38f5ca9b1d93861a2749bf9bf7fe6651f8cd9e42deef7e9b2263f08cb9ee"
 [[package.file]]
 path = "character/character-idle.svg"
-sha256 = "56cf6f0e0f515967f8a1b182ce94d89b1e9d9684dd419b8d9efa95d7d94a7b2d"
+sha256 = "a4c07eab1e9344478b4444b753f60a53bd18c5a4a26eec4d9a5e7fac2de974b2"
 [[package.file]]
 path = "character/character-lost.svg"
-sha256 = "293e8e25d74b1d8d23415e007908f9e45b856658836e9c16ee96caa5aa46060c"
+sha256 = "ab14be918958838f9e7d3b05758c08fb7a63436d2f17c2c80ce8c1da488a7af6"
 [[package.file]]
 path = "character/character-refused.svg"
-sha256 = "1dbdc5988dc35196247802e9d4687aae01c447c721500b457d3f56c62853d96b"
+sha256 = "646b71000aa94e71ee927d827e0d385afb1910d7d040248ca6608950a34541d8"
 [[package.file]]
 path = "character/character-thinking.svg"
-sha256 = "fe220ce944f073482614790890cbba7326331b87289705da4772287907fe25f7"
+sha256 = "41738d07d39c5edeaaaa7d0ee3717df20748d2beb5227a86275a30cfc66c8ca4"
 [[package.file]]
 path = "character/character-waiting.svg"
-sha256 = "f93b4ae128a05cc8397810af64de9bbeb553dee3830754d7210e318be275292e"
+sha256 = "445fcbdba67dfd814abfe5c6fefbd6df2fc8deec992587219ed7ad8a2694306e"

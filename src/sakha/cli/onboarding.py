@@ -42,9 +42,7 @@ class Prompts(Protocol):
         ...
 
 
-_NEXT = (
-    "Next: `sakha` to chat, `sakha serve` for the server, `sakha --help` for every command."
-)
+_NEXT = "Next: `sakha` to chat, `sakha serve` for the server, `sakha --help` for every command."
 
 
 def colour_on(environ: Mapping[str, str], interactive: bool) -> bool:

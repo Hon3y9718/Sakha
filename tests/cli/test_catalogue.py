@@ -188,8 +188,7 @@ def test_self_6_the_web_topic_gives_address_start_pairing_and_the_commands() -> 
     assert "sakha devices add NAME --kind device" in shown
     assert "pairing page" in shown
     assert all(
-        c in shown
-        for c in ("sakha stop", "sakha status", "sakha serve --logs", "sakha remote")
+        c in shown for c in ("sakha stop", "sakha status", "sakha serve --logs", "sakha remote")
     )
 
 

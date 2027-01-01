@@ -64,9 +64,7 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "sakha serve --logs",
     ),
     CliCommand("stop", "sakha stop", "stop the background server", "sakha stop"),
-    CliCommand(
-        "status", "sakha status", "say whether the server runs, and where", "sakha status"
-    ),
+    CliCommand("status", "sakha status", "say whether the server runs, and where", "sakha status"),
     CliCommand(
         "devices",
         "sakha devices add NAME --kind device|client | list | revoke NAME",

@@ -94,7 +94,7 @@ def _process_alive(pid: int) -> bool:
 
 
 def _move_old_data(env: Env, home: Path) -> None:
-    """Warns about old variables, refuses while the old server runs, moves old data only on a yes."""
+    """Warns about old variables, refuses while the old server runs, moves data only on a yes."""
     for line in old_variable_warnings(env.environ):
         env.err(line)
     old_home = env.user_home / OLD_HOME_NAME

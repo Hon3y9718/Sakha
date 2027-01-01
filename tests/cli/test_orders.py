@@ -124,8 +124,7 @@ def test_sched_24_the_zone_comes_from_the_machine_and_falls_back_to_utc_with_a_n
     assert run_orders(term.env(), ["add", "m", SCHEDULE, "x"], FixedClock(NOW), nowhere) == 0
     assert "UTC" in term.printed
     (zone,) = {
-        o.zone
-        for o in SqliteOrderStore(term.sakha / "sakha.db", Redactor([])).list(UserId.local())
+        o.zone for o in SqliteOrderStore(term.sakha / "sakha.db", Redactor([])).list(UserId.local())
     }
     assert zone == "UTC"
 

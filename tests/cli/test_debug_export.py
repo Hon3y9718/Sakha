@@ -323,9 +323,7 @@ def echo_secrets(term: Terminal, task: TaskId) -> None:
                     {"output": f"value {secret} end", "tool": secret, f"k{secret}": [secret]},
                 )
             )
-            record = logging.LogRecord(
-                "sakha", logging.ERROR, "", 0, f"fail {secret}", None, None
-            )
+            record = logging.LogRecord("sakha", logging.ERROR, "", 0, f"fail {secret}", None, None)
             record.created = (BASE + 600 + n) / 1000
             record.task_id = str(task)
             record.event = "tool_returned"
@@ -505,9 +503,7 @@ def test_dbg_6_live_the_agents_shell_cannot_read_the_database_or_a_debug_file(
     (sakha / "debug.zip").write_text("zip-canary")
     folders = AllowedFolders([work], home=Path.home(), sakha_home=sakha)
     try:
-        tool = asyncio.run(
-            start_shell(folders, ShellConfig(), home=Path.home(), sakha_home=sakha)
-        )
+        tool = asyncio.run(start_shell(folders, ShellConfig(), home=Path.home(), sakha_home=sakha))
         command = f"cat '{sakha / 'sakha.db'}' '{sakha / 'debug.zip'}'; echo finished"
         output = asyncio.run(tool.run({"command": command}))
     finally:

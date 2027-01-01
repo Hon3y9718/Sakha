@@ -30,9 +30,7 @@ class Live:
 
 def tool_for(live: Live, **settings: object) -> ShellTool:
     config = ShellConfig.model_validate(settings)
-    return asyncio.run(
-        start_shell(live.folders, config, home=Path.home(), sakha_home=live.sakha)
-    )
+    return asyncio.run(start_shell(live.folders, config, home=Path.home(), sakha_home=live.sakha))
 
 
 @pytest.fixture

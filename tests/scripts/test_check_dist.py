@@ -28,9 +28,7 @@ FAKE_KEY = "sk-" + "a1" * 12
 
 
 def project(tmp_path: Path, version: str = VERSION) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "sakha"\nversion = "{version}"\n'
-    )
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nname = "sakha"\nversion = "{version}"\n')
     dist = tmp_path / "dist"
     dist.mkdir()
     return dist

@@ -160,9 +160,7 @@ def test_self_4_keys_and_console_only_settings_are_not_changed_from_chat(
 ) -> None:
     chat = Chat(tmp_path)
     before = chat.config()
-    _, approver, task = chat.ask(
-        "sakha_config", {"action": "set", "name": name, "value": "x"}, CLI
-    )
+    _, approver, task = chat.ask("sakha_config", {"action": "set", "name": name, "value": "x"}, CLI)
     assert chat.config() == before
     assert approver.requests == []
     assert "tool_rejected" in chat.kinds(task)

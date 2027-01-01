@@ -419,9 +419,7 @@ async def test_wrd_15_the_rail_has_icon_links_that_each_say_what_they_are(tmp_pa
         assert "Chats" in shape.said()
         assert [a.get("id") for a in shape.attrs_of("input") if a.get("id") == "nav-show"]
         assert [a for a in shape.attrs_of("aside") if a.get("aria-label") == "Tasks"]
-        assert [a for a in shape.attrs_of("script")] == [
-            {"src": "/static/sakha.js", "defer": None}
-        ]
+        assert [a for a in shape.attrs_of("script")] == [{"src": "/static/sakha.js", "defer": None}]
 
 
 async def test_wrd_12_the_character_is_in_the_sidebar_header_unless_the_device_has_none(

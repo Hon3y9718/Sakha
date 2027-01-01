@@ -161,9 +161,7 @@ async def test_conn_22_a_refused_token_says_how_to_set_it_again(status: int) -> 
     async with await connect(server) as client:
         with pytest.raises(McpClientError) as caught:
             await client.call_tool("search", {})
-    assert str(caught.value) == (
-        "the server refused the token; run `sakha connectors secret docs`"
-    )
+    assert str(caught.value) == ("the server refused the token; run `sakha connectors secret docs`")
 
 
 @sync

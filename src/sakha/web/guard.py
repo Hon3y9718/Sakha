@@ -20,9 +20,7 @@ from sakha.core.logctx import log_event
 _events = logging.getLogger("sakha.events")
 
 MAX_FORM_BYTES = 64 * 1024
-PUBLIC_ORIGIN = (
-    "sakha.public_origin"  # set by the guard on a request that came by the public host
-)
+PUBLIC_ORIGIN = "sakha.public_origin"  # set by the guard on a request that came by the public host
 
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
