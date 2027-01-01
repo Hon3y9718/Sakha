@@ -1,5 +1,7 @@
 # State
 
+**2027-01-02:** wave 1 and the release are done; all step PMs are finished. The current list is the last block of `docs/TODO.md` ("After the v0.0.1 tag") and `docs/handoff/handoff.md`. The table below is from 2026-12-26 and is history.
+
 Where each step branch is, so a new session can resume. The PM updates this after every merged item
 and every wave. One line per item; the TODO list (`docs/TODO.md`) stays the list of record.
 

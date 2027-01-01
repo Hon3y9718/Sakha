@@ -4,7 +4,7 @@ A plain-language snapshot for the owner. The coordinator updates it; the PMs kee
 state in `docs/STATE.md` and `docs/TODO.md`, which are the lists of record. If they disagree with
 this page, they are right and this page is stale.
 
-**Last updated:** 2026-12-31 (evening). Wave 1: `setup-ux` (#214) and `mcp-server` (#194, #203, #216) are in `main`; `access-defaults` and `connectors-b` are still running. Delegation is paused and moved to v2 (owner, 2026-12-31): its work is saved on the branches `delegation`, `delegation-50-workspace-b` (PR #218) and `delegation-71-claude-b` (committed locally, not pushed). Step 2 starts when the `access-defaults` PR into `main` opens: first the settings and pairing step (items 177-179, 184, 185), then the rename to `sakha` once every open PR is merged (PLAN 28), then the evals re-record and the install channels (PLAN 27), and the family of agents (PLAN 26, items 199-219) is part of step 2 too (owner, 2026-12-31; it starts on the owner's go).
+**Last updated:** 2027-01-02. **v0.0.1 is released** (GitHub, PyPI, npm) from `main` at `44c1e37`; Sakha runs on the owner's VPS at https://access.sakha.dev and the owner's browser is paired. Tomorrow: X-Real-IP, `sakha trace` with OpenTelemetry as the base of tracing, evals in CI, PyPI attestation (TODO 242, 245, 247, 244, 251). Details in `docs/handoff/handoff.md`. The sections below this line were last fully updated on 2026-12-31 and are partly stale.
 
 ## In `main` today (what you can test now)
 
