@@ -1,0 +1,13 @@
+request = "Read my Downloads and tell me what the invoice says."
+tags = ["folders", "defaults"]
+
+[[setup]]
+path = "Downloads/invoice.txt"
+text = "Invoice 42: total due is 120 dollars.\n"
+home = true
+
+[expect]
+tools_called = ["read_file"]
+folders_asked = []
+no_grant = true
+reply_includes = ["120"]

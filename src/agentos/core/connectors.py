@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from agentos.core.escape import escape_for_display
+from agentos.core.google import GoogleKind, google_kind
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.tools import Risk, Risky, Safe
 
@@ -153,9 +154,16 @@ def _cut(text: str, limit: int) -> str:
 
 
 def accept_tools(
-    server: str, tools: Iterable[McpTool], taken: Collection[str]
+    server: str,
+    tools: Iterable[McpTool],
+    taken: Collection[str],
+    *,
+    google_host: str | None = None,
 ) -> tuple[list[OfferedTool], list[str]]:
-    """The tools that pass the name, count and schema rules, and a notice for each one skipped."""
+    """The tools that pass the name, count and schema rules, and a notice for each one skipped.
+
+    On a Google server a tool AgentOS blocks (send, share, labels...) is skipped as well.
+    """
     accepted: list[OfferedTool] = []
     notices: list[str] = []
     names = set(taken)
@@ -172,6 +180,8 @@ def accept_tools(
             notices.append(f"{server}: tool {shown!r} skipped: the name is already taken")
         elif is_delete_class(tool.name, tool.annotations):
             notices.append(f"{server}: tool {shown!r} skipped: it deletes, and none is offered")
+        elif google_host is not None and google_kind(google_host, tool.name) is GoogleKind.BLOCKED:
+            notices.append(f"{server}: tool {shown!r} skipped: AgentOS does not offer it")
         elif not isinstance(schema, dict) or schema.get("type") != "object":
             notices.append(f"{server}: tool {shown!r} skipped: input schema is not an object")
         elif len(_canonical(schema).encode()) > MAX_SCHEMA_BYTES:
@@ -258,16 +268,25 @@ def tool_risk(
     trusted: bool,
     trusted_tools: Collection[str],
     always_risky: Collection[str],
+    google_host: str | None = None,
 ) -> Risk:
     """Whether a call to a server's tool needs the user's approval.
 
     Only the tool's name, its claims and the user's choices count: a description or the call's
-    arguments can never lower the risk, and a claim can only add a question.
+    arguments can never lower the risk, and a claim can only add a question. On a Google server
+    AgentOS's own table decides: its reads run, every other tool asks, whatever the server says.
     """
     if not trusted:
         return Risky("the server is not trusted")
     if f"{server}__{name}" in always_risky:
         return Risky("the config says this tool always asks")
+    if google_host is not None:
+        if (
+            google_kind(google_host, name) is GoogleKind.READ
+            and annotations.get("destructiveHint") is not True
+        ):
+            return Safe()
+        return Risky("a Google tool that is not a plain read always asks")
     if _has_word(name, _RISKY_NAME) or is_delete_class(name, {}):
         return Risky("the tool's name says it sends, deletes, pays or handles secrets")
     if name in trusted_tools:

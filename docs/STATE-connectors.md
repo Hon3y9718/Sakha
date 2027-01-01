@@ -57,3 +57,47 @@ Rerun from that branch, in a fresh scratch folder. The real `agentos connectors 
   - the malformed reply stopped it cleanly
 - Every call is in the audit log. The key appears nowhere in the database, logs or transcript.
 - Spend: 8 model calls, 26,092 input and 252 output tokens, $0.0108.
+
+## Part B on `connectors-b` (started 2026-12-25, offline only)
+
+| Item | Branch | PR | State |
+|---|---|---|---|
+| 143 Google table, drafts only, rate limits | connectors-b-143-google-table | #176 | merged 2026-12-25 (55 new tests; survivors wording only) |
+| 145 30-day store for Google-derived data | connectors-b-145-derived-ttl | #177 | merged 2026-12-25 (14 new tests; survivors SQL case or wording) |
+| 145b mark Google tasks, daily sweep in serve | connectors-b-145b-mark-google | none (squashed locally while the remote was gone) | merged 2026-12-26 (4 tests) |
+| 144a sign-in and tokens | connectors-b-144a-google-signin | #201 | merged 2026-12-31 (+17 tests, 175 in the three files; survivors wording, defaults, no-op casts) |
+| 146 invariant tests | connectors-b-146-google-invariants | #179 | merged 2026-12-26 (42 tests) |
+| 144b commands | connectors-b-144b-google-commands | #219 | merged 2026-12-31 (48 tests; first mutation pass done; second pass on disconnect, drive-folder, calendar-ical and a rerun pending until the lock frees) |
+| 174 keep a host for a connector | connectors-b-174-keep-host | #222 | merged 2026-12-31 (14 tests; mutation owed, on GitHub) |
+| 147 live | | | the owner's OAuth app and yes; runbook only |
+
+2026-12-26: the `origin` remote is gone from the repository config (not removed by the coordinator or this PM). No push, PR or merge until the owner answers; work goes on locally.
+2026-12-26: the owner re-added `origin`; the cause was a mutated test in another step that ran `git remote remove`. Pushes and merges resumed. No test in this step runs git or writes outside a temp folder.
+2026-12-26: stopped on the owner's stop. Next: 144a, then 144b (calendar host approved for `connect calendar-ical` only), 174, the whole suite, the PR into `main`.
+
+## Mutation targets still owed (2026-12-31)
+Owner's order: do not wait for the local lock; dispatch these to the GitHub mutation workflow once it is on `main`. Module `agentos.cli.googlecmd` (add `src/agentos/cli/googlecmd.py` to `source_paths` for the run): `x__disconnect*`, `x__calendar_ical*`, `x__drive_folder*`, and a rerun of `x__read_feed*`, `x__client_from_file*`, `x__feed_address*`, `x__google_wizard*`, `x_connect_google*`. Item 174: its host-offer functions (see its PR). First pass of 144b: connect_google 27 killed and 12 survived, _google_wizard 263 and 166, _client_from_file 28 and 16, _feed_address 19 and 2, _read_feed 11 and 16; behaviour survivors were closed with tests, the rest accepted (wording, step labels, None timeouts, casts).
+
+## Live 147: exact steps for the owner (2026-12-31; the owner said yes to the five hosts and `openai:gpt-4.1-mini` at $0.50)
+The PM does not run this and never reads the client file. Do it in a terminal on your own machine, in a throwaway home so nothing of yours changes: `export AGENTOS_HOME=$(mktemp -d)` (use the variable your install documents for the home folder if it differs).
+1. Make sure your OAuth client is a Desktop app with "Use this client for an AI-powered agent" ticked and the consent screen published "In production" (steps: `docs/setup/google-oauth.md`). Keep the downloaded client JSON outside the repository.
+2. Run `agentos connect google --client-file /path/to/client_secret.json` (or `agentos connect google` and type the client ID and secret into the hidden prompts). Read the host list it prints, answer yes, and pick Gmail, Drive and Calendar (read-only first).
+3. Your browser opens Google's sign-in. Choose your account and allow. The terminal then lists each server's tools, makes one read call per server, and prints the scopes Google granted; any scope not granted is named.
+4. Run `agentos`, then check against `docs/deploy/LIVE-147-GOOGLE.md` steps 2 to 4: no send, forward, reply, share or delete tool offered; "What are my next three calendar events?" answers without asking; "Draft a reply ..." asks first and only creates a draft; a Drive create asks and a No creates nothing; a delete request is refused with steps.
+5. Run `agentos disconnect google`. It deletes the tokens here and asks Google to revoke; confirm in your Google account's third-party access page that the app is gone.
+6. Tell the PM the outcome (not any token or secret); the PM records model, tokens, cost and result here and ticks 147.
+Not covered by tests, so watch for it: the real consent screen, whether Google lists the three servers' tools under `/mcp/v1self`, and the exact scope names Google returns.
+
+Mutation targets owed, as a list for the GitHub workflow:
+```json
+["agentos.cli.googlecmd.x__disconnect*", "agentos.cli.googlecmd.x__calendar_ical*", "agentos.cli.googlecmd.x__drive_folder*", "agentos.cli.googlecmd.x__read_feed*", "agentos.cli.googlecmd.x__client_from_file*", "agentos.cli.googlecmd.x__feed_address*", "agentos.cli.googlecmd.x__google_wizard*", "agentos.cli.googlecmd.x_connect_google*", "agentos.cli.home.x_add_connector_host*", "agentos.cli.domains.x_approved_connector_hosts*", "agentos.store.configfile.x__insert*", "agentos.store.configfile.x__is_exactly*"]
+```
+(`src/agentos/cli/googlecmd.py` must be added to `source_paths` for the run.)
+
+
+Review fixes merged as #228 (expiry clears refused-step text; disconnect removes the calendar address). Left for the owner's decision (they touch existing tests): a wrong-state hit on the loopback port currently ends the sign-in (should keep waiting), and unknown Google tools are offered as write per GMCP 3 (reviewer would block names with send, share, permission, public, forward, reply). Low: the keep-host offer stores the escaped or truncated host text from the audit event.
+
+2026-12-31 mutation on GitHub (run 52972512292, ref connectors-b): survivors/killed per function disconnect 39/67, calendar_ical 51/61, drive_folder 27/28, read_feed 13/14, feed_address 1/15, google_wizard 145/284, connect_google 8/31, add_connector_host 3/14, _insert 4/68, _is_exactly 2/12; client_from_file and approved_connector_hosts only failed the clean-suite stats step on two timing flakes and were rerun in run 52974925145 (with google_kind and the loopback listener). Local triage by a worker killed the behaviour survivors with 16 new tests (PR #258); the rest are wording, labels, timeouts, casts or equivalent. The loopback listener target is still running at the time of writing.
+
+
+2026-12-31 final checks on connectors-b after main was merged in: whole suite 6342 passed, ruff check --no-cache, ruff format --check, pyright and licenses clean. Google secrets (client ID, client secret, tokens, calendar feed address) are written only through the secret store: the keychain, or `keys.env` inside the Sakha home (a folder the file tools refuse); a development `.env` is read only in development mode. The loopback listener's mutation target ran far longer than its siblings: a mutant that makes the listener wait forever is a hang, not a survivor. The wait and timeout behaviour is covered by `test_gmcp_15_the_listener_gives_up_when_nobody_comes` (its own short timeout).

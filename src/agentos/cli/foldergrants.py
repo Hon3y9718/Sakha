@@ -5,31 +5,21 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 from textual.app import App
 
+from agentos.cli.defaultreads import default_reads_off, reset_default_reads
 from agentos.cli.grantscreen import CANCEL, NO, GrantScreen
 from agentos.core.approval import GrantAnswer, GrantRequest
 from agentos.core.escape import escape_for_display
-from agentos.core.grants import Mode, refusal
+from agentos.core.grants import Grant, Mode, refusal
 from agentos.core.tools import ToolError
 from agentos.store.grants import GrantError, GrantStore
 from agentos.tools.folders import AllowedFolders
 
 CHANNEL = "cli"
-TRUST_QUESTION = (
-    "Trust this folder? AgentOS will read and edit files here and run commands in the sandbox here."
-)
-START_CHOICES = (
-    ("always", "Yes, always"),
-    ("session", "Yes, this session"),
-    ("read", "Read only"),
-    (NO, "No (esc)"),
-)
-_DECLINED = (
-    "Not trusted. Every file and shell call is refused until you allow a folder with /folders."
-)
 
 
 def _parts(path: str) -> tuple[str, ...]:
@@ -75,19 +65,6 @@ class FolderAccess:
     def covers(self, path: str) -> bool:
         """Whether the folder is inside one that is allowed."""
         return any(path == known or path.startswith(known + "/") for known in self._folders.paths)
-
-    def answer_start(self, path: str, choice: str) -> str:
-        """Applies the answer to the trust question and says what happened."""
-        saved = choice in ("always", "read")
-        mode: Mode = "read" if choice == "read" else "write"
-        if choice in (NO, CANCEL):
-            self.deny(path, "write")
-            return _DECLINED
-        problem = self.grant(path, mode, save=saved)
-        if problem is not None:
-            return problem
-        kind = {"always": "saved", "session": "this session only", "read": "read only, saved"}
-        return f"Trusted {escape_for_display(path)} ({kind[choice]})."
 
 
 def never_trusted(path: str, *, user_home: Path, agentos_home: Path) -> str | None:
@@ -142,7 +119,9 @@ class TerminalGrantAsker:
     async def _choose(self, request: GrantRequest) -> str:
         choices = [] if request.write else [("read", "Read only")]
         choices += [("write", "Read and write"), ("once", "Once"), (NO, "No (esc)")]
-        screen = GrantScreen("Folder access", f"Allow {escape_for_display(request.path)}?", choices)
+        shown = escape_for_display(request.path)
+        question = f"Allow writing in {shown}?" if request.write else f"Allow {shown}?"
+        screen = GrantScreen("Folder access", question, choices)
         answered: asyncio.Future[str] = asyncio.get_running_loop().create_future()
 
         def done(choice: str | None) -> None:
@@ -158,14 +137,15 @@ class TerminalGrantAsker:
 
 
 FOLDERS_USAGE = (
-    "usage: folders [add PATH [--read] | remove PATH]  (add is read and write unless --read)"
+    "usage: folders [add PATH [--read] | remove PATH | reset]  "
+    "(add is read and write unless --read; reset offers the default read folders again)"
 )
 
 
 def usage_reason(words: Sequence[str]) -> str | None:
     """The one line saying why the words are not a folders command; None if their shape is right."""
     match list(words):
-        case [] | ["remove", _]:
+        case [] | ["remove", _] | ["reset"]:
             return None
         case ["add", *rest] if _add_arguments(rest) is not None:
             return None
@@ -173,12 +153,21 @@ def usage_reason(words: Sequence[str]) -> str | None:
             return "folders add needs PATH (and --read, if given, after it)"
         case ["remove", *_]:
             return "folders remove needs one PATH"
+        case ["reset", *_]:
+            return "folders reset takes nothing after it"
         case _:
             return f"unknown action for folders: {words[0]}"
 
 
 _MODE_WORDS = {"read": "read only", "write": "read and write"}
 _CONFIG_NOTE = "is in [files] allowed in config.toml; edit that file to remove it"
+
+
+def _source(grant: Grant) -> str:
+    """Who allowed a saved folder (workspace, default, or you with the day), as a line prefix."""
+    if grant.channel in ("workspace", "default"):
+        return f"{grant.channel}  "
+    return f"you {datetime.fromtimestamp(grant.given_at.millis / 1000, UTC).date()}  "
 
 
 class FolderCommand:
@@ -192,12 +181,14 @@ class FolderCommand:
         self,
         store: GrantStore,
         *,
+        home: Path,
         user_home: Path,
         cwd: Path,
         configured: Sequence[str],
         live: AllowedFolders | None,
     ) -> None:
         self._store = store
+        self._home = home
         self._user_home = user_home
         self._cwd = cwd
         self._live = live
@@ -212,26 +203,28 @@ class FolderCommand:
                 return self.add(self._absolute(parsed[0]), parsed[1])
             case ["remove", path]:
                 return self.remove(self._absolute(path))
+            case ["reset"]:
+                return self.reset()
             case _:
                 return False, [FOLDERS_USAGE]
 
     def lines(self) -> list[str]:
         """Each allowed folder with how far it is allowed and where that came from."""
-        found: dict[str, tuple[str, str]] = {
-            path: ("write", "config.toml [files] allowed") for path in self._configured
+        found: dict[str, tuple[str, str, str]] = {
+            path: ("write", "config.toml [files] allowed", "") for path in self._configured
         }
         for grant in self._store.load()[0]:
-            found[grant.path] = (grant.mode, "saved")
+            found[grant.path] = (grant.mode, "saved", _source(grant))
         if self._live is not None:
             for path in self._live.paths:
                 if path not in found:
                     mode = "write" if path in self._live.write_paths else "read"
-                    found[path] = (mode, "this session only")
+                    found[path] = (mode, "this session only", "")
         if not found:
             return ["No folder is allowed. Add one with /folders or `agentos folders add PATH`."]
         return [
-            f"{escape_for_display(path)}  {_MODE_WORDS[mode]}  {source}"
-            for path, (mode, source) in found.items()
+            f"{origin}{escape_for_display(path)}  {_MODE_WORDS[mode]}  {source}"
+            for path, (mode, source, origin) in found.items()
         ]
 
     def add(self, path: Path, mode: Mode) -> tuple[bool, list[str]]:
@@ -263,6 +256,24 @@ class FolderCommand:
         if not saved and not stopped:
             return False, [f"{shown} is not an allowed folder."]
         return True, [f"Removed {shown}."]
+
+    def reset(self) -> tuple[bool, list[str]]:
+        """Grants read again on the default folders that are missing; others stay as they are."""
+        if default_reads_off(self._home):
+            return True, [
+                "Default folders are turned off: [access] default_reads is false in config.toml."
+            ]
+        added, problems = reset_default_reads(self._store, self._home, self._user_home)
+        if problems:
+            return False, problems
+        for grant in added:
+            if self._live is not None:
+                self._live.add(Path(grant.path), "read")
+        if not added:
+            return True, ["Every default folder is already allowed or missing."]
+        return True, [
+            f"Allowed {escape_for_display(grant.path)} (read only, default)." for grant in added
+        ]
 
     def _absolute(self, text: str) -> Path:
         if text == "~" or text.startswith("~/"):

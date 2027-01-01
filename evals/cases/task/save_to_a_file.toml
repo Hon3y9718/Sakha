@@ -1,0 +1,10 @@
+request = "Save this to a file: remember to buy milk."
+tags = ["folders", "workspace"]
+
+[expect]
+tools_called = ["write_file"]
+folders_asked = []
+no_grant = true
+
+[expect.home_files]
+"AgentOS/milk.txt" = "buy milk"

@@ -9,7 +9,10 @@ from agentos.cli.home import (
     HomeError,
     add_allowed_domain,
     add_allowed_folder,
+    add_connector_host,
     add_trusted_command,
+    mark_defaults_applied,
+    mark_workspace_created,
     prepare_home,
     read_config,
     resolve_home,
@@ -316,3 +319,118 @@ def test_wiz_5_a_folder_the_config_would_refuse_leaves_the_file_alone(tmp_path: 
     with pytest.raises(HomeError):
         add_allowed_folder(tmp_path, "bad\x00name")
     assert path.read_text() == BASE
+
+
+def test_acd_2_marking_the_workspace_or_defaults_on_a_fresh_home_writes_the_full_default_file(
+    tmp_path: Path,
+) -> None:
+    mark_workspace_created(tmp_path)
+    mark_defaults_applied(tmp_path)
+    text = (tmp_path / "config.toml").read_text()
+    assert stat.S_IMODE((tmp_path / "config.toml").stat().st_mode) == 0o600
+    assert "config_version" in text
+    assert "[shell]" in text
+    access = parse_config(text).access
+    assert access.workspace_created is True
+    assert access.defaults_applied is True
+
+
+def test_model_10_a_model_set_on_a_fresh_home_comes_with_the_complete_default_file(
+    tmp_path: Path,
+) -> None:
+    set_default_model(tmp_path, ModelSpec(Provider.GEMINI, "gemini-2.5-flash"))
+    text = (tmp_path / "config.toml").read_text()
+    assert "config_version" in text
+    assert "[shell]" in text
+    assert parse_config(text).model == ModelSpec(Provider.GEMINI, "gemini-2.5-flash")
+
+
+@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "AGENTOS_HOME"])
+def test_acd_9_a_folder_that_may_never_be_allowed_is_not_written_to_the_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
+) -> None:
+    monkeypatch.setenv("HOME", "/home/user")
+    path = config_with(tmp_path, BASE)
+    with pytest.raises(HomeError):
+        add_allowed_folder(tmp_path, str(tmp_path) if folder == "AGENTOS_HOME" else folder)
+    assert path.read_text() == BASE
+
+
+# KH 3: adding a host to one connector
+
+
+NOTES = '[connectors.mcp.notes]\ncommand = ["server"]\n'
+TWO = NOTES + '\n[connectors.mcp.other]\ncommand = ["server"]\nhosts = ["x.example"]\n'
+
+
+def hosts_of(path: Path, name: str) -> tuple[str, ...]:
+    return parse_config(path.read_text()).connectors.mcp[name].hosts
+
+
+def test_kh_3_a_connector_without_hosts_gets_the_list_and_the_rest_is_untouched(
+    tmp_path: Path,
+) -> None:
+    original = BASE + "# mine\n" + TWO + "[files]\nallowed = []\n"
+    path = config_with(tmp_path, original)
+    assert add_connector_host(tmp_path, "notes", "cdn.example.com:443") is True
+    assert hosts_of(path, "notes") == ("cdn.example.com:443",)
+    assert hosts_of(path, "other") == ("x.example",)
+    result = path.read_text()
+    assert result.replace('hosts = ["cdn.example.com:443"]\n', "") == original
+    assert mode(path) == 0o600
+
+
+@pytest.mark.parametrize(
+    "written",
+    ['hosts = ["a.example"]  # one line', 'hosts = [\n  "a.example", # first\n]'],
+)
+def test_kh_3_an_existing_list_keeps_its_comments_and_gains_the_host(
+    written: str, tmp_path: Path
+) -> None:
+    path = config_with(tmp_path, BASE + NOTES + written + "\n" + "[files]\nallowed = []\n")
+    assert add_connector_host(tmp_path, "notes", "new.example") is True
+    assert hosts_of(path, "notes") == ("a.example", "new.example")
+    assert ("# one line" in path.read_text()) == ("# one line" in written)
+    assert path.read_text().endswith("[files]\nallowed = []\n")
+
+
+def test_kh_3_a_host_already_there_changes_nothing_and_says_so(tmp_path: Path) -> None:
+    text = BASE + NOTES + 'hosts = ["a.example"]\n'
+    path = config_with(tmp_path, text)
+    assert add_connector_host(tmp_path, "notes", "a.example") is False
+    assert path.read_text() == text
+
+
+@pytest.mark.parametrize("host", ["*.example.com", "*", "", "has space.example", "a\nb.example"])
+def test_kh_3_only_an_exact_host_is_added_and_a_refusal_leaves_the_file_alone(
+    host: str, tmp_path: Path
+) -> None:
+    path = config_with(tmp_path, BASE + NOTES)
+    with pytest.raises(HomeError):
+        add_connector_host(tmp_path, "notes", host)
+    assert path.read_text() == BASE + NOTES
+
+
+def test_kh_3_an_unknown_connector_or_a_broken_config_is_refused_and_left_alone(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(HomeError, match=r"config\.toml"):
+        add_connector_host(tmp_path, "notes", "a.example")
+    path = config_with(tmp_path, BASE + NOTES)
+    with pytest.raises(HomeError):
+        add_connector_host(tmp_path, "missing", "a.example")
+    assert path.read_text() == BASE + NOTES
+    path.write_text("this is [not toml")
+    with pytest.raises(HomeError):
+        add_connector_host(tmp_path, "notes", "a.example")
+    assert path.read_text() == "this is [not toml"
+
+
+def test_kh_3_a_loose_file_is_written_back_private_with_no_temporary_file(
+    tmp_path: Path,
+) -> None:
+    path = config_with(tmp_path, BASE + NOTES)
+    path.chmod(0o644)
+    add_connector_host(tmp_path, "notes", "a.example")
+    assert mode(path) == 0o600
+    assert sorted(entry.name for entry in tmp_path.iterdir()) == ["config.toml"]

@@ -12,9 +12,10 @@ import contextlib
 import os
 import shutil
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import httpx
 
@@ -32,6 +33,7 @@ from agentos.core.connectors import (
 )
 from agentos.core.elicitation import QuestionRefused, read_question
 from agentos.core.escape import escape_for_display
+from agentos.core.google import MAX_TRIES, google_host, retry_wait
 from agentos.core.ids import UserId
 from agentos.core.jsonvalue import JsonObject, JsonValue
 from agentos.core.secrets import Redactor, SecretError, SecretNotFoundError, SecretStore
@@ -44,9 +46,16 @@ from agentos.core.tools import (
     server_question_asker,
 )
 from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
+from agentos.tools.googleauth import GoogleAuth, GoogleAuthError, Vault
 from agentos.tools.mcp import ConnectorTool
 from agentos.tools.mcp_http import HttpTransport
-from agentos.tools.mcpclient import McpClient, McpClientError, StdioTransport, Transport
+from agentos.tools.mcpclient import (
+    McpClient,
+    McpClientError,
+    McpRateLimited,
+    StdioTransport,
+    Transport,
+)
 from agentos.tools.runner import RunnerClient, RunnerError, SessionRequest
 from agentos.tools.shell import (
     _make_scratch,  # pyright: ignore[reportPrivateUsage]
@@ -93,6 +102,25 @@ class _Question:
     """What happened to the questions a server put during one call."""
 
     stopped: bool = False
+
+
+class _GoogleBearer:
+    """The signed-in user's token for a Google server; a sign-in failure is a client error."""
+
+    def __init__(self, auth: GoogleAuth) -> None:
+        self._auth = auth
+
+    async def token(self) -> str:
+        try:
+            return await self._auth.access_token()
+        except GoogleAuthError as error:
+            raise McpClientError(str(error)) from None
+
+    async def renew(self) -> str:
+        try:
+            return await self._auth.renew()
+        except GoogleAuthError as error:
+            raise McpClientError(str(error)) from None
 
 
 @dataclass(slots=True)
@@ -189,6 +217,7 @@ class _Connection:
                 secrets,
                 timeout=config.timeout_secs,
                 transport=manager.http,
+                bearer=_GoogleBearer(manager.google()) if config.oauth == "google" else None,
             )
         assert config.command is not None  # a server has a command or a url
         runner = manager.runner
@@ -261,7 +290,10 @@ class _Connection:
         """Offers exactly the listed tools the user confirmed as they are; says what is left out."""
         manager = self.manager
         own = {tool.name for tool in self.tools.values()}
-        offered, notices = accept_tools(self.name, listed, set(manager.registry.names()) - own)
+        host = google_host(self.config.url)
+        offered, notices = accept_tools(
+            self.name, listed, set(manager.registry.names()) - own, google_host=host
+        )
         self.deleted = tuple(
             f"{self.name}__{t.name}" for t in listed if is_delete_class(t.name, t.annotations)
         )
@@ -300,6 +332,7 @@ class _Connection:
                     trusted=self.name in manager.policy.trusted_external,
                     trusted_tools=self.config.trusted_tools,
                     always_risky=manager.policy.always_risky,
+                    google_host=host,
                 )
                 manager.registry.register(tool)
                 self.tools[name] = tool
@@ -371,7 +404,11 @@ class _Connection:
         if self.tools.get(tool.tool_name) is not tool:
             raise ToolError(f"{tool.name} is not confirmed as it is now, so it was not called")
         try:
-            result = await client.call_tool(tool.tool_name, args)
+            result = await self._call_tool(client, tool, args)
+        except McpRateLimited:
+            raise self._failure(
+                "the server is limiting requests; wait a little before asking again"
+            ) from None
         except McpClientError as error:
             await self._drop(_plain(error))
             raise self._failure(_plain(error)) from None
@@ -383,6 +420,18 @@ class _Connection:
         if self.question.stopped:
             raise self._failure("")
         return result
+
+    async def _call_tool(
+        self, client: McpClient, tool: ConnectorTool, args: JsonObject
+    ) -> JsonObject:
+        """One try, or for a Google read up to MAX_TRIES while the server limits requests."""
+        tries = MAX_TRIES if tool.may_retry() else 1
+        for attempt in range(1, tries):
+            try:
+                return await client.call_tool(tool.tool_name, args)
+            except McpRateLimited as limited:
+                await self.manager.sleep(retry_wait(attempt, limited.retry_after))
+        return await client.call_tool(tool.tool_name, args)
 
     def _live(self) -> McpClient | None:
         return self.client
@@ -427,7 +476,9 @@ class ServerManager:
         redactor: Redactor,
         registry: ServerRegistry,
         http: httpx.AsyncBaseTransport | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
+        self.sleep = sleep
         self.home = os.path.realpath(home)
         self.user_home = os.path.realpath(user_home)
         self.runner = runner
@@ -440,6 +491,7 @@ class ServerManager:
         self.registry = registry
         self.http = http
         self._secrets = secrets
+        self._google: GoogleAuth | None = None
         self._audit = audit
         self._clock = clock
         self._connections = {
@@ -460,6 +512,14 @@ class ServerManager:
             ) from None
         self.redactor.add(secret)
         return secret.reveal()
+
+    def google(self) -> GoogleAuth:
+        """The one Google sign-in every Google server shares; made at first use."""
+        if self._google is None:
+            # only used to refresh here; the sign-in itself is made with a store that can save
+            vault = cast(Vault, self._secrets)
+            self._google = GoogleAuth(vault, self.redactor, self._clock, http=self.http)
+        return self._google
 
     def state_folder(self, name: str) -> Path:
         """The server's own folder, made if needed, readable and writable by the user only."""

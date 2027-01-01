@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 from uuid import UUID
 
+from agentos.core.derived import DerivedSource, expires_at, is_expired
 from agentos.core.devices import DeviceKind
 from agentos.core.ids import TaskId, UserId
 from agentos.core.secrets import Redactor
@@ -23,7 +24,7 @@ from agentos.core.task import (
     TaskStoreError,
     UserCommand,
 )
-from agentos.core.time import Timestamp
+from agentos.core.time import Clock, SystemClock, Timestamp
 from agentos.store.database import open_private_database
 
 _SCHEMA = """
@@ -48,21 +49,27 @@ _SENDER_COLUMNS = {
     "sender_device": "INTEGER",
     "denied": "TEXT",
 }
+# Added for data derived from Google: its source tag and the absolute time it must be gone.
+_DERIVED_COLUMNS = {"derived_source": "TEXT", "derived_expires_at": "INTEGER"}
 _SELECT = (
     "SELECT id, origin, sender_name, sender_kind, sender_device, input, status, outcome, "
-    "created_at, finished_at, denied "
-    "FROM tasks"
+    "created_at, finished_at, denied, derived_expires_at FROM tasks"
 )
+EXPIRED_NOTE = "(this result came from Google data and expired after 30 days)"
 
 
 class SqliteTaskStore:
     """A `TaskStore` in one SQLite file, created readable only by its owner."""
 
-    def __init__(self, path: Path, redactor: Redactor) -> None:
+    def __init__(self, path: Path, redactor: Redactor, clock: Clock | None = None) -> None:
         self._redactor = redactor
+        self._clock = clock or SystemClock()
         try:
             self._db = open_private_database(path, _SCHEMA)
-            self._add_sender_columns()
+            self._db.execute(
+                "PRAGMA secure_delete = ON"
+            )  # a swept text leaves no trace in the file
+            self._add_columns()
         except (OSError, sqlite3.Error) as error:
             raise TaskStoreError(f"cannot open the task store {str(path)!r}: {error}") from None
 
@@ -111,6 +118,36 @@ class SqliteTaskStore:
             raise TaskStoreError(f"cannot record the outcome: {error}") from None
         if changed != 1:
             raise TaskStoreError("the task was never stored or already has an outcome")
+
+    def mark_derived(self, task: TaskId, source: DerivedSource) -> None:
+        """Tags a finished task's outcome as derived from `source`, expiring 30 days from now.
+
+        A task is marked once; a second mark cannot extend the time. Raises `TaskStoreError`.
+        """
+        expiry = expires_at(self._clock.now())
+        try:
+            with self._db:
+                changed = self._db.execute(
+                    "UPDATE tasks SET derived_source = ?, derived_expires_at = ? "
+                    "WHERE id = ? AND finished_at IS NOT NULL AND derived_source IS NULL",
+                    (source.value, expiry.millis, str(task)),
+                ).rowcount
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot tag the outcome: {error}") from None
+        if changed != 1:
+            raise TaskStoreError("the task is unknown, not finished or already tagged")
+
+    def sweep(self, now: Timestamp) -> int:
+        """Deletes the outcome text of every derived task expired at `now`; gives how many."""
+        try:
+            with self._db:
+                return self._db.execute(
+                    "UPDATE tasks SET outcome = NULL, denied = NULL "
+                    "WHERE derived_expires_at <= ? AND outcome IS NOT NULL",
+                    (now.millis,),
+                ).rowcount
+        except sqlite3.Error as error:
+            raise TaskStoreError(f"cannot sweep the expired outcomes: {error}") from None
 
     def fail_running_api_tasks(self, now: Timestamp, reason: str) -> list[TaskId]:
         """Ends every API task still running as failed (a server crash left it); gives their ids."""
@@ -177,6 +214,7 @@ class SqliteTaskStore:
             rows = self._db.execute(_SELECT + clause, values).fetchall()
         except sqlite3.Error as error:
             raise TaskStoreError(f"cannot read the tasks: {error}") from None
+        now = self._clock.now()
         return [
             Task(
                 id=TaskId.parse(task_id),
@@ -188,7 +226,13 @@ class SqliteTaskStore:
                     else Sender(sender_name, DeviceKind(sender_kind), sender_device),
                 ),
                 input=text,
-                status=_decode_status(status, outcome, denied),
+                status=_decode_status(
+                    status,
+                    EXPIRED_NOTE
+                    if expiry is not None and is_expired(Timestamp(expiry), now)
+                    else outcome,
+                    None if expiry is not None and is_expired(Timestamp(expiry), now) else denied,
+                ),
                 created_at=Timestamp(created_at),
                 finished_at=Timestamp(finished_at) if finished_at is not None else None,
             )
@@ -204,13 +248,14 @@ class SqliteTaskStore:
                 created_at,
                 finished_at,
                 denied,
+                expiry,
             ) in rows
         ]
 
-    def _add_sender_columns(self) -> None:
+    def _add_columns(self) -> None:
         have = {row[1] for row in self._db.execute("PRAGMA table_info(tasks)")}
         with self._db:
-            for column, sql_type in _SENDER_COLUMNS.items():
+            for column, sql_type in {**_SENDER_COLUMNS, **_DERIVED_COLUMNS}.items():
                 if column not in have:
                     self._db.execute(f"ALTER TABLE tasks ADD COLUMN {column} {sql_type}")
 
