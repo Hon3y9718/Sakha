@@ -488,3 +488,19 @@ def test_ren_5_old_variables_are_warned_about_without_their_value(tmp_path: Path
     open_home(term.env())
     assert "SAKHA_LOG" in term.printed
     assert SECRET not in term.printed
+
+
+def test_ren_5_start_also_copies_the_saved_remote_pairing(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, "y", "n", "y", "n")
+    term.keychain = SharedKeychain({("agentos-remote", "server"): SECRET})
+    open_home(term.env())
+    assert term.keychain.items[("sakha-remote", "server")] == SECRET
+    assert ("agentos-remote", "server") in term.keychain.items
+    assert SECRET not in term.printed
+
+
+def test_ren_4_old_server_message_says_how_to_clear_a_stale_pid_file(tmp_path: Path) -> None:
+    write_pid(tmp_path, json.dumps({"pid": 5}))
+    message = old_server_message(tmp_path, lambda _: True)
+    assert message is not None
+    assert str(tmp_path / "server.pid") in message

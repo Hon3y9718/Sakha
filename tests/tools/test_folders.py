@@ -10,6 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from sakha.cli.oldnames import OLD_QUARANTINE_NAME
 from sakha.core.gate import NeedsGrant
 from sakha.core.models import ToolCall
 from sakha.core.tools import ToolError
@@ -257,6 +258,14 @@ DENIED = [
 
 @pytest.mark.parametrize("raw", DENIED)
 def test_file_3_deny_listed_paths_are_refused(raw: str, folders: AllowedFolders) -> None:
+    with pytest.raises(ToolError):
+        folders.resolve(raw)
+
+
+@pytest.mark.parametrize("raw", [OLD_QUARANTINE_NAME, f"{OLD_QUARANTINE_NAME}/u1/f"])
+def test_file_3_the_old_builds_quarantine_folder_is_still_refused(
+    raw: str, folders: AllowedFolders
+) -> None:
     with pytest.raises(ToolError):
         folders.resolve(raw)
 

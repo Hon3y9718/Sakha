@@ -18,6 +18,8 @@ OLD_KEYCHAIN_SERVICE = "agentos"
 OLD_COMMAND = "agentos"
 OLD_STOP_COMMAND = "agentos stop"
 OLD_PID_NAME = "server.pid"
+OLD_QUARANTINE_NAME = ".agentos-quarantine"  # user files put aside by the old build
+OLD_REMOTE_SERVICE = "agentos-remote"
 
 _UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]")
 
@@ -171,4 +173,5 @@ def old_server_message(old_home: Path, is_alive: Callable[[int], bool]) -> str |
     return (
         f"The old {OLD_COMMAND} server is still running (process {pid}):"
         f" stop it with `{OLD_STOP_COMMAND}`, then start this program again."
+        f" If no old server is running, delete {_safe(old_home / OLD_PID_NAME)} and start again."
     )

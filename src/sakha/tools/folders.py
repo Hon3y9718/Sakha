@@ -11,6 +11,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from types import TracebackType
 
+from sakha.cli.oldnames import OLD_QUARANTINE_NAME
 from sakha.core.gate import NeedsGrant
 from sakha.core.grants import Grant, Mode, fold, refusal
 from sakha.core.models import ToolCall
@@ -446,7 +447,7 @@ def _denied(parts: tuple[str, ...]) -> bool:
     path = "/" + "/".join(names)
     return any(fnmatchcase(path, f"*/{pattern}") for pattern in CREDENTIAL_FILES) or any(
         name == ".ssh"
-        or name == ".sakha-quarantine"
+        or name in (".sakha-quarantine", OLD_QUARANTINE_NAME)
         or name.startswith(".env")
         or name.endswith((".keychain", ".keychain-db"))
         or (name == ".git" and names[i + 1 : i + 2] == ("config",))

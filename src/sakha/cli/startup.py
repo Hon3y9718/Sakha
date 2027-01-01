@@ -23,6 +23,7 @@ from sakha.cli.logs import log_level
 from sakha.cli.oldnames import (
     OLD_HOME_NAME,
     OLD_KEYCHAIN_SERVICE,
+    OLD_REMOTE_SERVICE,
     migrate_home,
     migrate_keychain,
     old_server_message,
@@ -109,9 +110,14 @@ def _move_old_data(env: Env, home: Path) -> None:
         if result.message:
             env.err(result.message)
     if env.interactive:
+        # Imported here because remote imports this module.
+        from sakha.cli.remote import ENTRY
+        from sakha.cli.remote import SERVICE as REMOTE_SERVICE
+
         names = [default_secret_name(provider) for provider in Provider]
         moved = migrate_keychain(env.keychain, OLD_KEYCHAIN_SERVICE, SERVICE, names, ask)
-        for line in moved.messages:
+        paired = migrate_keychain(env.keychain, OLD_REMOTE_SERVICE, REMOTE_SERVICE, [ENTRY], ask)
+        for line in (*moved.messages, *paired.messages):
             env.err(line)
 
 
