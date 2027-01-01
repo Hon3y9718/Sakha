@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
@@ -19,6 +20,14 @@ from sakha.cli.home import (
     resolve_home,
 )
 from sakha.cli.logs import log_level
+from sakha.cli.oldnames import (
+    OLD_HOME_NAME,
+    OLD_KEYCHAIN_SERVICE,
+    migrate_home,
+    migrate_keychain,
+    old_server_message,
+    old_variable_warnings,
+)
 from sakha.cli.onboarding import (
     Prompts,
     colour_on,
@@ -27,7 +36,7 @@ from sakha.cli.onboarding import (
     welcome_lines,
 )
 from sakha.cli.runtime import StartupError, find_key, key_name
-from sakha.cli.secrets import Keychain, LayeredSecretStore, dotenv_path_for
+from sakha.cli.secrets import SERVICE, Keychain, LayeredSecretStore, dotenv_path_for
 from sakha.cli.settingsvc import SettingsService
 from sakha.core.config import Config, default_secret_name
 from sakha.core.models import DEFAULT_MODEL, ModelSpec, Provider
@@ -74,8 +83,41 @@ class Startup:
     log_level: int
 
 
+def _process_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _move_old_data(env: Env, home: Path) -> None:
+    """Warns about old variables, refuses while the old server runs, moves old data only on a yes."""
+    for line in old_variable_warnings(env.environ):
+        env.err(line)
+    old_home = env.user_home / OLD_HOME_NAME
+    if message := old_server_message(old_home, _process_alive):
+        raise HomeError(message)
+
+    def ask(question: str) -> bool:
+        return env.interactive and env.ask(f"{question} [y/N] ").strip().lower() in ("y", "yes")
+
+    if home == env.user_home / ".sakha":
+        result = migrate_home(old_home, home, ask)
+        if result.message:
+            env.err(result.message)
+    if env.interactive:
+        names = [default_secret_name(provider) for provider in Provider]
+        moved = migrate_keychain(env.keychain, OLD_KEYCHAIN_SERVICE, SERVICE, names, ask)
+        for line in moved.messages:
+            env.err(line)
+
+
 def open_home(env: Env) -> Path:
     home = resolve_home(env.environ, env.user_home)
+    _move_old_data(env, home)
     for warning in prepare_home(home):
         env.err(warning)
     return home

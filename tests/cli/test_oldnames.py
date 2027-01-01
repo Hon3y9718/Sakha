@@ -11,6 +11,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from sakha.cli.home import HomeError
 from sakha.cli.oldnames import (
     HomeOutcome,
     HomeResult,
@@ -21,6 +22,9 @@ from sakha.cli.oldnames import (
     old_server_message,
     old_variable_warnings,
 )
+from sakha.cli.startup import open_home
+from tests.support.keychain import FakeKeychain as SharedKeychain
+from tests.support.terminal import Terminal
 
 SECRET = "sk-SENTINEL-4f9a1c"
 OLD, NEW = "agentos", "sakha"
@@ -428,3 +432,59 @@ def test_ren_5_clean_move_has_no_messages() -> None:
 def test_ren_4_pid_boundaries(tmp_path: Path, pid: int, expected: bool) -> None:
     write_pid(tmp_path, json.dumps({"pid": pid}))
     assert (old_server_message(tmp_path, lambda _: True) is not None) is expected
+
+
+def _old_home(term: Terminal) -> Path:
+    old = term.home / ".agentos"
+    old.mkdir(mode=0o700)
+    (old / "config.toml").write_text("model = 'x'\n")
+    return old
+
+
+def test_ren_4_start_moves_the_old_home_only_after_a_yes(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, "y", "n")
+    old = _old_home(term)
+    open_home(term.env())
+    assert not old.exists()
+    assert (term.sakha / "config.toml").read_text() == "model = 'x'\n"
+
+
+def test_ren_4_start_with_a_no_keeps_the_old_home_and_creates_nothing_old(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, "n")
+    old = _old_home(term)
+    open_home(term.env())
+    assert (old / "config.toml").exists()
+    assert not (term.sakha / "config.toml").exists()
+
+
+def test_ren_4_start_without_a_terminal_asks_nothing_and_moves_nothing(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    old = _old_home(term)
+    open_home(term.env())
+    assert (old / "config.toml").exists()
+
+
+def test_ren_4_start_refuses_while_the_old_server_runs(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    write_pid(_old_home(term), json.dumps({"pid": os.getpid()}))
+    with pytest.raises(HomeError, match="agentos stop"):
+        open_home(term.env())
+
+
+def test_ren_5_start_copies_old_keys_after_the_first_yes_and_keeps_them_without_the_second(
+    tmp_path: Path,
+) -> None:
+    term = Terminal(tmp_path, "y", "n")
+    term.keychain = SharedKeychain({("agentos", "OPENAI_API_KEY"): SECRET})
+    open_home(term.env())
+    assert term.keychain.items[("sakha", "OPENAI_API_KEY")] == SECRET
+    assert ("agentos", "OPENAI_API_KEY") in term.keychain.items
+    assert SECRET not in term.printed
+
+
+def test_ren_5_old_variables_are_warned_about_without_their_value(tmp_path: Path) -> None:
+    term = Terminal(tmp_path, interactive=False)
+    term.environ = {"AGENTOS_LOG": SECRET}
+    open_home(term.env())
+    assert "SAKHA_LOG" in term.printed
+    assert SECRET not in term.printed
