@@ -37,12 +37,9 @@ from agentos.cli.domains import approved_connector_hosts, approved_domains, offe
 from agentos.cli.drafted import drafted_names
 from agentos.cli.foldergrants import (
     FOLDERS_USAGE,
-    START_CHOICES,
-    TRUST_QUESTION,
     FolderAccess,
     FolderCommand,
     TerminalGrantAsker,
-    never_trusted,
     suggested_places,
 )
 from agentos.cli.format import audit_lines, log_lines, task_lines
@@ -66,6 +63,7 @@ from agentos.cli.render import (
     Block,
     Failure,
     Interrupted,
+    Private,
     Say,
     ToolLine,
     ToolResult,
@@ -340,7 +338,6 @@ class ChatApp(App[None]):
         stream_text: bool = False,
         home: Path,
         order_sleep: Sleep = asyncio.sleep,
-        trust_cwd: bool = False,
     ) -> None:
         super().__init__(ansi_color=True)
         self._runtime = runtime
@@ -365,7 +362,6 @@ class ChatApp(App[None]):
         self._access = FolderAccess(runtime.grant_store, runtime.folders)
         self._grants = TerminalGrantAsker(self, self._access)
         self._questions = TerminalQuestionAsker(self)
-        self._trust_cwd = trust_cwd  # ask about the current folder at start
         self._queue: asyncio.Queue[AgentEvent | _Show | _Done] = asyncio.Queue()
         self._reporter = _Queued(self._queue)
         self._memory: tuple[Message, ...] = ()
@@ -460,8 +456,6 @@ class ChatApp(App[None]):
         self._refresh_hint()
         self._panel.show_rows(self._agents.rows())
         self._prompt.focus()
-        if self._trust_cwd:
-            await self._ask_to_trust_cwd()
         self.set_interval(0.12, self._tick)
         self.run_worker(self._draw(), exit_on_error=False)
         await self._start_orders()
@@ -488,26 +482,6 @@ class ChatApp(App[None]):
             await scheduler.close()
         if store is not None:
             store.close()
-
-    async def _ask_to_trust_cwd(self) -> None:
-        """Asks once about the current folder, unless it is already allowed or may never be."""
-        real = os.path.realpath(self._cwd)
-        if self._access.covers(real):
-            return
-        shown = escape_for_display(real)
-        why = never_trusted(real, user_home=self._runtime.user_home, agentos_home=self._home)
-        if why is not None:
-            await self.notice(
-                f"{shown} is not trusted: {why}. Allow a folder inside it "
-                "with /folders or `agentos folders add`."
-            )
-            return
-
-        async def answered(choice: str | None) -> None:
-            await self.notice(self._access.answer_start(real, choice or NO))
-
-        question = f"{TRUST_QUESTION}\n{shown}"
-        self.push_screen(GrantScreen("Folder trust", question, START_CHOICES), answered)
 
     def _welcome(self) -> Static:
         try:
@@ -745,6 +719,7 @@ class ChatApp(App[None]):
                     stream_text=self._stream_text,
                     grants=self._grants,
                     questions=self._questions,
+                    show=self._show_private,
                 )
             task_id = task.id
         except asyncio.CancelledError:
@@ -761,6 +736,9 @@ class ChatApp(App[None]):
             )
         finally:
             self._queue.put_nowait(_Done(text, status, task_id, shell))
+
+    def _show_private(self, text: str) -> None:
+        self._queue.put_nowait(_Show(Private(escape_for_display(text))))
 
     async def _say_log_failed(self) -> None:
         """Says, once, that the log stopped working; the chat itself carries on."""
@@ -948,6 +926,7 @@ class ChatApp(App[None]):
     def _folder_command(self) -> FolderCommand:
         return FolderCommand(
             self._runtime.grant_store,
+            home=self._home,
             user_home=self._runtime.user_home,
             cwd=self._cwd,
             configured=self._config.files.allowed,
@@ -1996,3 +1975,5 @@ def _widget_for(block: Block) -> Widget:
             return _error_line(reason)
         case Interrupted():
             return _block(Static(Text("Interrupted")), "interrupted")
+        case Private(text):
+            return _block(Static(Text(text)), "notice")

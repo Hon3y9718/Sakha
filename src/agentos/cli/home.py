@@ -15,6 +15,7 @@ from agentos.core.config import Config, ConfigError, parse_config
 from agentos.core.models import DEFAULT_MODEL, ModelSpec, Provider
 from agentos.core.settings import default_config_text
 from agentos.store.configfile import ConfigFileError, replace_config, with_item, with_value
+from agentos.tools.folders import folder_refusal
 
 CONFIG_NAME = "config.toml"
 DATABASE_NAME = "agentos.db"
@@ -156,8 +157,17 @@ def add_trusted_command(home: Path, rule: str) -> bool:
 def add_allowed_folder(home: Path, folder: str) -> bool:
     """Adds a folder to `[files] allowed`; False if it was already there.
 
-    Written like `add_trusted_command`: a folder the config would refuse leaves the file alone.
+    Written like `add_trusted_command`: a folder the config would refuse leaves the file alone,
+    and so does one that may never be allowed (the root, system folders, keys, AgentOS's own).
     """
+    try:
+        why = folder_refusal(
+            Path(os.path.expanduser(folder)), user_home=Path.home(), agentos_home=home
+        )
+    except ValueError:
+        raise HomeError(f"{folder!r} is not a usable folder") from None
+    if why is not None:
+        raise HomeError(f"{folder} cannot be allowed: {why}")
     return _add_to_list(home, ("files", "allowed"), folder)
 
 
@@ -181,14 +191,30 @@ def set_default_model(home: Path, spec: ModelSpec) -> None:
     The rest of the file stays as it was, comments included. The result is checked before it is
     written; if anything is wrong the file is left alone and `HomeError` says why.
     """
+    _set_value(home, ("model",), str(spec), spec.provider)
+
+
+def mark_workspace_created(home: Path) -> None:
+    """Records in `[access]` that the workspace was set up, written like `set_default_model`."""
+    _set_value(home, ("access", "workspace_created"), True)
+
+
+def mark_defaults_applied(home: Path, applied: bool = True) -> None:
+    """Records in `[access]` whether the default read folders were granted."""
+    _set_value(home, ("access", "defaults_applied"), applied)
+
+
+def _set_value(
+    home: Path, key: tuple[str, ...], value: object, provider: Provider = DEFAULT_MODEL.provider
+) -> None:
     path = home / CONFIG_NAME
-    text = starting_config(home, spec.provider)
+    text = starting_config(home, provider)
     try:
-        changed = with_value(text, ("model",), str(spec))
+        changed = with_value(text, key, value)
         parse_config(changed)
     except TOMLDecodeError, TOMLKitError, ConfigError, AttributeError, TypeError:
         raise HomeError(f"{path} was left as it was: the change cannot be made safely") from None
-    _replace(home, text, changed, ("model",))
+    _replace(home, text, changed, key)
 
 
 def _replace(home: Path, old: str, new: str, changed: tuple[str, ...]) -> None:

@@ -43,13 +43,21 @@ def fold(parts: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def refusal(
-    parts: tuple[str, ...], *, home: tuple[str, ...], agentos_home: tuple[str, ...]
+    parts: tuple[str, ...],
+    *,
+    home: tuple[str, ...],
+    agentos_home: tuple[str, ...],
+    from_config: bool = False,
 ) -> str | None:
-    """Why a folder (given as resolved path parts) may never be granted, or None if it may."""
+    """Why a folder (given as resolved path parts) may never be granted, or None if it may.
+
+    `from_config` is for folders the user wrote in the config file: the home folder itself, and
+    a folder that contains AgentOS's own folder (kept out by the file tools), are let through.
+    """
     path, home, agentos = fold(parts), fold(home), fold(agentos_home)
     if not path:
         return "the root folder cannot be granted"
-    if path == home:
+    if path == home and not from_config:
         return "the home folder itself cannot be granted; grant a folder inside it"
     if _inside(path, agentos):
         return "AgentOS's own folder cannot be granted"
@@ -61,7 +69,8 @@ def refusal(
         return "system folders cannot be granted"
     if _holds_credentials(path):
         return "folders that hold keys or credentials cannot be granted"
-    protected = (home, agentos, *_SYSTEM, *_VAR)
+    protected = (*(() if from_config and path == home else (home,)), *_SYSTEM, *_VAR)
+    protected += () if from_config else (agentos,)
     if any(path == place[: len(path)] for place in protected):
         return "a folder that holds a protected place cannot be granted"
     return None

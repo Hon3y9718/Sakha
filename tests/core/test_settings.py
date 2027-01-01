@@ -99,6 +99,7 @@ def test_set_7_tiers_follow_the_design() -> None:
         "server.listen",
         "server.public_url",
         "mode",
+        "mcp.server",
     }
     assert entry("model").tier == "plain"
     assert entry("server.daily_token_budget").tier == "plain"

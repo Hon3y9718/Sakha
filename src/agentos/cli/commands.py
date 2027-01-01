@@ -47,7 +47,7 @@ from agentos.cli.mcp import run_mcp
 from agentos.cli.onboardingscreen import ScreenPrompts, use_screen
 from agentos.cli.orders import run_orders
 from agentos.cli.pair import pair
-from agentos.cli.remote import remote_add, remote_approvals, remote_run
+from agentos.cli.remote import remote_add, remote_approvals, remote_config, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
 from agentos.cli.startup import (
@@ -206,6 +206,7 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         )
         command = FolderCommand(
             store,
+            home=home,
             user_home=env.user_home,
             cwd=env.cwd,
             configured=config.files.allowed,
@@ -309,13 +310,15 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
         case "devices", _:
             return f"unknown action for devices: {first}"
         case "remote", []:
-            return "remote needs add, run or approvals"
+            return "remote needs add, run, approvals or config"
         case "remote", ["add", *_]:
             return "remote add takes one URL"
         case "remote", ["run", *_]:
             return "remote run takes one TEXT (put it in quotes)"
         case "remote", ["approvals", *_]:
             return "remote approvals takes no arguments"
+        case "remote", ["config", *_]:
+            return "remote config takes show, set NAME VALUE or key PROVIDER"
         case "remote", _:
             return f"unknown action for remote: {first}"
         case "config", []:
@@ -332,6 +335,14 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return f"unknown action for debug: {first}"
         case _:
             return f"{name} takes no arguments"
+
+
+def _config_words(words: list[str]) -> bool:
+    return (
+        words in (["show"],)
+        or (len(words) == 3 and words[0] == "set")
+        or (len(words) == 2 and words[0] == "key")
+    )
 
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
@@ -440,6 +451,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return asyncio.run(remote_run(env, text))
             case ["remote", "approvals"]:
                 return asyncio.run(remote_approvals(env))
+            case ["remote", "config", *words] if _config_words(words):
+                return asyncio.run(remote_config(env, words))
             case [name, *rest] if name in _COMMAND_NAMES:
                 raise UsageError(name, _wrong_arguments(name, rest))
             case _:

@@ -65,6 +65,10 @@ _DESCRIPTIONS = (
     ("skills.description_chars", "Most characters of one skill description in that list."),
     ("skills.warn_above", "Warn when more skills than this are offered."),
     ("grants", "Folder grants AgentOS records when you allow them."),
+    ("access.workspace_created", "Set by AgentOS once the workspace folder has been made."),
+    ("access.default_reads", "Whether the first start grants read on Desktop, Documents and more."),
+    ("access.defaults_applied", "Set by AgentOS once the default read folders were granted."),
+    ("access.scope", "How far `agentos serve` may reach: home, workspace or a list of folders."),
     ("server.listen", "Address the server listens on (this machine or a private network)."),
     ("server.public_url", "The https address people reach this server at through a proxy."),
     ("server.port", "Port the server listens on."),
@@ -99,8 +103,13 @@ _APPLIES_NOW = frozenset(
         "orders.daily_token_budget", "orders.approval_wait_minutes",
     }
 )  # fmt: skip
-_CONSOLE_ONLY = frozenset({"server.listen", "server.public_url", "mode"})
-_READ_ONLY = frozenset({"config_version", "secrets", "grants", "connectors", "prices"})
+_CONSOLE_ONLY = frozenset({"server.listen", "server.public_url", "mode", "mcp.server"})
+_READ_ONLY = frozenset(
+    {
+        "config_version", "secrets", "grants", "access.workspace_created",
+        "access.default_reads", "access.defaults_applied", "access.scope", "connectors", "prices",
+    }
+)  # fmt: skip
 
 
 def _tier(name: str) -> Tier:

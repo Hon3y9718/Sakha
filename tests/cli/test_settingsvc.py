@@ -626,3 +626,76 @@ def test_prx_4_the_public_address_is_console_only(s: Setup) -> None:
     assert s.config() == before
     assert s.service.set(CONSOLE, "server.public_url", "https://access.sakha.dev") is False
     assert "https://access.sakha.dev" in s.config()
+
+
+def test_set_13_an_answer_that_is_not_an_approval_is_audited_with_its_reason_and_writes_nothing(
+    s: Setup,
+) -> None:
+    before = s.config()
+    pending = s.service.request_widening(DEVICE, "shell.trusted", "make")
+    for answer in (ApprovalAnswer.DENIED, ApprovalAnswer.NO_APPROVER, ApprovalAnswer.CANCELLED):
+        with pytest.raises(SettingsError):
+            s.service.apply_widening(pending, decision(answer))
+    assert s.config() == before
+    rows = events(s)
+    assert [r.kind for r in rows] == ["config_change_refused"] * 3
+    assert [r.detail["reason"] for r in rows] == ["denied", "no_approver", "cancelled"]
+    assert all(r.actor == DEVICE and r.outcome == "denied" for r in rows)
+    assert all(r.detail["change"] == pending.text for r in rows)
+
+
+def test_set_10_an_approval_with_no_answering_channel_writes_nothing(s: Setup) -> None:
+    before = s.config()
+    pending = s.service.request_widening(DEVICE, "shell.trusted", "make")
+    nobody = ApprovalDecision(ApprovalAnswer.APPROVED, UserId.local(), None)
+    with pytest.raises(SettingsError, match="not approved"):
+        s.service.apply_widening(pending, nobody)
+    assert s.config() == before
+    assert [r.kind for r in events(s)] == ["config_change_refused"]
+
+
+def test_set_13_a_refused_request_is_audited_with_who_what_and_why_and_never_a_key(
+    s: Setup,
+) -> None:
+    pending = s.service.request_widening(DEVICE, "files.allowed", "/work/project")
+    s.service.refuse_widening(pending, "timed_out")
+    [row] = events(s)
+    assert (row.kind, row.actor, row.outcome) == ("config_change_refused", DEVICE, "denied")
+    assert row.detail == {"change": pending.text, "reason": "timed_out"}
+    assert row.task is None
+
+
+def test_set_13_a_refusal_that_cannot_be_recorded_is_not_an_error(tmp_path: Path) -> None:
+    write_config(tmp_path, default_config_text(Provider.OPENAI))
+    broken = Setup(tmp_path, ListAuditLog(fail_on="config_change_refused"))
+    pending = broken.service.request_widening(DEVICE, "shell.trusted", "ls")
+    broken.service.refuse_widening(pending, "timed_out")
+    assert parse_config(broken.config()).shell.trusted == ()
+
+
+def test_set_13_an_approved_change_records_who_approved_it(s: Setup) -> None:
+    pending = s.service.request_widening(DEVICE, "shell.trusted", "make")
+    s.service.apply_widening(pending, decision(ApprovalAnswer.APPROVED))
+    s.service.apply_widening(
+        s.service.request_widening(DEVICE, "shell.trusted", "ls"),
+        ApprovalDecision(
+            ApprovalAnswer.APPROVED, UserId.local(), UserChannel.PHONE, None, "tablet"
+        ),
+    )
+    done = [r for r in events(s) if r.kind == "config_changed"]
+    assert [r.detail["approved_by"] for r in done] == ["cli", "tablet"]
+    assert [r.kind for r in events(s)] == [
+        "config_change_requested",
+        "config_changed",
+        "config_change_requested",
+        "config_changed",
+    ]
+
+
+@pytest.mark.parametrize("folder", ["/", str(Path.home()), "/etc", "{agentos}", "{agentos}/sub"])
+def test_set_10_a_folder_that_may_never_be_granted_is_refused_before_it_is_asked(
+    s: Setup, folder: str
+) -> None:
+    with pytest.raises(SettingsError, match="cannot be granted"):
+        s.service.request_widening(DEVICE, "files.allowed", folder.format(agentos=s.home))
+    assert not [e for e in events(s) if e.kind == "config_change_raised"]

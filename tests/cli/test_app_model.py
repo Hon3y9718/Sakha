@@ -9,6 +9,7 @@ from textual.widgets import Input, OptionList, Static
 from agentos.cli.confirm import ConfirmScreen
 from agentos.cli.keyscreen import KeyScreen
 from agentos.cli.modelscreen import ModelScreen
+from agentos.core.audit import AuditEvent
 from agentos.core.config import parse_config
 from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
 from agentos.core.secrets import REDACTED
@@ -47,8 +48,13 @@ def current(chat: Chat) -> ModelSpec:
     return chat.app.config.model
 
 
+def user_events(chat: Chat) -> list[AuditEvent]:
+    """The audit events, leaving out the workspace grant every fresh home starts with."""
+    return [e for e in chat.runtime.audit.without_task() if e.detail.get("channel") != "workspace"]
+
+
 def changes(chat: Chat) -> list[tuple[str, str]]:
-    return [(e.kind, e.outcome) for e in chat.runtime.audit.without_task()]
+    return [(e.kind, e.outcome) for e in user_events(chat)]
 
 
 # MODEL 4: /model with a name
@@ -251,7 +257,7 @@ def test_model_7_a_switch_is_audited_with_from_and_to_and_never_a_key(tmp_path: 
         await answer(chat, ConfirmScreen, "1")
         await answer(chat, ConfirmScreen, "2")
         await until(lambda: current(chat).provider is Provider.TOGETHER, chat)
-        (event,) = chat.runtime.audit.without_task()
+        (event,) = user_events(chat)
         assert (event.kind, event.outcome) == ("model_changed", "ok")
         assert (event.actor.kind, event.actor.name) == ("user", "cli")
         assert event.detail == {"from": "openai:gpt-test", "to": "together:some-model"}
