@@ -35,7 +35,7 @@ Before saving, Sakha says in plain words what will run, where, which hosts it ma
 |---|---|
 | `--host H` | A host the server may reach |
 | `--read DIR`, `--write DIR` | Folders it may read or write (inside your allowed folders) |
-| `--secret NAME=VAR` | A secret it receives, by name only |
+| `--secret NAME=TARGET` | A secret it receives, by name only: a header name (remote) or an environment variable (local) |
 | `--timeout SECS` | How long one call may take |
 
 Then turn it on, or change your mind:
