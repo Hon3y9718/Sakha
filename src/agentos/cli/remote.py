@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from typing import cast
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
 import httpx
@@ -370,3 +370,115 @@ async def remote_approvals(env: Env) -> int:
     for note in app.notes:
         (env.err if app.failed else env.out)(note)
     return 1 if app.failed else 0
+
+
+def _refusal(response: httpx.Response) -> RemoteError:
+    """The server's own one-sentence reason for refusing a settings change, escaped."""
+    if response.status_code in (400, 403):
+        try:
+            said = cast("dict[str, object]", response.json()).get("error")
+        except ValueError:
+            said = None
+        if isinstance(said, str):
+            return RemoteError(escape_for_display(said))
+    return _fail(response)
+
+
+def _json(response: httpx.Response) -> dict[str, object]:
+    try:
+        body = cast("object", response.json())
+    except ValueError:
+        raise _unexpected() from None
+    if not isinstance(body, dict):
+        raise _unexpected()
+    return cast("dict[str, object]", body)
+
+
+async def _settings(client: httpx.AsyncClient) -> tuple[list[dict[str, object]], dict[str, bool]]:
+    response = await client.get("/api/config")
+    if response.status_code != 200:
+        raise _fail(response)
+    body = _json(response)
+    try:
+        return (
+            cast("list[dict[str, object]]", body["settings"]),
+            cast("dict[str, bool]", body["keys"]),
+        )
+    except KeyError:
+        raise _unexpected() from None
+
+
+def _show_settings(env: Env, rows: list[dict[str, object]], keys: dict[str, bool]) -> None:
+    for row in rows:
+        when = "applies now" if row.get("applies_now") is True else "after restart"
+        name, value, default = (
+            escape_for_display(str(row.get(k))) for k in ("name", "value", "default")
+        )
+        env.out(f"{name} = {value}  (default {default}; {when})")
+    for provider, is_set in keys.items():
+        env.out(f"key {escape_for_display(provider)}: {'set' if is_set else 'not set'}")
+
+
+async def _set(env: Env, client: httpx.AsyncClient, name: str, value: str) -> None:
+    rows, _keys = await _settings(client)
+    widens = any(r.get("name") == name and r.get("tier") == "widens" for r in rows)
+    if widens:
+        sent = await client.post("/api/config/requests", json={"name": name, "value": value})
+        if sent.status_code != 202:
+            raise _refusal(sent)
+        env.out(
+            "this widens what AgentOS may do, so approval is needed: approve it on your own "
+            "device (the server's terminal, the desktop or the phone)"
+        )
+        return
+    sent = await client.put(f"/api/config/{quote(name, safe='')}", json={"value": value})
+    if sent.status_code != 200:
+        raise _refusal(sent)
+    now = _json(sent).get("applies_now") is True
+    env.out("changed; applies now" if now else "changed; a restart of the server is needed")
+
+
+async def _key(env: Env, client: httpx.AsyncClient, provider: str) -> None:
+    if not env.interactive:
+        raise RemoteError("a key is typed in a terminal, in a hidden prompt")
+    key = env.ask_secret(f"{provider} key (what you type is hidden): ").strip()
+    path = f"/api/keys/{quote(provider, safe='')}"
+    begun = await client.post(path, json={"key": key})
+    if begun.status_code != 200:
+        raise _refusal(begun)
+    ident = _json(begun).get("confirmation")
+    if not isinstance(ident, str):
+        raise _unexpected()
+    if (
+        env.ask(f"save this key for {escape_for_display(provider)}? type yes to confirm: ")
+        .strip()
+        .lower()
+        != "yes"
+    ):
+        raise RemoteError("the key was not saved")
+    done = await client.post(f"{path}/confirm", json={"confirmation": ident})
+    if done.status_code != 200:
+        raise _refusal(done)
+    env.out(f"key set for {escape_for_display(provider)}")
+
+
+async def remote_config(env: Env, words: list[str]) -> int:
+    """`show`, `set NAME VALUE` or `key PROVIDER` on the paired server's settings."""
+    try:
+        async with open_client(env) as client:
+            match words:
+                case ["show"]:
+                    rows, keys = await _settings(client)
+                    _show_settings(env, rows, keys)
+                case ["set", name, value]:
+                    await _set(env, client, name, value)
+                case ["key", provider]:
+                    await _key(env, client, provider)
+                case _:
+                    raise RemoteError("remote config takes show, set NAME VALUE or key PROVIDER")
+        return 0
+    except httpx.HTTPError:
+        env.err("could not reach the server")
+    except RemoteError as error:
+        env.err(str(error))
+    return 1

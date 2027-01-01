@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -13,7 +14,7 @@ from agentos.core.logctx import log_event
 from agentos.core.task import Sender
 from agentos.server.auth import ApiAudit, Authenticator, address_of
 from agentos.store.devices import Device, SqliteDeviceStore
-from agentos.web.app import notice_tone
+from agentos.web.app import notice_tone, redirect
 from agentos.web.guard import FormTokens, check_post, log_refusal, read_form
 from agentos.web.render import render
 from agentos.web.shell import Look, Shell, character
@@ -39,6 +40,9 @@ class Sessions:
         self._audit = audit
         self.shell = shell
         self.tokens = FormTokens()
+        self.needs_key: Callable[[], bool] = lambda: (
+            False
+        )  # the server sets this when it has a key store
 
     def device(self, request: Request) -> Device | None:
         """The paired `device`-kind device this request's cookie holds; a client never is one."""
@@ -68,7 +72,21 @@ class Sessions:
             if ended:
                 response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
             return response
+        if self.needs_key():
+            return redirect("/first-run")
         return self.chat_page(device, request, "home")
+
+    async def entered(self, request: Request) -> tuple[Device, dict[str, str]] | Response:
+        """The device and form of a POST that may go on, else the refusal to send."""
+        form = await read_form(request)
+        if (device := self.device(request)) is None:
+            address = address_of(request)
+            log_event(_events, "web_refused", logging.WARNING, address=address, reason="session")
+            return Response(status_code=403)
+        cookie = request.cookies[COOKIE]
+        if (refusal := check_post(request, form, self.tokens.issue(cookie))) is not None:
+            return refusal
+        return device, form
 
     def chat_page(self, device: Device, request: Request, name: str) -> Response:
         """The chat's empty state; `?text=` only fills the box, it never sends anything."""

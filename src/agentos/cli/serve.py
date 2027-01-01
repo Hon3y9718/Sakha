@@ -20,13 +20,14 @@ from pydantic import ValidationError
 from agentos.cli import daemon
 from agentos.cli.daemon import DaemonError, ServerInfo, ServerLock
 from agentos.cli.devices import CONSOLE, DEVICES_NAME
-from agentos.cli.home import DATABASE_NAME, read_config
-from agentos.cli.runtime import Runtime, StartupError, build_runtime
+from agentos.cli.home import DATABASE_NAME, HomeError, read_config
+from agentos.cli.runtime import Runtime, StartupError, build_runtime, find_key, switch_model
 from agentos.cli.secrets import LayeredSecretStore
+from agentos.cli.settingsvc import SettingsService
 from agentos.cli.startup import Env, Startup, load_config, open_home, start_up
 from agentos.core.approval import Approver
 from agentos.core.audit import Actor, AuditError, AuditEvent, Outcome
-from agentos.core.config import ServerConfig
+from agentos.core.config import Config, ConfigError, ServerConfig
 from agentos.core.devices import FailureLimiter
 from agentos.core.ids import TaskId, UserId
 from agentos.core.jsonvalue import JsonObject
@@ -140,6 +141,15 @@ class TaskTracker:
             await asyncio.wait(tuple(self.running), timeout=seconds)
 
 
+def apply_config(runtime: Runtime, config: Config, store: LayeredSecretStore) -> None:
+    """Makes the next task use the config's model and the key now in the store.
+
+    Tasks already running keep what they started with. Other settings need a restart.
+    """
+    found = find_key(config, store)
+    switch_model(runtime, config.model, found[0] if found else None)
+
+
 async def sweep_daily(
     tasks: SqliteTaskStore,
     clock: Clock,
@@ -171,6 +181,10 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
 
     config = started.config
     limits = config.server
+    # A server's secrets come from the keychain only, never from the environment or `.env`.
+    store = LayeredSecretStore(
+        environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
+    )
     runtime = await build_runtime(
         config,
         home=started.home,
@@ -181,14 +195,7 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         runner_command=env.runner_command,
         log_level=started.log_level,
         spend_limit=limits.daily_spend_limit_usd,
-        own_tools=own_tools(
-            env,
-            started.home,
-            # A server's secrets come from the keychain only, never from the environment or `.env`.
-            LayeredSecretStore(
-                environ={}, dotenv=None, keychain=env.keychain, warn=lambda _text: None
-            ),
-        ),
+        own_tools=own_tools(env, started.home, store),
         token_budget=limits.daily_token_budget,
         server=True,
     )
@@ -203,6 +210,13 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         lock.record(limits.listen, limits.port, time.time(), version("agentos"))
         pending = PendingApprovals(runtime.clock)
         tracker = TaskTracker(runtime, pending)
+
+        def reload() -> None:
+            try:
+                apply_config(runtime, load_config(started.home, env, env.err), store)
+            except (StartupError, ConfigError, HomeError) as error:
+                env.err(f"the new settings were saved but not applied yet: {error}")
+
         app = create_app(
             devices=devices,
             runner=tracker,
@@ -220,6 +234,8 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
             config_text=lambda: read_config(started.home),
             sandbox_works=runtime.shell is not None,
             spend=runtime.meter,
+            settings=SettingsService(started.home, runtime.audit, store, runtime.clock),
+            reload=reload,
             web=WebSettings(limits.listen, limits.port),
             status=StatusInfo(
                 model=str(config.model),

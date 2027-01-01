@@ -100,6 +100,12 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
         "agentos remote approvals",
     ),
     CliCommand(
+        "remote",
+        "agentos remote config show | set NAME VALUE | key PROVIDER",
+        "see or change the paired server's settings, or set a provider key (typed hidden)",
+        "agentos remote config set model openai:gpt-4.1",
+    ),
+    CliCommand(
         "mcp",
         "agentos mcp",
         "let another agent use AgentOS over stdio (token in AGENTOS_CALLER_TOKEN)",

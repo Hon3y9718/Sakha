@@ -102,7 +102,7 @@ _APPLIES_NOW = frozenset(
         "orders.daily_token_budget", "orders.approval_wait_minutes",
     }
 )  # fmt: skip
-_CONSOLE_ONLY = frozenset({"server.listen", "mode"})
+_CONSOLE_ONLY = frozenset({"server.listen", "mode", "mcp.server"})
 _READ_ONLY = frozenset(
     {
         "config_version", "secrets", "grants", "access.workspace_created",
