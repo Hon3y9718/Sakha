@@ -1,0 +1,8 @@
+<h1>Save this key?</h1>
+<p>The key you typed for $provider is ready. It is not saved until you confirm.</p>
+<form method="post" action="/settings/keys/confirm">
+<input type="hidden" name="confirmation" value="$confirmation">
+<input type="hidden" name="from" value="$origin">
+<input type="hidden" name="form_token" value="$form_token">
+<div class="actions"><button type="submit">Save the key</button> <a href="$back">Cancel</a></div>
+</form>

@@ -1,0 +1,6 @@
+{
+  "access_token": "fake-access-token-CCCC3333",
+  "expires_in": 3599,
+  "scope": "https://scopes.example/auth/mail.read https://scopes.example/auth/mail.compose",
+  "token_type": "Bearer"
+}

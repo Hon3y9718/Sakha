@@ -29,7 +29,7 @@ from agentos.core.tools import (
 )
 from agentos.tools.folders import AllowedFolders
 from agentos.tools.runner import RunnerClient, RunnerError
-from agentos.tools.shell import ShellTool, run_env, sandbox_config, start_shell
+from agentos.tools.shell import ShellTool, find_runner_script, run_env, sandbox_config, start_shell
 from tests.support.asker import Asker
 from tests.support.schema import argument_types
 
@@ -192,6 +192,26 @@ def test_sh_17_the_approval_text_is_the_real_directory_and_the_whole_command(
 
 
 def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_the_rest() -> None:
+    credentials = [
+        f"/**/{name}"
+        for name in (
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            "*.pem",
+            "*.key",
+            "*.p12",
+            "*.pfx",
+            "*.kdbx",
+            "client_secret*.json",
+            ".netrc",
+            ".git-credentials",
+            ".pypirc",
+            ".npmrc",
+            ".aws/credentials",
+        )
+    ]
     deny = [
         pattern
         for root in ("/w/a", "/w/b")
@@ -203,7 +223,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/*.keychain-db",
             f"{root}/**/.agentos-quarantine",
         )
-    ] + ["/h/.agentos", "/h/.cargo/credentials*"]
+    ] + ["/h/.agentos", "/h/.cargo/credentials*", *credentials]
     plantable = [
         f"{root}/**/{name}{tail}"
         for root in ("/w/a", "/w/b")
@@ -885,3 +905,52 @@ def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
     assert isinstance(decision, NeedsApproval)
     assert decision.reason.startswith(start)
     assert len(decision.reason) > len(start) + 2
+
+
+def test_ins_runner_script_prefers_the_checkout_copy_over_a_packaged_one(tmp_path: Path) -> None:
+    package = tmp_path / "src" / "agentos"
+    for folder in (package / "srt-runner", tmp_path / "srt-runner"):
+        folder.mkdir(parents=True)
+        (folder / "runner.mjs").write_text("")
+    assert find_runner_script(package) == tmp_path / "srt-runner" / "runner.mjs"
+
+
+def test_ins_runner_script_falls_back_to_the_packaged_copy(tmp_path: Path) -> None:
+    package = tmp_path / "site-packages" / "agentos"
+    (package / "srt-runner").mkdir(parents=True)
+    (package / "srt-runner" / "runner.mjs").write_text("")
+    assert find_runner_script(package) == package / "srt-runner" / "runner.mjs"
+
+
+def _runner_env_names(
+    world: World, folders: AllowedFolders, monkeypatch: pytest.MonkeyPatch, flag: str | None
+) -> set[str]:
+    monkeypatch.setenv("SECRET_TOKEN", "x")
+    if flag is None:
+        monkeypatch.delenv("AGENTOS_IN_CONTAINER", raising=False)
+    else:
+        monkeypatch.setenv("AGENTOS_IN_CONTAINER", flag)
+    tool = asyncio.run(
+        start_shell(
+            folders,
+            ShellConfig(timeout_secs=1, path="/usr/bin:/bin"),
+            home=world.home,
+            agentos_home=world.agentos,
+            runner_command=[sys.executable, FAKE, "echo_env"],
+        )
+    )
+    # macOS adds this name to every process by itself
+    return set(stdout_json_text(run(tool)).split()) - {"__CF_USER_TEXT_ENCODING"}
+
+
+def test_dkr_5_runner_env_is_scrubbed_unless_the_container_flag_is_exactly_1(
+    world: World, folders: AllowedFolders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for flag in (None, "0", "", "true"):
+        assert _runner_env_names(world, folders, monkeypatch, flag) == {"PATH", "HOME", "LANG"}
+    assert _runner_env_names(world, folders, monkeypatch, "1") == {
+        "PATH",
+        "HOME",
+        "LANG",
+        "AGENTOS_IN_CONTAINER",
+    }

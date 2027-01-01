@@ -150,6 +150,7 @@ evals/                  eval cases and recorded replies
 scripts/                developer scripts (license check, key check)
 docs/                   plan, TODO, decisions, state, design docs, feature pages
 srt-runner/             Node runner for srt (shell sandbox)
+docs-site/              documentation website (Astro Starlight), published to GitHub Pages
 tests/                  mirrors src/agentos/, fixtures in tests/fixtures/
 ```
 Update this when the layout changes.
@@ -176,7 +177,7 @@ Update this when the layout changes.
    in PLAN, TODO and DECISIONS in sync.
 8. Be concise. Minimal dependencies: ask before adding a package.
 9. Languages: Python by default. Dart/Flutter for the mobile app. JS on Node only for
-   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/agentos/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. Swift or other native code only for OS shims. Ask before using any
+   `srt-runner/`, plus the web interface's script. The web script may use a few well-known, actively maintained, allowlisted packages (for example Motion), installed once at a pinned version and copied into `src/agentos/web/static/`: no build step, no runtime npm, none on the approvals page. Each one needs the user's approval. The documentation site in `docs-site/` uses Astro Starlight (Node, two pinned packages, owner-approved 2026-12-31); Node builds it in CI only, never at runtime, and nothing from it ships in the product. Swift or other native code only for OS shims. Ask before using any
    other language.
 10. Ask before anything risky: deleting data, network calls to new hosts, credentials.
 11. A task isn't done until tests, ruff, pyright (strict) and the license check pass.
@@ -184,7 +185,7 @@ Update this when the layout changes.
     `license-files = ["LICENSE"]`. Other manifests (`package.json`, `pubspec.yaml`) use
     the same SPDX ID.
 13. License allowlist for all dependencies, including transitive ones: MIT, MIT-0, Apache-2.0
-    (incl. LLVM-exception), BSD-2/3-Clause, ISC, Zlib, Unicode-3.0, PSF-2.0, public
+    (incl. LLVM-exception), BSD-2/3-Clause, ISC, 0BSD, BlueOak-1.0.0, Zlib, Unicode-3.0, PSF-2.0, public
     domain/Unlicense/CC0, OFL-1.1 for font files only, and MPL-2.0 for unmodified third-party packages only (never
     copy, vendor or patch MPL-licensed files without asking). Ask about anything else
     (GPL, AGPL, LGPL, SSPL, unknown).

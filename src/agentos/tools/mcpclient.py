@@ -47,6 +47,14 @@ class McpClientError(Exception):
     """The server could not be reached, broke the protocol, took too long or reported an error."""
 
 
+class McpRateLimited(McpClientError):
+    """The server asked AgentOS to slow down; the connection is still good."""
+
+    def __init__(self, retry_after: float | None) -> None:
+        super().__init__("the server is limiting requests")
+        self.retry_after = retry_after
+
+
 class Transport(Protocol):
     """One way to reach a server: send one message, receive messages, close."""
 
@@ -259,6 +267,8 @@ class McpClient:
             except TimeoutError:
                 await self._give_up(request_id)
                 raise McpClientError("the server did not answer in time") from None
+            except McpRateLimited:
+                raise  # nothing is half sent or read, so the connection stays
             except McpClientError:
                 await self.close()
                 raise

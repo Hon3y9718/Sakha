@@ -8,7 +8,12 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
-from agentos.cli.devices import devices_list, devices_revoke
+from agentos.cli.devices import (
+    devices_list,
+    devices_revoke,
+    make_pairing_code,
+    pairing_validity,
+)
 from agentos.cli.errors import StartupError
 from agentos.cli.format import log_lines
 from agentos.cli.home import DATABASE_NAME
@@ -21,6 +26,8 @@ from agentos.cli.wizards import SANDBOX_STEP, doctor_lines
 from agentos.core.approval import ApprovalDecision
 from agentos.core.audit import Actor, AuditLog
 from agentos.core.config import ConfigError
+from agentos.core.devices import DeviceKind
+from agentos.core.escape import escape_for_display
 from agentos.core.secrets import Redactor
 from agentos.core.time import Clock
 from agentos.core.tools import Tool, ToolError
@@ -30,6 +37,7 @@ from agentos.tools.agentos import (
     AgentosDevicesTool,
     AgentosDoctorTool,
     AgentosLogsTool,
+    AgentosPairTool,
     AgentosServerTool,
 )
 
@@ -79,6 +87,12 @@ def _logs(home: Path, limit: int) -> str:
         raise ToolError(str(error)) from None
     with closing(handler):
         return "\n".join(log_lines(handler.recent(None, None, limit)))
+
+
+def _pair(env: Env, clock: Clock, actor: Actor, name: str, kind: DeviceKind) -> tuple[str, ...]:
+    """Makes the code; the lines go back to be shown to the user alone, never to the model."""
+    code = make_pairing_code(env, name, kind, clock, actor)
+    return (f"pairing code for {escape_for_display(name)}: {code}", pairing_validity())
 
 
 def _settings_text(service: SettingsService, name: str | None) -> str:
@@ -140,6 +154,7 @@ def own_tools(env: Env, home: Path, store: LayeredSecretStore) -> OwnTools:
                 lambda: _ran(env, devices_list),
                 lambda actor, name: _ran(env, lambda e: devices_revoke(e, name, actor)),
             ),
+            AgentosPairTool(lambda actor, name, kind: _pair(env, clock, actor, name, kind)),
             AgentosConfigTool(
                 lambda name: _settings_text(service, name),
                 lambda name: _current(service, name),

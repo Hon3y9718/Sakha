@@ -206,7 +206,7 @@ class Pages:
         if name != device.name:
             return _redirect("/devices")
         response = _redirect("/")
-        response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+        self._sessions.forget(response)
         return response
 
     async def _status_page(self, request: Request) -> Response:

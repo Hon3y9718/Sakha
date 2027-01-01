@@ -95,7 +95,12 @@ def test_set_7_tiers_follow_the_design() -> None:
     }  # fmt: skip
     assert {e.name for e in REGISTRY if e.tier == "widens"} == widens
     assert {e.name for e in REGISTRY if e.tier == "secret"} == {"secrets"}
-    assert {e.name for e in REGISTRY if e.console_only} == {"server.listen", "mode"}
+    assert {e.name for e in REGISTRY if e.console_only} == {
+        "server.listen",
+        "server.public_url",
+        "mode",
+        "mcp.server",
+    }
     assert entry("model").tier == "plain"
     assert entry("server.daily_token_budget").tier == "plain"
 
@@ -320,3 +325,8 @@ def test_set_7_a_message_from_the_config_check_is_shown_plainly() -> None:
     with pytest.raises(SettingError) as caught:
         parse_value("server.listen", "0.0.0.0")
     assert str(caught.value).startswith("server.listen: must be a loopback")
+
+
+def test_prx_4_the_public_address_is_console_only() -> None:
+    assert entry("server.public_url").console_only
+    assert "server.public_url" not in settable_names()

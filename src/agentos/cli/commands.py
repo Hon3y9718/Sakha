@@ -30,6 +30,12 @@ from agentos.cli.devices import devices_add, devices_list, devices_revoke, monit
 from agentos.cli.foldergrants import FOLDERS_USAGE, FolderCommand
 from agentos.cli.foldergrants import usage_reason as folders_reason
 from agentos.cli.format import audit_lines, log_lines, task_lines
+from agentos.cli.googlecmd import (
+    connect_calendar_ical,
+    connect_drive_folder,
+    connect_google,
+    disconnect_google,
+)
 from agentos.cli.home import (
     DATABASE_NAME,
     HomeError,
@@ -41,7 +47,7 @@ from agentos.cli.mcp import run_mcp
 from agentos.cli.onboardingscreen import ScreenPrompts, use_screen
 from agentos.cli.orders import run_orders
 from agentos.cli.pair import pair
-from agentos.cli.remote import remote_add, remote_approvals, remote_run
+from agentos.cli.remote import remote_add, remote_approvals, remote_config, remote_run
 from agentos.cli.runtime import StartupError, build_runtime, find_key
 from agentos.cli.serve import serve, serve_background, serve_logs, server_status, stop_server
 from agentos.cli.startup import (
@@ -200,6 +206,7 @@ def _folders(env: Env, words: Sequence[str]) -> int:
         )
         command = FolderCommand(
             store,
+            home=home,
             user_home=env.user_home,
             cwd=env.cwd,
             configured=config.files.allowed,
@@ -278,6 +285,10 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return "serve takes only --foreground or --logs"
         case "help", _:
             return "help takes at most one TOPIC"
+        case "connect", _:
+            return "connect needs google, drive-folder or calendar-ical"
+        case "disconnect", _:
+            return "disconnect takes only google"
         case "pair", []:
             return "pair needs a NAME"
         case "pair", [_, *words] if any(w.startswith("--kind") for w in words):
@@ -299,13 +310,15 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
         case "devices", _:
             return f"unknown action for devices: {first}"
         case "remote", []:
-            return "remote needs add, run or approvals"
+            return "remote needs add, run, approvals or config"
         case "remote", ["add", *_]:
             return "remote add takes one URL"
         case "remote", ["run", *_]:
             return "remote run takes one TEXT (put it in quotes)"
         case "remote", ["approvals", *_]:
             return "remote approvals takes no arguments"
+        case "remote", ["config", *_]:
+            return "remote config takes show, set NAME VALUE or key PROVIDER"
         case "remote", _:
             return f"unknown action for remote: {first}"
         case "config", []:
@@ -322,6 +335,14 @@ def _wrong_arguments(name: str, rest: Sequence[str]) -> str:
             return f"unknown action for debug: {first}"
         case _:
             return f"{name} takes no arguments"
+
+
+def _config_words(words: list[str]) -> bool:
+    return (
+        words in (["show"],)
+        or (len(words) == 3 and words[0] == "set")
+        or (len(words) == 2 and words[0] == "key")
+    )
 
 
 def run_cli(argv: Sequence[str], env: Env) -> int:
@@ -408,6 +429,14 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return monitor(env)
             case ["connectors", *words]:
                 return run_connectors(env, words)
+            case ["connect", "google", *options]:
+                return connect_google(env, options)
+            case ["connect", "drive-folder", *words]:
+                return connect_drive_folder(env, words, _folders)
+            case ["connect", "calendar-ical", *words]:
+                return connect_calendar_ical(env, words)
+            case ["disconnect", "google"]:
+                return disconnect_google(env)
             case ["orders", *words]:
                 return run_orders(env, words)
             case ["debug", "export", *options]:
@@ -422,6 +451,8 @@ def run_cli(argv: Sequence[str], env: Env) -> int:
                 return asyncio.run(remote_run(env, text))
             case ["remote", "approvals"]:
                 return asyncio.run(remote_approvals(env))
+            case ["remote", "config", *words] if _config_words(words):
+                return asyncio.run(remote_config(env, words))
             case [name, *rest] if name in _COMMAND_NAMES:
                 raise UsageError(name, _wrong_arguments(name, rest))
             case _:

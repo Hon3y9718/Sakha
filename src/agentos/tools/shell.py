@@ -9,9 +9,11 @@ import socket
 import stat
 import tempfile
 import uuid
+from collections import deque
 from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from agentos.core.config import ShellConfig
@@ -30,7 +32,14 @@ from agentos.core.tools import (
     ToolSource,
     network_asker,
 )
-from agentos.tools.folders import SRT_PROTECTED, AllowedFolders
+from agentos.tools.folders import (
+    CREDENTIAL_FILES,
+    HOME_REFUSED,
+    HOME_REFUSED_SUFFIX,
+    HOME_WRITE_REFUSED,
+    SRT_PROTECTED,
+    AllowedFolders,
+)
 from agentos.tools.runner import RunnerClient, RunnerError, RunReport, RunRequest
 
 MAX_COMMAND_CHARS = 20000
@@ -38,12 +47,29 @@ MAX_DOMAIN_QUESTIONS = 5  # different addresses one command may put to the user
 OWN_NETWORK_NOTE = "this is an address on your own machine or network"
 LANG = "en_US.UTF-8"
 # Names the file tools never touch (docs/PLAN.md, FILE 3 and 10), as srt path patterns.
-_PROTECTED = (".env*", ".ssh", ".git/config", "*.keychain", "*.keychain-db", ".agentos-quarantine")
+_PROTECTED = (
+    ".env*",
+    ".ssh",
+    ".git/config",
+    "*.keychain",
+    "*.keychain-db",
+    ".agentos-quarantine",
+)
 # The folders of the skills the running task has loaded; the agent's runtime sets a set per task.
 loaded_skill_folders: ContextVar[set[Path] | None] = ContextVar(
     "loaded_skill_folders", default=None
 )
-_RUNNER_SCRIPT = Path(__file__).resolve().parents[3] / "srt-runner" / "runner.mjs"
+_PACKAGE = Path(__file__).resolve().parents[1]
+
+
+def find_runner_script(package: Path) -> Path:
+    """The checkout's runner beside `src/` when there is one, else the copy inside the package."""
+    packaged = package / "srt-runner" / "runner.mjs"
+    checkout = package.parents[1] / "srt-runner" / "runner.mjs"
+    return checkout if checkout.is_file() else packaged
+
+
+RUNNER_SCRIPT = find_runner_script(_PACKAGE)
 
 _DESCRIPTION = (
     "Run a shell command in an allowed folder, inside a sandbox. The user is asked before any "
@@ -65,14 +91,18 @@ def sandbox_config(
     allowed_domains: Sequence[str],
     skill_folders: Sequence[str] = (),
     write_roots: Sequence[str] | None = None,
+    wide_home: str | None = None,
 ) -> JsonObject:
     """The srt rules for one run, from absolute paths.
 
     Every root can be read; only `write_roots` (all of them if not given) can be written.
-    `skill_folders` can be read, so their scripts run, but are never writable.
+    `skill_folders` can be read, so their scripts run, but are never writable. When `wide_home`
+    (a root) is the whole home folder, the places that stay refused in it are denied for both,
+    and the home is allowed for reading around them, since srt lets an allow beat a deny.
     """
     protected = [f"{root}/**/{name}" for root in roots for name in _PROTECTED]
     protected += [agentos_home, f"{home}/.cargo/credentials*"]
+    protected += [f"/**/{name}" for name in CREDENTIAL_FILES]  # anywhere, so one entry each
     # srt anchors its own list at the runner's folder, so repeat it for each allowed folder
     plantable = [
         f"{root}/**/{name}{tail}"
@@ -81,14 +111,32 @@ def sandbox_config(
         for tail in ("", "/**")
     ]
     plantable += [f"{root}/**/.git" for root in roots]
+    existing = _existing_protected(roots)
+    protected += existing
+    plantable += existing
+    readable = list(roots)
+    write_refused: list[str] = []
+    if wide_home is not None:
+        refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_REFUSED]
+        refused.append(f"{wide_home}/*{HOME_REFUSED_SUFFIX}")
+        protected += [*refused, *(f"{wide_home}/{name}" for name in _PROTECTED)]
+        write_refused = [f"{wide_home}/{'/'.join(place)}" for place in HOME_WRITE_REFUSED]
+        readable = [
+            path
+            for root in roots
+            for path in (
+                _readable_around(root, [*refused, agentos_home]) if root == wide_home else [root]
+            )
+        ]
     return {
         "filesystem": {
             "denyRead": [home, *protected],
-            "allowRead": [*roots, scratch, *read_only, *skill_folders],
+            "allowRead": [*readable, scratch, *read_only, *skill_folders],
             "allowWrite": [*(roots if write_roots is None else write_roots), scratch],
             "denyWrite": [
                 *protected,
                 *plantable,
+                *write_refused,
                 *skill_folders,
                 "/tmp/claude",
                 "/private/tmp/claude",
@@ -96,6 +144,40 @@ def sandbox_config(
         },
         "network": {"allowedDomains": list(allowed_domains)},
     }
+
+
+_WALK_DEPTH = 8
+_WALK_ENTRIES = 20000
+_WALK_SKIP = (".git", "node_modules", ".venv")
+_PROTECTED_NAMES = (*_PROTECTED, *SRT_PROTECTED, ".git/hooks", *CREDENTIAL_FILES)
+_PATTERN_CHARS = "*?[]{}"  # a name with these would act as a pattern in the sandbox rules
+
+
+def _is_refused(path: str, place: str) -> bool:
+    """Whether the path is the refused place (a place with a `*` is a pattern)."""
+    if "*" in place:
+        return fnmatchcase(path.casefold(), place.casefold())
+    return path.casefold() == place.casefold()
+
+
+def _readable_around(folder: str, refused: Sequence[str]) -> list[str]:
+    """The folder, or what is in it, left out wherever a refused place is (and not a link)."""
+    below = [place for place in refused if place.casefold().startswith(folder.casefold() + "/")]
+    if not below:
+        return [folder]
+    paths: list[str] = []
+    try:
+        entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+    except OSError:
+        return []
+    for entry in entries:
+        if (
+            not any(_is_refused(entry.path, place) for place in refused)
+            and not entry.is_symlink()
+            and not any(char in entry.name for char in _PATTERN_CHARS)
+        ):
+            paths += _readable_around(entry.path, below)
+    return paths
 
 
 def run_env(*, path: str, scratch: str, home: str) -> dict[str, str]:
@@ -364,6 +446,7 @@ class ShellTool:
                 config=sandbox_config(
                     roots=self._folders.paths,
                     write_roots=self._folders.write_paths,
+                    wide_home=self._folders.wide_home,
                     scratch=scratch,
                     home=self._home,
                     agentos_home=self._agentos_home,
@@ -407,8 +490,57 @@ async def start_shell(
         node = shutil.which("node", path=path)
         if node is None:
             raise RunnerError("node was not found on the shell path")
-        runner_command = [node, str(_RUNNER_SCRIPT)]
-    runner = RunnerClient(runner_command, {"PATH": path, "HOME": real_home, "LANG": LANG})
+        runner_command = [node, str(RUNNER_SCRIPT)]
+    env = {"PATH": path, "HOME": real_home, "LANG": LANG}
+    if os.environ.get("AGENTOS_IN_CONTAINER") == "1":  # the one fixed flag the runner may see
+        env["AGENTOS_IN_CONTAINER"] = "1"
+    runner = RunnerClient(runner_command, env)
     await runner.check()
     trusted = tuple(tuple(rule.split()) for rule in config.trusted)
     return ShellTool(folders, config, runner, trusted=trusted, home=home, agentos_home=agentos_home)
+
+
+def _is_protected_name(path: str) -> bool:
+    parts = path.split("/")
+    return any(
+        fnmatchcase("/".join(parts[-(pattern.count("/") + 1) :]), pattern)
+        for pattern in _PROTECTED_NAMES
+    )
+
+
+def _existing_protected(roots: Sequence[str]) -> list[str]:
+    """Concrete paths of protected files and folders that exist now, as srt on Linux ignores globs.
+
+    Bounded walk that never follows links; a credential file created during the run is not covered.
+    """
+    found: set[str] = set()
+    seen = 0
+    for root in roots:
+        pending = deque([(root, 0)])
+        while pending:
+            folder, depth = pending.popleft()
+            try:
+                entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+            except OSError:
+                continue
+            for entry in entries:
+                seen += 1
+                if seen > _WALK_ENTRIES:
+                    return sorted(found)
+                if _is_protected_name(entry.path):
+                    if not any(char in entry.path for char in _PATTERN_CHARS):
+                        found.add(entry.path)
+                    continue
+                if entry.name == ".git":
+                    found.update(
+                        path
+                        for path in (f"{entry.path}/hooks", f"{entry.path}/config")
+                        if os.path.lexists(path)
+                    )
+                elif (
+                    depth + 1 < _WALK_DEPTH
+                    and entry.name not in _WALK_SKIP
+                    and entry.is_dir(follow_symlinks=False)
+                ):
+                    pending.append((entry.path, depth + 1))
+    return sorted(found)

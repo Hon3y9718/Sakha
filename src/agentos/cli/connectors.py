@@ -48,9 +48,10 @@ from agentos.core.secrets import Redactor, Secret, SecretError
 from agentos.core.time import SystemClock
 from agentos.store.audit import SqliteAuditLog
 from agentos.store.connectors import ConnectorStoreError, SqliteConnectorStore
+from agentos.tools.googleauth import REFRESH_TOKEN
 from agentos.tools.mcpservers import connector_state_folder
 from agentos.tools.runner import RunnerClient, RunnerError, RunRequest
-from agentos.tools.shell import _RUNNER_SCRIPT  # pyright: ignore[reportPrivateUsage]
+from agentos.tools.shell import RUNNER_SCRIPT
 
 USAGE = (
     "usage: connectors [list | add NAME [--host H] [--read DIR] [--write DIR] [--secret NAME=VAR]"
@@ -120,19 +121,29 @@ def run_connectors(env: Env, words: Sequence[str]) -> int:
 
 
 def _list(env: Env) -> int:
-    servers = _config(open_home(env)).connectors.mcp
-    if not servers:
+    config = _config(open_home(env))
+    if not config.connectors.mcp:
         env.out("connectors: none")
         return 0
-    for name, server in servers.items():
+    for name, server in config.connectors.mcp.items():
         kind = "command" if server.command is not None else "url"
         tools = ", ".join(map(escape_for_display, server.trusted_tools)) or "none"
         hosts = ", ".join(map(escape_for_display, _reach(server))) or "none"
+        signed_in = server.oauth != "google" or _has_google_sign_in(env, config)
         env.out(
             f"{name}  {kind}  {'on' if server.enabled else 'off'}  hosts: {hosts}  "
             f"trusted tools: {tools}  questions: {_questions[server.elicitation]}"
+            + ("" if signed_in else "  not connected")
         )
     return 0
+
+
+def _has_google_sign_in(env: Env, config: Config) -> bool:
+    try:
+        secret_store(env, config).get(REFRESH_TOKEN)
+    except SecretError:
+        return False
+    return True
 
 
 def _config(home: Path) -> Config:
@@ -282,7 +293,10 @@ def _with_block(home: Path, name: str, server: McpServerConfig) -> str:
             block["command"] = list(server.command)
         if server.url is not None:
             block["url"] = server.url
-        block["enabled"] = False
+        block["enabled"] = server.enabled
+        if server.oauth is not None:
+            block["oauth"] = server.oauth
+            block["scopes"] = list(server.scopes)
         for key in ("hosts", "read", "write"):
             if getattr(server, key):
                 block[key] = list(getattr(server, key))
@@ -453,7 +467,7 @@ async def _run_fetch(env: Env, path: str, request: RunRequest):  # noqa: ANN202
         node = shutil.which("node", path=path)
         if node is None:
             raise ConnectorsCommandError("node was not found, so nothing was fetched or added")
-        command = [node, str(_RUNNER_SCRIPT)]
+        command = [node, str(RUNNER_SCRIPT)]
     runner = RunnerClient(command, {"PATH": path, "HOME": os.path.realpath(env.user_home)})
 
     async def refuse(_host: str, _port: int | None) -> bool:

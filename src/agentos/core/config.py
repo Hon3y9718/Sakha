@@ -26,6 +26,7 @@ from pydantic import (
 from pydantic_core import ErrorDetails, InitErrorDetails
 
 from agentos.core.connectors import ConnectorError, check_connector_name, check_launcher
+from agentos.core.google import google_host
 from agentos.core.models import (
     DEFAULT_MAX_OUTPUT_TOKENS,
     DEFAULT_MODEL,
@@ -128,6 +129,12 @@ class Price(BaseModel):
     output: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 
+# https:// and a dotted lowercase host name whose last label is not all digits (so no IPv4).
+_PUBLIC_URL = re.compile(
+    r"https://(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?!\d+\Z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
+
+
 class ServerConfig(BaseModel):
     """The headless server: where it listens, how much it may spend, how much it runs at once."""
 
@@ -143,6 +150,17 @@ class ServerConfig(BaseModel):
     approval_timeout_secs: Annotated[
         int, Field(ge=1, le=MAX_APPROVAL_TIMEOUT_SECS, strict=True)
     ] = 900
+    public_url: str = ""
+
+    @field_validator("public_url")
+    @classmethod
+    def _plain_https_host(cls, value: str) -> str:
+        if value and _PUBLIC_URL.fullmatch(value) is None:
+            raise ValueError(
+                "must be https:// and a lowercase DNS host name only, such as "
+                "https://access.example.com: no path, port, user name, wildcard or IP address"
+            )
+        return value
 
     @field_validator("listen")
     @classmethod
@@ -184,6 +202,7 @@ HostName = Annotated[
     str,
     StringConstraints(pattern=r"^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$"),
 ]
+ScopeText = Annotated[str, StringConstraints(pattern=r"^https://[A-Za-z0-9._/-]{1,200}$")]
 FolderText = Annotated[str, StringConstraints(min_length=1, pattern=r"^[^\x00-\x1f\x7f]+$")]
 
 
@@ -205,6 +224,9 @@ class McpServerConfig(BaseModel):
     timeout_secs: Annotated[int, Field(ge=1, le=MAX_CONNECTOR_TIMEOUT_SECS, strict=True)] = 60
     trusted_tools: tuple[ToolName, ...] = ()
     elicitation: Literal["refuse", "allow"] = "refuse"
+    # A remote Google server signed in with the user's own Google account, and the scopes asked for.
+    oauth: Literal["google"] | None = None
+    scopes: tuple[ScopeText, ...] = ()
 
     @field_validator("command")
     @classmethod
@@ -248,6 +270,13 @@ class McpServerConfig(BaseModel):
             except ValidationError:
                 kind = "an environment variable name" if self.command else "an HTTP header name"
                 raise ValueError(f"secrets must go into {kind}") from None
+        if self.oauth is None:
+            if self.scopes:
+                raise ValueError("scopes are only for a server signed in with Google")
+        elif google_host(self.url) is None or not self.scopes or self.secrets:
+            raise ValueError(
+                "signing in with Google needs a Google MCP https address, scopes and no secrets"
+            )
         return self
 
 
@@ -310,6 +339,19 @@ class GrantsConfig(BaseModel):
     folder: tuple[object, ...] = ()
 
 
+class AccessConfig(BaseModel):
+    """What AgentOS records about the folders it set up itself (the user's own folder grants are in
+    `[grants]`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    workspace_created: Annotated[bool, Field(strict=True)] = False
+    default_reads: Annotated[bool, Field(strict=True)] = True
+    defaults_applied: Annotated[bool, Field(strict=True)] = False
+    # `agentos serve` only: "home" (the default there), "workspace", or a list of folders.
+    scope: Literal["home", "workspace"] | tuple[str, ...] | None = None
+
+
 def default_secret_name(provider: Provider) -> str:
     """The name a provider's API key is looked up under when `[secrets]` does not give one."""
     return f"{provider.value.upper()}_API_KEY"
@@ -334,6 +376,7 @@ class Config(BaseModel):
     shell: ShellConfig = ShellConfig()
     skills: SkillsConfig = SkillsConfig()
     grants: GrantsConfig = GrantsConfig()
+    access: AccessConfig = AccessConfig()
     server: ServerConfig = ServerConfig()
     orders: OrdersConfig = OrdersConfig()
     connectors: ConnectorsConfig = ConnectorsConfig()

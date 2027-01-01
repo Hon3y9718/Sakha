@@ -37,7 +37,10 @@ each list).
 3. **Widening** (allowed folders, trusted shell rules, allowed domains, connectors, new devices):
    from the web, phone or chat a change is an approval request showing the exact change.
 
-Console-only: `server.listen` and `mode`. Every change from any channel is audited (who, what,
+Console-only: `server.listen`, `server.public_url` and `mode`. `server.public_url` (empty by
+default) is the `https://` host name a TLS proxy serves the web interface at: it is checked as a
+plain lowercase DNS name, makes the web interface accept that host and its `https://` origin,
+and marks the session cookie `Secure`; no forwarded header is ever trusted instead. Every change from any channel is audited (who, what,
 when, result), secret values left out.
 
 ## Applies now or after a restart

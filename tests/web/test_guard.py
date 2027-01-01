@@ -248,3 +248,89 @@ async def test_web_6_the_form_is_read_from_the_body_and_a_huge_one_counts_as_emp
     form = await read_form(request_from(OWN, b"form_token=abc%20d&x=1&x=2"))
     assert form == {"form_token": "abc d", "x": "2"}
     assert await read_form(request_from(OWN, b"a=" + b"b" * 200_000)) == {}
+
+
+PUBLIC = WebSettings("127.0.0.1", 8765, "https://access.sakha.dev")
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("access.sakha.dev", 200),
+        ("ACCESS.sakha.dev", 200),
+        ("127.0.0.1:8765", 200),
+        ("evilaccess.sakha.dev", 421),
+        ("access.sakha.dev.evil.com", 421),
+        ("access.sakha.dev:8765", 421),
+        ("access.sakha.dev:443", 421),
+        ("sakha.dev", 421),
+        ("evil.example", 421),
+    ],
+)
+def test_prx_1_the_public_host_is_served_and_look_alikes_are_not(host: str, status: int) -> None:
+    hit: list[str] = []
+    response = asyncio.run(fetch(page_app(PUBLIC, hit), host))
+    assert (response.status_code, hit == ["page"]) == (status, status == 200)
+
+
+def test_prx_1_without_a_public_address_its_host_is_refused() -> None:
+    plain = WebSettings("127.0.0.1", 8765)
+    assert asyncio.run(fetch(page_app(plain, []), "access.sakha.dev")).status_code == 421
+
+
+def public_post(origin: str, host: str = "access.sakha.dev") -> Response | None:
+    async def run() -> Response | None:
+        seen: list[Response | None] = []
+
+        async def post(request: Request) -> Response:
+            seen.append(check_post(request, {"form_token": TOKEN}, TOKEN))
+            return PlainTextResponse("")
+
+        app = Starlette(routes=[Route("/", post, methods=["POST"])])
+        app.add_middleware(Guard, settings=PUBLIC)
+        transport = httpx.ASGITransport(app=app, client=("10.0.0.9", 4000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://x") as client:
+            await client.post("/", headers={"Host": host, "Origin": origin})
+        return seen[0]
+
+    return asyncio.run(run())
+
+
+def test_prx_2_a_post_from_the_public_https_origin_is_allowed() -> None:
+    assert public_post("https://access.sakha.dev") is None
+
+
+@pytest.mark.parametrize(
+    "origin",
+    ["http://access.sakha.dev", "https://evil.example", "https://access.sakha.dev:443", "null"],
+)
+def test_prx_2_a_post_from_http_or_another_origin_is_refused(origin: str) -> None:
+    refusal = public_post(origin)
+    assert refusal is not None
+    assert refusal.status_code == 403
+
+
+def test_prx_2_a_forwarded_header_changes_nothing() -> None:
+    async def run() -> int:
+        async def post(request: Request) -> Response:
+            refusal = check_post(request, {"form_token": TOKEN}, TOKEN)
+            return PlainTextResponse("", status_code=200 if refusal is None else 403)
+
+        app = Starlette(routes=[Route("/", post, methods=["POST"])])
+        app.add_middleware(Guard, settings=PUBLIC)
+        transport = httpx.ASGITransport(app=app, client=("10.0.0.9", 4000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://x") as client:
+            headers = {
+                "Host": "127.0.0.1:8765",
+                "Origin": "https://access.sakha.dev",
+                "X-Forwarded-Host": "access.sakha.dev",
+                "X-Forwarded-Proto": "https",
+            }
+            return (await client.post("/", headers=headers)).status_code
+
+    assert asyncio.run(run()) == 403
+
+
+def test_prx_5_without_a_public_address_a_post_still_needs_its_own_origin() -> None:
+    assert check_post(request_from(OWN), {"form_token": TOKEN}, TOKEN) is None
+    assert check_post(request_from("https://access.sakha.dev"), {"form_token": TOKEN}, TOKEN)
