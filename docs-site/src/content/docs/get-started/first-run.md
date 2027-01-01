@@ -27,7 +27,7 @@ Sakha looks for a key in this order:
 2. A `.env` file, in development mode only.
 3. The system keychain.
 
-Saving goes to the keychain. On a machine with no keychain, such as a VPS, the key goes to a file named `keys.env` in the data folder, or to the environment file your service loads. You can add or replace a key any time:
+Saving goes to the keychain. On a server with no keychain, put the key in an environment file that your service loads, such as `/etc/agentos/keys.env` (see [Install on a VPS](/get-started/install-vps/)). You can add or replace a key any time on a Mac:
 
 ```
 agentos keys
