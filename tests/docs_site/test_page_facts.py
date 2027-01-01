@@ -64,9 +64,12 @@ def unknown_commands(text: str) -> list[str]:
 
 
 def unknown_settings(text: str) -> list[str]:
-    """Backticked dotted names in a known settings section that the registry does not have."""
+    """Backticked dotted names in a known settings section that the registry does not have.
+
+    Names inside an Arrives box are about unmerged settings and are skipped.
+    """
     bad: list[str] = []
-    for span in BACKTICKS.findall(text):
+    for span in BACKTICKS.findall(ARRIVES_BOX.sub("", text)):
         is_key = re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", span) and span.split(".")[0] in SECTIONS
         if is_key and span.rsplit(".", 1)[1] not in FILE_ENDINGS and span not in SETTING_NAMES:
             bad.append(span)
