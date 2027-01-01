@@ -11,8 +11,8 @@ from urllib.parse import quote
 import httpx
 import pytest
 
-from agentos.core.ids import TaskId
-from agentos.core.models import ModelError, ModelResponse, ToolCall
+from sakha.core.ids import TaskId
+from sakha.core.models import ModelError, ModelResponse, ToolCall
 from tests.server.harness import HANG, KEY, EventStream, Server, serving
 from tests.support.model import Streamed, calls, says
 from tests.web.test_app import SCRIPT, Page
@@ -630,7 +630,7 @@ async def test_web_14_a_refused_failed_and_cancelled_step_is_shown_as_such(
         cancelled = Transcript((await task_page(server, cookie, hung_id)).text)
         assert [e.who for e in cancelled.entries if e.badges == ["Cancelled"]] == [
             "Cancelled by laptop ",
-            "AgentOS ",
+            "Sakha ",
         ]
 
 
@@ -667,7 +667,7 @@ async def test_web_14_the_whole_transcript_of_an_approved_action_reads_in_order(
             ("Answered by my-phone on phone", ["approved"], False),
             ("Tool delete_file", [], True),
             ("delete_file result", ["OK"], True),
-            ("AgentOS", ["Done"], False),
+            ("Sakha", ["Done"], False),
         ]
         assert entries[0].body.strip() == "clean up the old file"
         assert str(target) in entries[1].body
@@ -701,7 +701,7 @@ async def test_web_14_a_task_that_failed_shows_why(tmp_path: Path) -> None:
         await server.ended(server.pair_directly("watcher"), task_id)
         entries = Transcript((await task_page(server, cookie, task_id)).text).entries
         failed = entries[-1]
-        assert (failed.who.strip(), failed.badges) == ("AgentOS", ["Failed"])
+        assert (failed.who.strip(), failed.badges) == ("Sakha", ["Failed"])
         assert "auth" in failed.body
 
 

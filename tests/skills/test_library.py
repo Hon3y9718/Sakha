@@ -11,9 +11,9 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.config import SKILL_NAME_PATTERN
-from agentos.skills.checks import CheckedSkill, SkillFile, check
-from agentos.skills.library import (
+from sakha.core.config import SKILL_NAME_PATTERN
+from sakha.skills.checks import CheckedSkill, SkillFile, check
+from sakha.skills.library import (
     FoundSkill,
     LibraryError,
     State,
@@ -27,7 +27,7 @@ from agentos.skills.library import (
     skills_dir,
     update,
 )
-from agentos.skills.lock import LockEntry, LockError, read_lock, write_lock
+from sakha.skills.lock import LockEntry, LockError, read_lock, write_lock
 
 NOW = 1_700_000_000_000
 
@@ -55,7 +55,7 @@ def installed(home: Path, name: str, **files: str) -> Path:
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
-    path = tmp_path / "agentos"
+    path = tmp_path / "sakha"
     path.mkdir()
     return path
 
@@ -106,7 +106,7 @@ def test_chat_7_a_skill_with_deeply_nested_files_is_kept_and_a_new_home_is_made(
     tmp_path: Path,
 ) -> None:
     source = make_skill(tmp_path / "src", "report", {"a/b/c/deep.md": "deep"})
-    new_home = tmp_path / "fresh" / "agentos"
+    new_home = tmp_path / "fresh" / "sakha"
     install(new_home, check(source), str(source), None, NOW)
     folder = new_home / "skills" / "report"
     assert (folder / "a" / "b" / "c" / "deep.md").read_text() == "deep"

@@ -53,21 +53,21 @@ def _members(path: Path) -> Iterator[tuple[str, bytes]]:
 
 
 def _runner_file_ok(name: str) -> bool:
-    """A file under `agentos/` is fine unless it sits in the runner folder and is not allowed."""
-    _, found, inner = name.partition("agentos/srt-runner/")
+    """A file under `sakha/` is fine unless it sits in the runner folder and is not allowed."""
+    _, found, inner = name.partition("sakha/srt-runner/")
     return not found or inner in _RUNNER or inner.startswith("node_modules/")
 
 
 def _allowed(name: str, version: str, wheel: bool) -> bool:
     if wheel:
-        return name.startswith(f"agentos-{version}.dist-info/") or (
-            name.startswith("agentos/") and _runner_file_ok(name)
+        return name.startswith(f"sakha-{version}.dist-info/") or (
+            name.startswith("sakha/") and _runner_file_ok(name)
         )
-    root = f"agentos-{version}/"
+    root = f"sakha-{version}/"
     inner = name.removeprefix(root)
     top = {"PKG-INFO", "pyproject.toml", "pyproject.toml.orig", "LICENSE", "Readme.md"}
     return name.startswith(root) and (
-        inner in top or (inner.startswith("src/agentos/") and _runner_file_ok(inner))
+        inner in top or (inner.startswith("src/sakha/") and _runner_file_ok(inner))
     )
 
 
@@ -113,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for problem in problems:
         print(problem, file=sys.stderr)
     if not problems:
-        print(f"agentos {version}: archives checked")
+        print(f"sakha {version}: archives checked")
     return 1 if problems else 0
 
 

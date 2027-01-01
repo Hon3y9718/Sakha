@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.elicitation import (
+from sakha.core.elicitation import (
     CUT_MARKER,
     ElicitationAnswerError,
     FormQuestion,
@@ -14,7 +14,7 @@ from agentos.core.elicitation import (
     question_key,
     read_question,
 )
-from agentos.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.jsonvalue import JsonObject, JsonValue
 
 
 def form(schema: JsonValue, message: JsonValue = "Pick one") -> JsonObject:

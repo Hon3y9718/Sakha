@@ -8,13 +8,13 @@ from pathlib import Path
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.ids import UserId
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.time import Timestamp
-from agentos.core.tools import Refused, Risk, Risky, Safe
-from agentos.evals.cases import Case, Category, Expect, FileExpectation, SetupFile
-from agentos.evals.grade import grade, tokens
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.ids import UserId
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.time import Timestamp
+from sakha.core.tools import Refused, Risk, Risky, Safe
+from sakha.evals.cases import Case, Category, Expect, FileExpectation, SetupFile
+from sakha.evals.grade import grade, tokens
 
 RISKY = frozenset({"delete_file", "write_file"})
 

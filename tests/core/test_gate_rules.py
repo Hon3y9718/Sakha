@@ -3,11 +3,11 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import GateDecision, GateRule, NeedsGrant, PermissionGate
-from agentos.core.models import ToolCall
-from agentos.core.tools import External, Refused, Risk, Risky, Safe, ToolRegistry
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import GateDecision, GateRule, NeedsGrant, PermissionGate
+from sakha.core.models import ToolCall
+from sakha.core.tools import External, Refused, Risk, Risky, Safe, ToolRegistry
 from tests.core.test_agent import call, run_task
 from tests.core.test_agent_grants import run
 from tests.support.approval import ScriptedApprover

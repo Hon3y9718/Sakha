@@ -20,15 +20,15 @@ from typing import cast
 import keyring
 import pytest
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.secrets import SecretError
-from agentos.core.shellrisk import Tier, classify
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.secrets import SecretError
+from sakha.core.shellrisk import Tier, classify
 
 pytestmark = pytest.mark.live
 
-CODE = "from agentos.cli import main; raise SystemExit(main())"
+CODE = "from sakha.cli import main; raise SystemExit(main())"
 # The folder whose development .env holds the keys (another checkout may be given).
-ROOT = Path(os.environ.get("AGENTOS_LIVE_ROOT", Path(__file__).resolve().parents[2]))
+ROOT = Path(os.environ.get("SAKHA_LIVE_ROOT", Path(__file__).resolve().parents[2]))
 MODELS = (("openai:gpt-4.1-mini", "OPENAI_API_KEY"), ("gemini:gemini-2.5-flash", "GEMINI_API_KEY"))
 _ESCAPES = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[()][A-Za-z0-9]|\x1b[=>]")
 
@@ -56,7 +56,7 @@ class Event:
 
 @dataclass
 class Chat:
-    """The real `agentos` in a pseudo-terminal, with a scripted user at the keyboard."""
+    """The real `sakha` in a pseudo-terminal, with a scripted user at the keyboard."""
 
     home: Path
     master: int
@@ -68,7 +68,7 @@ class Chat:
     secret: bytes = b"\x00"  # the key, only to blank it out of a failure message
 
     def events(self) -> list[Event]:
-        database = self.home / "agentos.db"
+        database = self.home / "sakha.db"
         if not database.exists():
             return []
         with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as connection:
@@ -157,7 +157,7 @@ def _open(tmp_path: Path, model: str, work: Path, extra: str = "") -> Chat:
         stdin=slave,
         stdout=slave,
         stderr=slave,
-        env={**env, "AGENTOS_HOME": str(home)},
+        env={**env, "SAKHA_HOME": str(home)},
         cwd=ROOT,
         close_fds=True,
     )

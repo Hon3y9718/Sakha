@@ -1,5 +1,5 @@
-// Runs one shell command, or keeps one program running, for AgentOS inside srt's sandbox.
-// AgentOS talks to this process over its own stdin and stdout, one JSON object per line
+// Runs one shell command, or keeps one program running, for Sakha inside srt's sandbox.
+// Sakha talks to this process over its own stdin and stdout, one JSON object per line
 // (see protocol.mjs). The program gets fresh pipes and nothing else, so nothing it prints
 // can be read as a protocol line: its output only ever travels inside `output` and `line` messages.
 import { spawn, spawnSync } from 'node:child_process';
@@ -26,7 +26,7 @@ const srtVersion = JSON.parse(
   fs.readFileSync(new URL('../package.json', import.meta.resolve('@anthropic-ai/sandbox-runtime')), 'utf8'),
 ).version;
 
-process.stdout.on('error', () => {}); // AgentOS may already be gone
+process.stdout.on('error', () => {}); // Sakha may already be gone
 
 function send(message, then) {
   process.stdout.write(`${JSON.stringify({ v: VERSION, ...message })}\n`, then);
@@ -140,7 +140,7 @@ function main() {
     child.on('close', (code, signal) => ended(code, signal, run));
   }
 
-  // Writes one message, pausing the command's output while the pipe to AgentOS is full.
+  // Writes one message, pausing the command's output while the pipe to Sakha is full.
   function sendFlowing(message) {
     const flowing = process.stdout.write(`${JSON.stringify({ v: VERSION, ...message })}\n`);
     if (!flowing) {
@@ -221,7 +221,7 @@ function main() {
         return;
       case 'stop':
         if (!session || child === null) throw new ProtocolError('there is no program to stop');
-        child.stdin.end(); // the usual way to ask a program to finish; AgentOS kills it after a grace
+        child.stdin.end(); // the usual way to ask a program to finish; Sakha kills it after a grace
         return;
       case 'domain_answer': {
         const resolve = pending.get(message.request_id);
@@ -233,7 +233,7 @@ function main() {
     }
   }
 
-  // Lines from AgentOS: at most MAX_LINE_BYTES each, parsed strictly.
+  // Lines from Sakha: at most MAX_LINE_BYTES each, parsed strictly.
   let held = Buffer.alloc(0);
   process.stdin.on('data', (chunk) => {
     held = Buffer.concat([held, chunk]);

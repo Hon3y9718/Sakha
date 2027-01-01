@@ -14,7 +14,7 @@ Merge `origin/headless` into `web` before each wave (the headless PM still works
 | 125 | devices, status, history | web-pages | #76 | merged |
 | 126 | manifest and icon, plus Inter and Motion copied into static with the licence check | web-install | #86 | merged |
 | 127 | tests only: nothing received answers; full audit list | web-invariants | #81 | merged |
-| S | `agentos serve` passes the web settings, status info and clock (WEB 1) | web-serve | #79 | merged |
+| S | `sakha serve` passes the web settings, status info and clock (WEB 1) | web-serve | #79 | merged |
 | P | design fixes from the critique (9 must-fix, 9 polish) | web-polish | #91 | merged (two findings wait for the owner: sign-out confirmation, redirect after answering) |
 | 128 | live in Safari and Chrome (suite PR #89) | | #89 | Chrome and Safari passed on the Mac 2026-12-24; VPS part after item 94 | approved by the owner 2026-12-24; PM runs it after the page items |
 
@@ -25,7 +25,7 @@ Notes:
 Resume (2026-12-24, session closed):
 - Nothing merged yet. No PR open into `web`; `web-base` not pushed.
 - Item 121 was in progress in worktree `.claude/worktrees/agent-a6e48c4b27648bb00` (branch `web-base`, at 1f56e1c), all uncommitted:
-  `src/agentos/web/{__init__,render,guard,app}.py`, `templates/frame.html`, `static/agentos.{js,css}`, `tests/web/test_{render,guard,app}.py`;
+  `src/sakha/web/{__init__,render,guard,app}.py`, `templates/frame.html`, `static/sakha.{js,css}`, `tests/web/test_{render,guard,app}.py`;
   `server/app.py` and `pyproject.toml` edits may also be there. Tests not yet confirmed passing; mutation not run.
 - Next: start a new worker told to continue inside that worktree with the original 121 brief (PLAN WEB 1, 2, 6-10, the last four
   DECISIONS lines), then review and merge; then 122 (pairing, cookie session), then 123-125 in parallel, then 126-127. 128 only with the user.

@@ -8,8 +8,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.ids import TaskId, TaskIdError, UserId, UserIdError
-from agentos.core.task import (
+from sakha.core.ids import TaskId, TaskIdError, UserId, UserIdError
+from sakha.core.task import (
     AlreadyFinishedError,
     Cancelled,
     Channel,
@@ -24,7 +24,7 @@ from agentos.core.task import (
     TaskStatus,
     UserCommand,
 )
-from agentos.core.time import SystemClock, Timestamp
+from sakha.core.time import SystemClock, Timestamp
 from tests.support.clock import FixedClock
 
 T0 = 1_766_000_000_000

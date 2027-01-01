@@ -16,14 +16,14 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.cli import daemon
-from agentos.cli.commands import run_cli
-from agentos.cli.daemon import DaemonError, ServerLock
-from agentos.cli.home import DATABASE_NAME
-from agentos.cli.serve import serve_background
-from agentos.cli.startup import Env
-from agentos.core.secrets import Redactor
-from agentos.store.audit import SqliteAuditLog
+from sakha.cli import daemon
+from sakha.cli.commands import run_cli
+from sakha.cli.daemon import DaemonError, ServerLock
+from sakha.cli.home import DATABASE_NAME
+from sakha.cli.serve import serve_background
+from sakha.cli.startup import Env
+from sakha.core.secrets import Redactor
+from sakha.store.audit import SqliteAuditLog
 from tests.support.terminal import KEY, Terminal, configured
 
 FAKE = Path(__file__).parents[1] / "support" / "fake_server.py"
@@ -35,13 +35,13 @@ def _no_leftover_server(tmp_path: Path) -> Iterator[None]:
     yield
     info = None
     with contextlib.suppress(DaemonError):
-        info = daemon.running(tmp_path / ".agentos")
+        info = daemon.running(tmp_path / ".sakha")
     if info is not None:
         os.kill(info.pid, signal.SIGKILL)
 
 
 def _fake(term: Terminal, mode: str = "ok") -> Env:
-    command = [sys.executable, str(FAKE), str(term.agentos), mode]
+    command = [sys.executable, str(FAKE), str(term.sakha), mode]
     return dataclasses.replace(term.env(), server_command=command)
 
 
@@ -54,13 +54,13 @@ def test_bgs_1_serve_starts_the_server_and_says_where_how_to_stop_and_pair(
 ) -> None:
     term = Terminal(tmp_path)
     assert run_cli_with(_fake(term), "serve") == 0
-    info = daemon.running(term.agentos)
+    info = daemon.running(term.sakha)
     assert info is not None
     text = "\n".join(term.out)
     assert "http://127.0.0.1:8123" in text
     assert str(info.pid) in text
-    assert "agentos stop" in text
-    assert "agentos devices add NAME --kind device" in text
+    assert "sakha stop" in text
+    assert "sakha devices add NAME --kind device" in text
     assert term.err == []
 
 
@@ -73,28 +73,28 @@ def test_bgs_1_a_server_that_fails_to_start_gives_the_reason_and_the_log_end(
     assert "exited with status 3" in text
     assert "out line" in text
     assert term.out == []
-    assert daemon.running(term.agentos) is None
+    assert daemon.running(term.sakha) is None
 
 
 def test_bgs_1_a_listen_address_that_is_not_allowed_starts_nothing(tmp_path: Path) -> None:
     term = configured(tmp_path, 'model = "openai:gpt-test"\n[server]\nlisten = "8.8.8.8"\n')
     assert run_cli_with(_fake(term), "serve") == 2
     assert "listen" in "\n".join(term.err)
-    assert not (term.agentos / daemon.LOG_NAME).exists()
+    assert not (term.sakha / daemon.LOG_NAME).exists()
 
 
 def test_bgs_1_it_will_not_start_as_root(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert serve_background(_fake(term), 0) == 1
     assert "root" in "\n".join(term.err)
-    assert not (term.agentos / daemon.LOG_NAME).exists()
+    assert not (term.sakha / daemon.LOG_NAME).exists()
 
 
 def test_bgs_2_a_second_serve_says_one_is_running_and_starts_nothing(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     env = _fake(term)
     assert run_cli_with(env, "serve") == 0
-    info = daemon.running(term.agentos)
+    info = daemon.running(term.sakha)
     assert info is not None
     term.out.clear()
     assert run_cli_with(env, "serve") == 0
@@ -102,12 +102,12 @@ def test_bgs_2_a_second_serve_says_one_is_running_and_starts_nothing(tmp_path: P
     assert "already running" in text
     assert str(info.pid) in text
     assert "http://127.0.0.1:8123" in text
-    assert daemon.running(term.agentos) == info
+    assert daemon.running(term.sakha) == info
 
 
 def test_bgs_2_a_foreground_server_refuses_while_another_runs(tmp_path: Path) -> None:
     term = configured(tmp_path)
-    lock = ServerLock.acquire(term.agentos)
+    lock = ServerLock.acquire(term.sakha)
     lock.record("127.0.0.1", 8123, time.time(), "9.9")
     try:
         assert run_cli(["serve", "--foreground"], term.env()) == 1
@@ -122,13 +122,13 @@ def test_bgs_3_stop_stops_the_server_and_records_it(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     env = _fake(term)
     assert run_cli_with(env, "serve") == 0
-    info = daemon.running(term.agentos)
+    info = daemon.running(term.sakha)
     assert info is not None
     term.out.clear()
     assert run_cli_with(env, "stop") == 0
     assert term.out == ["stopped"]
-    assert daemon.running(term.agentos) is None
-    audit = SqliteAuditLog(term.agentos / DATABASE_NAME, Redactor([]))
+    assert daemon.running(term.sakha) is None
+    audit = SqliteAuditLog(term.sakha / DATABASE_NAME, Redactor([]))
     try:
         events = [e for e in audit.without_task() if e.kind == "server_stopped"]
     finally:
@@ -150,7 +150,7 @@ def test_bgs_4_status_gives_pid_address_uptime_and_version_while_running(
     term = Terminal(tmp_path)
     env = _fake(term)
     assert run_cli_with(env, "serve") == 0
-    info = daemon.running(term.agentos)
+    info = daemon.running(term.sakha)
     assert info is not None
     term.out.clear()
     assert run_cli_with(env, "status") == 0
@@ -213,12 +213,12 @@ def test_bgs_6_foreground_serve_takes_the_lock_and_records_where_it_listens(
         f"[shell]\nenabled = false\n[server]\nport = {port}\n"
     )
     config.chmod(0o600)
-    environ = {**os.environ, "AGENTOS_HOME": str(home), "OPENAI_API_KEY": KEY}
+    environ = {**os.environ, "SAKHA_HOME": str(home), "OPENAI_API_KEY": KEY}
     environ["PYTHONPATH"] = str(ROOT / "src")
 
-    def agentos(*argv: str) -> subprocess.CompletedProcess[str]:
+    def sakha(*argv: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [sys.executable, "-m", "agentos.cli", *argv],
+            [sys.executable, "-m", "sakha.cli", *argv],
             cwd=tmp_path,
             env=environ,
             capture_output=True,
@@ -228,17 +228,17 @@ def test_bgs_6_foreground_serve_takes_the_lock_and_records_where_it_listens(
         )
 
     try:
-        started = agentos("serve")
+        started = sakha("serve")
         assert started.returncode == 0, started.stderr
         assert f"http://127.0.0.1:{port}" in started.stdout
         assert httpx.get(f"http://127.0.0.1:{port}/", timeout=5).status_code == 200
-        status = agentos("status")
+        status = sakha("status")
         assert status.returncode == 0
         assert f"http://127.0.0.1:{port}" in status.stdout
-        stopped = agentos("stop")
+        stopped = sakha("stop")
         assert stopped.returncode == 0
         assert stopped.stdout.strip() == "stopped"
-        assert agentos("status").returncode == 1
+        assert sakha("status").returncode == 1
     finally:
         with contextlib.suppress(DaemonError):
             info = daemon.running(home)

@@ -10,15 +10,15 @@ from textual.app import App
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
 
-from agentos.cli.onboardingscreen import (
+from sakha.cli.onboardingscreen import (
     ConfirmApp,
     KeyApp,
     ProviderApp,
     ScreenPrompts,
     use_screen,
 )
-from agentos.cli.startup import start_up
-from agentos.core.models import DEFAULT_MODEL, Provider
+from sakha.cli.startup import start_up
+from sakha.core.models import DEFAULT_MODEL, Provider
 from tests.support.keychain import FakeKeychain
 from tests.support.screens import ScriptedKeys
 from tests.support.terminal import KEY, Terminal
@@ -219,7 +219,7 @@ def screen_env(term: Terminal, prompts: ScreenPrompts) -> Terminal:
 
 
 def saved(term: Terminal) -> tuple[str, dict[tuple[str, str], str]]:
-    return (term.agentos / "config.toml").read_text(), dict(term.keychain.items)
+    return (term.sakha / "config.toml").read_text(), dict(term.keychain.items)
 
 
 # ONBS 5
@@ -231,7 +231,7 @@ def test_onbs_5_the_key_reaches_only_the_keychain(tmp_path: Path) -> None:
     screen_env(term, ScreenPrompts(ScriptedKeys(["enter"], ["y"], [*KEY, "enter"])))
     term.run("setup")
     assert KEY not in term.printed
-    for path in term.agentos.iterdir():
+    for path in term.sakha.iterdir():
         if path.is_file():
             assert KEY.encode() not in path.read_bytes()
 
@@ -242,7 +242,7 @@ def test_onbs_5_a_saved_key_is_only_in_the_keychain(tmp_path: Path) -> None:
     assert term.run("setup") == 0
     assert KEY in term.keychain.items.values()
     assert KEY not in term.printed
-    for path in term.agentos.iterdir():
+    for path in term.sakha.iterdir():
         if path.is_file():
             assert KEY.encode() not in path.read_bytes()
 

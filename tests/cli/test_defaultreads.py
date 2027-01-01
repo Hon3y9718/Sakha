@@ -6,9 +6,9 @@ import tomllib
 from pathlib import Path
 from typing import Any, cast
 
-from agentos.cli.home import DATABASE_NAME
-from agentos.core.secrets import Redactor
-from agentos.store.audit import SqliteAuditLog
+from sakha.cli.home import DATABASE_NAME
+from sakha.core.secrets import Redactor
+from sakha.store.audit import SqliteAuditLog
 from tests.cli.test_runtime import config_for
 from tests.cli.test_runtime import start as start_runtime
 from tests.support.replies import InOrder, text_reply, tool_call_reply
@@ -31,7 +31,7 @@ def start(term: Terminal) -> None:
 
 
 def file_data(term: Terminal) -> dict[str, object]:
-    return tomllib.loads((term.agentos / "config.toml").read_text())
+    return tomllib.loads((term.sakha / "config.toml").read_text())
 
 
 def grants(term: Terminal, channel: str) -> list[dict[str, object]]:
@@ -93,7 +93,7 @@ def test_acd_4_the_markers_cannot_be_set_with_config_set(tmp_path: Path) -> None
     term = terminal(tmp_path)
     for key in ("access.defaults_applied", "access.default_reads"):
         assert term.run("config", "set", key, "false") != 0
-    assert "defaults_applied = false" not in (term.agentos / "config.toml").read_text()
+    assert "defaults_applied = false" not in (term.sakha / "config.toml").read_text()
 
 
 def test_acd_4_the_first_start_says_once_which_folders_are_read_and_how_to_remove_them(
@@ -104,7 +104,7 @@ def test_acd_4_the_first_start_says_once_which_folders_are_read_and_how_to_remov
     (line,) = [line for line in term.err if "default" in line.lower()]
     assert str((tmp_path / "Desktop").resolve()) in line
     assert str((tmp_path / "Downloads").resolve()) in line
-    assert "agentos folders remove PATH" in line
+    assert "sakha folders remove PATH" in line
     term.err.clear()
     start(term)
     assert not [line for line in term.err if "default" in line.lower()]
@@ -187,7 +187,7 @@ def test_acd_12_every_default_grant_is_audited_without_file_content(tmp_path: Pa
     (tmp_path / "Desktop" / "secret.txt").write_text("FILECONTENT")
     term = terminal(tmp_path, make=("Desktop", "Downloads"))
     start(term)
-    log = SqliteAuditLog(term.agentos / DATABASE_NAME, Redactor([]))
+    log = SqliteAuditLog(term.sakha / DATABASE_NAME, Redactor([]))
     try:
         events = [
             e
@@ -244,7 +244,7 @@ def test_acd_4_reset_audits_each_grant_it_writes(tmp_path: Path) -> None:
     start(term)
     assert term.run("folders", "remove", str(tmp_path / "Desktop")) == 0
     assert term.run("folders", "reset") == 0
-    log = SqliteAuditLog(term.agentos / DATABASE_NAME, Redactor([]))
+    log = SqliteAuditLog(term.sakha / DATABASE_NAME, Redactor([]))
     try:
         added = [
             e

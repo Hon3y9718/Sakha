@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos mcp`, the stdio pipe to the server (docs/PLAN.md, CONN 52, 53)."""
+"""Acceptance tests for `sakha mcp`, the stdio pipe to the server (docs/PLAN.md, CONN 52, 53)."""
 
 import json
 import os
@@ -15,11 +15,11 @@ from typing import Any
 import httpx
 import pytest
 
-from agentos.cli.mcp import run_mcp
-from agentos.cli.startup import Env
-from agentos.core.config import parse_config
-from agentos.core.devices import DeviceKind
-from agentos.core.mcp import REQUESTED_REVISION, Failure, Result, read_message
+from sakha.cli.mcp import run_mcp
+from sakha.cli.startup import Env
+from sakha.core.config import parse_config
+from sakha.core.devices import DeviceKind
+from sakha.core.mcp import REQUESTED_REVISION, Failure, Result, read_message
 from tests.server.harness import Server, serving
 from tests.support.model import says
 from tests.support.terminal import CONFIG, Terminal, configured
@@ -48,7 +48,7 @@ def terminal(tmp_path: Path, token: str | None, config: str = CONFIG) -> Termina
     tmp_path.mkdir(parents=True, exist_ok=True)
     term = configured(tmp_path, config)
     if token is not None:
-        term.environ["AGENTOS_CALLER_TOKEN"] = token
+        term.environ["SAKHA_CALLER_TOKEN"] = token
     return term
 
 
@@ -128,7 +128,7 @@ async def test_conn_53_without_a_token_it_says_so_and_reads_nothing(tmp_path: Pa
     transport = httpx.MockTransport(refusing)
     assert await run_mcp(env_over(term, transport), Untouched()) == 1
     assert term.out == []
-    assert "AGENTOS_CALLER_TOKEN" in "".join(term.err)
+    assert "SAKHA_CALLER_TOKEN" in "".join(term.err)
 
 
 async def test_conn_53_a_device_token_a_wrong_token_or_no_server_each_stop_it_before_stdin(
@@ -180,7 +180,7 @@ def test_conn_52_mcp_takes_no_arguments_and_has_help(tmp_path: Path) -> None:
     assert "mcp takes no arguments" in term.printed
     again = terminal(tmp_path / "again", None)
     assert again.run("mcp", "--help") == 0
-    assert "AGENTOS_CALLER_TOKEN" in again.printed
+    assert "SAKHA_CALLER_TOKEN" in again.printed
 
 
 def test_conn_52_an_answer_reaches_a_pipe_reader_before_stdin_closes(tmp_path: Path) -> None:
@@ -210,12 +210,12 @@ def test_conn_52_an_answer_reaches_a_pipe_reader_before_stdin_closes(tmp_path: P
     (home / "config.toml").write_text(config)
     env = {
         "PATH": os.environ["PATH"],
-        "AGENTOS_HOME": str(home),
-        "AGENTOS_CALLER_TOKEN": "tok",
+        "SAKHA_HOME": str(home),
+        "SAKHA_CALLER_TOKEN": "tok",
         "PYTHONUNBUFFERED": "",
     }
     bridge = subprocess.Popen(
-        [sys.executable, "-c", "from agentos.cli import main; raise SystemExit(main())", "mcp"],
+        [sys.executable, "-c", "from sakha.cli import main; raise SystemExit(main())", "mcp"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

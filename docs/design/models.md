@@ -1,6 +1,6 @@
 # Models
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 Bring your own keys. The model provider is chosen by a config string (for example,
 `anthropic:...`, `openai:...`, `groq:...`).
@@ -12,7 +12,7 @@ Bring your own keys. The model provider is chosen by a config string (for exampl
 Step 1 details:
 - Base URL and default secret name are fixed per provider in code. Ollama is
   `http://localhost:11434` with no key.
-- Adapters sit on a small `HttpTransport` interface (`agentos.models.http`); tests replay recorded JSON fixtures. Redirects are never followed, so a key is never re-sent elsewhere.
+- Adapters sit on a small `HttpTransport` interface (`sakha.models.http`); tests replay recorded JSON fixtures. Redirects are never followed, so a key is never re-sent elsewhere.
 - One adapter, `OpenAiCompatibleModel`, serves OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra and Ollama from a table of base URLs. Only Ollama needs no key; OpenAI names its reply cap `max_completion_tokens`, the others `max_tokens`. Reply cap per call: `max_output_tokens` in the config (default 4096, at most 32768).
 - Only Together, OpenAI and Gemini can be checked live (the Anthropic and Groq accounts have no credit); the Groq, DeepSeek, Qwen and DeepInfra base URLs are from their documentation and unverified.
 - Whole replies and streamed replies (server-sent events), no retries in step 1. Recorded real replies from Gemini, OpenAI and Together are the fixtures (`recorded_*`).

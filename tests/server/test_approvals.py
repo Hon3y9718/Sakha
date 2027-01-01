@@ -8,10 +8,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.audit import AuditEvent
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.models import ModelResponse, ToolCall
+from sakha.core.audit import AuditEvent
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.models import ModelResponse, ToolCall
 from tests.server.harness import KEY, Server, serving, yes_to_start
 from tests.support.model import calls, says
 

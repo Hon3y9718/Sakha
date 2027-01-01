@@ -4,7 +4,7 @@ import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from agentos.core.logctx import ContextFilter
+from sakha.core.logctx import ContextFilter
 
 
 class LogCapture(logging.Handler):
@@ -27,7 +27,7 @@ class LogCapture(logging.Handler):
 
 
 @contextmanager
-def capturing(name: str = "agentos") -> Generator[LogCapture]:
+def capturing(name: str = "sakha") -> Generator[LogCapture]:
     """Attaches a capture to the logger for the length of the block."""
     logger = logging.getLogger(name)
     handler = LogCapture()

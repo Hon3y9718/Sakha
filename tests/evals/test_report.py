@@ -10,10 +10,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.models import ModelSpec
-from agentos.core.time import Timestamp
-from agentos.evals.cases import Category
-from agentos.evals.report import (
+from sakha.core.models import ModelSpec
+from sakha.core.time import Timestamp
+from sakha.evals.cases import Category
+from sakha.evals.report import (
     CaseResult,
     Outcome,
     SavedRunError,

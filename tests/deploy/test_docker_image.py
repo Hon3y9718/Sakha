@@ -76,7 +76,7 @@ def test_dkr_2_data_is_a_volume_owned_by_the_user_and_the_working_folder() -> No
     assert ("WORKDIR", "${DATA_DIR}") in final
     env = " ".join(args for name, args in final if name == "ENV")
     assert _resolved(env).split().count("HOME=/data") == 1
-    assert "AGENTOS_HOME=/data/.agentos" in _resolved(env)
+    assert "SAKHA_HOME=/data/.sakha" in _resolved(env)
     runs = " ".join(args for name, args in final if name == "RUN")
     assert "chown ${APP_UID}:${APP_UID} ${DATA_DIR}" in runs
 
@@ -110,7 +110,7 @@ def test_dkr_2_entrypoint_is_executable_and_stops_on_errors() -> None:
 
 def test_dkr_2_entrypoint_ends_by_handing_over_to_the_server() -> None:
     lines = [ln for ln in ENTRYPOINT.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert lines[-1] == "exec agentos serve --foreground"
+    assert lines[-1] == "exec sakha serve --foreground"
 
 
 def test_dkr_2_entrypoint_never_sets_the_listen_address_to_every_address() -> None:
@@ -131,7 +131,7 @@ def _docker_works() -> bool:
         return False
 
 
-IMAGE = "agentos-test-build"
+IMAGE = "sakha-test-build"
 
 
 def _docker(*args: str, check: bool = True) -> str:
@@ -143,25 +143,25 @@ def _docker(*args: str, check: bool = True) -> str:
 
 @pytest.mark.skipif(not _docker_works(), reason="Docker is not running here")
 def test_dkr_1_and_2_and_7_image_builds_and_keeps_data_in_the_volume() -> None:
-    volume = f"agentos-test-{uuid.uuid4().hex[:8]}"
-    # A stand-in `agentos` on the tmpfs lets the entrypoint run without starting the server.
+    volume = f"sakha-test-{uuid.uuid4().hex[:8]}"
+    # A stand-in `sakha` on the tmpfs lets the entrypoint run without starting the server.
     stub = (
-        "mkdir /tmp/bin && printf '#!/bin/sh\\necho started\\n' > /tmp/bin/agentos "
-        "&& chmod +x /tmp/bin/agentos && PATH=/tmp/bin:$PATH /usr/local/bin/entrypoint.sh "
-        "&& cat /data/.agentos/config.toml && ls -A /data"
+        "mkdir /tmp/bin && printf '#!/bin/sh\\necho started\\n' > /tmp/bin/sakha "
+        "&& chmod +x /tmp/bin/sakha && PATH=/tmp/bin:$PATH /usr/local/bin/entrypoint.sh "
+        "&& cat /data/.sakha/config.toml && ls -A /data"
     )
     run = ["run", "--rm", "--read-only", "--tmpfs", "/tmp", "-v", f"{volume}:/data"]
     try:
         _docker("build", "-t", IMAGE, str(ROOT))
         assert re.match(
-            r"agentos \d", _docker("run", "--rm", "--entrypoint", "agentos", IMAGE, "--version")
+            r"sakha \d", _docker("run", "--rm", "--entrypoint", "sakha", IMAGE, "--version")
         )
         assert _docker("run", "--rm", "--entrypoint", "id", IMAGE, "-u") == "10001"
         first = _docker(*run, "--entrypoint", "sh", IMAGE, "-c", stub)
         second = _docker(*run, "--entrypoint", "sh", IMAGE, "-c", stub)
         assert first == second
         assert re.search(r'^listen = "(10|172|192)\.', first, re.MULTILINE)
-        assert first.splitlines()[-1] == ".agentos"
+        assert first.splitlines()[-1] == ".sakha"
     finally:
         subprocess.run(["docker", "volume", "rm", "-f", volume], capture_output=True)
         subprocess.run(["docker", "rmi", "-f", IMAGE], capture_output=True)

@@ -43,7 +43,7 @@ Non-colour tokens:
 | `--motion` | 1 for normal, 0 for none; every duration is multiplied by it |
 | `--wm-case`, `--wm-weight`, `--wm-track`, `--wm-suffix`, `--wm-b-style`, `--wm-b-color` | wordmark |
 
-`--font-ui` (body text) is set by every theme; `--font-mono` (IBM Plex Mono) is shared for code and exact actions. Fonts are only the self-hosted, SIL Open Font Licence files listed with their hashes in `src/agentos/web/vendored.toml` (Newsreader, Hanken Grotesk, IBM Plex Sans, IBM Plex Mono, Bricolage Grotesque, Instrument Serif, Instrument Sans, Atkinson Hyperlegible Next, Fraunces, Source Serif 4, Familjen Grotesk), each followed by a generic fallback. No Inter, no remote fonts, no system font as the main look. Adding a font is a decision for the owner.
+`--font-ui` (body text) is set by every theme; `--font-mono` (IBM Plex Mono) is shared for code and exact actions. Fonts are only the self-hosted, SIL Open Font Licence files listed with their hashes in `src/sakha/web/vendored.toml` (Newsreader, Hanken Grotesk, IBM Plex Sans, IBM Plex Mono, Bricolage Grotesque, Instrument Serif, Instrument Sans, Atkinson Hyperlegible Next, Fraunces, Source Serif 4, Familjen Grotesk), each followed by a generic fallback. No Inter, no remote fonts, no system font as the main look. Adding a font is a decision for the owner.
 
 ## Look rules (no machine-made look)
 Each theme has one idea and a named palette (clay, moss, brass, bone, petrol...). Not allowed in any theme: purple, indigo or violet, blue-to-purple anything, gradients other than the picker swatches, neon cyan or lime on near-black, glow shadows, glass or blur, emoji, a cool grey-blue surface with a bright blue button.

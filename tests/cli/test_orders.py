@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos orders` and `/orders` (docs/PLAN.md, SCHED 9, 10, 24, 25)."""
+"""Acceptance tests for `sakha orders` and `/orders` (docs/PLAN.md, SCHED 9, 10, 24, 25)."""
 
 import asyncio
 import re
@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.home import prepare_home
-from agentos.cli.orders import machine_zone, run_orders
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.core.config import parse_config
-from agentos.core.ids import UserId
-from agentos.core.orders import RunOutcome, StandingOrder
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.orders import SqliteOrderStore
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.home import prepare_home
+from sakha.cli.orders import machine_zone, run_orders
+from sakha.cli.runtime import Runtime, build_runtime
+from sakha.core.config import parse_config
+from sakha.core.ids import UserId
+from sakha.core.orders import RunOutcome, StandingOrder
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Cancelled
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.orders import SqliteOrderStore
 from tests.cli.test_app_skills import answer, command
 from tests.cli.test_scheduler import at, seed_and_fake
 from tests.support.chat import Chat, drive, until
@@ -49,7 +49,7 @@ def orders(term: Terminal, *words: str, at: Timestamp = NOW) -> int:
 
 
 def stored(term: Terminal) -> list[str]:
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     try:
         return [order.name for order in store.list(UserId.local())]
     finally:
@@ -57,7 +57,7 @@ def stored(term: Terminal) -> list[str]:
 
 
 def audited(term: Terminal) -> list[tuple[str, dict[str, object]]]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return [(e.kind, dict(e.detail)) for e in log.without_task() if e.kind.startswith("order_")]
     finally:
@@ -84,7 +84,7 @@ def test_sched_24_add_shows_the_schedule_zone_and_next_three_runs_then_adds_on_y
     assert "Europe/Berlin" in shown
     assert TIMES.findall(shown) == ["2026-12-25 09:00", "2026-12-28 09:00", "2026-12-29 09:00"]
     assert stored(term) == ["morning"]
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     (order,) = store.list(UserId.local())
     store.close()
     assert (order.zone, order.enabled, order.text) == ("Europe/Berlin", True, "read my mail")
@@ -125,7 +125,7 @@ def test_sched_24_the_zone_comes_from_the_machine_and_falls_back_to_utc_with_a_n
     assert "UTC" in term.printed
     (zone,) = {
         o.zone
-        for o in SqliteOrderStore(term.agentos / "agentos.db", Redactor([])).list(UserId.local())
+        for o in SqliteOrderStore(term.sakha / "sakha.db", Redactor([])).list(UserId.local())
     }
     assert zone == "UTC"
 
@@ -158,7 +158,7 @@ def test_sched_25_list_shows_each_orders_facts(tmp_path: Path) -> None:
     add_one(term, "morning")
     add_one(term, "weekly")
     assert orders(term, "pause", "weekly") == 0
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     first = store.list(UserId.local())[0]
     store.record_run(first.id, NOW, RunOutcome.FAILED, 5, NOW)
     store.close()
@@ -183,7 +183,7 @@ def test_sched_25_pause_and_resume_change_one_order_and_resume_passes_its_time(
     add_one(term, "morning")
     add_one(term, "weekly")
     assert orders(term, "pause", "morning") == 0
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     enabled = {o.name: o.enabled for o in store.list(UserId.local())}
     assert enabled == {"morning": False, "weekly": True}
     assert orders(term, "resume", "morning", at=Timestamp(NOW.millis + 5000)) == 0
@@ -232,7 +232,7 @@ def test_sched_25_other_words_are_a_usage_error(tmp_path: Path) -> None:
     assert orders(term, "list", "extra") == 2
 
 
-def test_sched_25_orders_works_from_the_agentos_command(tmp_path: Path) -> None:
+def test_sched_25_orders_works_from_the_sakha_command(tmp_path: Path) -> None:
     term = term_in(tmp_path)
     assert term.run("orders") == 0
     assert term.out == ["no standing orders"]
@@ -262,7 +262,7 @@ def test_sched_10_each_change_is_audited_with_who_what_and_the_text_without_secr
     assert orders(term, "resume", "morning") == 0
     term.answers = ["y"]
     assert orders(term, "delete", "morning") == 0
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     events = [e for e in log.without_task() if e.kind.startswith("order_")]
     log.close()
     assert [e.kind for e in events] == [
@@ -292,18 +292,18 @@ def test_sched_10_if_the_audit_log_cannot_be_written_nothing_changes(
     add_one(term, "morning")
     if action == "resume":
         assert orders(term, "pause", "morning") == 0
-    with sqlite3.connect(term.agentos / "agentos.db") as db:
+    with sqlite3.connect(term.sakha / "sakha.db") as db:
         db.execute(
             "CREATE TRIGGER no_audit BEFORE INSERT ON audit_events "
             "BEGIN SELECT RAISE(ABORT, 'full'); END"
         )
-    before = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    before = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     snapshot = before.list(UserId.local())
     before.close()
     term.answers = ["y"]
     words = {"add": ("add", "other", SCHEDULE, "x")}.get(action, (action, "morning"))
     assert term.run("orders", *words) == 1
-    after = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    after = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     assert after.list(UserId.local()) == snapshot
     after.close()
 
@@ -340,7 +340,7 @@ async def started(tmp_path: Path) -> Runtime:
 
 
 def chat_orders(chat: Chat) -> list[str]:
-    store = SqliteOrderStore(chat.home / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(chat.home / "sakha.db", Redactor([]))
     try:
         return [o.name for o in store.list(chat.runtime.user)]
     finally:
@@ -427,7 +427,7 @@ def test_sched_22_the_chat_add_uses_the_shortest_interval_from_the_config(tmp_pa
 
 
 def audited_pauses(term: Terminal) -> list[tuple[str, str]]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return [
             (e.actor.kind, e.actor.name) for e in log.without_task() if e.kind == "order_paused"
@@ -443,7 +443,7 @@ def test_sched_23_pause_all_pauses_every_order_and_audits_each_as_the_users(
     add_one(term, "morning")
     add_one(term, "weekly")
     assert orders(term, "pause", "--all") == 0
-    store = SqliteOrderStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(term.sakha / "sakha.db", Redactor([]))
     assert [o.enabled for o in store.list(UserId.local())] == [False, False]
     store.close()
     assert audited_pauses(term) == [("user", "cli"), ("user", "cli")]
@@ -489,7 +489,7 @@ def test_sched_23_the_chat_stop_pauses_every_order_and_cancels_runs_in_progress(
 
 
 def chat_orders_full(chat: Chat) -> list[StandingOrder]:
-    store = SqliteOrderStore(chat.home / "agentos.db", Redactor([]))
+    store = SqliteOrderStore(chat.home / "sakha.db", Redactor([]))
     try:
         return store.list(chat.runtime.user)
     finally:

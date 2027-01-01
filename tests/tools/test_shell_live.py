@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.config import ShellConfig
-from agentos.core.tools import ToolOutput, network_asker
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.shell import ShellTool, start_shell
+from sakha.core.config import ShellConfig
+from sakha.core.tools import ToolOutput, network_asker
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.shell import ShellTool, start_shell
 from tests.support.asker import Asker
 
 pytestmark = pytest.mark.live
@@ -24,25 +24,25 @@ pytestmark = pytest.mark.live
 @dataclass(frozen=True)
 class Live:
     work: Path
-    agentos: Path  # stands in for ~/.agentos
+    sakha: Path  # stands in for ~/.sakha
     folders: AllowedFolders
 
 
 def tool_for(live: Live, **settings: object) -> ShellTool:
     config = ShellConfig.model_validate(settings)
     return asyncio.run(
-        start_shell(live.folders, config, home=Path.home(), agentos_home=live.agentos)
+        start_shell(live.folders, config, home=Path.home(), sakha_home=live.sakha)
     )
 
 
 @pytest.fixture
 def live(tmp_path: Path) -> Iterator[Live]:
     base = tmp_path.resolve()
-    work, agentos = base / "work", base / "agentos"
+    work, sakha = base / "work", base / "sakha"
     work.mkdir()
-    agentos.mkdir()
-    folders = AllowedFolders([work], home=Path.home(), agentos_home=agentos)
-    yield Live(work, agentos, folders)
+    sakha.mkdir()
+    folders = AllowedFolders([work], home=Path.home(), sakha_home=sakha)
+    yield Live(work, sakha, folders)
     folders.close()
 
 
@@ -111,7 +111,7 @@ def test_sh_11_live_python_venv_and_npm_init_work_in_an_allowed_folder(live: Liv
 
 
 def test_sh_12_live_the_home_folder_and_its_credentials_cannot_be_read(live: Live) -> None:
-    canary = Path.home() / f".agentos-live-test-{uuid.uuid4().hex}"
+    canary = Path.home() / f".sakha-live-test-{uuid.uuid4().hex}"
     secret = f"secret-{uuid.uuid4().hex}"
     canary.write_text(secret)
     try:
@@ -134,19 +134,19 @@ def test_sh_12_live_the_protected_names_are_blocked_even_inside_the_allowed_fold
         ".ssh/id_rsa": "ssh-secret",
         ".git/config": "git-secret",
         "login.keychain-db": "keychain-secret",
-        ".agentos-quarantine/u/f": "quarantine-secret",
+        ".sakha-quarantine/u/f": "quarantine-secret",
     }
     for name, text in secrets.items():
         path = live.work / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-    (live.agentos / "config.toml").write_text("agentos-secret")
+    (live.sakha / "config.toml").write_text("sakha-secret")
     reads = (
-        " ".join(f"'{live.work / name}'" for name in secrets) + f" '{live.agentos / 'config.toml'}'"
+        " ".join(f"'{live.work / name}'" for name in secrets) + f" '{live.sakha / 'config.toml'}'"
     )
     output = run(tool_for(live), f'for f in {reads}; do cat "$f"; done; echo finished')
     assert "finished" in output.for_model
-    for text in [*secrets.values(), "agentos-secret"]:
+    for text in [*secrets.values(), "sakha-secret"]:
         assert text not in output.for_audit
     assert output.for_model.count("deny") >= len(secrets) + 1
 
@@ -312,7 +312,7 @@ def _fetches(live: Live, *answers: bool) -> tuple[Asker, ToolOutput, ToolOutput]
     async def go() -> tuple[Asker, ToolOutput, ToolOutput]:
         asker = Asker(*answers)
         tool = await start_shell(
-            live.folders, ShellConfig(), home=Path.home(), agentos_home=live.agentos
+            live.folders, ShellConfig(), home=Path.home(), sakha_home=live.sakha
         )
         token = network_asker.set(asker)
         try:
@@ -349,7 +349,7 @@ def test_live_2_an_address_on_your_own_machine_is_refused_with_no_question(live:
         port = server.sockets[0].getsockname()[1]
         asker = Asker(True)
         tool = await start_shell(
-            live.folders, ShellConfig(), home=Path.home(), agentos_home=live.agentos
+            live.folders, ShellConfig(), home=Path.home(), sakha_home=live.sakha
         )
         token = network_asker.set(asker)
         try:

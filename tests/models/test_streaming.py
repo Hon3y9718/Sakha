@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.models import (
+from sakha.core.models import (
     ModelError,
     ModelProvider,
     ModelRequest,
@@ -20,11 +20,11 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.secrets import Secret
-from agentos.models.anthropic import AnthropicModel
-from agentos.models.gemini import GeminiModel
-from agentos.models.http import HttpTransport
-from agentos.models.openai_compatible import OpenAiCompatibleModel
+from sakha.core.secrets import Secret
+from sakha.models.anthropic import AnthropicModel
+from sakha.models.gemini import GeminiModel
+from sakha.models.http import HttpTransport
+from sakha.models.openai_compatible import OpenAiCompatibleModel
 from tests.support.streams import Call, Event, anthropic_stream, d, gemini_stream, openai_stream
 from tests.support.transport import FixtureTransport, StreamingTransport, sse
 

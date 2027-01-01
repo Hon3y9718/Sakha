@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos devices` and `agentos monitor` (docs/PLAN.md, SRV 2, 4, 23)."""
+"""Acceptance tests for `sakha devices` and `sakha monitor` (docs/PLAN.md, SRV 2, 4, 23)."""
 
 import logging
 import re
@@ -6,16 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.commands import USAGE
-from agentos.cli.usage import command_usage
-from agentos.core.ids import UserId
-from agentos.core.logctx import log_event
-from agentos.core.secrets import Redactor
-from agentos.core.task import Channel, Failed, Task, UserCommand
-from agentos.core.time import SystemClock
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.logs import SqliteLogHandler
-from agentos.store.tasks import SqliteTaskStore
+from sakha.cli.commands import USAGE
+from sakha.cli.usage import command_usage
+from sakha.core.ids import UserId
+from sakha.core.logctx import log_event
+from sakha.core.secrets import Redactor
+from sakha.core.task import Channel, Failed, Task, UserCommand
+from sakha.core.time import SystemClock
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.logs import SqliteLogHandler
+from sakha.store.tasks import SqliteTaskStore
 from tests.server.harness import Server, serving
 from tests.support.terminal import Terminal, configured
 
@@ -44,15 +44,15 @@ async def pair(server: Server, code: str) -> str:
 
 def everything_written(term: Terminal) -> list[str]:
     """Each audit event and log row, and the raw bytes of every database file, as text."""
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
-    logs = SqliteLogHandler(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
+    logs = SqliteLogHandler(term.sakha / "sakha.db", Redactor([]))
     try:
         written = [repr(event) for event in audit.without_task()]
         written += [repr(row) for row in logs.recent(None, None, 1000)]
     finally:
         audit.close()
         logs.close()
-    written += [path.read_bytes().decode("latin-1") for path in term.agentos.glob("*.db")]
+    written += [path.read_bytes().decode("latin-1") for path in term.sakha.glob("*.db")]
     return written
 
 
@@ -73,7 +73,7 @@ def test_srv_2_the_code_is_never_written_to_the_audit_log_the_logs_or_the_databa
     code = add(term, "laptop")
     written = everything_written(term)
     assert any("device_pairing_started" in text and "laptop" in text for text in written)
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         started = [e for e in audit.without_task() if e.kind == "device_pairing_started"]
     finally:
@@ -96,7 +96,7 @@ def test_srv_2_a_bad_name_or_kind_is_refused_and_no_code_is_printed(tmp_path: Pa
 async def test_srv_2_the_code_pairs_a_device_once_and_a_second_use_fails(tmp_path: Path) -> None:
     term = configured(tmp_path)
     code = add(term, "laptop")
-    async with serving(term.agentos) as server:
+    async with serving(term.sakha) as server:
         first = await server.request("POST", "/pair", json={"code": code})
         second = await server.request("POST", "/pair", json={"code": code})
         again = term.run("devices", "add", "laptop", "--kind", "device")
@@ -113,7 +113,7 @@ async def test_srv_4_list_shows_name_kind_paired_and_last_seen(tmp_path: Path) -
     term = configured(tmp_path)
     assert term.run("devices", "list") == 0
     assert term.out == ["no devices are paired"]
-    async with serving(term.agentos) as server:
+    async with serving(term.sakha) as server:
         token = await pair(server, add(term, "laptop"))
         await pair(server, add(term, "script", "client"))
         term.out.clear()
@@ -134,14 +134,14 @@ async def test_srv_4_revoking_a_device_stops_its_next_request_and_is_audited(
     tmp_path: Path,
 ) -> None:
     term = configured(tmp_path)
-    async with serving(term.agentos) as server:
+    async with serving(term.sakha) as server:
         token = await pair(server, add(term, "laptop"))
         assert (await server.request("GET", "/tasks", token)).status_code == 200
         term.out.clear()
         assert term.run("devices", "revoke", "laptop") == 0
         assert term.out == ["revoked laptop"]
         assert (await server.request("GET", "/tasks", token)).status_code == 401
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         events = audit.without_task()
     finally:
@@ -165,13 +165,13 @@ def test_srv_23_monitor_prints_the_figures_the_stores_hold_and_none_only_a_serve
 ) -> None:
     term = configured(tmp_path)
     clock = SystemClock()
-    store = SqliteTaskStore(term.agentos / "agentos.db", Redactor([]))
+    store = SqliteTaskStore(term.sakha / "sakha.db", Redactor([]))
     task = Task.new(UserId.local(), UserCommand(Channel.API), "do it", clock)
     store.insert(task)
     store.finish(task.finish(Failed("because"), clock))
     store.close()
-    logs = SqliteLogHandler(term.agentos / "agentos.db", Redactor([]))
-    logger = logging.getLogger("agentos.test.monitor")
+    logs = SqliteLogHandler(term.sakha / "sakha.db", Redactor([]))
+    logger = logging.getLogger("sakha.test.monitor")
     logger.addHandler(logs)
     logger.setLevel(logging.INFO)
     log_event(logger, "model_call", tokens_in=7, tokens_out=3)

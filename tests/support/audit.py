@@ -1,7 +1,7 @@
 """An in-memory audit log for tests of the agent loop."""
 
-from agentos.core.audit import AuditError, AuditEvent
-from agentos.core.ids import TaskId
+from sakha.core.audit import AuditError, AuditEvent
+from sakha.core.ids import TaskId
 
 
 class ListAuditLog:

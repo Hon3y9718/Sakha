@@ -2,7 +2,7 @@
 
 import pytest
 
-from agentos.core.tools import External, ToolError, ToolRegistry
+from sakha.core.tools import External, ToolError, ToolRegistry
 from tests.support.tools import FakeTool
 
 # GATE 10

@@ -5,10 +5,10 @@ from decimal import Decimal
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import Price
-from agentos.core.models import ModelSpec, Usage
-from agentos.core.pricing import SpendMeter, cost_of
-from agentos.core.time import Timestamp
+from sakha.core.config import Price
+from sakha.core.models import ModelSpec, Usage
+from sakha.core.pricing import SpendMeter, cost_of
+from sakha.core.time import Timestamp
 from tests.support.clock import FixedClock
 
 DAY_MS = 86_400_000

@@ -5,11 +5,11 @@ from dataclasses import replace
 
 import pytest
 
-from agentos.cli.domains import approved_connector_hosts, approved_domains, offer_pattern
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Timestamp
+from sakha.cli.domains import approved_connector_hosts, approved_domains, offer_pattern
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.time import Timestamp
 
 TASK = TaskId.new()
 

@@ -9,8 +9,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import Config, ConfigError, default_secret_name, parse_config
-from agentos.core.models import ModelSpec, Provider
+from sakha.core.config import Config, ConfigError, default_secret_name, parse_config
+from sakha.core.models import ModelSpec, Provider
 
 FULL = """\
 model = "anthropic:claude-sonnet-5-5"
@@ -171,8 +171,8 @@ def test_cfg_2_and_5_the_message_starts_with_the_exact_key_path(text: str, path:
 
 def test_cfg_7_allowed_folders_are_a_list_of_text_and_default_to_none() -> None:
     assert parse_config(MODEL).files.allowed == ()
-    config = parse_config(MODEL + '[files]\nallowed = ["~/agentos-work", "/srv/data"]\n')
-    assert config.files.allowed == ("~/agentos-work", "/srv/data")
+    config = parse_config(MODEL + '[files]\nallowed = ["~/sakha-work", "/srv/data"]\n')
+    assert config.files.allowed == ("~/sakha-work", "/srv/data")
 
 
 @pytest.mark.parametrize(
@@ -663,7 +663,7 @@ def test_set_8_a_file_without_a_version_is_version_one() -> None:
 
 
 def test_set_8_a_newer_version_is_refused() -> None:
-    with pytest.raises(ConfigError, match="written by a newer AgentOS") as caught:
+    with pytest.raises(ConfigError, match="written by a newer Sakha") as caught:
         parse_config("config_version = 2\n" + MODEL)
     assert str(caught.value).startswith("config_version:")
 

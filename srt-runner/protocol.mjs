@@ -1,4 +1,4 @@
-// The runner's side of the protocol: strict checks of every line AgentOS sends.
+// The runner's side of the protocol: strict checks of every line Sakha sends.
 // Error messages never repeat what was received.
 
 export const VERSION = 1;
@@ -45,7 +45,7 @@ function checkSandbox(message) {
   checkConfig(message.config);
 }
 
-/** Parses one line from AgentOS into a message, or throws a ProtocolError. */
+/** Parses one line from Sakha into a message, or throws a ProtocolError. */
 export function parseMessage(line) {
   let message;
   try {

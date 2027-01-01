@@ -34,7 +34,7 @@ and tools, and does tasks on your behalf by text, chat or (later) voice, without
 a specific app.
 
 > [!NOTE]
-> The command, package and file names are still `agentos` (for example `uv run agentos` and `~/.agentos`) while the rename is finished.
+> The command, package and file names are still `sakha` (for example `uv run sakha` and `~/.sakha`) while the rename is finished.
 
 > [!IMPORTANT]
 > **Status: early development.** Build step 1 is done: a chat in your terminal with an agent
@@ -58,21 +58,21 @@ sh install.sh
 Other ways to install:
 
 ```
-uv tool install agentos
-pipx install agentos
-brew install Sakha-AI/sakha/agentos
+uv tool install sakha
+pipx install sakha
+brew install Sakha-AI/sakha/sakha
 npm i -g @sakha-ai/sakha
 ```
 
 Update and remove:
 
 ```
-uv tool upgrade agentos
-uv tool uninstall agentos
-pipx upgrade agentos
-pipx uninstall agentos
-brew upgrade agentos
-brew uninstall agentos
+uv tool upgrade sakha
+uv tool uninstall sakha
+pipx upgrade sakha
+pipx uninstall sakha
+brew upgrade sakha
+brew uninstall sakha
 npm update -g @sakha-ai/sakha
 npm uninstall -g @sakha-ai/sakha
 ```
@@ -90,7 +90,7 @@ npm uninstall -g @sakha-ai/sakha
 ## Google (Gmail, Drive, Calendar)
 
 Sakha reaches Google Workspace only through Google's own MCP servers, never the Workspace REST
-APIs. You bring your own Google OAuth client: run `agentos connect google` and it walks you
+APIs. You bring your own Google OAuth client: run `sakha connect google` and it walks you
 through the setup (planned; see docs/design/mcp.md).
 
 - Tokens and the client secret live in your keychain only.
@@ -120,13 +120,13 @@ The full list is in [CLAUDE.md](CLAUDE.md).
 ## Using it
 
 ```
-uv run agentos                                           # the chat (needs a terminal)
-uv run agentos run "what files are in my work folder?"   # one task; the reply goes to standard output
-echo "summarise this" | uv run agentos run -             # the request from standard input
-uv run agentos tasks [--limit N]                         # recent tasks
-uv run agentos audit <task-id>                           # everything that happened in one task
-uv run agentos logs [--task ID] [--level LEVEL] [--limit N]   # what was logged (newest last)
-uv run agentos keys                                      # add an API key
+uv run sakha                                           # the chat (needs a terminal)
+uv run sakha run "what files are in my work folder?"   # one task; the reply goes to standard output
+echo "summarise this" | uv run sakha run -             # the request from standard input
+uv run sakha tasks [--limit N]                         # recent tasks
+uv run sakha audit <task-id>                           # everything that happened in one task
+uv run sakha logs [--task ID] [--level LEVEL] [--limit N]   # what was logged (newest last)
+uv run sakha keys                                      # add an API key
 ```
 
 In the chat, `/help` lists the commands and keys: `/status`, `/tasks`, `/audit`, `/logs`, `/keys`, `/clear`, `/model`, `/exit`. `/model` opens a picker for the provider and model, or take `/model provider:name`; a new provider asks first (its host is named), asks for its key if it has none, and then asks whether to keep it as the default. Enter sends; `\` then Enter or Ctrl+J adds a line; Esc interrupts a running task; Ctrl+C twice or Ctrl+D twice leaves. What you send is kept in a private history per folder, so Up brings it back. Do not paste API keys into the chat; use `/keys`.
@@ -138,19 +138,19 @@ Sakha prints that came from outside (replies, tool output, task text) has hidden
 characters written out, so nothing can draw on your terminal.
 
 Logging: Sakha keeps a log of what each task did (which steps ran, which model and tool calls, how long
-they took, how each ended) in the `logs` table of `agentos.db`, next to the audit log. The log holds
+they took, how each ended) in the `logs` table of `sakha.db`, next to the audit log. The log holds
 no task text, model text or tool output (the audit log has those), every row is checked for your keys
 before it is written, and rows older than 30 days (or beyond the newest 200,000) are deleted at
-startup. Set `AGENTOS_LOG` to `debug`, `info` (the default), `warning`, `error` or `critical` to
-change how much is kept. Read it with `agentos logs` or `/logs` in the chat. If the log cannot be
+startup. Set `SAKHA_LOG` to `debug`, `info` (the default), `warning`, `error` or `critical` to
+change how much is kept. Read it with `sakha logs` or `/logs` in the chat. If the log cannot be
 written you are told once and nothing else changes.
 
-Your files live in `~/.agentos` (or `$AGENTOS_HOME`): `config.toml` and `agentos.db`, readable
+Your files live in `~/.sakha` (or `$SAKHA_HOME`): `config.toml` and `sakha.db`, readable
 only by you. Sakha warns at startup if they are not.
 
 ## Configuration (`config.toml`)
 
-Sakha reads one settings file, `~/.agentos/config.toml`. It holds **settings only, never
+Sakha reads one settings file, `~/.sakha/config.toml`. It holds **settings only, never
 secrets**: a value that looks like an API key (`sk-...`, `gsk_...`, `AIza...`) is rejected.
 Unknown or misspelled keys are errors, so a typo can never silently turn a safety setting
 off. With no file, Sakha starts on `openai:gpt-4.1-mini` with no questions and writes nothing;
@@ -168,7 +168,7 @@ max_output_tokens = 4096                # longest model reply, 1 to 32768
 anthropic = "ANTHROPIC_API_KEY"
 
 [files]
-allowed = ["~/agentos-work"]            # folders the file tools may use; none by default
+allowed = ["~/sakha-work"]            # folders the file tools may use; none by default
 max_read_bytes = 262144                 # most one read_file returns, 1 to 4194304
 
 [shell]
@@ -212,7 +212,7 @@ Keys never go in `config.toml`. Sakha looks for a key by name (for example
 `ANTHROPIC_API_KEY`) in this order and uses the first that has it:
 
 1. the process environment (`export ANTHROPIC_API_KEY=...`);
-2. in `development` mode only, the `.env` file in the folder you run `agentos` from (plain
+2. in `development` mode only, the `.env` file in the folder you run `sakha` from (plain
    `NAME=value` lines; nothing else in the file is read or exported);
 3. the system keychain: the macOS Keychain, Windows Credential Locker, or the Linux Secret
    Service, through the `keyring` package.
@@ -220,10 +220,10 @@ Keys never go in `config.toml`. Sakha looks for a key by name (for example
 If none has it, Sakha asks which provider the key is for and takes the key with hidden input,
 without calling any model. It saves the key in the keychain; on a machine with no keychain (a
 server) it uses the key for that run only and shows how to set the environment variable to keep
-it. You can run that prompt on its own with `uv run agentos keys`. A key you type
+it. You can run that prompt on its own with `uv run sakha keys`. A key you type
 is never printed, logged or saved in a plain file by Sakha.
 
-The file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.agentos`,
+The file tools never touch `.env`, `.ssh`, `.git/config`, keychain files or `~/.sakha`,
 whatever `allowed` says, and never write where a file could later run outside the sandbox
 (`.git`, `.vscode`, `.idea`, `.claude/commands`, shell startup files and the like).
 
@@ -238,7 +238,7 @@ whatever `allowed` says, and never write where a file could later run outside th
   chat then offers to trust them (`[shell] trusted`). Network, destructive (`rm`, `sudo`) and
   anything it cannot read for certain always ask; forbidden ones are refused. The sandbox, not
   this check, is the boundary.
-- A file called `AGENTOS.md` at the top of an allowed folder is given to the model as notes
+- A file called `SAKHA.md` at the top of an allowed folder is given to the model as notes
   about the project. Notes never change what the agent may do.
 
 ### Blocked network addresses
@@ -250,7 +250,7 @@ per command, and no answer in time counts as no. After the task, the chat can of
 approved host to `allowed_domains` for good (never an address on your own machine or network, and
 never a wildcard); that is the only way Sakha changes your config, it happens only from your
 keyboard, your comments in the file are kept, and the change is recorded in the audit log.
-`agentos run` has no one to ask, so blocked hosts stay refused there.
+`sakha run` has no one to ask, so blocked hosts stay refused there.
 
 ## Development
 
@@ -274,14 +274,14 @@ A change is done when tests, ruff, pyright and the license check all pass.
 ## Layout
 
 ```
-src/agentos/core/     types, config, permission gate, agent loop (no I/O)
-src/agentos/store/    SQLite audit log and task records
-src/agentos/models/   model provider adapters
-src/agentos/tools/    file tools and the shell tool
-src/agentos/cli/      the `agentos` command
+src/sakha/core/     types, config, permission gate, agent loop (no I/O)
+src/sakha/store/    SQLite audit log and task records
+src/sakha/models/   model provider adapters
+src/sakha/tools/    file tools and the shell tool
+src/sakha/cli/      the `sakha` command
 srt-runner/           Node runner for the shell sandbox
 scripts/              license checker, API key check
-tests/                mirrors src/agentos/; fixtures in tests/fixtures/
+tests/                mirrors src/sakha/; fixtures in tests/fixtures/
 docs/                 PLAN.md (what and why), TODO.md, DECISIONS.md, design/
 ```
 

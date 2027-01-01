@@ -220,8 +220,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -242,7 +242,7 @@
           {
             "type": "tool_call",
             "id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
-            "name": "about_agentos",
+            "name": "about_sakha",
             "args": {
               "topic": "setup"
             },
@@ -269,7 +269,7 @@
               {
                 "type": "tool_call",
                 "id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
-                "name": "about_agentos",
+                "name": "about_sakha",
                 "args": {
                   "topic": "setup"
                 },
@@ -282,7 +282,7 @@
             "results": [
               {
                 "call_id": "call_HKzsIv32RBJsKKK7Pl7owxAS",
-                "content": "<untrusted_tool_output>\nModel: openai:gpt-4.1-mini\nKey: a key is set\nFolders: {case} (allow another with `agentos folders add PATH` or /folders)\nTools on: about_agentos, delete_file, edit_file, glob, list_dir, propose_skill, read_file, search, use_skill, write_file\nTo set up AgentOS from the start, on this or a new machine: agentos setup\n</untrusted_tool_output>",
+                "content": "<untrusted_tool_output>\nModel: openai:gpt-4.1-mini\nKey: a key is set\nFolders: {case} (allow another with `sakha folders add PATH` or /folders)\nTools on: about_sakha, delete_file, edit_file, glob, list_dir, propose_skill, read_file, search, use_skill, write_file\nTo set up Sakha from the start, on this or a new machine: sakha setup\n</untrusted_tool_output>",
                 "is_error": false
               }
             ]
@@ -499,8 +499,8 @@
             }
           },
           {
-            "name": "about_agentos",
-            "description": "Look up what AgentOS can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
+            "name": "about_sakha",
+            "description": "Look up what Sakha can do. topic is commands, wizards, tools, features, setup (model, key set or not, folders, tools on) or the name of one command, wizard, tool or feature. The user types these commands and wizards, never you: tell the user the exact command to type. Read-only.",
             "input_schema": {
               "type": "object",
               "properties": {
@@ -520,7 +520,7 @@
         "parts": [
           {
             "type": "text",
-            "text": "To set up AgentOS on a new machine, you need to run the command:\n\nagentos setup\n\nThis will guide you through the setup process. If you want, I can provide more details or help with any specific step."
+            "text": "To set up Sakha on a new machine, you need to run the command:\n\nsakha setup\n\nThis will guide you through the setup process. If you want, I can provide more details or help with any specific step."
           }
         ],
         "input_tokens": 1259,

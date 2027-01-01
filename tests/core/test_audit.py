@@ -4,9 +4,9 @@ import uuid
 
 import pytest
 
-from agentos.core.audit import Actor, AuditError, AuditEvent
-from agentos.core.ids import UserId
-from agentos.core.time import Timestamp
+from sakha.core.audit import Actor, AuditError, AuditEvent
+from sakha.core.ids import UserId
+from sakha.core.time import Timestamp
 
 
 def make(kind: str) -> AuditEvent:

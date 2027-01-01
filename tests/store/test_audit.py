@@ -10,12 +10,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditError, AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
+from sakha.core.audit import Actor, AuditError, AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
 
 NO_SECRETS = Redactor([])
 

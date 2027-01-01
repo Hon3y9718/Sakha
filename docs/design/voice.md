@@ -1,6 +1,6 @@
 # Voice
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence. Criteria: PLAN,
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence. Criteria: PLAN,
 Voice (VOICE 1-17). Status: proposed 2026-12-23, waiting for approval; engine choices are open
 questions for the user (PLAN, Voice, questions 1-9).
 
@@ -13,7 +13,7 @@ questions for the user (PLAN, Voice, questions 1-9).
 
 ## The rules it keeps
 - **Text only to the brain (invariant 6).** Audio flows microphone -> recogniser on the device.
-  Only the transcript leaves `agentos.voice`. The voice package never imports `models`,
+  Only the transcript leaves `sakha.voice`. The voice package never imports `models`,
   `store` or an HTTP package (architecture test) and a voice turn works with sockets blocked.
 - **Nothing before the trigger (invariant 7).** With push-to-talk the microphone is closed
   until the key. With the wake word, the detector sees a rolling window of at most 2 s in
@@ -31,16 +31,16 @@ questions for the user (PLAN, Voice, questions 1-9).
   voice action has a keyboard equivalent.
 
 ## Parts
-- `agentos.core.voice`: pure state machine (idle, listening, transcribing, wake-armed,
+- `sakha.core.voice`: pure state machine (idle, listening, transcribing, wake-armed,
   cooldown), limits (`max_utterance_secs`, `silence_stop_secs`, 2 s cooldown), the wake gate
   rule, transcript cleaning.
-- `agentos.voice.audio`: protocols `AudioSource` (open, frames, close), `Recogniser`
+- `sakha.voice.audio`: protocols `AudioSource` (open, frames, close), `Recogniser`
   (frames -> text), `WakeDetector` (frame -> fired), and the adapters for the chosen engines.
-- `agentos.voice.session`: async wiring of source, wake detector and recogniser; owns the
+- `sakha.voice.session`: async wiring of source, wake detector and recogniser; owns the
   buffers and drops them.
-- `agentos.voice.setup`: `agentos voice setup` downloads pinned models into `<home>/voice/`
+- `sakha.voice.setup`: `sakha voice setup` downloads pinned models into `<home>/voice/`
   (0700) after a yes on screen, checks SHA-256, deletes on mismatch.
-- `agentos.cli.voice`: the key, the indicator, `/voice`, the wake countdown.
+- `sakha.cli.voice`: the key, the indicator, `/voice`, the wake countdown.
 
 ## Push-to-talk in a terminal
 A terminal never reports a key being released, so push-to-talk is press to start, press to
@@ -48,7 +48,7 @@ stop, with auto-stop on silence and at the time limit. A true hold-to-talk key o
 terminal needs macOS Input Monitoring permission and a native helper, and is out of scope.
 
 ## Microphone permission
-macOS grants the microphone to the terminal app that runs AgentOS, not to AgentOS. A refusal is
+macOS grants the microphone to the terminal app that runs Sakha, not to Sakha. A refusal is
 shown as one line naming System Settings, Privacy & Security, Microphone. A signed helper that
 owns the permission may come with step 8's native work.
 

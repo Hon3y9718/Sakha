@@ -7,14 +7,14 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.web.guard import WebSettings
+from sakha.web.guard import WebSettings
 from tests.server.harness import KEY, Server, serving
 
 pytestmark = pytest.mark.anyio
 
 OPTIONS = {"web": WebSettings("127.0.0.1", 8765)}
 HOST = {"Host": "127.0.0.1:8765"}
-SCRIPT = Path(__file__).parents[2] / "src/agentos/web/static/agentos.js"
+SCRIPT = Path(__file__).parents[2] / "src/sakha/web/static/sakha.js"
 
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
@@ -71,11 +71,11 @@ async def test_web_1_the_page_the_script_and_the_style_sheet_come_from_this_serv
         assert home.status_code == 200
         assert home.headers["content-type"].startswith("text/html")
         addresses = Page(home.text).addresses
-        assert "/static/agentos.css" in addresses
-        assert "/static/agentos.js" in addresses
+        assert "/static/sakha.css" in addresses
+        assert "/static/sakha.js" in addresses
         assert all(a.startswith("/") and not a.startswith("//") for a in addresses)
-        script = await get(server, "/static/agentos.js")
-        style = await get(server, "/static/agentos.css")
+        script = await get(server, "/static/sakha.js")
+        style = await get(server, "/static/sakha.css")
         assert script.headers["content-type"].split(";")[0] in (
             "text/javascript",
             "application/javascript",
@@ -92,7 +92,7 @@ async def test_web_1_static_files_have_no_listing_and_no_way_out_of_their_folder
             response = await get(server, url)
             assert response.status_code in (307, 404), url
             assert b"app.py" not in response.content, url
-            assert b"agentos.js" not in response.content, url
+            assert b"sakha.js" not in response.content, url
 
 
 async def test_web_7_every_response_carries_the_security_headers(tmp_path: Path) -> None:
@@ -100,8 +100,8 @@ async def test_web_7_every_response_carries_the_security_headers(tmp_path: Path)
         token = server.pair_directly("laptop")
         responses = [
             await get(server, "/"),
-            await get(server, "/static/agentos.js"),
-            await get(server, "/static/agentos.css"),
+            await get(server, "/static/sakha.js"),
+            await get(server, "/static/sakha.css"),
             await get(server, "/static/missing"),
             await get(server, "/nothing-here"),
             await get(server, "/tasks"),  # the API, refused
@@ -131,7 +131,7 @@ async def test_web_7_no_page_runs_inline_code_or_points_at_another_host(tmp_path
 async def test_web_10_no_response_holds_a_provider_key_or_a_token(tmp_path: Path) -> None:
     async with serving(tmp_path, options=OPTIONS) as server:
         token = server.pair_directly("laptop")
-        urls = ("/", "/static/agentos.js", "/static/agentos.css", "/nothing-here")
+        urls = ("/", "/static/sakha.js", "/static/sakha.css", "/nothing-here")
         bodies = [(await get(server, url)).text for url in urls]
         assert [body for body in bodies if KEY in body or token in body] == []
 

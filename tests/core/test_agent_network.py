@@ -2,23 +2,23 @@
 
 import asyncio
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import ToolCall, ToolResultsMessage
-from agentos.core.reporter import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import ToolCall, ToolResultsMessage
+from sakha.core.reporter import (
     ApprovalAnswered,
     ApprovalAsked,
     TaskFinished,
     ToolFinished,
     ToolStarted,
 )
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolError, ToolRegistry
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Cancelled, Channel, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolError, ToolRegistry
 from tests.support.approval import HangingApprover, ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock

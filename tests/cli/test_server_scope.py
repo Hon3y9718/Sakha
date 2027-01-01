@@ -5,16 +5,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.errors import StartupError
-from agentos.cli.home import prepare_home
-from agentos.cli.runtime import Runtime, build_runtime
-from agentos.core.config import ConfigError, parse_config
-from agentos.core.gate import Allow, PermissionGate
-from agentos.core.models import ToolCall
-from agentos.core.secrets import Secret
-from agentos.core.settings import entry, settable_names
-from agentos.core.tools import ToolError, ToolRegistry
-from agentos.tools.files import ReadFileTool
+from sakha.cli.errors import StartupError
+from sakha.cli.home import prepare_home
+from sakha.cli.runtime import Runtime, build_runtime
+from sakha.core.config import ConfigError, parse_config
+from sakha.core.gate import Allow, PermissionGate
+from sakha.core.models import ToolCall
+from sakha.core.secrets import Secret
+from sakha.core.settings import entry, settable_names
+from sakha.core.tools import ToolError, ToolRegistry
+from sakha.tools.files import ReadFileTool
 from tests.cli.test_runtime import FAKE_RUNNER, KEY, fixture
 from tests.support.terminal import configured
 from tests.support.transport import FixtureTransport
@@ -54,7 +54,7 @@ async def test_acd_10_the_server_default_reads_and_writes_the_whole_home_with_no
     try:
         assert str(tmp_path.resolve()) in runtime.folders.write_paths
         assert reaches(runtime, "~/projects/a.txt", write=True)
-        assert reaches(runtime, "~/AgentOS/a.txt", write=True)
+        assert reaches(runtime, "~/Sakha/a.txt", write=True)
         assert not any("scope" in notice for notice in runtime.notices)
     finally:
         runtime.close()
@@ -67,7 +67,7 @@ async def test_acd_10_the_workspace_stays_the_place_a_relative_path_starts_in(
     runtime = await start(tmp_path, server=True)
     try:
         with runtime.folders.resolve("note.txt", write=True) as target:
-            assert target.path == str(tmp_path.resolve() / "AgentOS" / "note.txt")
+            assert target.path == str(tmp_path.resolve() / "Sakha" / "note.txt")
     finally:
         runtime.close()
 
@@ -79,16 +79,16 @@ async def test_acd_10_the_workspace_stays_the_place_a_relative_path_starts_in(
         "~/.ssh/id",
         "~/.gnupg/x",
         "~/.aws/credentials",
-        "~/.agentos/config.toml",
+        "~/.sakha/config.toml",
         "~/home/config.toml",
-        "~/home/agentos.db",
+        "~/home/sakha.db",
         "~/.zshrc",
         "~/Library/x",
         "/etc/passwd",
         "/",
     ],
 )
-async def test_acd_10_inside_the_home_scope_the_agentos_home_and_credentials_stay_refused(
+async def test_acd_10_inside_the_home_scope_the_sakha_home_and_credentials_stay_refused(
     tmp_path: Path, raw: str
 ) -> None:
     runtime = await start(tmp_path, server=True)
@@ -110,7 +110,7 @@ async def test_acd_10_scope_workspace_narrows_to_the_workspace_and_listed_folder
         tmp_path, f'[files]\nallowed = ["{listed}"]\n[access]\nscope = "workspace"\n', server=True
     )
     try:
-        assert reaches(runtime, "~/AgentOS/a.txt", write=True)
+        assert reaches(runtime, "~/Sakha/a.txt", write=True)
         assert reaches(runtime, f"{listed}/a.txt", write=True)
         assert not reaches(runtime, "~/other/a.txt")
         assert str(tmp_path.resolve()) not in runtime.folders.paths
@@ -127,18 +127,18 @@ async def test_acd_10_a_scope_list_allows_those_folders_and_not_the_whole_home(
     runtime = await start(tmp_path, '[access]\nscope = ["~/projects"]\n', server=True)
     try:
         assert reaches(runtime, "~/projects/a.txt", write=True)
-        assert reaches(runtime, "~/AgentOS/a.txt", write=True)
+        assert reaches(runtime, "~/Sakha/a.txt", write=True)
         assert not reaches(runtime, "~/other/a.txt")
     finally:
         runtime.close()
 
 
 @pytest.mark.anyio
-async def test_acd_10_a_scope_list_cannot_name_the_agentos_home_or_a_credential_folder(
+async def test_acd_10_a_scope_list_cannot_name_the_sakha_home_or_a_credential_folder(
     tmp_path: Path,
 ) -> None:
     (tmp_path / ".ssh").mkdir()
-    for bad in ("~/.ssh", "~/.agentos", "~", "/"):
+    for bad in ("~/.ssh", "~/.sakha", "~", "/"):
         with pytest.raises(StartupError, match="scope"):
             await start(tmp_path, f'[access]\nscope = ["{bad}"]\n', server=True)
 
@@ -149,7 +149,7 @@ async def test_acd_10_in_local_mode_home_is_ignored_with_a_warning(tmp_path: Pat
     runtime = await start(tmp_path, '[access]\nscope = "home"\n', server=False)
     try:
         assert not reaches(runtime, "~/other/a.txt")
-        assert reaches(runtime, "~/AgentOS/a.txt", write=True)
+        assert reaches(runtime, "~/Sakha/a.txt", write=True)
         assert any("scope" in notice for notice in runtime.notices)
     finally:
         runtime.close()
@@ -174,7 +174,7 @@ def test_acd_10_scope_cannot_be_set_by_config_set(tmp_path: Path) -> None:
     term = configured(tmp_path, BASE)
     for value in ('"home"', '"workspace"'):
         assert term.run("config", "set", "access.scope", value) != 0
-    assert "scope" not in (term.agentos / "config.toml").read_text()
+    assert "scope" not in (term.sakha / "config.toml").read_text()
 
 
 def test_acd_10_scope_is_not_a_setting_the_web_the_api_or_chat_may_change() -> None:

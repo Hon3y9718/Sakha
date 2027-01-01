@@ -10,7 +10,7 @@ on:
         required: false
         default: ""
       targets:
-        description: 'JSON list of mutmut name patterns, for example ["agentos.core.gate.x*"]'
+        description: 'JSON list of mutmut name patterns, for example ["sakha.core.gate.x*"]'
         required: true
       max_children:
         description: Parallel test processes per runner (1 to 8)

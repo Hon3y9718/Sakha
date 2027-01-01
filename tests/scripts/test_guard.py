@@ -180,7 +180,7 @@ def test_guard_the_hook_exits_2_with_a_reason_and_0_when_allowed(tmp_path: Path)
     ask = {"tool_name": "Bash", "cwd": str(tmp_path)}
     blocked = run_hook({**ask, "tool_input": {"command": "git push origin main"}})
     assert blocked.returncode == 2
-    assert "Blocked by AgentOS guard" in blocked.stderr
+    assert "Blocked by Sakha guard" in blocked.stderr
     assert run_hook({**ask, "tool_input": {"command": "git status"}}).returncode == 0
     assert run_hook({"tool_name": "Read", "tool_input": {}}).returncode == 0
 
@@ -218,7 +218,7 @@ def mutation_refused(command: str, live: int | None = 0) -> bool:
     [
         "gh workflow run mutation.yml",
         "gh workflow run mutation.yml -f ref=cli -f max_children=4",
-        "gh workflow run mutation.yml -f ref=cli -f 'targets=[\"agentos.core.gate.x*\"]'",
+        "gh workflow run mutation.yml -f ref=cli -f 'targets=[\"sakha.core.gate.x*\"]'",
         "gh workflow run mutation.yml --raw-field os=ubuntu-latest",
     ],
 )

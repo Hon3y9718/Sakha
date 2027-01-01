@@ -5,9 +5,9 @@ from collections.abc import Sequence
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.conversation import MAX_MESSAGES, remember
-from agentos.core.models import AssistantMessage, Message, TextPart, UserMessage
-from agentos.core.task import Cancelled, Failed, Succeeded
+from sakha.cli.conversation import MAX_MESSAGES, remember
+from sakha.core.models import AssistantMessage, Message, TextPart, UserMessage
+from sakha.core.task import Cancelled, Failed, Succeeded
 
 
 def pair(text: str, reply: str) -> tuple[Message, Message]:

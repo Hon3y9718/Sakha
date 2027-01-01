@@ -1,4 +1,4 @@
-# Hosted AgentOS with accounts
+# Hosted Sakha with accounts
 
 **Status:** idea, not approved, not in the build order. Written 2026-12-25 from a conversation with
 the owner. Nothing here is built. v1 stays single-user (`CLAUDE.md`: "Single-user in v1"; "v2: ...
@@ -6,19 +6,19 @@ multi-user"). This document is the plan to keep for when the hosted version is s
 
 ## 1. What it is, in plain words
 
-A version of AgentOS that the owner runs on their own servers, for other people:
+A version of Sakha that the owner runs on their own servers, for other people:
 
 1. A person signs up (with Google, or with email) and gets an **account**.
 2. The account owns its **devices** (browser, phone app, terminals), its **connectors** (Gmail,
    Drive, Calendar and more), its **standing orders**, its **settings** and its **audit log**.
 3. The agent runs on **our server**, so connectors and scheduled tasks keep working when the
    person's own computer is off.
-4. A person can also run `agentos` in their **own terminal** while the server is ours. That
+4. A person can also run `sakha` in their **own terminal** while the server is ours. That
    terminal links to their account and can offer that machine's own files, shell and (on a Mac)
    OS control to the account's agent. Every risky action is still approved by the person on one of
    their own devices.
 
-The open-source AgentOS stays complete and free to self-host. The hosted service is a separate
+The open-source Sakha stays complete and free to self-host. The hosted service is a separate
 layer around it.
 
 ## 2. Goals and non-goals
@@ -58,19 +58,19 @@ Rule to keep: **the hosted layer may identify a person, but it may never approve
   browser / phone / terminal  ──(sign in, device link)──►  GATEWAY (private)
                                                               │ accounts, billing, routing
                                                               ▼
-                                                     AgentOS instance for the account
+                                                     Sakha instance for the account
                                                      (open source core, one per account at first)
                                                               │
                                   model providers, connectors (Gmail, Drive, Calendar, MCP servers)
 
-  local terminal "agentos" ──(linked device)──► the same instance, offers local tools
+  local terminal "sakha" ──(linked device)──► the same instance, offers local tools
                                                (files, sandboxed shell, hands) when the user approves
 ```
 
 - **Gateway (private repo):** sign-up and sign-in, sessions, billing, instance start/stop/routing,
   admin tools, abuse limits.
-- **AgentOS instance (open core):** exactly what runs today, plus the small hooks in section 7.
-- **Linked local terminal:** the existing `agentos` CLI, connected to the account's instance.
+- **Sakha instance (open core):** exactly what runs today, plus the small hooks in section 7.
+- **Linked local terminal:** the existing `sakha` CLI, connected to the account's instance.
 
 ## 5. Accounts and sign-in
 
@@ -96,16 +96,16 @@ Sessions:
 
 ## 6. Devices linked to an account
 
-Today a device pairs with a one-time code printed on the server's console (`agentos devices add`).
+Today a device pairs with a one-time code printed on the server's console (`sakha devices add`).
 In the hosted version the same idea becomes a **device login flow**, like the one used by common
 command-line tools:
 
-1. In a terminal: `agentos login`. It prints a short code and a web address.
+1. In a terminal: `sakha login`. It prints a short code and a web address.
 2. The person opens the address in a browser where they are already signed in, checks that the code
    matches and the device name, and approves.
 3. The terminal receives a device credential. It is stored in the machine's keychain (macOS) or a
    `0600` file, never printed, never sent to a model.
-4. `agentos logout` removes it locally and tells the server to revoke it.
+4. `sakha logout` removes it locally and tells the server to revoke it.
 5. The account page lists every device and can revoke any of them.
 
 Phones and browsers link the same way (scan or type a code from an already-linked device, or sign
@@ -122,7 +122,7 @@ Kept minimal, all off by default, so self-hosters see no difference.
 2. **Pluggable sign-in.** A small interface the server calls to turn a request into an account id
    and a device kind. The built-in provider is today's pairing. A hosted provider is supplied by the
    private layer.
-3. **Trusted proxy mode (optional, off by default).** If the gateway sits in front, AgentOS may
+3. **Trusted proxy mode (optional, off by default).** If the gateway sits in front, Sakha may
    accept an identity from it. This must be strict or it becomes a hole:
    - only from a configured local socket or one configured address;
    - the identity is signed, short-lived and bound to the request, never a bare header;
@@ -142,10 +142,10 @@ we do not know.
 Phase 1 (first hosted version): **one isolated instance per account.**
 - Each account runs in its own container (or microVM) with its own unix user, its own data
   folder, CPU, memory, disk and process limits, and no route to other accounts' instances.
-- Nothing is shared except the read-only AgentOS program. The sandbox for shell commands stays as
+- Nothing is shared except the read-only Sakha program. The sandbox for shell commands stays as
   designed (`docs/design/shell.md`), running inside the account's container.
 - Outbound network is limited to an allowlist per account (model providers, connectors, approved
-  hosts), as AgentOS already treats new hosts as approvals.
+  hosts), as Sakha already treats new hosts as approvals.
 - Idle instances stop and start on the next request, to keep cost down.
 
 Phase 2: shared multi-tenant core (rows scoped by account) if the cost of one instance per
@@ -186,7 +186,7 @@ professional before launch.
 
 ## 10. The linked local terminal
 
-A person runs `agentos` on their own machine, logged in to their account.
+A person runs `sakha` on their own machine, logged in to their account.
 - The conversation and the brain are on our server. The terminal is a client.
 - The terminal can offer **local tools** to the account's agent: read and write files in folders the
   person allowed, run commands in the local sandbox, and on macOS use the hands layer. Each risky
@@ -225,7 +225,7 @@ Phase 0, now: finish the single-user product. No hosted work.
 
 Phase 1, first hosted version (small, invite-only, 10 to 50 people):
 - Sign in with Google and email link.
-- `agentos login` and `agentos logout`, device list and revoke.
+- `sakha login` and `sakha logout`, device list and revoke.
 - One isolated instance per account, BYO model keys, a token budget per account.
 - No Gmail or Drive until the Google review is done; Calendar and generic MCP connectors allowed.
 - Audit log per account. Account delete and data export.
@@ -240,7 +240,7 @@ Phase 3: teams and shared workspaces (the v2 multi-user work in `CLAUDE.md`).
 
 ## 14. Acceptance criteria sketches (to be turned into PLAN criteria later)
 
-- A new person can sign up with Google, link a terminal with `agentos login`, run a task, and sign
+- A new person can sign up with Google, link a terminal with `sakha login`, run a task, and sign
   out, with no help from us.
 - Revoking a device stops its next request, even mid-session.
 - Account A can never read, list or cause effects in account B's data, instances or logs (tested
@@ -281,6 +281,6 @@ Phase 3: teams and shared workspaces (the v2 multi-user work in `CLAUDE.md`).
 1. Owner answers section 16.
 2. A PM writes the criteria into `docs/PLAN.md` and a design page under `docs/design/` (`hosted.md`).
 3. Spike (no real users): two accounts on one machine, instance per account in containers, the
-   `agentos login` device flow, and the cross-account tests in section 14.
+   `sakha login` device flow, and the cross-account tests in section 14.
 4. Decide the identity service and the host list (owner approval for each new host and package).
 5. Build Phase 1.

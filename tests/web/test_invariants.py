@@ -8,10 +8,10 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 import pytest
 
-from agentos.core.audit import AuditEvent
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.models import ToolCall
+from sakha.core.audit import AuditEvent
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.models import ToolCall
 from tests.server.harness import HANG, Server, serving
 from tests.support.logs import capturing, data
 from tests.support.model import calls, says
@@ -175,7 +175,7 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
         }
         for path, page in crawled.items():
             # the task page alone also loads the copied animation library (owner-approved)
-            scripts = ["/static/agentos.js"]
+            scripts = ["/static/sakha.js"]
             if path.startswith("/task/"):
                 scripts.append("/static/vendor/motion-15.0.3.js")
             assert page.scripts in ([], scripts), path
@@ -210,7 +210,7 @@ async def test_web_18_nothing_a_page_receives_answers_an_approval(tmp_path: Path
         # a client token reaches no web page, not as a header and not as the cookie
         for credentials in (
             {**HOST, "Authorization": f"Bearer {client}"},
-            {**HEADERS, "Cookie": f"agentos_session={client}"},
+            {**HEADERS, "Cookie": f"sakha_session={client}"},
         ):
             for path in ("/approve", f"/task/{task}"):
                 got = await server.request("GET", path, headers=credentials)

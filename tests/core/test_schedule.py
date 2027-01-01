@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.schedule import (
+from sakha.core.schedule import (
     Interval,
     Once,
     Schedule,
@@ -17,7 +17,7 @@ from agentos.core.schedule import (
     next_run,
     parse_schedule,
 )
-from agentos.core.time import Timestamp
+from sakha.core.time import Timestamp
 
 NEW_YORK = ZoneInfo("America/New_York")
 LONDON = ZoneInfo("Europe/London")

@@ -32,7 +32,7 @@ version = 1
 revision = 5
 
 [[package]]
-name = "agentos"
+name = "sakha"
 version = "0.1.0"
 source = { editable = "." }
 
@@ -539,8 +539,8 @@ def test_lic_4_mit_0_is_allowed_by_the_owners_decision_of_2026_12_22() -> None:
 
 # vendored files (web fonts and script copied into static/vendor)
 
-VENDOR = "src/agentos/web/static/vendor"
-VENDORED = "src/agentos/web/vendored.toml"
+VENDOR = "src/sakha/web/static/vendor"
+VENDORED = "src/sakha/web/vendored.toml"
 
 
 def sha(data: bytes) -> str:
@@ -585,7 +585,7 @@ def vendored_project(
                 f'path = "{item["path"]}"',
                 f'sha256 = "{item["sha256"]}"',
             ]
-    (root / "src/agentos/web").mkdir(parents=True, exist_ok=True)
+    (root / "src/sakha/web").mkdir(parents=True, exist_ok=True)
     (root / VENDORED).write_text("\n".join(lines))
 
 

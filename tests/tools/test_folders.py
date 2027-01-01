@@ -10,10 +10,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.gate import NeedsGrant
-from agentos.core.models import ToolCall
-from agentos.core.tools import ToolError
-from agentos.tools.folders import AllowedFolders, Target, folder_refusal
+from sakha.core.gate import NeedsGrant
+from sakha.core.models import ToolCall
+from sakha.core.tools import ToolError
+from sakha.tools.folders import AllowedFolders, Target, folder_refusal
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ class World:
     work2: Path  # the second
     outside: Path
     home: Path
-    agentos: Path  # AgentOS's own folder, inside `work` here so the deny rule can be seen
+    sakha: Path  # Sakha's own folder, inside `work` here so the deny rule can be seen
 
 
 def build(base: Path) -> World:
@@ -34,11 +34,11 @@ def build(base: Path) -> World:
         base / "work2",
         base / "outside",
         base / "home",
-        base / "work" / ".agentos",
+        base / "work" / ".sakha",
     )
-    for folder in (w.work / "sub" / "deep", w.work2, w.outside, w.home, w.agentos / "state"):
+    for folder in (w.work / "sub" / "deep", w.work2, w.outside, w.home, w.sakha / "state"):
         folder.mkdir(parents=True)
-    for folder in (".ssh", ".git", ".agentos-quarantine/u1", ".envs"):
+    for folder in (".ssh", ".git", ".sakha-quarantine/u1", ".envs"):
         (w.work / folder).mkdir(parents=True)
     files = {
         w.work / "a.txt": "A",
@@ -52,9 +52,9 @@ def build(base: Path) -> World:
         w.work / ".git" / "config": "[core]",
         w.work / ".git" / "HEAD": "ref",
         w.work / "login.keychain-db": "chain",
-        w.work / ".agentos-quarantine" / "u1" / "f": "gone",
+        w.work / ".sakha-quarantine" / "u1" / "f": "gone",
         w.work / "env.txt": "fine",
-        w.agentos / "config.toml": "model = 'x'",
+        w.sakha / "config.toml": "model = 'x'",
     }
     for path, text in files.items():
         path.write_text(text)
@@ -76,7 +76,7 @@ def shared_world(tmp_path_factory: pytest.TempPathFactory) -> World:
 
 
 def folders_for(w: World, home: Path | None = None) -> AllowedFolders:
-    return AllowedFolders([w.work, w.work2], home=home or w.home, agentos_home=w.agentos)
+    return AllowedFolders([w.work, w.work2], home=home or w.home, sakha_home=w.sakha)
 
 
 @pytest.fixture
@@ -171,7 +171,7 @@ def test_file_14_tilde_means_the_users_home(world: World) -> None:
 
 
 def test_file_14_with_no_allowed_folders_every_path_is_refused(world: World) -> None:
-    allowed = AllowedFolders([], home=world.home, agentos_home=world.agentos)
+    allowed = AllowedFolders([], home=world.home, sakha_home=world.sakha)
     for raw in ("a.txt", str(world.work / "a.txt")):
         with pytest.raises(ToolError):
             allowed.resolve(raw)
@@ -219,7 +219,7 @@ def test_file_2_a_folder_swapped_for_a_symlink_after_resolving_does_not_redirect
 
 def test_file_2_an_allowed_folder_the_user_chose_may_itself_be_a_symlink(world: World) -> None:
     link = world.work / "inside_link"
-    allowed = AllowedFolders([link], home=world.home, agentos_home=world.agentos)
+    allowed = AllowedFolders([link], home=world.home, sakha_home=world.sakha)
     for raw in ("b.txt", str(link / "b.txt")):
         with allowed.resolve(raw) as target:
             assert read(target) == "B"
@@ -238,18 +238,18 @@ DENIED = [
     ".git/config/x",
     "login.keychain-db",
     "x.keychain",
-    ".agentos",
-    ".agentos/config.toml",
-    ".agentos-quarantine",
-    ".agentos-quarantine/u1/f",
-    "sub/.agentos-quarantine/x",
+    ".sakha",
+    ".sakha/config.toml",
+    ".sakha-quarantine",
+    ".sakha-quarantine/u1/f",
+    "sub/.sakha-quarantine/x",
     # the same names as a case-insensitive macOS volume would read them (FILE 12)
     ".ENV",
     ".Ssh/id_rsa",
     ".GIT/CONFIG",
     "LOGIN.KEYCHAIN-DB",
-    ".AgentOS/config.toml",
-    ".AGENTOS-QUARANTINE/u1/f",
+    ".Sakha/config.toml",
+    ".SAKHA-QUARANTINE/u1/f",
     ".\u017fsh/id_rsa",  # long s folds to s
     "login.\u212aeychain-db",  # Kelvin sign folds to k
 ]
@@ -290,12 +290,12 @@ def _env_dir(w: World) -> Path:
     return w.work / ".envs"
 
 
-def _agentos(w: World) -> Path:
-    return w.agentos
+def _sakha(w: World) -> Path:
+    return w.sakha
 
 
-def _inside_agentos(w: World) -> Path:
-    return w.agentos / "state"
+def _inside_sakha(w: World) -> Path:
+    return w.sakha / "state"
 
 
 def _relative(_: World) -> Path:
@@ -303,13 +303,13 @@ def _relative(_: World) -> Path:
 
 
 @pytest.mark.parametrize(
-    "bad", [_missing, _a_file, _ssh, _env_dir, _agentos, _inside_agentos, _relative]
+    "bad", [_missing, _a_file, _ssh, _env_dir, _sakha, _inside_sakha, _relative]
 )
 def test_file_13_an_unusable_allowed_folder_is_refused_at_setup(
     bad: Callable[[World], Path], world: World
 ) -> None:
     with pytest.raises(ToolError):
-        AllowedFolders([world.work, bad(world)], home=world.home, agentos_home=world.agentos)
+        AllowedFolders([world.work, bad(world)], home=world.home, sakha_home=world.sakha)
 
 
 # FILE 15
@@ -426,7 +426,7 @@ def test_file_3_a_git_config_is_protected_wherever_it_is_and_whatever_is_below_i
 def test_file_1_a_write_into_a_read_only_folder_is_refused_as_read_only_not_as_outside(
     world: World,
 ) -> None:
-    allowed = AllowedFolders([world.work], world.home, world.agentos)
+    allowed = AllowedFolders([world.work], world.home, world.sakha)
     allowed.add(world.outside, "read")
     try:
         with allowed.resolve(str(world.outside / "secret.txt")) as target:
@@ -442,7 +442,7 @@ def test_file_1_a_write_into_a_read_only_folder_is_refused_as_read_only_not_as_o
 def test_file_1_a_call_with_no_path_means_the_first_folder_and_a_write_there_needs_write_access(
     world: World,
 ) -> None:
-    allowed = AllowedFolders([], world.home, world.agentos)
+    allowed = AllowedFolders([], world.home, world.sakha)
     allowed.add(world.outside, "read")
     try:
         need = allowed.outside(ToolCall("c1", "write_file", {}))
@@ -460,7 +460,7 @@ def test_file_13_a_system_folder_from_the_config_is_refused_at_setup(
     place: str, world: World
 ) -> None:
     with pytest.raises(ToolError):
-        AllowedFolders([Path(place)], home=world.home, agentos_home=world.agentos)
+        AllowedFolders([Path(place)], home=world.home, sakha_home=world.sakha)
 
 
 @pytest.mark.parametrize("name", [".aws", ".gnupg", "Library"])
@@ -469,19 +469,19 @@ def test_file_13_a_folder_of_credentials_in_the_home_from_the_config_is_refused(
 ) -> None:
     (world.home / name).mkdir()
     with pytest.raises(ToolError):
-        AllowedFolders([world.home / name], home=world.home, agentos_home=world.agentos)
+        AllowedFolders([world.home / name], home=world.home, sakha_home=world.sakha)
 
 
-def test_file_13_the_agentos_folder_from_the_config_is_refused(world: World) -> None:
+def test_file_13_the_sakha_folder_from_the_config_is_refused(world: World) -> None:
     with pytest.raises(ToolError):
-        AllowedFolders([world.agentos], home=world.home, agentos_home=world.agentos)
+        AllowedFolders([world.sakha], home=world.home, sakha_home=world.sakha)
 
 
 def test_file_13_folder_refusal_says_why_for_a_folder_that_may_never_be_allowed(
     world: World,
 ) -> None:
-    assert folder_refusal(Path("/etc"), user_home=world.home, agentos_home=world.agentos)
-    assert folder_refusal(world.outside, user_home=world.home, agentos_home=world.agentos) is None
+    assert folder_refusal(Path("/etc"), user_home=world.home, sakha_home=world.sakha)
+    assert folder_refusal(world.outside, user_home=world.home, sakha_home=world.sakha) is None
 
 
 # Credential file names are refused in every allowed folder, for reading and writing.

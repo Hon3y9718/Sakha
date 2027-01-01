@@ -6,13 +6,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.skills.cost import (
+from sakha.skills.cost import (
     catalogue_tokens,
     estimate_tokens,
     loaded_tokens,
     too_many_enabled,
 )
-from agentos.skills.skill import Skill
+from sakha.skills.skill import Skill
 
 
 def skill(**changes: object) -> Skill:

@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos connect google`, `disconnect google`, `connect drive-folder` and
+"""Acceptance tests for `sakha connect google`, `disconnect google`, `connect drive-folder` and
 `connect calendar-ical` (docs/PLAN.md, GMCP 10, 11, 12, 13)."""
 
 import asyncio
@@ -17,8 +17,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.googlecmd import connect_calendar_ical, connect_google, disconnect_google
-from agentos.tools.googleauth import CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN
+from sakha.cli.googlecmd import connect_calendar_ical, connect_google, disconnect_google
+from sakha.tools.googleauth import CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN
 from tests.support.keychain import FakeKeychain
 from tests.support.terminal import DEVELOPMENT, Terminal, configured
 
@@ -150,16 +150,16 @@ def home(tmp_path: Path, *answers: str) -> Terminal:
 
 
 def secret_in_store(term: Terminal, name: str) -> str | None:
-    return term.keychain.items.get(("agentos", name))
+    return term.keychain.items.get(("sakha", name))
 
 
 def servers(term: Terminal) -> dict[str, dict[str, object]]:
-    found = tomllib.loads((term.agentos / "config.toml").read_text()).get("connectors", {})
+    found = tomllib.loads((term.sakha / "config.toml").read_text()).get("connectors", {})
     return found.get("mcp", {})  # type: ignore[no-any-return]
 
 
 def audit_text(term: Terminal) -> str:
-    with sqlite3.connect(term.agentos / "agentos.db") as db:
+    with sqlite3.connect(term.sakha / "sakha.db") as db:
         return "\n".join(db.iterdump())
 
 
@@ -194,7 +194,7 @@ def test_gmcp_10_connect_says_which_hosts_it_contacts_and_contacts_none_when_dec
     assert browser.opened == []
     assert all(host in term.printed for host in HOSTS)
     assert secret_in_store(term, REFRESH_TOKEN) is None
-    assert "connectors" not in (term.agentos / "config.toml").read_text()
+    assert "connectors" not in (term.sakha / "config.toml").read_text()
 
 
 def test_gmcp_10_connect_with_no_one_to_ask_contacts_nothing(tmp_path: Path) -> None:
@@ -393,8 +393,8 @@ def test_gmcp_10_a_client_file_replaces_a_client_already_saved_and_may_be_a_rela
     tmp_path: Path,
 ) -> None:
     term = home(tmp_path, "y", "gmail", "n", "y", "y")
-    term.keychain.items[("agentos", CLIENT_ID)] = "old-client-id-0000"
-    term.keychain.items[("agentos", CLIENT_SECRET)] = "old-client-secret-0000"
+    term.keychain.items[("sakha", CLIENT_ID)] = "old-client-id-0000"
+    term.keychain.items[("sakha", CLIENT_SECRET)] = "old-client-secret-0000"
     client_file(
         tmp_path, {"installed": {"client_id": CLIENT_ID_TEXT, "client_secret": CLIENT_SECRET_TEXT}}
     )
@@ -587,7 +587,7 @@ def test_gmcp_13_calendar_ical_reads_the_feed_keeps_the_address_secret_and_never
     assert stored == [ICAL]
     assert "private-abc123token" not in term.printed
     assert "private-abc123token" not in audit_text(term)
-    assert "private-abc123token" not in (term.agentos / "config.toml").read_text()
+    assert "private-abc123token" not in (term.sakha / "config.toml").read_text()
 
 
 def test_gmcp_13_calendar_ical_declined_contacts_nothing(tmp_path: Path) -> None:
@@ -667,16 +667,16 @@ def test_gmcp_13_calendar_ical_reads_at_most_8_mib(tmp_path: Path, size: int, co
 def test_gmcp_12_disconnect_also_deletes_the_saved_calendar_feed_address(tmp_path: Path) -> None:
     google = FakeGoogle()
     term = connected(tmp_path, google)
-    term.keychain.items[("agentos", "AGENTOS_GOOGLE_ICAL_URL")] = ICAL
+    term.keychain.items[("sakha", "SAKHA_GOOGLE_ICAL_URL")] = ICAL
     term.answers = ["y"]
     assert disconnect_google(term.env(), http=httpx.MockTransport(google)) == 0
-    assert secret_in_store(term, "AGENTOS_GOOGLE_ICAL_URL") is None
+    assert secret_in_store(term, "SAKHA_GOOGLE_ICAL_URL") is None
     assert "calendar feed address" in term.printed
     assert "private-abc123token" not in term.printed
 
 
 def audit_rows(term: Terminal, kind: str) -> list[tuple[str, dict[str, object]]]:
-    with sqlite3.connect(term.agentos / "agentos.db") as db:
+    with sqlite3.connect(term.sakha / "sakha.db") as db:
         found = db.execute(
             "SELECT outcome, detail FROM audit_events WHERE kind = ? ORDER BY seq", (kind,)
         ).fetchall()
@@ -752,13 +752,13 @@ def test_gmcp_12_a_secret_that_comes_from_a_dotenv_file_is_not_deleted_and_is_sa
 ) -> None:
     google = FakeGoogle()
     term = home(tmp_path, *WALK)
-    (term.agentos / "config.toml").write_text(DEVELOPMENT)
-    (tmp_path / ".env").write_text("AGENTOS_GOOGLE_ICAL_URL=" + ICAL + "\n")
+    (term.sakha / "config.toml").write_text(DEVELOPMENT)
+    (tmp_path / ".env").write_text("SAKHA_GOOGLE_ICAL_URL=" + ICAL + "\n")
     assert connect(term, google)[0] == 0
     term.out.clear()
     term.answers = ["y"]
     disconnect_google(term.env(), http=httpx.MockTransport(google))
-    assert "AGENTOS_GOOGLE_ICAL_URL comes from your environment or a .env file" in term.printed
+    assert "SAKHA_GOOGLE_ICAL_URL comes from your environment or a .env file" in term.printed
     assert "private-abc123token" not in term.printed
 
 
@@ -772,7 +772,7 @@ def test_gmcp_12_disconnect_audits_the_names_it_deletes_and_a_failed_revoke(
     (outcome, detail), *_ = audit_rows(term, "google_disconnected")
     assert outcome == "ok"
     assert detail == {
-        "secrets": [CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, "AGENTOS_GOOGLE_ICAL_URL"]
+        "secrets": [CLIENT_ID, CLIENT_SECRET, REFRESH_TOKEN, "SAKHA_GOOGLE_ICAL_URL"]
     }
     assert audit_rows(term, "google_revoke_failed") == [("error", {})]
 
@@ -837,7 +837,7 @@ def test_gmcp_13_calendar_ical_reads_the_feed_with_one_get_of_the_address_given(
 def test_gmcp_10_a_client_kept_in_a_dotenv_file_is_not_asked_for_again(tmp_path: Path) -> None:
     google = FakeGoogle()
     term = home(tmp_path, "y", "gmail", "n", "y")
-    (term.agentos / "config.toml").write_text(DEVELOPMENT)
+    (term.sakha / "config.toml").write_text(DEVELOPMENT)
     (tmp_path / ".env").write_text(
         f"{CLIENT_ID}={CLIENT_ID_TEXT}\n{CLIENT_SECRET}={CLIENT_SECRET_TEXT}\n"
     )

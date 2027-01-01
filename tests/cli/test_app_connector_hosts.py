@@ -8,13 +8,13 @@ from typing import Any
 from textual.screen import Screen
 from textual.widgets import Static
 
-from agentos.cli.confirm import ConfirmScreen
-from agentos.core.audit import AuditEvent
-from agentos.core.config import parse_config
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Timestamp
-from agentos.models.http import HttpResponse
-from agentos.tools.mcpservers import ACTOR
+from sakha.cli.confirm import ConfirmScreen
+from sakha.core.audit import AuditEvent
+from sakha.core.config import parse_config
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.time import Timestamp
+from sakha.models.http import HttpResponse
+from sakha.tools.mcpservers import ACTOR
 from tests.support.chat import CONFIG, Chat, drive, until
 from tests.support.replies import InOrder, text_reply
 

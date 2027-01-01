@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos folders` (docs/PLAN.md, ACC 8, and ACC 4 and 10 through it)."""
+"""Acceptance tests for `sakha folders` (docs/PLAN.md, ACC 8, and ACC 4 and 10 through it)."""
 
 import asyncio
 import re
@@ -11,7 +11,7 @@ from typing import cast
 import pytest
 from textual.app import App
 
-from agentos.cli.foldergrants import (
+from sakha.cli.foldergrants import (
     FOLDERS_USAGE,
     FolderAccess,
     FolderCommand,
@@ -20,17 +20,17 @@ from agentos.cli.foldergrants import (
     suggested_places,
     usage_reason,
 )
-from agentos.cli.grantscreen import CANCEL, NO
-from agentos.cli.home import DATABASE_NAME
-from agentos.cli.usage import USAGE
-from agentos.core.approval import GrantAnswer, GrantRequest
-from agentos.core.audit import AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.secrets import Redactor
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.grants import GrantStore
-from agentos.tools.folders import AllowedFolders
+from sakha.cli.grantscreen import CANCEL, NO
+from sakha.cli.home import DATABASE_NAME
+from sakha.cli.usage import USAGE
+from sakha.core.approval import GrantAnswer, GrantRequest
+from sakha.core.audit import AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.secrets import Redactor
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.grants import GrantStore
+from sakha.tools.folders import AllowedFolders
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 from tests.support.terminal import Terminal, configured
@@ -43,7 +43,7 @@ def terminal(tmp_path: Path) -> Terminal:
 
 
 def audited(term: Terminal, kind: str) -> list[str]:
-    log = SqliteAuditLog(term.agentos / DATABASE_NAME, Redactor([]))
+    log = SqliteAuditLog(term.sakha / DATABASE_NAME, Redactor([]))
     try:
         return [str(e.detail["path"]) for e in log.without_task() if e.kind == kind]
     finally:
@@ -77,7 +77,7 @@ def test_acc_8_remove_deletes_the_saved_grant_and_audits_it(tmp_path: Path) -> N
     term = terminal(tmp_path)
     term.run("folders", "add", str(tmp_path / "Docs"))
     assert term.run("folders", "remove", str(tmp_path / "Docs")) == 0
-    assert "[[grants" not in (term.agentos / "config.toml").read_text()
+    assert "[[grants" not in (term.sakha / "config.toml").read_text()
     term.out.clear()
     term.run("folders")
     assert not any("saved" in line for line in term.out)
@@ -88,7 +88,7 @@ def test_acc_8_a_folder_from_config_cannot_be_removed_here(tmp_path: Path) -> No
     term = terminal(tmp_path)
     assert term.run("folders", "remove", str(tmp_path / "work")) == 2
     assert "config.toml" in "\n".join(term.err)
-    assert "[files]" in (term.agentos / "config.toml").read_text()
+    assert "[files]" in (term.sakha / "config.toml").read_text()
 
 
 def test_acc_8_removing_a_folder_that_is_not_allowed_is_an_error(tmp_path: Path) -> None:
@@ -104,10 +104,10 @@ def test_acc_4_a_refused_place_is_refused_with_the_reason_however_it_is_spelled(
     term = terminal(tmp_path)
     (tmp_path / ".ssh").mkdir()
     (tmp_path / "Library").mkdir()
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert term.run("folders", "add", spelling) == 2
     assert "cannot be granted" in "\n".join(term.err)
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
     assert len(audited(term, "grant_refused")) == 1
 
 
@@ -154,7 +154,7 @@ def test_acd_8_list_says_where_each_saved_folder_came_from(tmp_path: Path) -> No
     term.out.clear()
     assert term.run("folders") == 0
     by_path = {line: line for line in term.out}
-    workspace = next(line for line in by_path if str(tmp_path.resolve() / "AgentOS") in line)
+    workspace = next(line for line in by_path if str(tmp_path.resolve() / "Sakha") in line)
     default = next(line for line in by_path if str(tmp_path.resolve() / "Documents") in line)
     yours = next(line for line in by_path if str(tmp_path.resolve() / "Docs") in line)
     assert workspace.startswith("workspace  ")
@@ -165,7 +165,7 @@ def test_acd_8_list_says_where_each_saved_folder_came_from(tmp_path: Path) -> No
 
 @dataclass
 class World:
-    """A user home, an AgentOS home, a grant store with an audit list, and the running folders."""
+    """A user home, a Sakha home, a grant store with an audit list, and the running folders."""
 
     user_home: Path
     home: Path
@@ -196,7 +196,7 @@ class World:
 @pytest.fixture
 def world(tmp_path: Path) -> Iterator[World]:
     user_home = tmp_path.resolve() / "me"
-    home = user_home / ".agentos"
+    home = user_home / ".sakha"
     home.mkdir(parents=True)
     audit, clock = ListAuditLog(), FixedClock(Timestamp(1_766_000_000_000))
     store = GrantStore(home, user_home=user_home, user=UserId.local(), clock=clock, audit=audit)
@@ -259,16 +259,16 @@ def test_fold_4_a_folder_is_covered_by_itself_and_what_is_inside_but_not_by_a_lo
     assert not access.covers(str(world.user_home))
 
 
-@pytest.mark.parametrize("folder", [".ssh", "Library", ".agentos"])
+@pytest.mark.parametrize("folder", [".ssh", "Library", ".sakha"])
 def test_fold_5_never_trusted_refuses_places_below_the_home_folder(
     world: World, folder: str
 ) -> None:
     refused = never_trusted(
-        str(world.user_home / folder), user_home=world.user_home, agentos_home=world.home
+        str(world.user_home / folder), user_home=world.user_home, sakha_home=world.home
     )
     assert refused is not None
     ok = never_trusted(
-        str(world.user_home / "Projects"), user_home=world.user_home, agentos_home=world.home
+        str(world.user_home / "Projects"), user_home=world.user_home, sakha_home=world.home
     )
     assert ok is None
 
@@ -527,7 +527,7 @@ def test_fold_21_the_places_offered_are_the_ones_not_yet_allowed_and_this_folder
     cwd = tmp_path.resolve() / "elsewhere"
     cwd.mkdir()
     access = FolderAccess(world.store, world.live)
-    kwargs = {"cwd": cwd, "user_home": world.user_home, "agentos_home": world.home}
+    kwargs = {"cwd": cwd, "user_home": world.user_home, "sakha_home": world.home}
     assert suggested_places(access, **kwargs) == [
         ("Desktop", str(world.user_home / "Desktop")),
         ("Documents", str(world.user_home / "Documents")),

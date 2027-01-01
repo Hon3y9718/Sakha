@@ -10,16 +10,16 @@ from typing import Any
 
 import pytest
 
-from agentos.core.config import PolicyConfig, ShellConfig
-from agentos.core.gate import NeedsGrant, PermissionGate
-from agentos.core.grants import Grant
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ToolCall
-from agentos.core.time import Timestamp
-from agentos.core.tools import Refused, Safe, ToolError, ToolRegistry
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.runner import RunnerClient
-from agentos.tools.shell import ShellTool, sandbox_config
+from sakha.core.config import PolicyConfig, ShellConfig
+from sakha.core.gate import NeedsGrant, PermissionGate
+from sakha.core.grants import Grant
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ToolCall
+from sakha.core.time import Timestamp
+from sakha.core.tools import Refused, Safe, ToolError, ToolRegistry
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.runner import RunnerClient
+from sakha.tools.shell import ShellTool, sandbox_config
 
 FAKE = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
 
@@ -38,10 +38,10 @@ class World:
 def world(tmp_path: Path) -> Iterator[World]:
     base = tmp_path.resolve()
     work, docs, outside, home = base / "work", base / "home" / "Docs", base / "out", base / "home"
-    for folder in (work, docs, outside, home / ".agentos"):
+    for folder in (work, docs, outside, home / ".sakha"):
         folder.mkdir(parents=True, exist_ok=True)
     grant = Grant(str(docs), "read", Timestamp(1), "cli")
-    folders = AllowedFolders([work], home, home / ".agentos", [grant])
+    folders = AllowedFolders([work], home, home / ".sakha", [grant])
     pidfile = base / "pids"
     env = {"PATH": "/usr/bin:/bin", "HOME": str(home), "LANG": "en_US.UTF-8"}
     runner = RunnerClient([sys.executable, FAKE, "echo_run", str(pidfile)], env)
@@ -51,7 +51,7 @@ def world(tmp_path: Path) -> Iterator[World]:
         runner,
         trusted=(("touch",),),
         home=home,
-        agentos_home=home / ".agentos",
+        sakha_home=home / ".sakha",
     )
     yield World(work, docs, outside, pidfile, tool, folders)
     folders.close()
@@ -105,12 +105,12 @@ def test_acc_9_a_folder_that_becomes_writable_is_writable_in_the_next_run(world:
 
 def test_acc_9_write_roots_default_to_every_root() -> None:
     rules: Any = sandbox_config(
-        roots=["/a", "/b"], scratch="/s", home="/h", agentos_home="/ah", read_only=[],
+        roots=["/a", "/b"], scratch="/s", home="/h", sakha_home="/ah", read_only=[],
         allowed_domains=[],
     )  # fmt: skip
     assert rules["filesystem"]["allowWrite"] == ["/a", "/b", "/s"]
     rules = sandbox_config(
-        roots=["/a", "/b"], scratch="/s", home="/h", agentos_home="/ah", read_only=[],
+        roots=["/a", "/b"], scratch="/s", home="/h", sakha_home="/ah", read_only=[],
         allowed_domains=[], write_roots=["/b"],
     )  # fmt: skip
     assert rules["filesystem"]["allowRead"] == ["/a", "/b", "/s"]
@@ -126,18 +126,18 @@ def test_acc_3_a_working_directory_outside_every_folder_needs_a_grant(world: Wor
     assert not world.pidfile.exists()
 
 
-def test_acc_6_the_shell_sandbox_never_lets_a_command_write_the_agentos_home() -> None:
+def test_acc_6_the_shell_sandbox_never_lets_a_command_write_the_sakha_home() -> None:
     rules: Any = sandbox_config(
-        roots=["/h"], scratch="/s", home="/h", agentos_home="/h/.agentos", read_only=[],
+        roots=["/h"], scratch="/s", home="/h", sakha_home="/h/.sakha", read_only=[],
         allowed_domains=[],
     )  # fmt: skip
-    assert "/h/.agentos" in rules["filesystem"]["denyWrite"]
-    assert "/h/.agentos" not in rules["filesystem"]["allowWrite"]
+    assert "/h/.sakha" in rules["filesystem"]["denyWrite"]
+    assert "/h/.sakha" not in rules["filesystem"]["allowWrite"]
 
 
 def _deny(root: Path, **more: Any) -> tuple[list[str], list[str]]:
     rules: Any = sandbox_config(
-        roots=[str(root)], scratch="/s", home="/h", agentos_home="/ah", read_only=[],
+        roots=[str(root)], scratch="/s", home="/h", sakha_home="/ah", read_only=[],
         allowed_domains=[], **more,
     )  # fmt: skip
     return rules["filesystem"]["denyRead"], rules["filesystem"]["denyWrite"]

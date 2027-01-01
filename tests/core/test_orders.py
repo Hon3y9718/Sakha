@@ -7,11 +7,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.ids import UserId
-from agentos.core.orders import OrderError, StandingOrder
-from agentos.core.schedule import parse_schedule
-from agentos.core.task import MAX_INPUT_BYTES
-from agentos.core.time import Timestamp
+from sakha.core.ids import UserId
+from sakha.core.orders import OrderError, StandingOrder
+from sakha.core.schedule import parse_schedule
+from sakha.core.task import MAX_INPUT_BYTES
+from sakha.core.time import Timestamp
 from tests.support.clock import FixedClock
 
 T0 = 1_766_000_000_000

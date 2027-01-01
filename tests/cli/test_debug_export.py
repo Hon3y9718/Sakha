@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos debug export` (docs/PLAN.md, DBG 1, 3-7)."""
+"""Acceptance tests for `sakha debug export` (docs/PLAN.md, DBG 1, 3-7)."""
 
 import asyncio
 import json
@@ -18,19 +18,19 @@ from uuid import uuid7
 
 import pytest
 
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.config import ShellConfig
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Redactor
-from agentos.core.task import Channel, Running, Sender, Succeeded, Task, UserCommand
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.logs import SqliteLogHandler
-from agentos.store.tasks import SqliteTaskStore
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.shell import start_shell
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.config import ShellConfig
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.secrets import Redactor
+from sakha.core.task import Channel, Running, Sender, Succeeded, Task, UserCommand
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.logs import SqliteLogHandler
+from sakha.store.tasks import SqliteTaskStore
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.shell import start_shell
 from tests.support.terminal import KEY, Terminal, configured
 
 FILES = {
@@ -54,7 +54,7 @@ def seed(
     detail: JsonObject | None = None,
 ) -> TaskId:
     """One finished task with audit events and log rows, written through the real stores."""
-    path = term.agentos / "agentos.db"
+    path = term.sakha / "sakha.db"
     task = Task(
         TaskId.new(),
         UserId.local(),
@@ -89,7 +89,7 @@ def seed(
                     body,
                 )
             )
-        record = logging.LogRecord("agentos.model", logging.INFO, "", 0, "model call", None, None)
+        record = logging.LogRecord("sakha.model", logging.INFO, "", 0, "model call", None, None)
         record.created = (at + 50) / 1000
         record.task_id = str(task.id)
         record.event = "model_call"
@@ -123,7 +123,7 @@ def written(term: Terminal) -> list[Path]:
 
 
 def audit_events(term: Terminal) -> list[AuditEvent]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return log.without_task()
     finally:
@@ -156,13 +156,13 @@ def test_dbg_1_the_timeline_carries_cost_and_stop_reason_from_the_log(tmp_path: 
 def test_dbg_1_no_matching_task_says_so_and_writes_nothing(tmp_path: Path) -> None:
     term = configured(tmp_path)
     seed(term)
-    before = (term.agentos / "agentos.db").read_bytes()
+    before = (term.sakha / "sakha.db").read_bytes()
     assert export(term, "--task", str(TaskId.new()), "--out", "out.zip") == 1
     assert export(term, "--task", "nonsense") == 1
     assert term.err.count("no matching task") == 2
     assert written(term) == []
     assert not (tmp_path / "out.zip").exists()
-    assert (term.agentos / "agentos.db").read_bytes() == before
+    assert (term.sakha / "sakha.db").read_bytes() == before
 
 
 def test_dbg_1_with_no_tasks_at_all_nothing_is_written_and_no_home_is_made(tmp_path: Path) -> None:
@@ -306,7 +306,7 @@ STAND_INS = {
 
 def echo_secrets(term: Terminal, task: TaskId) -> None:
     """Replies, tool output and log lines that echo each stand-in, written without redaction."""
-    path = term.agentos / "agentos.db"
+    path = term.sakha / "sakha.db"
     audit = SqliteAuditLog(path, Redactor([]))
     logs = SqliteLogHandler(path, Redactor([]))
     try:
@@ -324,7 +324,7 @@ def echo_secrets(term: Terminal, task: TaskId) -> None:
                 )
             )
             record = logging.LogRecord(
-                "agentos", logging.ERROR, "", 0, f"fail {secret}", None, None
+                "sakha", logging.ERROR, "", 0, f"fail {secret}", None, None
             )
             record.created = (BASE + 600 + n) / 1000
             record.task_id = str(task)
@@ -363,9 +363,9 @@ def test_dbg_4_no_secret_is_in_any_file_of_the_zip_at_either_level(
 def test_dbg_4_a_key_held_only_in_the_keychain_is_also_removed(tmp_path: Path) -> None:
     term = configured(tmp_path)
     del term.environ["OPENAI_API_KEY"]
-    term.keychain.set_password("agentos", "OPENAI_API_KEY", KEY)
+    term.keychain.set_password("sakha", "OPENAI_API_KEY", KEY)
     task = seed(term)
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     audit.append(
         AuditEvent(
             uuid7(), Timestamp(BASE + 1), UserId.local(), task, Actor("agent", "a"), "note", "ok",
@@ -385,7 +385,7 @@ def test_dbg_4_environment_json_names_what_is_on_and_holds_no_environment_values
     assert export(term, "--out", "out.zip") == 0
     text = read_zip(tmp_path / "out.zip")["environment.json"]
     data = json.loads(text)
-    assert {"agentos_version", "python_version", "platform", "connectors", "folders"} <= set(data)
+    assert {"sakha_version", "python_version", "platform", "connectors", "folders"} <= set(data)
     assert data["folders"] == ["~/work"]
     for value in [*STAND_INS.values(), "/home/someone-private"]:
         assert value not in text
@@ -397,14 +397,14 @@ def test_dbg_4_environment_json_names_what_is_on_and_holds_no_environment_values
 def test_dbg_5_export_changes_neither_the_config_nor_the_records_it_read(tmp_path: Path) -> None:
     term = configured(tmp_path)
     seed(term)
-    config = (term.agentos / "config.toml").read_bytes()
+    config = (term.sakha / "config.toml").read_bytes()
     before = audit_events(term)
     assert export(term, "--out", "out.zip") == 0
-    assert (term.agentos / "config.toml").read_bytes() == config
+    assert (term.sakha / "config.toml").read_bytes() == config
     after = audit_events(term)
     assert after[: len(before)] == before
     assert [e.kind for e in after[len(before) :]] == ["debug_exported"]
-    tasks = SqliteTaskStore(term.agentos / "agentos.db", Redactor([]))
+    tasks = SqliteTaskStore(term.sakha / "sakha.db", Redactor([]))
     try:
         assert len(tasks.recent(UserId.local(), 10)) == 1
     finally:
@@ -455,7 +455,7 @@ def test_dbg_5_the_default_name_carries_the_time_and_lands_in_the_current_folder
     seed(term)
     assert export(term) == 0
     (zip_path,) = written(term)
-    assert re.fullmatch(r"agentos-debug-\d{8}-\d{6}\.zip", zip_path.name)
+    assert re.fullmatch(r"sakha-debug-\d{8}-\d{6}\.zip", zip_path.name)
     assert zip_path.name in " ".join(term.out)
 
 
@@ -487,7 +487,7 @@ def test_dbg_7_every_export_is_audited_with_ids_level_and_file_name_and_no_conte
     assert SECRET_TEXT not in repr([one, two])
 
 
-# DBG 6: the built-in agent's shell cannot read the AgentOS folder
+# DBG 6: the built-in agent's shell cannot read the Sakha folder
 
 
 @pytest.mark.live
@@ -495,20 +495,20 @@ def test_dbg_6_live_the_agents_shell_cannot_read_the_database_or_a_debug_file(
     tmp_path: Path,
 ) -> None:
     base = Path(tempfile.mkdtemp(dir=tmp_path)).resolve()
-    work, agentos = base / "work", base / "agentos"
+    work, sakha = base / "work", base / "sakha"
     work.mkdir()
-    agentos.mkdir()
+    sakha.mkdir()
     term = Terminal(base)
-    term.agentos = agentos
-    (agentos / "config.toml").write_text('model = "openai:gpt-test"\n')
+    term.sakha = sakha
+    (sakha / "config.toml").write_text('model = "openai:gpt-test"\n')
     seed(term)
-    (agentos / "debug.zip").write_text("zip-canary")
-    folders = AllowedFolders([work], home=Path.home(), agentos_home=agentos)
+    (sakha / "debug.zip").write_text("zip-canary")
+    folders = AllowedFolders([work], home=Path.home(), sakha_home=sakha)
     try:
         tool = asyncio.run(
-            start_shell(folders, ShellConfig(), home=Path.home(), agentos_home=agentos)
+            start_shell(folders, ShellConfig(), home=Path.home(), sakha_home=sakha)
         )
-        command = f"cat '{agentos / 'agentos.db'}' '{agentos / 'debug.zip'}'; echo finished"
+        command = f"cat '{sakha / 'sakha.db'}' '{sakha / 'debug.zip'}'; echo finished"
         output = asyncio.run(tool.run({"command": command}))
     finally:
         folders.close()
@@ -579,7 +579,7 @@ def test_dbg_4_a_key_named_in_the_config_is_removed_wherever_it_is_found(tmp_pat
     config = 'model = "openai:gpt-test"\n[secrets]\nopenai = "PROVIDER_LOGIN_VALUE"\n'
     term = configured(tmp_path, config, PROVIDER_LOGIN_VALUE="custom-0123456789abcdef-key")
     task = seed(term)
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     audit.append(
         AuditEvent(
             uuid7(), Timestamp(BASE + 1), UserId.local(), task, Actor("agent", "a"), "note", "ok",
@@ -599,7 +599,7 @@ def test_dbg_4_a_key_kept_in_dot_env_in_development_mode_is_removed(tmp_path: Pa
     del term.environ["OPENAI_API_KEY"]
     (tmp_path / ".env").write_text("OPENAI_API_KEY=dotenv-0123456789abcdef-key\n")
     task = seed(term)
-    audit = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    audit = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     audit.append(
         AuditEvent(
             uuid7(), Timestamp(BASE + 1), UserId.local(), task, Actor("agent", "a"), "note", "ok",
@@ -621,7 +621,7 @@ def test_dbg_4_environment_json_lists_connectors_folders_and_versions(tmp_path: 
     data = json.loads(read_zip(tmp_path / "out.zip")["environment.json"])
     assert data["connectors"] == ["calendar", "gmail"]
     assert data["folders"] == ["~/work", "~/notes"]
-    assert data["agentos_version"] == version("agentos")
+    assert data["sakha_version"] == version("sakha")
     assert data["python_version"] == platform.python_version()
     assert data["platform"] == platform.platform()
 
@@ -630,7 +630,7 @@ def test_dbg_1_without_a_config_file_the_export_still_works_and_names_nothing_on
     tmp_path: Path,
 ) -> None:
     term = Terminal(tmp_path)
-    term.agentos.mkdir(mode=0o700)
+    term.sakha.mkdir(mode=0o700)
     seed(term)
     assert export(term, "--out", "out.zip") == 0
     files = read_zip(tmp_path / "out.zip")
@@ -678,7 +678,7 @@ def test_dbg_5_the_default_file_name_is_the_current_time_in_utc(tmp_path: Path) 
     seed(term)
     export(term)
     (zip_path,) = written(term)
-    stamp = datetime.strptime(zip_path.stem, "agentos-debug-%Y%m%d-%H%M%S").replace(tzinfo=UTC)
+    stamp = datetime.strptime(zip_path.stem, "sakha-debug-%Y%m%d-%H%M%S").replace(tzinfo=UTC)
     assert abs((datetime.now(UTC) - stamp).total_seconds()) < 60
 
 

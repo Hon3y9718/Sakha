@@ -3,9 +3,9 @@
 import asyncio
 from pathlib import Path
 
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.models import ToolCall
-from agentos.core.secrets import Secret
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.models import ToolCall
+from sakha.core.secrets import Secret
 from tests.cli.test_runtime import KEY, files_config, start
 from tests.support.approval import ScriptedApprover
 from tests.support.model import ScriptedModel, calls, says
@@ -14,7 +14,7 @@ from tests.support.model import ScriptedModel, calls, says
 def write_note(tmp_path: Path, text: str) -> Path:
     work = tmp_path / "work"
     work.mkdir(exist_ok=True)
-    (work / "AGENTOS.md").write_text(text)
+    (work / "SAKHA.md").write_text(text)
     return work
 
 
@@ -84,7 +84,7 @@ def test_code_9_the_runtime_lists_the_notes_it_loaded(tmp_path: Path) -> None:
         work = write_note(tmp_path, "notes")
         runtime = await start(files_config(tmp_path), tmp_path)
         try:
-            assert [note.path for note in runtime.notes] == [str(work.resolve() / "AGENTOS.md")]
+            assert [note.path for note in runtime.notes] == [str(work.resolve() / "SAKHA.md")]
         finally:
             runtime.close()
 

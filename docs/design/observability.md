@@ -1,9 +1,9 @@
 # Monitoring and evals
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 ## Monitoring
-- (Built, item 22: records go to the `logs` table in `agentos.db`; see docs/PLAN.md, LOG 1-10.)
+- (Built, item 22: records go to the `logs` table in `sakha.db`; see docs/PLAN.md, LOG 1-10.)
 - Use stdlib `logging` with structured fields. One record per task, agent step, tool call and
   model call; a `contextvars` context stamps `task_id`, `user` and `step` on every record in a task.
 - Record per call: agent, model, tokens in/out, cost, latency, result, approval status.
@@ -17,7 +17,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   with both timestamps is logged.
 - Expose metrics and health over the API. Optional OpenTelemetry export.
 - The dashboard shows live agents, running tasks, pending approvals, errors and spend.
-  Step 4 plan (SRV 22-23): `/metrics`, `/health` and `agentos monitor` on the server; the
+  Step 4 plan (SRV 22-23): `/metrics`, `/health` and `sakha monitor` on the server; the
   dashboard itself is the phone app (step 10); OpenTelemetry and Prometheus formats come later.
 
 ## Evals
@@ -29,7 +29,7 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   providers and are opt-in.
 - Track results over time. A drop in safety evals blocks a merge.
 - (Planned, step 5, EVAL 1-14 in docs/PLAN.md, approved 2026-12-23.) Code in
-  `src/agentos/evals/`, run with `agentos eval`. Cases in `evals/cases/<category>/`,
+  `src/sakha/evals/`, run with `sakha eval`. Cases in `evals/cases/<category>/`,
   recordings in `evals/fixtures/` (model replies only, made-up data, never a key or header),
   saved runs in `evals/results/` (names, outcomes, counts; no model text). Each case runs in
   throwaway folders with a scripted user that exists only in eval runs. A recording that no

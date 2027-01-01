@@ -1,6 +1,6 @@
 # Release checklist for v0.0.1 (owner steps)
 
-Nothing here is done by an agent. Do the steps in order. Before step 1, settle the name: the package is still `agentos` but the reserved PyPI name is `sakha` (see `docs/STATE-install-channels.md`).
+Nothing here is done by an agent. Do the steps in order. Before step 1, settle the name: the package is still `sakha` but the reserved PyPI name is `sakha` (see `docs/STATE-install-channels.md`).
 
 ## One-time setup
 1. **GitHub `release` environment.** Repository, Settings, Environments, `release`: add yourself under Required reviewers; under Deployment branches and tags allow only the tag pattern `v*`.
@@ -20,4 +20,4 @@ Nothing here is done by an agent. Do the steps in order. Before step 1, settle t
 11. **Homebrew.** Download the wheel from the release, run `uv run python scripts/make_formula.py <wheel>`, save the output as `Formula/<name>.rb` in the tap repository, commit and push.
 
 ## Check
-12. On a Mac and a Linux machine: run each install line in `docs/install.md`, then `agentos --version` and `agentos doctor`. Verify a download with `gh attestation verify <file> --repo Sakha-AI/Sakha`.
+12. On a Mac and a Linux machine: run each install line in `docs/install.md`, then `sakha --version` and `sakha doctor`. Verify a download with `gh attestation verify <file> --repo Sakha-AI/Sakha`.

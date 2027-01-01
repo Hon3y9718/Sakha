@@ -9,13 +9,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import Actor
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import Actor
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import (
     AssistantMessage,
     Message,
     ModelError,
@@ -29,9 +29,9 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.reporter import ApprovalAnswered, ApprovalAsked
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import (
+from sakha.core.reporter import ApprovalAnswered, ApprovalAsked
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import (
     Cancelled,
     Channel,
     Failed,
@@ -42,9 +42,9 @@ from agentos.core.task import (
     TaskStatus,
     UserCommand,
 )
-from agentos.core.time import Timestamp
-from agentos.core.tools import Refused, Risky, Safe, ToolError, ToolOutput, ToolRegistry
-from agentos.store.audit import SqliteAuditLog
+from sakha.core.time import Timestamp
+from sakha.core.tools import Refused, Risky, Safe, ToolError, ToolOutput, ToolRegistry
+from sakha.store.audit import SqliteAuditLog
 from tests.support.approval import HangingApprover, ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock

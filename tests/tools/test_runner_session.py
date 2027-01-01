@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.tools.runner import RunnerClient, RunnerError, RunnerSession, SessionRequest
+from sakha.tools.runner import RunnerClient, RunnerError, RunnerSession, SessionRequest
 from tests.tools.test_runner import CONFIG, ENV, FAKE, assert_all_gone, pids, refuse
 
 SCRATCH = {"PATH": "/usr/bin", "HOME": "/nonexistent/h", "TMPDIR": "/nonexistent/t"}

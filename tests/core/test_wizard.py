@@ -7,10 +7,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Outcome
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.wizard import (
+from sakha.core.audit import Outcome
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.wizard import (
     Risk,
     Step,
     StepError,
@@ -82,7 +82,7 @@ class Machine:
         return Step(f"s{i}", f"Step {i} does a thing.", f"fix {i}", check, do, verify, risk)
 
     def wizard(self) -> Wizard:
-        return Wizard("test", "agentos test", self.steps)
+        return Wizard("test", "sakha test", self.steps)
 
     def did(self) -> list[str]:
         return [call for call in self.calls if call.startswith("do")]
@@ -205,7 +205,7 @@ def test_wiz_3_a_check_that_raises_counts_as_needed() -> None:
         raise StepError("cannot look")
 
     step = Step("a", "Does a.", "fix a", fails, lambda: None, lambda: True)
-    report = check_wizard(Wizard("w", "agentos w", (step,)))
+    report = check_wizard(Wizard("w", "sakha w", (step,)))
     assert not report.ok
 
 
@@ -218,7 +218,7 @@ def test_wiz_4_a_secret_in_an_error_is_never_shown_or_recorded() -> None:
 
     step = Step("a", "Saves a.", "fix a", lambda: False, leak, lambda: True)
     screen, trail = Screen(), Trail()
-    run_wizard(Wizard("w", "agentos w", (step,)), screen, Redactor([Secret(SECRET)]), trail)
+    run_wizard(Wizard("w", "sakha w", (step,)), screen, Redactor([Secret(SECRET)]), trail)
     assert SECRET not in screen.shown
     assert SECRET not in repr(trail.events)
     assert "[REDACTED]" in screen.shown
@@ -242,7 +242,7 @@ def test_wiz_4_a_leaked_secret_is_hidden_wherever_it_is_put(text: str) -> None:
         f"install {secret}",
     )
     screen, trail = Screen(True), Trail()
-    run_wizard(Wizard("w", "agentos w", (step,)), screen, Redactor([Secret(secret)]), trail)
+    run_wizard(Wizard("w", "sakha w", (step,)), screen, Redactor([Secret(secret)]), trail)
     assert secret not in screen.shown
     assert secret not in repr(trail.events)
 
@@ -253,7 +253,7 @@ def test_wiz_4_control_characters_in_an_error_are_written_out() -> None:
 
     step = Step("a", "Does a.", "fix a", lambda: False, fail, lambda: True)
     screen = Screen()
-    run_wizard(Wizard("w", "agentos w", (step,)), screen, Redactor([]), Trail())
+    run_wizard(Wizard("w", "sakha w", (step,)), screen, Redactor([]), Trail())
     assert "\x1b" not in screen.shown
     assert "\u202e" not in screen.shown
 

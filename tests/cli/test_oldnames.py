@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.oldnames import (
+from sakha.cli.oldnames import (
     HomeOutcome,
     HomeResult,
     KeychainOutcome,

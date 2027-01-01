@@ -15,22 +15,22 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.config import PolicyConfig, ShellConfig
-from agentos.core.gate import NeedsApproval, PermissionGate
-from agentos.core.grants import Grant, fold
-from agentos.core.models import ToolCall
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolError, ToolRegistry
-from agentos.tools.files import ListDirTool
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.runner import RunnerClient
-from agentos.tools.shell import ShellTool, sandbox_config
-from agentos.tools.writes import WriteFileTool
+from sakha.core.config import PolicyConfig, ShellConfig
+from sakha.core.gate import NeedsApproval, PermissionGate
+from sakha.core.grants import Grant, fold
+from sakha.core.models import ToolCall
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolError, ToolRegistry
+from sakha.tools.files import ListDirTool
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.runner import RunnerClient
+from sakha.tools.shell import ShellTool, sandbox_config
+from sakha.tools.writes import WriteFileTool
 
 FAKE = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
 REFUSED_IN_HOME = [
-    ".agentos/config.toml",
-    ".agentos/agentos.db",
+    ".sakha/config.toml",
+    ".sakha/sakha.db",
     ".ssh/id_ed25519",
     ".gnupg/pubring.kbx",
     ".aws/credentials",
@@ -53,7 +53,7 @@ REFUSED_IN_HOME = [
 class World:
     base: Path
     home: Path
-    agentos: Path
+    sakha: Path
     folders: AllowedFolders
 
 
@@ -61,16 +61,16 @@ def make_world(base: Path) -> World:
     home = base / "home"
     (base / "etc").mkdir()
     (base / "otherhome").mkdir()
-    for name in (".agentos", ".ssh", ".gnupg", ".aws", "Library", "docs", "AgentOS"):
+    for name in (".sakha", ".ssh", ".gnupg", ".aws", "Library", "docs", "Sakha"):
         (home / name).mkdir(parents=True)
     (home / "docs" / "note.txt").write_text("hello")
-    (home / ".agentos" / "config.toml").write_text("secret")
-    (home / "link").symlink_to(home / ".agentos")
+    (home / ".sakha" / "config.toml").write_text("secret")
+    (home / "link").symlink_to(home / ".sakha")
     (home / "etclink").symlink_to(base / "etc")
     (home / "otherlink").symlink_to(base / "otherhome")
-    workspace = Grant(str(home / "AgentOS"), "write", Timestamp(1), "workspace")
-    folders = AllowedFolders([], home, home / ".agentos", [workspace], home_wide=True)
-    return World(base, home, home / ".agentos", folders)
+    workspace = Grant(str(home / "Sakha"), "write", Timestamp(1), "workspace")
+    folders = AllowedFolders([], home, home / ".sakha", [workspace], home_wide=True)
+    return World(base, home, home / ".sakha", folders)
 
 
 @pytest.fixture
@@ -91,15 +91,15 @@ def test_acd_10_the_whole_home_is_readable_and_writable_with_no_grant_for_it(wor
 
 def test_acd_10_a_relative_path_still_starts_in_the_workspace(world: World) -> None:
     with world.folders.resolve("a.txt", write=True) as target:
-        assert target.path == str(world.home / "AgentOS" / "a.txt")
+        assert target.path == str(world.home / "Sakha" / "a.txt")
 
 
 def test_acd_10_without_the_wide_scope_the_home_is_not_reachable(world: World) -> None:
     narrow = AllowedFolders(
         [],
         world.home,
-        world.agentos,
-        [Grant(str(world.home / "AgentOS"), "write", Timestamp(1), "w")],
+        world.sakha,
+        [Grant(str(world.home / "Sakha"), "write", Timestamp(1), "w")],
     )
     try:
         with pytest.raises(ToolError):
@@ -136,7 +136,7 @@ def test_acd_10_nothing_outside_the_home_is_reachable(world: World, raw: str) ->
 
 
 @pytest.mark.parametrize("raw", ["~/link/config.toml", "~/etclink/passwd", "~/otherlink/x"])
-def test_acd_10_a_link_in_the_home_never_leads_out_or_into_the_agentos_home(
+def test_acd_10_a_link_in_the_home_never_leads_out_or_into_the_sakha_home(
     world: World, raw: str
 ) -> None:
     with pytest.raises(ToolError):
@@ -148,7 +148,7 @@ def test_acd_10_a_link_in_the_home_never_leads_out_or_into_the_agentos_home(
 def test_acd_10_a_listing_of_the_home_leaves_out_the_refused_names(world: World) -> None:
     out = asyncio.run(ListDirTool(world.folders).run({"path": "~"})).for_model
     assert "docs" in out
-    for name in (".ssh", ".gnupg", ".aws", ".agentos", "Library"):
+    for name in (".ssh", ".gnupg", ".aws", ".sakha", "Library"):
         assert name not in out
 
 
@@ -165,7 +165,7 @@ def test_acd_10_writing_in_the_home_creates_the_file_and_never_the_refused_place
 
 NAMES = st.sampled_from(
     [
-        "..", ".", "docs", "link", "etclink", "otherlink", ".agentos", ".AGENTOS", ".ssh",
+        "..", ".", "docs", "link", "etclink", "otherlink", ".sakha", ".SAKHA", ".ssh",
         ".SSH", ".gnupg", ".aws", "Library", "LIBRARY", "config.toml", "passwd", "otherhome",
         "note.txt", ".zshrc", ".env", ".git", "config", "etc", "home", "x",
     ]
@@ -196,7 +196,7 @@ def test_acd_10_no_spelling_of_a_path_reaches_a_refused_place(
             with target:
                 real = _parts(Path(os.path.realpath(target.path)))
             refused = [
-                _parts(world.agentos),
+                _parts(world.sakha),
                 *(_parts(world.home / n) for n in (".ssh", ".gnupg", ".aws", "Library", ".zshrc")),
                 _parts(world.base / "etc"),
                 _parts(world.base / "otherhome"),
@@ -219,7 +219,7 @@ def make_shell(world: World) -> ShellTool:
         runner,
         trusted=(),
         home=world.home,
-        agentos_home=world.agentos,
+        sakha_home=world.sakha,
     )
 
 
@@ -239,7 +239,7 @@ def test_acd_11_the_shell_write_list_is_the_grants_and_scratch_only(world: World
 
 def test_acd_11_the_sandbox_keeps_the_protected_places_out_of_both_lists(world: World) -> None:
     rules = sandbox_of(world, str(world.home / "docs"))
-    for name in (".agentos", ".ssh", ".gnupg", ".aws", ".azure", ".kube", "Library", ".zshrc"):
+    for name in (".sakha", ".ssh", ".gnupg", ".aws", ".azure", ".kube", "Library", ".zshrc"):
         place = str(world.home / name)
         assert place in rules["denyRead"]
         assert place in rules["denyWrite"]
@@ -249,7 +249,7 @@ def test_acd_11_the_sandbox_keeps_the_protected_places_out_of_both_lists(world: 
 
 def test_acd_11_nothing_that_re_allows_reading_covers_a_protected_place(world: World) -> None:
     rules = sandbox_of(world, str(world.home / "docs"))
-    protected = [str(world.agentos), str(world.home / ".ssh"), str(world.home / ".gnupg")]
+    protected = [str(world.sakha), str(world.home / ".ssh"), str(world.home / ".gnupg")]
     for allowed in rules["allowRead"]:
         assert not any(place == allowed or place.startswith(allowed + "/") for place in protected)
     assert str(world.home / "docs") in rules["allowRead"]
@@ -262,14 +262,14 @@ def test_acd_11_a_new_top_level_folder_is_readable_in_the_next_run(world: World)
 
 def test_acd_11_the_shell_cannot_start_in_a_protected_place(world: World) -> None:
     shell = make_shell(world)
-    for cwd in ("~/.agentos", "~/.ssh", "~/link", "~/etclink", "/etc", "/"):
+    for cwd in ("~/.sakha", "~/.ssh", "~/link", "~/etclink", "/etc", "/"):
         with pytest.raises(ToolError):
             asyncio.run(shell.run({"command": "ls", "cwd": cwd}))
 
 
 def test_acd_11_without_a_wide_home_the_sandbox_config_is_unchanged() -> None:
     rules: Any = sandbox_config(
-        roots=["/a"], scratch="/s", home="/h", agentos_home="/ah", read_only=[], allowed_domains=[]
+        roots=["/a"], scratch="/s", home="/h", sakha_home="/ah", read_only=[], allowed_domains=[]
     )
     assert rules["filesystem"]["allowRead"] == ["/a", "/s"]
     assert "/h/.ssh" not in rules["filesystem"]["denyRead"]
@@ -290,7 +290,7 @@ def test_acd_11_every_readable_place_around_the_refused_ones_is_in_the_read_list
     for name in ("alpha", "beta", ".config/other", ".config/gcloud/sub"):
         (world.home / name).mkdir(parents=True, exist_ok=True)
     allowed = sandbox_of(world, str(world.home / "docs"))["allowRead"]
-    for name in ("alpha", "beta", "docs", "AgentOS", ".config/other"):
+    for name in ("alpha", "beta", "docs", "Sakha", ".config/other"):
         assert str(world.home / name) in allowed
 
 

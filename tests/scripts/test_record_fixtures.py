@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import Provider
-from agentos.models.http import HttpResponse, HttpStream
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import Provider
+from sakha.models.http import HttpResponse, HttpStream
 from scripts.record_fixtures import PLANS, Plan, main, record
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import text_reply, tool_call_reply

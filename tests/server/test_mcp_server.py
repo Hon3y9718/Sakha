@@ -1,4 +1,4 @@
-"""Acceptance tests for AgentOS as an MCP server (docs/PLAN.md, CONN 52 to 63)."""
+"""Acceptance tests for Sakha as an MCP server (docs/PLAN.md, CONN 52 to 63)."""
 
 import asyncio
 import json
@@ -12,12 +12,12 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.core.approval import ApprovalAnswer
-from agentos.core.audit import Actor
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.mcp import REQUESTED_REVISION
-from agentos.core.models import ModelError, ToolCall
+from sakha.core.approval import ApprovalAnswer
+from sakha.core.audit import Actor
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.mcp import REQUESTED_REVISION
+from sakha.core.models import ModelError, ToolCall
 from tests.server.harness import HANG, KEY, Server, serving
 from tests.support.approval import ScriptedApprover
 from tests.support.model import Streamed, calls, says
@@ -117,8 +117,8 @@ async def test_conn_52_initialize_gives_a_session_the_one_revision_and_only_tool
         result = response.json()["result"]
         assert result["protocolVersion"] == REQUESTED_REVISION
         assert result["capabilities"] == {"tools": {}}
-        assert result["serverInfo"]["name"] == "agentos"
-        assert result["serverInfo"]["version"] == version("agentos")
+        assert result["serverInfo"]["name"] == "sakha"
+        assert result["serverInfo"]["version"] == version("sakha")
         assert len(response.headers[SESSION]) >= 20
         again = await rpc(s, client, "initialize", {"protocolVersion": REQUESTED_REVISION})
         assert again.headers[SESSION] != response.headers[SESSION]
@@ -735,7 +735,7 @@ async def test_conn_52_the_session_rules_give_the_callers_exact_instructions(
         assert tool.json()["error"]["message"] == "unknown tool"
         refused = await rpc(s, s.pair_directly("phone"), "ping")
         assert refused.json() == {
-            "error": "this endpoint is for client tokens: make one with `agentos devices add`"
+            "error": "this endpoint is for client tokens: make one with `sakha devices add`"
         }
 
 

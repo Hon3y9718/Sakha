@@ -10,15 +10,15 @@ test('DKR 5: outside a container only the listed domains are allowed and unix so
   assert.equal(config.allowAllUnixSockets, undefined);
 });
 
-test('DKR 5: only the exact value 1 of AGENTOS_IN_CONTAINER allows unix sockets', () => {
+test('DKR 5: only the exact value 1 of SAKHA_IN_CONTAINER allows unix sockets', () => {
   for (const value of ['0', '', 'true', 'yes']) {
-    assert.equal(networkConfig([], { AGENTOS_IN_CONTAINER: value }).allowAllUnixSockets, undefined, value);
+    assert.equal(networkConfig([], { SAKHA_IN_CONTAINER: value }).allowAllUnixSockets, undefined, value);
   }
-  assert.equal(networkConfig([], { AGENTOS_IN_CONTAINER: '1' }).allowAllUnixSockets, true);
+  assert.equal(networkConfig([], { SAKHA_IN_CONTAINER: '1' }).allowAllUnixSockets, true);
 });
 
 test('DKR 5: inside a container the allowed domains are unchanged', () => {
-  const config = networkConfig(['a.org'], { AGENTOS_IN_CONTAINER: '1' });
+  const config = networkConfig(['a.org'], { SAKHA_IN_CONTAINER: '1' });
   assert.deepEqual(config.allowedDomains, ['a.org']);
   assert.deepEqual(config.deniedDomains, []);
 });

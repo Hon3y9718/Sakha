@@ -3,7 +3,7 @@
 Reads `uv.lock` (all groups, installed or not) and `srt-runner/package-lock.json`.
 Unknown or ambiguous licenses fail. Overrides live in `tests/license_overrides.toml`.
 It also checks the files copied into the web interface's `static/vendor/` against the list in
-`src/agentos/web/vendored.toml`: allowed license, same hash, and nothing unlisted.
+`src/sakha/web/vendored.toml`: allowed license, same hash, and nothing unlisted.
 """
 
 from __future__ import annotations
@@ -43,8 +43,8 @@ ALLOWED: frozenset[str] = frozenset(
 # OFL-1.1 is allowed for font files only (DECISIONS 2026-12-24).
 FONT_LICENSES: frozenset[str] = frozenset({"OFL-1.1"})
 FONT_SUFFIX = ".woff2"
-VENDORED_LIST = Path("src/agentos/web/vendored.toml")
-VENDOR_DIR = Path("src/agentos/web/static/vendor")
+VENDORED_LIST = Path("src/sakha/web/vendored.toml")
+VENDOR_DIR = Path("src/sakha/web/static/vendor")
 
 Ecosystem = Literal["python", "npm"]
 

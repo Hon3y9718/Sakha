@@ -11,17 +11,17 @@ from scripts.check_dist import main
 
 VERSION = "0.0.0.1"
 WHEEL = {
-    "agentos/__init__.py": "",
-    "agentos/web/static/agentos.js": "",
-    f"agentos-{VERSION}.dist-info/METADATA": "Name: agentos\n",
+    "sakha/__init__.py": "",
+    "sakha/web/static/sakha.js": "",
+    f"sakha-{VERSION}.dist-info/METADATA": "Name: sakha\n",
 }
 SDIST = {
-    "PKG-INFO": "Name: agentos\n",
+    "PKG-INFO": "Name: sakha\n",
     "pyproject.toml": "",
     "pyproject.toml.orig": "",
     "LICENSE": "",
     "Readme.md": "",
-    "src/agentos/__init__.py": "",
+    "src/sakha/__init__.py": "",
 }
 # Built at run time so no key-shaped text sits in the repository.
 FAKE_KEY = "sk-" + "a1" * 12
@@ -29,7 +29,7 @@ FAKE_KEY = "sk-" + "a1" * 12
 
 def project(tmp_path: Path, version: str = VERSION) -> Path:
     (tmp_path / "pyproject.toml").write_text(
-        f'[project]\nname = "agentos"\nversion = "{version}"\n'
+        f'[project]\nname = "sakha"\nversion = "{version}"\n'
     )
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -37,16 +37,16 @@ def project(tmp_path: Path, version: str = VERSION) -> Path:
 
 
 def wheel(dist: Path, files: dict[str, str], version: str = VERSION) -> None:
-    with zipfile.ZipFile(dist / f"agentos-{version}-py3-none-any.whl", "w") as archive:
+    with zipfile.ZipFile(dist / f"sakha-{version}-py3-none-any.whl", "w") as archive:
         for name, text in files.items():
             archive.writestr(name, text)
 
 
 def sdist(dist: Path, files: dict[str, str], version: str = VERSION) -> None:
-    with tarfile.open(dist / f"agentos-{version}.tar.gz", "w:gz") as archive:
+    with tarfile.open(dist / f"sakha-{version}.tar.gz", "w:gz") as archive:
         for name, text in files.items():
             data = text.encode()
-            info = tarfile.TarInfo(f"agentos-{version}/{name}")
+            info = tarfile.TarInfo(f"sakha-{version}/{name}")
             info.size = len(data)
             archive.addfile(info, io.BytesIO(data))
 
@@ -96,9 +96,9 @@ def test_rel_3_clean_archives_pass_without_a_tag(tmp_path: Path):
 @pytest.mark.parametrize(
     ("in_wheel", "name"),
     [
-        (True, "agentos/.env"),
-        (True, "agentos/id_ed25519"),
-        (False, "src/agentos/server.pem"),
+        (True, "sakha/.env"),
+        (True, "sakha/id_ed25519"),
+        (False, "src/sakha/server.pem"),
         (False, ".env.production"),
         (True, "notes.txt"),
         (False, "tests/test_x.py"),
@@ -120,8 +120,8 @@ def test_rel_3_key_shaped_text_fails_without_printing_it(
 ):
     dist = project(tmp_path)
     text = f"token = {FAKE_KEY!r}\n"
-    wheel(dist, {**WHEEL, "agentos/config.py": text} if in_wheel else WHEEL)
-    sdist(dist, SDIST if in_wheel else {**SDIST, "src/agentos/config.py": text})
+    wheel(dist, {**WHEEL, "sakha/config.py": text} if in_wheel else WHEEL)
+    sdist(dist, SDIST if in_wheel else {**SDIST, "src/sakha/config.py": text})
     assert run(tmp_path) == 1
     out = capsys.readouterr()
     assert "config.py" in out.err
@@ -140,7 +140,7 @@ def test_rel_3_a_missing_archive_fails(tmp_path: Path, missing: str):
 
 def test_rel_3_a_second_wheel_fails(tmp_path: Path):
     dist = clean(tmp_path)
-    (dist / f"agentos-{VERSION}-py3-none-any.whl").rename(dist / "agentos-0.0.0.0-py3-none-any.whl")
+    (dist / f"sakha-{VERSION}-py3-none-any.whl").rename(dist / "sakha-0.0.0.0-py3-none-any.whl")
     wheel(dist, WHEEL)
     assert run(tmp_path) == 1
 
@@ -160,8 +160,8 @@ RUNNER = {
 def with_runner(tmp_path: Path, extra: dict[str, str] | None = None) -> Path:
     dist = project(tmp_path)
     files = {**RUNNER, **(extra or {})}
-    wheel(dist, {**WHEEL, **{f"agentos/{n}": t for n, t in files.items()}})
-    sdist(dist, {**SDIST, **{f"src/agentos/{n}": t for n, t in files.items()}})
+    wheel(dist, {**WHEEL, **{f"sakha/{n}": t for n, t in files.items()}})
+    sdist(dist, {**SDIST, **{f"src/sakha/{n}": t for n, t in files.items()}})
     return dist
 
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.usage import CLI_COMMANDS, USAGE
+from sakha.cli.usage import CLI_COMMANDS, USAGE
 from tests.support.terminal import Terminal
 
 NAMES = sorted({c.name for c in CLI_COMMANDS})
@@ -19,7 +19,7 @@ def test_clh_1_help_prints_the_full_list_and_touches_nothing(
     assert term.run(*argv) == 0
     assert term.out == [USAGE]
     assert term.err == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
@@ -30,13 +30,13 @@ def test_clh_2_command_help_shows_only_that_commands_rows_and_an_example(
     term = Terminal(tmp_path)
     assert term.run(name, flag) == 0
     assert term.err == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
     text = "\n".join(term.out)
     rows = [c for c in CLI_COMMANDS if c.name == name]
     for row in rows:
         assert row.usage in text
         assert row.text in text
-        assert row.example.startswith(f"agentos {name}")
+        assert row.example.startswith(f"sakha {name}")
         assert row.example in text
     for other in CLI_COMMANDS:
         if other.name != name:
@@ -53,9 +53,9 @@ def test_clh_2_help_flag_after_other_words_is_not_command_help(tmp_path: Path) -
 def test_clh_3_version_prints_the_installed_version(flag: str, tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert term.run(flag) == 0
-    assert term.out == [f"agentos {version('agentos')}"]
+    assert term.out == [f"sakha {version('sakha')}"]
     assert term.err == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_clh_4_close_unknown_command_suggests_it_and_shows_only_its_usage(tmp_path: Path) -> None:
@@ -67,7 +67,7 @@ def test_clh_4_close_unknown_command_suggests_it_and_shows_only_its_usage(tmp_pa
     assert next(c.usage for c in CLI_COMMANDS if c.name == "devices") in text
     assert USAGE not in text
     assert term.out == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_clh_4_far_unknown_command_names_it_and_lists_everything(tmp_path: Path) -> None:
@@ -76,7 +76,7 @@ def test_clh_4_far_unknown_command_names_it_and_lists_everything(tmp_path: Path)
     assert "zzzzqq" in term.err[0]
     assert USAGE in "\n".join(term.err)
     assert term.out == []
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_clh_4_unknown_command_is_escaped_for_the_terminal(tmp_path: Path) -> None:

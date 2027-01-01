@@ -5,8 +5,8 @@ from pathlib import Path
 
 from textual.widgets import OptionList
 
-from agentos.cli.grantscreen import GrantScreen
-from agentos.core.audit import AuditEvent
+from sakha.cli.grantscreen import GrantScreen
+from sakha.core.audit import AuditEvent
 from tests.cli.test_app_domains import answer, on_screen, screen_words, start
 from tests.support.chat import CONFIG as CHAT_CONFIG
 from tests.support.chat import Chat, drive, until
@@ -305,7 +305,7 @@ def test_acc_3_a_write_does_not_offer_read_only_and_still_asks_for_approval(
     )
 
     async def scenario(chat: Chat) -> None:
-        from agentos.cli.approval import ApprovalScreen
+        from sakha.cli.approval import ApprovalScreen
 
         await start(chat, "delete my report")
         words = await waiting_question(chat)
@@ -341,7 +341,7 @@ def test_acc_6_text_in_a_file_asking_to_be_trusted_grants_nothing(tmp_path: Path
     in_chat_no_defaults(tmp_path, scenario, replies)
 
 
-# ACC 8: /folders and `agentos folders` agree
+# ACC 8: /folders and `sakha folders` agree
 
 
 def no_trust_chat(tmp_path: Path, scenario: object, **options: object) -> None:
@@ -350,7 +350,7 @@ def no_trust_chat(tmp_path: Path, scenario: object, **options: object) -> None:
 
 def cli_list(chat: Chat, tmp_path: Path, *words: str) -> tuple[int, str]:
     term = Terminal(tmp_path)
-    term.environ = {"AGENTOS_HOME": str(chat.home)}
+    term.environ = {"SAKHA_HOME": str(chat.home)}
     code = term.run("folders", *words)
     return code, term.printed
 
@@ -393,7 +393,7 @@ def test_acc_8_a_folder_added_by_the_command_is_in_the_chat_list(tmp_path: Path)
 
     async def scenario(chat: Chat) -> None:
         term = Terminal(tmp_path)
-        term.environ = {"AGENTOS_HOME": str(chat.home)}
+        term.environ = {"SAKHA_HOME": str(chat.home)}
         assert term.run("folders", "add", str(docs)) == 0
         await chat.send("/folders")
         assert f"{docs.resolve()}  read and write  saved" in notices(chat)

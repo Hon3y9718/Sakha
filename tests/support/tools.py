@@ -1,7 +1,7 @@
 """A scripted tool for tests of the registry, the permission gate and the agent loop."""
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import BuiltIn, Risk, Safe, ToolOutput, ToolSource, network_asker
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.tools import BuiltIn, Risk, Safe, ToolOutput, ToolSource, network_asker
 
 
 class FakeTool:

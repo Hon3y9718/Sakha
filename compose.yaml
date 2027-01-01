@@ -1,12 +1,12 @@
-# AgentOS headless server. Start: docker compose up -d --build
-# Keys go in ./agentos.env (chmod 0600, made by you), never in this file.
-name: agentos
+# Sakha headless server. Start: docker compose up -d --build
+# Keys go in ./sakha.env (chmod 0600, made by you), never in this file.
+name: sakha
 
 services:
-  agentos:
+  sakha:
     build: .
-    image: agentos-local
-    container_name: agentos-server
+    image: sakha-local
+    container_name: sakha-server
     user: "10001:10001"
     init: true
     restart: unless-stopped
@@ -26,23 +26,23 @@ services:
     tmpfs:
       - /tmp:size=256m,mode=1777
     env_file:
-      - path: ./agentos.env
+      - path: ./sakha.env
         required: false
     # Localhost only, never 80 or 443.
     ports:
       - "127.0.0.1:8765:8765"
-    networks: [agentos-net]
+    networks: [sakha-net]
     volumes:
-      - agentos-data:/data
+      - sakha-data:/data
       # Host data folder instead of the volume (chown it to 10001:10001):
-      #   - /var/lib/agentos:/data
+      #   - /var/lib/sakha:/data
       # A folder the agent may read (use :rw to let it write):
       #   - /home/you/projects:/mnt/projects:ro
 
 networks:
-  agentos-net:
-    name: agentos-net
+  sakha-net:
+    name: sakha-net
 
 volumes:
-  agentos-data:
-    name: agentos-data
+  sakha-data:
+    name: sakha-data

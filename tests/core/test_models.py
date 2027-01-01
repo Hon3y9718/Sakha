@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.models import (
+from sakha.core.models import (
     DEFAULT_MODEL,
     SUGGESTED_MODELS,
     ModelSpec,

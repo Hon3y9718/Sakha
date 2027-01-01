@@ -6,9 +6,9 @@ from pathlib import Path
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.skills.checks import CheckedSkill, check
-from agentos.skills.library import find
-from agentos.skills.review import file_changes, list_lines, review_text
+from sakha.skills.checks import CheckedSkill, check
+from sakha.skills.library import find
+from sakha.skills.review import file_changes, list_lines, review_text
 
 RLO = chr(0x202E)
 

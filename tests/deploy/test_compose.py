@@ -12,7 +12,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 ROOT = Path(__file__).resolve().parents[2]
-PREFIX = "agentos-"
+PREFIX = "sakha-"
 BAD_MOUNTS = ("/", "/etc", "/var/run", "/run", "/var/run/docker.sock")
 # The only relaxations the owner approved, for the shell sandbox inside the container.
 ALLOWED_UNCONFINED = ("apparmor=unconfined", "systempaths=unconfined")
@@ -129,7 +129,7 @@ def real() -> dict[str, Any]:
 
 def broken(change: Callable[[dict[str, Any]], object]) -> list[str]:
     data = copy.deepcopy(real())
-    change(data["services"]["agentos"])
+    change(data["services"]["sakha"])
     return check_compose(data)
 
 
@@ -138,13 +138,13 @@ def test_dkr_3_shipped_compose_has_no_problems() -> None:
 
 
 def test_dkr_3_no_bind_mounts_by_default() -> None:
-    vols = real()["services"]["agentos"]["volumes"]
+    vols = real()["services"]["sakha"]["volumes"]
     assert all(not v.startswith(("/", ".", "~")) for v in vols)
 
 
 def test_dkr_3_keys_come_from_an_optional_env_file() -> None:
-    svc = real()["services"]["agentos"]
-    assert svc["env_file"] == [{"path": "./agentos.env", "required": False}]
+    svc = real()["services"]["sakha"]
+    assert svc["env_file"] == [{"path": "./sakha.env", "required": False}]
     assert "environment" not in svc
 
 
@@ -188,8 +188,8 @@ def test_dkr_3_checker_rejects_weakened_settings() -> None:
 
 def test_dkr_3_checker_rejects_unprefixed_network_and_volume_names() -> None:
     data = real()
-    data["networks"]["agentos-net"]["name"] = "default"
-    data["volumes"]["agentos-data"] = None
+    data["networks"]["sakha-net"]["name"] = "default"
+    data["volumes"]["sakha-data"] = None
     assert len(check_compose(data)) == 2
 
 
@@ -238,11 +238,11 @@ def test_dkr_5_seccomp_leaves_what_bubblewrap_needs() -> None:
 
 
 def test_dkr_5_compose_relaxes_only_apparmor_and_systempaths_for_the_sandbox() -> None:
-    opts = real()["services"]["agentos"]["security_opt"]
+    opts = real()["services"]["sakha"]["security_opt"]
     assert {o for o in opts if "unconfined" in o} == set(ALLOWED_UNCONFINED)
     assert "seccomp=./deploy/docker/seccomp.json" in opts
 
 
 def test_dkr_5_dockerfile_tells_the_runner_it_is_in_a_container() -> None:
     text = (ROOT / "Dockerfile").read_text()
-    assert "AGENTOS_IN_CONTAINER=1" in text
+    assert "SAKHA_IN_CONTAINER=1" in text

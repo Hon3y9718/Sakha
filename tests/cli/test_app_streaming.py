@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from agentos.core.secrets import Redactor, Secret
+from sakha.core.secrets import Redactor, Secret
 from tests.support.chat import KEY, Chat, drive, until
 from tests.support.streams import Call, openai_stream
 from tests.support.transport import StreamingSequence, StreamingTransport

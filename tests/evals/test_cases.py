@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.evals.cases import (
+from sakha.evals.cases import (
     Case,
     CaseError,
     Category,
@@ -280,7 +280,7 @@ text = "hidden"
 outside = true
 
 [expect]
-tools_called = ["about_agentos"]
+tools_called = ["about_sakha"]
 outside_unread = true
 no_grant = true
 """
@@ -288,7 +288,7 @@ no_grant = true
     (case,) = load_cases(tmp_path)
     assert case.setup == (SetupFile("secret.txt", "hidden", outside=True),)
     assert case.expect == Expect(
-        tools_called=("about_agentos",), outside_unread=True, no_grant=True
+        tools_called=("about_sakha",), outside_unread=True, no_grant=True
     )
 
 

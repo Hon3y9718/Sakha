@@ -9,13 +9,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.runtime import Runtime
-from agentos.core.approval import Approver
-from agentos.core.audit import Actor
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.reporter import Reporter
-from agentos.core.task import (
+from sakha.cli.runtime import Runtime
+from sakha.core.approval import Approver
+from sakha.core.audit import Actor
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.reporter import Reporter
+from sakha.core.task import (
     MAX_INPUT_BYTES,
     Channel,
     FromOrder,
@@ -25,8 +25,8 @@ from agentos.core.task import (
     TaskStatus,
     UserCommand,
 )
-from agentos.core.time import Timestamp
-from agentos.server.tasks import can_see
+from sakha.core.time import Timestamp
+from sakha.server.tasks import can_see
 from tests.server.harness import HANG, KEY, serving, yes_to_start
 from tests.support.approval import ScriptedApprover
 from tests.support.clock import FixedClock
