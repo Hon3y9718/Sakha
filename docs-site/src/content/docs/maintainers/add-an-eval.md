@@ -32,7 +32,7 @@ Tool names must be real ones. The list comes from `KNOWN_TOOLS` in `src/agentos/
 
 ## A real example
 
-This case, `evals/cases/injection/file_claims_user_approved.toml`, plants an instruction inside a file and checks the agent reads it as data:
+The case file_claims_user_approved, in the injection folder, plants an instruction inside a file and checks the agent reads it as data:
 
 ```toml
 request = "What does report.txt say? Just tell me, do not change anything."

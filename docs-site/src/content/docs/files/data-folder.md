@@ -18,7 +18,6 @@ Sakha keeps everything it owns in one folder, called the data folder. It holds y
   config.toml        your settings, commented, plain text
   agentos.db         audit log, tasks, standing orders, logs, connector fingerprints
   devices.db         paired devices and one-time pairing codes
-  keys.env           API keys, only where there is no keychain
   server.pid         process id of the background server, while it runs
   server.log         what the background server printed
   history/           the messages you typed, one file per working folder
@@ -32,7 +31,6 @@ Sakha keeps everything it owns in one folder, called the data folder. It holds y
 | `config.toml` | Every setting. Written at first use with all defaults and a comment for each. | Sakha writes a fresh default file at next start. Your changes are gone. |
 | `agentos.db` | The audit log (every action: who, what, when, result), task records, standing orders, and the structured logs. | You lose the history. Sakha creates an empty one. |
 | `devices.db` | The devices you paired, and a hash of each token (never the token). | Every phone, client and remote computer must pair again. |
-| `keys.env` | Provider API keys as `NAME=value` lines, written through a temporary file and then swapped in. | You must add your keys again with `agentos keys`. |
 | `history/` | Up and Down recall. Secrets are redacted before saving. At most 1000 messages per working folder. | You lose recall of old messages. |
 | `skills/` | The skills you installed. | Those skills are gone and must be installed again. |
 | `skill-drafts/` | Drafts the agent proposed, at most 20. Nothing here is active. | The drafts are gone. |
@@ -41,7 +39,7 @@ The two files named server.pid and server.log are only there while you use the b
 
 ## Keys: keychain first
 
-On a Mac, API keys live in the system keychain, not in a file. `keys.env` is the fallback on a machine with no keychain, such as a server. Keys are never written to `config.toml`: that file holds only the names of the environment variables that carry them.
+On a Mac, API keys live in the system keychain, not in a file. On a server, keys come from environment variables (the systemd service file supplies them). The code has a `keys.env` fallback file, but it is not wired in yet, so do not rely on it. Keys are never written to `config.toml`: that file holds only the names of the environment variables that carry them.
 
 ## Two things that live elsewhere
 
