@@ -23,7 +23,7 @@ The first release needs these to land. Their state is in `docs/STATE.md`.
 
 | Work | State |
 |---|---|
-| Google (Gmail, Drive, Calendar) through Google's own MCP servers | On its own branch; waits for the owner's OAuth client and a live check |
+| Google (Gmail, Drive, Calendar) through Google's own MCP servers | The connect and disconnect commands are on `main`; waits for the owner's OAuth client and a live check |
 | Folder access: own workspace, default read places, confirm dialog | On its own branch, not yet on `main` |
 | Settings and pairing step (settings over the server and web, pairing from chat) | Next |
 | The rename from `agentos` to `sakha` | Waits until every open pull request is merged |

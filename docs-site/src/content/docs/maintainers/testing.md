@@ -24,7 +24,7 @@ Sakha acts for you, so its safety rules have to hold every time. The testing rul
 
 ## How criteria and test names connect
 
-A criterion has an id, such as `GATE 3`, and a sentence in `docs/PLAN.md`. The test name starts with it, for example `test_acc_12_a_topic_that_is_not_text_is_refused` in `tests/tools/test_about.py`. That way you can search for a criterion and find its test, and a test whose criterion was removed is easy to spot. Commit messages do not carry these ids; they say in plain English what changed.
+A criterion has an id, such as `GATE 3`, and a sentence in `docs/PLAN.md`. The test name starts with it, for example `test_acc_12_topic_must_be_text` (a made-up name) in a file under `tests/tools/`. That way you can search for a criterion and find its test, and a test whose criterion was removed is easy to spot. Commit messages do not carry these ids; they say in plain English what changed.
 
 ## What a good test looks like
 

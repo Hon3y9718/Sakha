@@ -19,7 +19,7 @@ This is the maintainer's suggestion for what to work on, in order of value. Safe
 
 | # | Improve | Why | Risk | Start in |
 |---|---|---|---|---|
-| 6 | Run standing orders on the server | Orders run only inside the terminal chat. The headless server is the main place you would want them: nightly jobs with no screen open. The design doc already promises it. | Medium. Must keep invariants 1 and 2: orders may not bypass approval, and unanswered approvals are denied. | `src/agentos/server/app.py`, `src/agentos/cli/scheduler.py` |
+| 6 | Run standing orders on the server | Orders run only inside the terminal chat. The headless server is the main place you would want them: nightly jobs with no screen open. The design doc already promises it. A fix is in pull request 283, not merged yet. | Medium. Must keep invariants 1 and 2: orders may not bypass approval, and unanswered approvals are denied. | `src/agentos/server/app.py`, `src/agentos/cli/scheduler.py` |
 | 7 | Finish the install path | Until the rename and the first tag, new users cannot install with one line. | Medium. The rename touches nearly every file. | `docs/STATE-install-channels.md` |
 | 8 | Live-check the MCP server and Google | Both are built and tested against stand-ins but have never run against the real thing. | Low, but costs provider credit, so needs the owner's yes. | `docs/TODO.md`, items 120 and 147 |
 | 9 | Run the server on a real VPS end to end | The deploy guide and service file are written but never used on a host. | Medium. Needs a host. | `docs/deploy/QUICKSTART.md` |
