@@ -7,14 +7,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.time import Timestamp
-from agentos.skills.catalogue import Catalogue, build_catalogue, count_loads
-from agentos.skills.checks import CheckedSkill
-from agentos.skills.library import FoundSkill, State
-from agentos.skills.skill import Skill
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.time import Timestamp
+from sakha.skills.catalogue import Catalogue, build_catalogue, count_loads
+from sakha.skills.checks import CheckedSkill
+from sakha.skills.library import FoundSkill, State
+from sakha.skills.skill import Skill
 
 
 def make(

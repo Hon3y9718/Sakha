@@ -1,5 +1,5 @@
 /* Direction B: Quiet concierge. Light, editorial, one serif accent. */
-@font-face{font-family:"Inter";src:url("../../../src/agentos/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter";src:url("../../../src/sakha/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root{
   color-scheme:light dark;
   --paper:#faf5ec;--card:#fffdf8;--ink:#26221c;--muted:#5e564a;--rule:#e2d8c6;--rule-strong:#857a67;

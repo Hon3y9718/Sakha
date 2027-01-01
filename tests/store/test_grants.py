@@ -8,11 +8,11 @@ from uuid import UUID
 
 import pytest
 
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.config import parse_config
-from agentos.core.ids import UserId
-from agentos.core.time import Timestamp
-from agentos.store.grants import GrantError, GrantStore
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.config import parse_config
+from sakha.core.ids import UserId
+from sakha.core.time import Timestamp
+from sakha.store.grants import GrantError, GrantStore
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 
@@ -23,13 +23,13 @@ T0 = 1_766_000_000_000
 class World:
     base: Path
     home: Path  # the user's home folder
-    agentos: Path
+    sakha: Path
     audit: ListAuditLog
     store: GrantStore
 
     @property
     def file(self) -> Path:
-        return self.agentos / "config.toml"
+        return self.sakha / "config.toml"
 
     def events(self) -> list[AuditEvent]:
         return self.audit.events
@@ -43,13 +43,13 @@ class World:
 @pytest.fixture
 def world(tmp_path: Path) -> World:
     base = tmp_path.resolve()
-    home, agentos = base / "home", base / "home" / ".agentos"
-    agentos.mkdir(parents=True)
+    home, sakha = base / "home", base / "home" / ".sakha"
+    sakha.mkdir(parents=True)
     audit = ListAuditLog()
     store = GrantStore(
-        agentos, user_home=home, user=UserId.local(), clock=FixedClock(Timestamp(T0)), audit=audit
+        sakha, user_home=home, user=UserId.local(), clock=FixedClock(Timestamp(T0)), audit=audit
     )
-    return World(base, home, agentos, audit, store)
+    return World(base, home, sakha, audit, store)
 
 
 def test_acc_4_a_grant_is_saved_private_and_read_back_with_when_and_where(world: World) -> None:
@@ -70,7 +70,7 @@ def test_acc_4_the_file_stays_private_when_it_replaces_a_looser_one(world: World
     world.file.chmod(0o644)
     world.store.add(world.folder("Desktop"), "read", "cli")
     assert stat.S_IMODE(world.file.stat().st_mode) == 0o600
-    assert [p.name for p in world.agentos.iterdir()] == ["config.toml"]
+    assert [p.name for p in world.sakha.iterdir()] == ["config.toml"]
 
 
 def test_acc_4_granting_a_folder_again_replaces_its_mode(world: World) -> None:
@@ -100,7 +100,7 @@ def test_acc_4_a_grant_is_stored_as_the_resolved_path(world: World) -> None:
         "/DOCUMENTS/../.SSH",
         "/.ssh",
         "/Library/",
-        "/.AGENTOS/x",
+        "/.SAKHA/x",
     ],
 )
 def test_acc_4_a_refused_place_is_never_saved_however_it_is_spelled(
@@ -271,12 +271,12 @@ def test_acc_10_a_file_that_cannot_be_written_is_reported_and_audited(world: Wor
     desktop = world.folder("Desktop")
     world.store.add(desktop, "read", "cli")
     before = world.file.read_text()
-    world.agentos.chmod(0o500)
+    world.sakha.chmod(0o500)
     try:
         with pytest.raises(GrantError):
             world.store.add(world.folder("Docs"), "write", "cli")
     finally:
-        world.agentos.chmod(0o700)
+        world.sakha.chmod(0o700)
     assert world.file.read_text() == before
     assert (world.events()[-1].kind, world.events()[-1].outcome) == ("grant_added", "error")
 
@@ -331,7 +331,7 @@ def test_acc_4_the_folder_for_the_file_is_made_private_when_it_is_missing(tmp_pa
     base = tmp_path.resolve()
     audit = ListAuditLog()
     store = GrantStore(
-        base / "new" / "agentos",
+        base / "new" / "sakha",
         user_home=base / "home",
         user=UserId.local(),
         clock=FixedClock(Timestamp(T0)),
@@ -339,7 +339,7 @@ def test_acc_4_the_folder_for_the_file_is_made_private_when_it_is_missing(tmp_pa
     )
     (base / "desk").mkdir()
     store.add(base / "desk", "read", "cli")
-    assert stat.S_IMODE((base / "new" / "agentos").stat().st_mode) == 0o700
+    assert stat.S_IMODE((base / "new" / "sakha").stat().st_mode) == 0o700
 
 
 def test_acc_10_a_file_that_cannot_be_replaced_is_reported_and_leaves_nothing_behind(
@@ -348,7 +348,7 @@ def test_acc_10_a_file_that_cannot_be_replaced_is_reported_and_leaves_nothing_be
     world.file.mkdir()  # the file's place is taken, so the final step fails after the write
     with pytest.raises(GrantError, match="could not be written"):
         world.store.add(world.folder("Desktop"), "read", "cli")
-    assert [p.name for p in world.agentos.iterdir()] == ["config.toml"]
+    assert [p.name for p in world.sakha.iterdir()] == ["config.toml"]
     (event,) = world.events()
     assert (event.kind, event.outcome, event.actor) == (
         "grant_added",
@@ -437,7 +437,7 @@ def test_acc_4_grants_spread_over_the_file_are_gathered_into_one_block(world: Wo
     assert sorted(Path(g.path).name for g in world.store.load()[0]) == ["A", "B", "C"]
 
 
-MARK = "# Folder grants. AgentOS writes this block; change it with /folders.\n"
+MARK = "# Folder grants. Sakha writes this block; change it with /folders.\n"
 
 
 def entry(path: Path, mode: str) -> str:

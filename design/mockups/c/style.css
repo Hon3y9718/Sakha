@@ -1,5 +1,5 @@
 /* Direction C: Command bar. Keyboard-first, mono details, compact. */
-@font-face{font-family:"Inter";src:url("../../../src/agentos/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter";src:url("../../../src/sakha/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root{
   color-scheme:light dark;
   --bg:#f2f3ef;--panel:#fff;--ink:#0f1114;--muted:#4f555d;--line:#d3d6d0;--line-strong:#6f757d;

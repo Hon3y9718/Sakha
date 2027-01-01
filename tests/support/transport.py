@@ -6,8 +6,8 @@ from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.models.http import HttpResponse, HttpStream, TransportError
+from sakha.core.jsonvalue import JsonObject
+from sakha.models.http import HttpResponse, HttpStream, TransportError
 
 
 @dataclass(frozen=True)

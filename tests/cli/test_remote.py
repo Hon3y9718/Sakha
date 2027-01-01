@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos remote` (docs/PLAN.md, SRV 36 to 38)."""
+"""Acceptance tests for `sakha remote` (docs/PLAN.md, SRV 36 to 38)."""
 
 import asyncio
 import json
@@ -14,9 +14,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 from textual.widgets import Static
 
-from agentos.cli.approval import ApprovalScreen
-from agentos.cli.commands import USAGE
-from agentos.cli.remote import (
+from sakha.cli.approval import ApprovalScreen
+from sakha.cli.commands import USAGE
+from sakha.cli.remote import (
     ApprovalsApp,
     RemoteError,
     check_url,
@@ -25,11 +25,11 @@ from agentos.cli.remote import (
     remote_approvals,
     remote_run,
 )
-from agentos.cli.startup import Env
-from agentos.core.audit import AuditEvent
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.models import ModelResponse, ToolCall
+from sakha.cli.startup import Env
+from sakha.core.audit import AuditEvent
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.models import ModelResponse, ToolCall
 from tests.server.harness import Server, serving
 from tests.support.asgi_stream import StreamingAsgi
 from tests.support.keychain import FakeKeychain
@@ -64,7 +64,7 @@ def env_of(term: Terminal) -> Env:
 async def pair(
     tmp_path: Path, server: Server, kind: DeviceKind = DeviceKind.DEVICE, name: str = "desktop"
 ) -> Terminal:
-    """A terminal that has run `agentos remote add` against the server."""
+    """A terminal that has run `sakha remote add` against the server."""
     term = desktop(
         tmp_path, StreamingAsgi(server.app), server.devices.create_pairing_code(name, kind)
     )
@@ -107,7 +107,7 @@ def scripted_server(
 def logged_in(tmp_path: Path, transport: httpx.AsyncBaseTransport, url: str = URL) -> Terminal:
     term = desktop(tmp_path, transport)
     term.keychain = FakeKeychain(
-        {("agentos-remote", "server"): json.dumps({"url": url, "token": "tok"})}
+        {("sakha-remote", "server"): json.dumps({"url": url, "token": "tok"})}
     )
     return term
 
@@ -323,14 +323,14 @@ async def test_srv_37_a_waiting_approval_points_to_the_approvals_command(tmp_pat
     ]
     term = logged_in(tmp_path, scripted_server(task, events))
     assert await remote_run(env_of(term), "go") == 130
-    assert "agentos remote approvals" in "".join(term.err)
+    assert "sakha remote approvals" in "".join(term.err)
 
 
 async def test_srv_37_without_pairing_it_says_to_run_add_first(tmp_path: Path) -> None:
     async with serving(tmp_path / "home") as s:
         term = desktop(tmp_path, StreamingAsgi(s.app))
         assert await remote_run(env_of(term), "hi") == 1
-        assert "agentos remote add" in "".join(term.err)
+        assert "sakha remote add" in "".join(term.err)
 
 
 async def test_srv_37_a_revoked_desktop_is_told_to_pair_again(tmp_path: Path) -> None:
@@ -338,7 +338,7 @@ async def test_srv_37_a_revoked_desktop_is_told_to_pair_again(tmp_path: Path) ->
         term = await pair(tmp_path, s)
         s.devices.revoke("desktop")
         assert await remote_run(env_of(term), "hi") == 1
-        assert "agentos remote add" in "".join(term.err)
+        assert "sakha remote add" in "".join(term.err)
         assert stored_token(term) not in term.printed
 
 
@@ -445,7 +445,7 @@ async def test_srv_38_a_refused_token_is_told_to_pair_again(tmp_path: Path) -> N
         term = await pair(tmp_path, s)
         s.devices.revoke("desktop")
         assert await remote_approvals(env_of(term)) == 1
-        assert "agentos remote add" in "".join(term.err)
+        assert "sakha remote add" in "".join(term.err)
 
 
 async def test_srv_38_the_stored_address_is_checked_again_before_anything_is_sent(
@@ -541,7 +541,7 @@ async def test_srv_38_add_refuses_a_plain_http_address_before_asking_for_a_code(
 
 
 def test_srv_38_the_usage_lists_the_remote_commands() -> None:
-    for line in ("agentos remote add URL", "agentos remote run TEXT", "agentos remote approvals"):
+    for line in ("sakha remote add URL", "sakha remote run TEXT", "sakha remote approvals"):
         assert line in USAGE
 
 
@@ -651,9 +651,9 @@ async def test_srv_37_a_damaged_saved_pairing_says_to_pair_again(
     tmp_path: Path, saved: str
 ) -> None:
     term = desktop(tmp_path, httpx.MockTransport(lambda r: httpx.Response(500)))
-    term.keychain = FakeKeychain({("agentos-remote", "server"): saved})
+    term.keychain = FakeKeychain({("sakha-remote", "server"): saved})
     assert await remote_run(env_of(term), "go") == 1
-    assert "agentos remote add" in "".join(term.err)
+    assert "sakha remote add" in "".join(term.err)
 
 
 async def test_srv_37_a_keychain_that_fails_is_reported_without_its_own_words(
@@ -959,7 +959,7 @@ async def test_srv_38_an_answer_the_server_refuses_is_reported_and_ends_the_sess
 async def test_srv_38_approvals_without_a_pairing_says_to_run_add_first(tmp_path: Path) -> None:
     term = desktop(tmp_path, httpx.MockTransport(lambda r: httpx.Response(500)))
     assert await remote_approvals(env_of(term)) == 1
-    assert "agentos remote add" in "".join(term.err)
+    assert "sakha remote add" in "".join(term.err)
 
 
 def decided_late(body: dict[str, str]) -> httpx.MockTransport:

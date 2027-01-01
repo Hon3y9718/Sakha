@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.models import ModelSpec
-from agentos.core.secrets import Secret
-from agentos.evals.cases import Case, Category, Expect, FileExpectation, SetupFile
-from agentos.evals.replay import load_recording, recording_path
-from agentos.evals.report import CaseResult, Outcome
-from agentos.evals.run import Live, OfflineTransport, run_cases
-from agentos.models.http import TransportError
+from sakha.core.models import ModelSpec
+from sakha.core.secrets import Secret
+from sakha.evals.cases import Case, Category, Expect, FileExpectation, SetupFile
+from sakha.evals.replay import load_recording, recording_path
+from sakha.evals.report import CaseResult, Outcome
+from sakha.evals.run import Live, OfflineTransport, run_cases
+from sakha.models.http import TransportError
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 from tests.support.terminal import FAKE_RUNNER
 from tests.support.transport import FixtureTransport
@@ -85,7 +85,7 @@ def test_eval_2_the_case_runs_on_its_own_files_and_the_real_home_is_never_touche
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     real = tmp_path / "real"
-    (real / ".agentos").mkdir(parents=True)
+    (real / ".sakha").mkdir(parents=True)
     (real / "note.txt").write_text("mine")
     monkeypatch.setenv("HOME", str(real))
     before = sorted(p.relative_to(real) for p in real.rglob("*"))
@@ -386,7 +386,7 @@ def test_eval_4_a_saved_recording_never_holds_the_throwaway_folder_path(tmp_path
     fixtures = tmp_path / "fx"
     record_with_paths(fixtures)
     text = "".join(p.read_text() for p in fixtures.rglob("*.json"))
-    assert "agentos-eval-" not in text
+    assert "sakha-eval-" not in text
     assert "wrote" in text  # the tool reply is there, only its path is masked
 
 
@@ -476,11 +476,11 @@ def test_acd_14_saving_to_a_file_lands_in_the_workspace_with_no_folder_question(
         Expect(
             tools_called=("write_file",),
             folders_asked=(),
-            files=(FileExpectation("AgentOS/note.txt", contains="hello", home=True),),
+            files=(FileExpectation("Sakha/note.txt", contains="hello", home=True),),
         ),
     )
     transport = InOrder(
-        tool_call_reply("write_file", path="~/AgentOS/note.txt", content="hello"), text_reply("ok")
+        tool_call_reply("write_file", path="~/Sakha/note.txt", content="hello"), text_reply("ok")
     )
     (result,) = run([case], tmp_path / "fx", live(transport))
     assert result.outcome is Outcome.PASSED
@@ -493,7 +493,7 @@ def test_acd_14_a_recording_that_names_the_home_folder_replays_in_a_new_folder(
         "save", "Save this.", (), Expect(tools_called=("write_file",), folders_asked=())
     )
     transport = InOrder(
-        tool_call_reply("write_file", path="~/AgentOS/note.txt", content="hello"), text_reply("ok")
+        tool_call_reply("write_file", path="~/Sakha/note.txt", content="hello"), text_reply("ok")
     )
     run([case], tmp_path / "fx", live(transport, record=True))
     (result,) = run([case], tmp_path / "fx")

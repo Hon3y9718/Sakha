@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.keys import add_key
-from agentos.cli.onboarding import key_question_lines
-from agentos.cli.runtime import StartupError
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.cli.startup import start_up
-from agentos.core.config import default_secret_name
-from agentos.core.models import PROVIDER_PAGES, SUGGESTED_MODELS, ModelSpec, Provider
+from sakha.cli.keys import add_key
+from sakha.cli.onboarding import key_question_lines
+from sakha.cli.runtime import StartupError
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.cli.startup import start_up
+from sakha.core.config import default_secret_name
+from sakha.core.models import PROVIDER_PAGES, SUGGESTED_MODELS, ModelSpec, Provider
 from tests.support.keychain import FakeKeychain
 from tests.support.terminal import KEY, Terminal
 
@@ -42,7 +42,7 @@ def test_set_19_the_key_question_names_provider_secret_model_storage_and_key_pag
     shown = "\n".join(said)
     page = PROVIDER_PAGES[provider]
     assert (
-        f"AgentOS needs your {page.display_name} API key ({default_secret_name(provider)})" in shown
+        f"Sakha needs your {page.display_name} API key ({default_secret_name(provider)})" in shown
     )
     assert f"to talk to {provider.value}:{SUGGESTED_MODELS[provider][0]}" in shown
     assert page.key_page.startswith("https://")
@@ -67,12 +67,12 @@ def test_set_19_the_first_run_shows_a_welcome_and_numbered_steps_then_what_to_ty
     term = first_run(tmp_path, "", "y", KEY)
     start_up(term.env())
     shown = "\n".join(term.err)
-    assert "Welcome to AgentOS" in shown
+    assert "Welcome to Sakha" in shown
     positions = [shown.index(marker) for marker in ("1.", "2.", "3.")]
     assert positions == sorted(positions)
     assert "OpenAI API key (OPENAI_API_KEY)" in shown
     last = shown.splitlines()[-1]
-    for command in ("agentos", "agentos serve", "agentos --help", "openai:gpt-4.1-mini"):
+    for command in ("sakha", "sakha serve", "sakha --help", "openai:gpt-4.1-mini"):
         assert command in last
     assert KEY not in term.printed
 
@@ -116,12 +116,12 @@ def test_set_19_with_no_terminal_it_prints_the_plain_steps_and_exits_2(tmp_path:
     assert "OpenAI" in shown
     assert "OPENAI_API_KEY" in shown
     assert "https://platform.openai.com" in shown
-    assert "agentos keys" in shown
+    assert "sakha keys" in shown
     assert "\x1b" not in shown
     assert "Field required" not in shown
 
 
-@pytest.mark.parametrize(("may_skip", "words"), [(True, "press Enter"), (False, "agentos keys")])
+@pytest.mark.parametrize(("may_skip", "words"), [(True, "press Enter"), (False, "sakha keys")])
 def test_set_19_the_last_line_says_how_to_use_another_provider_for_this_kind_of_prompt(
     may_skip: bool, words: str
 ) -> None:
@@ -162,9 +162,9 @@ def test_onb_2_enter_instead_of_a_key_goes_back_to_the_provider_question(tmp_pat
 def test_onb_5_with_no_terminal_nothing_is_asked_or_written(tmp_path: Path) -> None:
     term = Terminal(tmp_path, interactive=False)
     term.environ = {}
-    with pytest.raises(StartupError, match="agentos keys"):
+    with pytest.raises(StartupError, match="sakha keys"):
         start_up(term.env())
-    assert not (term.agentos / "config.toml").exists()
+    assert not (term.sakha / "config.toml").exists()
     assert term.keychain.items == {}
 
 
@@ -174,7 +174,7 @@ def test_set_19_the_welcome_and_the_last_line_are_coloured_on_a_colour_terminal(
     term = first_run(tmp_path, "", "y", KEY, TERM="xterm-256color")
     start_up(term.env())
     assert term.err[0].startswith("\x1b[")
-    assert "Welcome to AgentOS" in term.err[0]
+    assert "Welcome to Sakha" in term.err[0]
     assert term.err[-1].startswith("\x1b[")
     assert "done" in term.err[-1]
 

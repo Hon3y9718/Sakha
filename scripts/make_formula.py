@@ -14,7 +14,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-FORMULA_NAME = "agentos"
+FORMULA_NAME = "sakha"
 REPOSITORY = "https://github.com/Sakha-AI/Sakha"
 _VERSION = re.compile(r"\d+(\.\d+)*((a|b|rc)\d+|\.dev\d+)?")
 _PREFIX = re.compile(r"https://[A-Za-z0-9._~/-]+/")

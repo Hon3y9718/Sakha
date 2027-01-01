@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.ids import TaskId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ModelError, ToolCall
-from agentos.core.task import Channel, Task, UserCommand
-from agentos.web.pages import StatusInfo
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.ids import TaskId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ModelError, ToolCall
+from sakha.core.task import Channel, Task, UserCommand
+from sakha.web.pages import StatusInfo
 from tests.server.harness import HANG, Server, serving
 from tests.support.model import Streamed, calls, says
 from tests.web.test_app import SCRIPT, Page
@@ -38,7 +38,7 @@ from tests.web.test_shell import SETTINGS, Shape
 
 pytestmark = pytest.mark.anyio
 
-AGENT = Actor("agent", "AgentOS")
+AGENT = Actor("agent", "Sakha")
 STATE_WORDS = ("Running", "Waiting for you", "Done", "Failed", "Cancelled")
 
 
@@ -149,7 +149,7 @@ async def test_wrd_7_tool_output_is_in_a_labelled_plain_text_block_and_html_in_i
         assert Page(page).problems == []
         [row] = re.findall(r'<details class="tool"[^>]*>.*?</details>', main_of(page), re.S)[-1:]
         [block] = re.findall(r'<div class="untrusted">(.*?)</div>', row, re.S)
-        assert "Plain text from read_file. Not written by AgentOS." in block
+        assert "Plain text from read_file. Not written by Sakha." in block
         assert "&lt;i&gt;bold.txt" in block
         assert "<i>bold" not in page
 
@@ -186,7 +186,7 @@ async def test_wrd_8_with_no_character_the_card_has_none_and_a_task_not_waiting_
         tmp_path / "home", *script, approvals=True, allowed=target.parent, options=SETTINGS
     ) as server:
         cookie = await paired_browser(server)
-        server.devices.set_assistant("laptop", "AgentOS", "none")
+        server.devices.set_assistant("laptop", "Sakha", "none")
         phone = server.pair_directly("my-phone")
         task_id = task_id_of(await send(server, cookie, "clean up"))
         await waiting_request(server, phone)
@@ -447,7 +447,7 @@ async def test_wrd_7_each_record_reads_as_its_own_entry_with_its_kind_and_state(
         assert kind_of(returned) == " tool"
         assert row_of(returned) == (" open", "", "Output")
         assert (badges_of(returned), text_of(returned)) == ([("ok", "OK")], "fine")
-        assert "Plain text from lookup. Not written by AgentOS." in returned
+        assert "Plain text from lookup. Not written by Sakha." in returned
 
         failed = entry_of(page, "other result")
         assert row_of(failed) == (" open", "stop", "Error")
@@ -468,7 +468,7 @@ async def test_wrd_7_each_record_reads_as_its_own_entry_with_its_kind_and_state(
         cancelled = entry_of(page, "Cancelled by laptop")
         assert (badges_of(cancelled), text_of(cancelled)) == ([("danger", "Cancelled")], "")
 
-        reply = entry_of(page, "AgentOS")
+        reply = entry_of(page, "Sakha")
         assert (kind_of(reply), badges_of(reply), text_of(reply)) == (
             " ai",
             [("ok", "Done")],
@@ -508,13 +508,13 @@ async def test_wrd_7_a_failed_or_cancelled_task_ends_with_a_red_assistant_entry(
     ) as server:
         cookie = await paired_browser(server)
         failed = entry_of(
-            (await task_page(server, cookie, await finished_task(server, cookie))).text, "AgentOS"
+            (await task_page(server, cookie, await finished_task(server, cookie))).text, "Sakha"
         )
         assert (kind_of(failed), badges_of(failed)) == (" ai", [("danger", "Failed")])
         task_id = task_id_of(await send(server, cookie, "wait"))
         await post(server, cookie, f"/task/{task_id}/cancel", {}, token_page=f"/task/{task_id}")
         await server.ended(server.pair_directly("watcher2"), task_id)
-        cancelled = entry_of((await task_page(server, cookie, task_id)).text, "AgentOS")
+        cancelled = entry_of((await task_page(server, cookie, task_id)).text, "Sakha")
         assert (kind_of(cancelled), badges_of(cancelled), text_of(cancelled)) == (
             " ai",
             [("danger", "Cancelled")],

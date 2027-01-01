@@ -13,18 +13,18 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agentos.core.audit import AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.time import Timestamp
-from agentos.skills.checks import content_hash
-from agentos.skills.fetch import (
+from sakha.core.audit import AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.time import Timestamp
+from sakha.skills.checks import content_hash
+from sakha.skills.fetch import (
     MAX_DOWNLOAD,
     FetchedSkill,
     FetchError,
     HostNotApproved,
     fetch_skill,
 )
-from agentos.skills.sources import Source, hosts_to_contact, parse_source
+from sakha.skills.sources import Source, hosts_to_contact, parse_source
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "skills"
 SKILL_MD = "---\nname: report\ndescription: Write the weekly report.\n---\nDo the thing.\n"
@@ -464,7 +464,7 @@ def test_chat_13_sends_no_credentials_cookies_or_tokens(monkeypatch: pytest.Monk
         assert not names & {"authorization", "cookie", "proxy-authorization"}
         assert "ghp_secret" not in str(request.headers)
         assert request.headers["accept-encoding"] == "identity"
-        assert "agentos" in request.headers["user-agent"]
+        assert "sakha" in request.headers["user-agent"]
 
 
 def test_chat_13_a_download_over_five_mib_is_cut_while_reading() -> None:
@@ -540,7 +540,7 @@ def test_chat_17_failures_and_stops_are_audited_too() -> None:
 
 
 def test_chat_17_every_download_leaves_a_log_record(caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="agentos.events"):
+    with caplog.at_level(logging.INFO, logger="sakha.events"):
         Run(github_server()).go("https://github.com/acme/skills")
     (record,) = [r for r in caplog.records if getattr(r, "event", "") == "skill_fetched"]
     data = vars(record)["data"]
@@ -554,7 +554,7 @@ def test_chat_17_every_download_leaves_a_log_record(caplog: pytest.LogCaptureFix
 def test_chat_17_a_failed_download_is_logged_as_a_warning(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.INFO, logger="agentos.events"), pytest.raises(FetchError):
+    with caplog.at_level(logging.INFO, logger="sakha.events"), pytest.raises(FetchError):
         Run(Server({})).go("https://example.org/report.zip")
     (record,) = [r for r in caplog.records if getattr(r, "event", "") == "skill_fetched"]
     assert record.levelno == logging.WARNING

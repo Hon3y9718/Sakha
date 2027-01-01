@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs agentos; if missing, installs the checksum-verified release wheel with uv first.
+// Runs sakha; if missing, installs the checksum-verified release wheel with uv first.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const { version } = JSON.parse(readFileSync(new URL("../package.json", import.me
 const base =
   process.env.SAKHA_RELEASE_BASE ??
   `https://github.com/Sakha-AI/Sakha/releases/download/v${version}/`;
-const wheel = `agentos-${version}-py3-none-any.whl`;
+const wheel = `sakha-${version}-py3-none-any.whl`;
 
 const fail = (message) => {
   console.error(message);
@@ -32,8 +32,8 @@ const fetchBytes = async (name) => {
 };
 
 const args = process.argv.slice(2);
-// An agentos already on PATH runs first, by design (docs/install.md); nothing is checked for it.
-let status = run("agentos", args);
+// An sakha already on PATH runs first, by design (docs/install.md); nothing is checked for it.
+let status = run("sakha", args);
 if (status === null) {
   if (spawnSync("uv", ["--version"]).error) {
     fail(
@@ -53,6 +53,6 @@ if (status === null) {
   const path = join(mkdtempSync(join(tmpdir(), "sakha-")), wheel);
   writeFileSync(path, bytes);
   if (run("uv", ["tool", "install", path]) !== 0) fail("uv could not install Sakha.");
-  status = run("agentos", args) ?? fail("agentos is not on PATH after install; run `uv tool update-shell`.");
+  status = run("sakha", args) ?? fail("sakha is not on PATH after install; run `uv tool update-shell`.");
 }
 process.exit(status);

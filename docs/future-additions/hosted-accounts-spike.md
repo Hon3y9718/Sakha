@@ -6,7 +6,7 @@ the paused Google and hands work decided). Written 2026-12-25. It is the first s
 
 ## 1. Why a spike first
 
-The biggest unknowns of a hosted AgentOS are isolation (one account must never touch another) and
+The biggest unknowns of a hosted Sakha are isolation (one account must never touch another) and
 the cost of one instance per account. A spike answers both with a small, throwaway build before
 any real design or any user is involved. It is allowed to be ugly. It is not allowed to touch real
 accounts, real keys or real data.
@@ -16,7 +16,7 @@ accounts, real keys or real data.
 1. Can two accounts run on one machine so that neither can read, change or even see the other, even
    when one of them is hostile?
 2. What does one idle and one busy instance cost in memory, CPU, disk and start-up time?
-3. Does the device login flow (`agentos login`) work end to end and stay safe?
+3. Does the device login flow (`sakha login`) work end to end and stay safe?
 4. Which pieces of the open core must change for account ids, and how big is that change?
 
 If the answers are bad (isolation cannot be shown, or cost per account is far too high), we stop
@@ -31,8 +31,8 @@ In:
   data folder, CPU, memory, disk and process limits.
 - A small throwaway gateway that maps a request to an account and starts or stops that account's
   instance.
-- The device login flow with a fake browser step: `agentos login` prints a code, a test script
-  approves it as the account, the terminal receives a device credential, `agentos logout` and a
+- The device login flow with a fake browser step: `sakha login` prints a code, a test script
+  approves it as the account, the terminal receives a device credential, `sakha logout` and a
   revoke from the account side both work.
 - Scripted model: a recorded or scripted model provider. **No real model calls and no real keys.**
 - Account-id plumbing in a scratch copy of the core, to measure how many places change.

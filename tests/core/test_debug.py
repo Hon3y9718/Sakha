@@ -9,8 +9,8 @@ import uuid
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditEvent, Outcome
-from agentos.core.debug import (
+from sakha.core.audit import Actor, AuditEvent, Outcome
+from sakha.core.debug import (
     DebugLevel,
     LogLine,
     TaskTrace,
@@ -18,10 +18,10 @@ from agentos.core.debug import (
     redacted_config,
     timeline_markdown,
 )
-from agentos.core.ids import TaskId, UserId
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.time import Timestamp
+from sakha.core.ids import TaskId, UserId
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.time import Timestamp
 
 TASK = TaskId(uuid.uuid7())
 NO_SECRETS = Redactor([])
@@ -58,7 +58,7 @@ def log(
     return LogLine(
         at=Timestamp(at),
         level=level,
-        logger="agentos.core.agent",
+        logger="sakha.core.agent",
         event=event,
         task=str(TASK),
         step=1,
@@ -446,7 +446,7 @@ def test_dbg_2_every_kind_of_step_reads_in_plain_words() -> None:
         f"{when('01.500')}: Approval denied by local through web on device p1; comment: no",
         f"{when('01.550')}: Approval denied by unknown; reason: no answer in time",
         f"{when('01.700')}: Model call to m: unknown tokens in, unknown tokens out, unknown ms",
-        f"{when('01.750')}: Error in model_call (agentos.core.agent): m; details: "
+        f"{when('01.750')}: Error in model_call (sakha.core.agent): m; details: "
         '{"result": "error"}',
         f"{when('01.800')}: Task failed: step limit reached",
         f"{when('01.900')}: Task ended",
@@ -465,7 +465,7 @@ def test_dbg_2_a_full_run_reads_as_one_numbered_story() -> None:
         f'1. {when("01.000")}: Request from the user: "send the budget email to bob"\n'
         f"2. {when('02.000')}: Model call to openai/gpt-5: 120 tokens in, 33 tokens out, 840 ms, "
         "cost 0.0123, stopped: end_turn\n"
-        f"3. {when('02.500')}: Retry (agentos.core.agent): slow; details: "
+        f"3. {when('02.500')}: Retry (sakha.core.agent): slow; details: "
         '{"attempt": 2}\n'
         f"4. {when('03.000')}: The gate allowed send_email (rule risky_action, reason: sending "
         'email is risky); arguments: {"to": "bob@example.com", "body": "the budget is 12000"}\n'
@@ -482,7 +482,7 @@ def test_dbg_3_a_summary_run_shows_only_sizes_and_hashes_for_text() -> None:
         f"## Task {TASK}\n\n"
         f'1. {when("01.000")}: Request from the user: "[28 chars, #3029369912ff]"\n'
         f"2. {when('02.000')}: Model call to openai/gpt-5: 120 tokens in, 33 tokens out, 840 ms\n"
-        f"3. {when('02.500')}: Retry (agentos.core.agent): [4 chars, #5e0cf7bd1dfa]; details: "
+        f"3. {when('02.500')}: Retry (sakha.core.agent): [4 chars, #5e0cf7bd1dfa]; details: "
         '{"attempt": 2}\n'
         f"4. {when('03.000')}: The gate allowed send_email (rule risky_action, reason: sending "
         'email is risky); arguments: {"to": "[15 chars, #5ff860bf1190]", '
@@ -498,7 +498,7 @@ def test_dbg_2_log_lines_and_events_are_merged_by_time_with_the_event_first_on_a
     logs = [log("retry", at=5_000, message="r"), log("retry", at=500, message="early")]
     text = timeline(events, logs)
     assert text.index("early") < text.index("Task ended") < text.index("Request")
-    assert text.index("Request") < text.index("Retry (agentos.core.agent): r")
+    assert text.index("Request") < text.index("Retry (sakha.core.agent): r")
 
 
 def test_dbg_3_summary_records_keep_ids_names_and_numbers_and_hide_text() -> None:
@@ -533,7 +533,7 @@ def test_dbg_3_summary_records_keep_ids_names_and_numbers_and_hide_text() -> Non
             "task": str(TASK),
             "at": 2500,
             "level": "WARNING",
-            "logger": "agentos.core.agent",
+            "logger": "sakha.core.agent",
             "event": "retry",
             "step": 1,
             "message": "[4 chars, #5e0cf7bd1dfa]",

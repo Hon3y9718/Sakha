@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 
-from agentos.core.approval import UserCancelled
-from agentos.core.config import PolicyConfig, ShellConfig
-from agentos.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ToolCall
-from agentos.core.tools import (
+from sakha.core.approval import UserCancelled
+from sakha.core.config import PolicyConfig, ShellConfig
+from sakha.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ToolCall
+from sakha.core.tools import (
     Refused,
     Risky,
     Safe,
@@ -27,9 +27,9 @@ from agentos.core.tools import (
     ToolRegistry,
     network_asker,
 )
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.runner import RunnerClient, RunnerError
-from agentos.tools.shell import ShellTool, find_runner_script, run_env, sandbox_config, start_shell
+from sakha.tools.folders import OLD_QUARANTINE_NAME, AllowedFolders
+from sakha.tools.runner import RunnerClient, RunnerError
+from sakha.tools.shell import ShellTool, find_runner_script, run_env, sandbox_config, start_shell
 from tests.support.asker import Asker
 from tests.support.schema import argument_types
 
@@ -42,7 +42,7 @@ class World:
     work: Path
     outside: Path
     home: Path
-    agentos: Path
+    sakha: Path
     pidfile: Path  # what the stand-in runner did
 
 
@@ -54,10 +54,10 @@ def world(tmp_path: Path) -> World:
         base / "work",
         base / "outside",
         base / "home",
-        base / "home" / ".agentos",
+        base / "home" / ".sakha",
         base / "pids",
     )
-    for folder in (w.work / "sub", w.work / ".ssh", w.outside, w.agentos):
+    for folder in (w.work / "sub", w.work / ".ssh", w.outside, w.sakha):
         folder.mkdir(parents=True)
     (w.work / "file.txt").write_text("x")
     (w.work / "out_link").symlink_to(w.outside)
@@ -66,7 +66,7 @@ def world(tmp_path: Path) -> World:
 
 @pytest.fixture
 def folders(world: World) -> Iterator[AllowedFolders]:
-    allowed = AllowedFolders([world.work], home=world.home, agentos_home=world.agentos)
+    allowed = AllowedFolders([world.work], home=world.home, sakha_home=world.sakha)
     yield allowed
     allowed.close()
 
@@ -87,7 +87,7 @@ def make_tool(
         runner,
         trusted=trusted,
         home=world.home,
-        agentos_home=world.agentos,
+        sakha_home=world.sakha,
     )
 
 
@@ -221,9 +221,10 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
             f"{root}/**/.git/config",
             f"{root}/**/*.keychain",
             f"{root}/**/*.keychain-db",
-            f"{root}/**/.agentos-quarantine",
+            f"{root}/**/.sakha-quarantine",
+            f"{root}/**/{OLD_QUARANTINE_NAME}",
         )
-    ] + ["/h/.agentos", "/h/.cargo/credentials*", *credentials]
+    ] + ["/h/.sakha", "/h/.cargo/credentials*", *credentials]
     plantable = [
         f"{root}/**/{name}{tail}"
         for root in ("/w/a", "/w/b")
@@ -249,7 +250,7 @@ def test_sh_2_the_sandbox_rules_allow_only_allowed_folders_and_scratch_and_deny_
         roots=["/w/a", "/w/b"],
         scratch="/s",
         home="/h",
-        agentos_home="/h/.agentos",
+        sakha_home="/h/.sakha",
         read_only=["/h/.cargo/bin", "/h/.rustup"],
         allowed_domains=["example.com"],
     ) == {
@@ -327,7 +328,7 @@ def test_sh_13_each_run_gets_a_private_scratch_folder_that_is_gone_afterwards(
     assert seen == {key: [True, "0o700"] for key in ("HOME", "TMPDIR", "CARGO_HOME")}
     scratch = scratch_of(world)
     assert scratch.parent == Path(tempfile.gettempdir()).resolve()
-    assert scratch.name.startswith("agentos-shell-")
+    assert scratch.name.startswith("sakha-shell-")
     assert not scratch.exists()
 
 
@@ -426,7 +427,7 @@ def test_sh_5_the_model_gets_a_capped_copy_and_the_audit_log_the_kept_output(
 def test_sh_21_the_tool_exists_only_if_the_startup_check_passes(
     world: World, folders: AllowedFolders
 ) -> None:
-    kwargs = {"home": world.home, "agentos_home": world.agentos}
+    kwargs = {"home": world.home, "sakha_home": world.sakha}
     good = asyncio.run(
         start_shell(
             folders, ShellConfig(), runner_command=[sys.executable, FAKE, "check_ok"], **kwargs
@@ -458,7 +459,7 @@ def test_sh_1_without_node_on_the_configured_path_the_tool_is_not_created(
                 folders,
                 ShellConfig(path="/nonexistent"),
                 home=world.home,
-                agentos_home=world.agentos,
+                sakha_home=world.sakha,
             )
         )
 
@@ -523,7 +524,7 @@ def test_sh_17_describing_a_call_with_a_bad_command_still_shows_what_was_asked(
     assert tool.describe({"command": ""}) == "run in .: "
 
 
-def test_sh_3_the_run_message_names_the_run_the_command_and_the_agentos_folder(
+def test_sh_3_the_run_message_names_the_run_the_command_and_the_sakha_folder(
     world: World, folders: AllowedFolders
 ) -> None:
     sent = stdout_json(run(make_tool(world, folders, "echo_run"), command="echo hi"))
@@ -531,14 +532,14 @@ def test_sh_3_the_run_message_names_the_run_the_command_and_the_agentos_folder(
     assert len(sent["id"]) == 32
     assert int(sent["id"], 16) >= 0
     filesystem = sent["config"]["filesystem"]
-    assert str(world.agentos) in filesystem["denyRead"]
-    assert str(world.agentos) in filesystem["denyWrite"]
+    assert str(world.sakha) in filesystem["denyRead"]
+    assert str(world.sakha) in filesystem["denyWrite"]
 
 
 def test_sh_21_the_tool_started_from_the_check_uses_the_configured_path_limits_and_runner_env(
     world: World, folders: AllowedFolders
 ) -> None:
-    kwargs = {"home": world.home, "agentos_home": world.agentos}
+    kwargs = {"home": world.home, "sakha_home": world.sakha}
     config = ShellConfig(timeout_secs=1, path="/usr/bin:/bin")
     echo = asyncio.run(
         start_shell(folders, config, runner_command=[sys.executable, FAKE, "echo_env"], **kwargs)
@@ -566,7 +567,7 @@ def test_sh_1_the_node_found_on_the_configured_path_runs_the_runner_script(
             folders,
             ShellConfig(path=f"{bin_folder}:/usr/bin"),
             home=world.home,
-            agentos_home=world.agentos,
+            sakha_home=world.sakha,
         )
     )
     assert tool.name == "shell"
@@ -908,7 +909,7 @@ def test_ask_9_the_question_the_user_sees_starts_with_the_tier_and_reason(
 
 
 def test_ins_runner_script_prefers_the_checkout_copy_over_a_packaged_one(tmp_path: Path) -> None:
-    package = tmp_path / "src" / "agentos"
+    package = tmp_path / "src" / "sakha"
     for folder in (package / "srt-runner", tmp_path / "srt-runner"):
         folder.mkdir(parents=True)
         (folder / "runner.mjs").write_text("")
@@ -916,7 +917,7 @@ def test_ins_runner_script_prefers_the_checkout_copy_over_a_packaged_one(tmp_pat
 
 
 def test_ins_runner_script_falls_back_to_the_packaged_copy(tmp_path: Path) -> None:
-    package = tmp_path / "site-packages" / "agentos"
+    package = tmp_path / "site-packages" / "sakha"
     (package / "srt-runner").mkdir(parents=True)
     (package / "srt-runner" / "runner.mjs").write_text("")
     assert find_runner_script(package) == package / "srt-runner" / "runner.mjs"
@@ -927,15 +928,15 @@ def _runner_env_names(
 ) -> set[str]:
     monkeypatch.setenv("SECRET_TOKEN", "x")
     if flag is None:
-        monkeypatch.delenv("AGENTOS_IN_CONTAINER", raising=False)
+        monkeypatch.delenv("SAKHA_IN_CONTAINER", raising=False)
     else:
-        monkeypatch.setenv("AGENTOS_IN_CONTAINER", flag)
+        monkeypatch.setenv("SAKHA_IN_CONTAINER", flag)
     tool = asyncio.run(
         start_shell(
             folders,
             ShellConfig(timeout_secs=1, path="/usr/bin:/bin"),
             home=world.home,
-            agentos_home=world.agentos,
+            sakha_home=world.sakha,
             runner_command=[sys.executable, FAKE, "echo_env"],
         )
     )
@@ -952,5 +953,5 @@ def test_dkr_5_runner_env_is_scrubbed_unless_the_container_flag_is_exactly_1(
         "PATH",
         "HOME",
         "LANG",
-        "AGENTOS_IN_CONTAINER",
+        "SAKHA_IN_CONTAINER",
     }

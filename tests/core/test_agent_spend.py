@@ -3,16 +3,16 @@
 import asyncio
 from decimal import Decimal
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.config import PolicyConfig, Price
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import ModelError, ModelSpec, ToolCall
-from agentos.core.pricing import SpendMeter
-from agentos.core.secrets import Redactor
-from agentos.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolRegistry
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.config import PolicyConfig, Price
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import ModelError, ModelSpec, ToolCall
+from sakha.core.pricing import SpendMeter
+from sakha.core.secrets import Redactor
+from sakha.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolRegistry
 from tests.support.approval import ScriptedApprover
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock

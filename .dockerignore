@@ -17,7 +17,7 @@ mutants
 __pycache__
 **/__pycache__
 **/node_modules
-src/agentos/srt-runner
+src/sakha/srt-runner
 tests
 docs
 design
@@ -27,4 +27,4 @@ static
 target
 .DS_Store
 *.env
-agentos.env
+sakha.env

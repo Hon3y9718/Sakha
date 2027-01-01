@@ -12,12 +12,12 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from agentos.core.approval import ApprovalRequest
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
-from agentos.core.task import Channel, Sender, Task, UserCommand
-from agentos.web.guard import WebSettings
-from agentos.web.pages import StatusInfo
+from sakha.core.approval import ApprovalRequest
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
+from sakha.core.task import Channel, Sender, Task, UserCommand
+from sakha.web.guard import WebSettings
+from sakha.web.pages import StatusInfo
 from tests.server.harness import KEY, T0, Server, serving
 from tests.support.logs import capturing, data
 from tests.support.model import says
@@ -120,7 +120,7 @@ async def revoke_form_token(server: Server, cookie: str, name: str) -> str:
 
 
 def put_log(server: Server, at: int, event: str, task: str | None = None, **data: object) -> None:
-    record = logging.LogRecord("agentos.test", logging.INFO, __file__, 1, event, None, None)
+    record = logging.LogRecord("sakha.test", logging.INFO, __file__, 1, event, None, None)
     record.created = at / 1000
     record.event = event
     record.data = data
@@ -485,7 +485,7 @@ async def test_web_19_each_page_says_what_it_is(tmp_path: Path, path: str, title
     async with serving(tmp_path, options=SETTINGS) as server:
         cookie = await paired_browser(server)
         text = (await get(server, path, cookie)).text
-        assert f"<title>{title} - AgentOS</title>" in text
+        assert f"<title>{title} - Sakha</title>" in text
         assert f'data-page="{title.lower()}"' in text
 
 

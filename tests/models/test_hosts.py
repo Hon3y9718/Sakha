@@ -2,8 +2,8 @@
 
 import pytest
 
-from agentos.core.models import Provider
-from agentos.models.hosts import provider_host
+from sakha.core.models import Provider
+from sakha.models.hosts import provider_host
 
 KNOWN = {
     Provider.OPENAI: "api.openai.com",

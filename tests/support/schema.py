@@ -2,7 +2,7 @@
 
 import json
 
-from agentos.core.tools import Tool
+from sakha.core.tools import Tool
 
 
 def argument_types(tool: Tool) -> dict[str, str]:

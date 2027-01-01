@@ -12,8 +12,8 @@ Plan: PLAN "Headless server (SRV)", SRV 1-39; items 45, 56, 57, 58, 65, 68, 69, 
 | 65 | HTTP API: auth, pairing, tasks | headless-api | #58 | merged |
 | 68 | approvals and event stream routes | headless-events | #67 | merged |
 | 69 | metrics, health, monitor text (command registered in 70) | headless-metrics | #64 | merged |
-| 70 | `agentos serve`, `agentos devices`, `agentos monitor`, meter wiring | headless-serve | #70 | merged |
-| 75 | `agentos remote` | headless-75-remote | #78 | merged |
+| 70 | `sakha serve`, `sakha devices`, `sakha monitor`, meter wiring | headless-serve | #70 | merged |
+| 75 | `sakha remote` | headless-75-remote | #78 | merged |
 | 76 | deployment, credentials, `serve --check` | | | after 58, 70 |
 | 94 | live end to end on the VPS | | | runbook the owner runs, last |
 
@@ -24,8 +24,8 @@ Notes:
 
 ## Stopped 2026-12-24 (session closed)
 - Merged into `headless`: 45 (#51), 57 (#54), 56 (#57), 65 (#58), 68 (#67), 69 (#64); `cli` merged in with chat's work (meter kept in `with_system_prompt`, test added). Full suite 3155 passed, ruff, pyright and licences clean at f24a751.
-- In flight: item 70 (`agentos serve`, `devices`, `monitor`, meter wiring, spend refusal of new tasks), worker in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve`; it was just started, so expect uncommitted or no work: check `git status` there, then resume the worker or start a new one with the same brief (see this file's row 70 and PLAN SRV 1, 21, 23-27).
-- Next: 75 (`agentos remote`, after 70), 76 (deployment, after 58 and 70). 58 and 94 need the user's VPS. The web interface PM may start from `headless` (told the coordinator).
+- In flight: item 70 (`sakha serve`, `devices`, `monitor`, meter wiring, spend refusal of new tasks), worker in worktree `.claude/worktrees/agent-ab9a47d410733f218`, branch `headless-serve`; it was just started, so expect uncommitted or no work: check `git status` there, then resume the worker or start a new one with the same brief (see this file's row 70 and PLAN SRV 1, 21, 23-27).
+- Next: 75 (`sakha remote`, after 70), 76 (deployment, after 58 and 70). 58 and 94 need the user's VPS. The web interface PM may start from `headless` (told the coordinator).
 
 ## Resumed 2026-12-24
 - Item 70: the earlier worker left uncommitted work in `.claude/worktrees/agent-ab9a47d410733f218` (134 tests, ruff and pyright passing). A new worker is finishing it in that worktree: test gaps for SRV 1, 21 (running task, no price), 27; mutation; PR into `headless`.
@@ -35,5 +35,5 @@ Notes:
 - Item 75 merged (PR #78): tests/cli and tests/server 964 passed, ruff, pyright and licences clean. Left: 58 and 94 (the user's VPS), then 76 (after 58). Nothing running.
 
 ## Merged with main 2026-12-25
-- `main` (web, evals, wizards, folder trust, standing orders) merged into `headless`. Main already held headless up to item 70 (the web step was built from it), so main's files were kept and only item 75 (`agentos remote`) was laid on top; its three forms are rows of the one table in `cli/usage.py`. No existing test changed. One pull request from `headless` into `main` is open for the owner.
+- `main` (web, evals, wizards, folder trust, standing orders) merged into `headless`. Main already held headless up to item 70 (the web step was built from it), so main's files were kept and only item 75 (`sakha remote`) was laid on top; its three forms are rows of the one table in `cli/usage.py`. No existing test changed. One pull request from `headless` into `main` is open for the owner.
 - Left, all on the owner's VPS: 58 (Linux sandbox), then 76 (deployment, `serve --check`), then 94 (live end to end, after the owner approves the model and its cost). Each is a runbook the owner runs in their own SSH session; agents never get the VPS login, SSH access or its keys (owner rule, PR #133). Nothing running.

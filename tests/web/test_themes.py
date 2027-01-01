@@ -6,16 +6,16 @@ from pathlib import Path
 
 import pytest
 
-from agentos.web.shell import THEMES
+from sakha.web.shell import THEMES
 from tests.server.harness import serving
 from tests.web.test_app import OPTIONS, get
 
 pytestmark = pytest.mark.anyio
 
-STATIC = Path(__file__).parents[2] / "src/agentos/web/static"
+STATIC = Path(__file__).parents[2] / "src/sakha/web/static"
 THEMES_CSS = (STATIC / "themes.css").read_text(encoding="utf-8")
-SHARED_CSS = (STATIC / "agentos.css").read_text(encoding="utf-8")
-SHEETS = {"themes.css": THEMES_CSS, "agentos.css": SHARED_CSS}
+SHARED_CSS = (STATIC / "sakha.css").read_text(encoding="utf-8")
+SHEETS = {"themes.css": THEMES_CSS, "sakha.css": SHARED_CSS}
 COLOURS = (
     "bg", "surface", "side", "text", "muted", "rule", "strong", "accent", "on-accent", "ok",
     "warn", "danger", "code",

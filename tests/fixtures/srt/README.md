@@ -1,7 +1,7 @@
 # srt 0.0.84 recorded outputs (macOS, 2026-12-19)
 
 Recorded with `srt --settings settings.json -c "<command>"` and stdout/stderr as pipes.
-Paths are normalized: home is `/Users/test`, the spike folder `/Users/test/agentos-spike`.
+Paths are normalized: home is `/Users/test`, the spike folder `/Users/test/sakha-spike`.
 
 Settings used (normalized):
 - `denyRead`: home, `allowed/.env`

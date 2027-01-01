@@ -1,6 +1,6 @@
 ---
 name: spec-first-tests
-description: Use before implementing any AgentOS feature or bug fix. Write tests from the spec's acceptance criteria first, confirm they fail, then implement without touching them.
+description: Use before implementing any Sakha feature or bug fix. Write tests from the spec's acceptance criteria first, confirm they fail, then implement without touching them.
 ---
 
 # Spec-first tests
@@ -15,7 +15,7 @@ Goal: tests describe what the user needs, not what the code happens to do.
 2. **Write the public API stub only.** Classes and typed signatures, bodies `raise NotImplementedError`.
 3. **Write tests from the criteria.** One or more tests per criterion, named after it
    (`test_gate_3_assess_error_needs_approval`). Don't plan the implementation while doing this.
-   - Tests go in `tests/`, mirroring `src/agentos/` (`tests/core/test_gate.py`).
+   - Tests go in `tests/`, mirroring `src/sakha/` (`tests/core/test_gate.py`).
    - Test behavior, not constants or wiring: a test must exercise the code path the
      criterion describes.
 4. **Run them and confirm they fail** for the right reason (`NotImplementedError` or a

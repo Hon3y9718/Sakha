@@ -1,8 +1,8 @@
 """Acceptance tests for the shell lines a user approved during a task (docs/PLAN.md, ASK 5, 7)."""
 
-from agentos.cli.trust import approved_shell_lines
-from agentos.core.audit import AuditEvent
-from agentos.core.jsonvalue import JsonObject
+from sakha.cli.trust import approved_shell_lines
+from sakha.core.audit import AuditEvent
+from sakha.core.jsonvalue import JsonObject
 from tests.cli.test_domains import APPROVED, DENIED, asked, event
 
 

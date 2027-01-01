@@ -9,8 +9,8 @@ import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
-from agentos.skills.checks import check
-from agentos.skills.drafts import (
+from sakha.skills.checks import check
+from sakha.skills.drafts import (
     MAX_DRAFT_BYTES,
     MAX_DRAFTS,
     DraftError,
@@ -20,9 +20,9 @@ from agentos.skills.drafts import (
     remove_draft,
     save_draft,
 )
-from agentos.skills.library import State, find, offered, skills_dir
-from agentos.skills.lock import read_lock
-from agentos.skills.skill import SkillError, parse_skill
+from sakha.skills.library import State, find, offered, skills_dir
+from sakha.skills.lock import read_lock
+from sakha.skills.skill import SkillError, parse_skill
 
 
 def mode(path: Path) -> int:

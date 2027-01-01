@@ -13,14 +13,14 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.home import read_config, write_config
-from agentos.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
-from agentos.cli.settingsvc import SettingsService
-from agentos.core.audit import AuditEvent
-from agentos.core.devices import DeviceKind
-from agentos.core.models import Provider
-from agentos.core.settings import default_config_text
-from agentos.core.time import Timestamp
+from sakha.cli.home import read_config, write_config
+from sakha.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
+from sakha.cli.settingsvc import SettingsService
+from sakha.core.audit import AuditEvent
+from sakha.core.devices import DeviceKind
+from sakha.core.models import Provider
+from sakha.core.settings import default_config_text
+from sakha.core.time import Timestamp
 from tests.server.harness import T0, Server, serving
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
@@ -244,7 +244,7 @@ async def test_set_14_a_widening_change_waits_for_approval_and_is_applied_only_a
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     async with wired(tmp_path) as w:
-        folder = tmp_path_factory.mktemp("outside")  # not inside the AgentOS home
+        folder = tmp_path_factory.mktemp("outside")  # not inside the Sakha home
         before = w.config()
         approver = w.server.pair_directly("tablet")
         made = await w.server.request(

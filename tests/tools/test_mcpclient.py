@@ -13,9 +13,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.tools.mcpclient import McpClient, McpClientError, StdioTransport, Transport
-from agentos.tools.runner import RunnerClient, SessionRequest
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.tools.mcpclient import McpClient, McpClientError, StdioTransport, Transport
+from sakha.tools.runner import RunnerClient, SessionRequest
 from tests.tools.test_runner import CONFIG, ENV, FAKE, refuse
 
 STAND_IN = Path(__file__).resolve().parents[1] / "fixtures" / "mcp" / "stand_in"

@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.jsonvalue import JsonObject
-from agentos.tools.runner import Ready, RunnerClient, RunnerError, RunReport, RunRequest
+from sakha.core.jsonvalue import JsonObject
+from sakha.tools.runner import Ready, RunnerClient, RunnerError, RunReport, RunRequest
 
 FAKE = str(Path(__file__).resolve().parents[1] / "support" / "fake_runner.py")
 ENV = {"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "LANG": "en_US.UTF-8"}

@@ -7,9 +7,9 @@ from pathlib import Path
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.status import skills_hint, status_lines
-from agentos.skills.checks import check
-from agentos.skills.library import FoundSkill, find, install, offered
+from sakha.cli.status import skills_hint, status_lines
+from sakha.skills.checks import check
+from sakha.skills.library import FoundSkill, find, install, offered
 
 HIDING = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 ANY = st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=120)
@@ -83,8 +83,8 @@ def test_code_9_the_status_lists_the_notes_that_were_loaded_or_says_there_are_no
             )
         )
 
-    assert "Notes:" in status(["/a/AGENTOS.md", "/b/AGENTOS.md"])
-    assert "/a/AGENTOS.md, /b/AGENTOS.md" in status(["/a/AGENTOS.md", "/b/AGENTOS.md"])
+    assert "Notes:" in status(["/a/SAKHA.md", "/b/SAKHA.md"])
+    assert "/a/SAKHA.md, /b/SAKHA.md" in status(["/a/SAKHA.md", "/b/SAKHA.md"])
     assert "none" in status([]).split("Notes:")[1]
 
 

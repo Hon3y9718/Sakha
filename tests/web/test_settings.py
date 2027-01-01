@@ -12,7 +12,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.web.guard import WebSettings
+from sakha.web.guard import WebSettings
 from tests.server.harness import Server, serving
 from tests.support.logs import capturing, data
 from tests.web.test_session import HEADERS, form_token, paired_browser, with_cookie
@@ -111,7 +111,7 @@ def kept(server: Server, name: str = "laptop") -> tuple[str, ...]:
     return (d.theme, d.mode, d.layout, d.assistant_name, d.character)
 
 
-DEFAULTS = ("concierge", "system", "sidebar", "AgentOS", "clay")
+DEFAULTS = ("concierge", "system", "sidebar", "Sakha", "clay")
 
 
 async def test_wrd_5_the_theme_form_shows_every_option_with_the_current_ones_checked(
@@ -167,7 +167,7 @@ async def test_wrd_14_the_assistant_form_shows_name_and_characters_with_current_
         assert (form["action"], form["method"]) == ("/settings/assistant", "post")
         assert not [i for i in found.inputs if i.get("type") == "file"]
         [name] = [i for i in found.inputs if i.get("name") == "assistant_name"]
-        assert name["value"] == "AgentOS"
+        assert name["value"] == "Sakha"
         assert found.radios("character") == {"clay": True, "none": False}
         assert any(
             i.get("src") == "/static/vendor/character/character-idle.svg" and i.get("alt") == ""
@@ -187,7 +187,7 @@ async def test_wrd_5_saving_the_look_changes_this_device_and_goes_back_to_the_fo
         cookie = await paired_browser(server)
         done = await save(server, "/settings/theme", cookie, LOOK)
         assert (done.status_code, done.headers["location"]) == (303, "/settings/theme")
-        assert kept(server) == ("grove", "dark", "rail", "AgentOS", "clay")
+        assert kept(server) == ("grove", "dark", "rail", "Sakha", "clay")
 
 
 async def test_wrd_14_saving_the_assistant_changes_this_device_and_goes_back_to_the_form(
@@ -387,8 +387,8 @@ async def test_wrd_5_the_forms_use_plain_words_are_titled_and_never_cached(
         assistant = await page(server, "/settings/assistant", cookie)
         for word in ("System", "Light", "Dark", "Sidebar", "Rail", "Save"):
             assert f" {word}<" in look.text or f">{word}<" in look.text
-        assert "<title>Theme - AgentOS</title>" in look.text
-        assert "<title>Assistant - AgentOS</title>" in assistant.text
+        assert "<title>Theme - Sakha</title>" in look.text
+        assert "<title>Assistant - Sakha</title>" in assistant.text
         done = await save(server, "/settings/theme", cookie, LOOK)
         for response in (look, assistant, done):
             assert response.headers["cache-control"] == "no-store"

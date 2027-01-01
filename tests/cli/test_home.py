@@ -1,11 +1,11 @@
-"""Acceptance tests for the AgentOS folder (docs/PLAN.md, STA 2)."""
+"""Acceptance tests for the Sakha folder (docs/PLAN.md, STA 2)."""
 
 import stat
 from pathlib import Path
 
 import pytest
 
-from agentos.cli.home import (
+from sakha.cli.home import (
     HomeError,
     add_allowed_domain,
     add_allowed_folder,
@@ -19,9 +19,9 @@ from agentos.cli.home import (
     set_default_model,
     write_config,
 )
-from agentos.core.config import parse_config
-from agentos.core.models import ModelSpec, Provider
-from agentos.core.settings import differences
+from sakha.core.config import parse_config
+from sakha.core.models import ModelSpec, Provider
+from sakha.core.settings import differences
 
 
 def mode(path: Path) -> int:
@@ -31,32 +31,32 @@ def mode(path: Path) -> int:
 # STA 2: where it is
 
 
-def test_sta_2_the_folder_is_agentos_home_if_set_otherwise_dot_agentos_in_the_users_home(
+def test_sta_2_the_folder_is_sakha_home_if_set_otherwise_dot_sakha_in_the_users_home(
     tmp_path: Path,
 ) -> None:
-    assert resolve_home({}, tmp_path) == tmp_path / ".agentos"
+    assert resolve_home({}, tmp_path) == tmp_path / ".sakha"
     assert (
-        resolve_home({"AGENTOS_HOME": str(tmp_path / "elsewhere")}, tmp_path)
+        resolve_home({"SAKHA_HOME": str(tmp_path / "elsewhere")}, tmp_path)
         == tmp_path / "elsewhere"
     )
-    assert resolve_home({"AGENTOS_HOME": ""}, tmp_path) == tmp_path / ".agentos"
-    assert resolve_home({"AGENTOS_HOME": "~/mine"}, tmp_path) == Path("~/mine").expanduser()
+    assert resolve_home({"SAKHA_HOME": ""}, tmp_path) == tmp_path / ".sakha"
+    assert resolve_home({"SAKHA_HOME": "~/mine"}, tmp_path) == Path("~/mine").expanduser()
 
 
 # STA 2: creating it
 
 
 def test_sta_2_a_missing_folder_is_created_private_to_the_user(tmp_path: Path) -> None:
-    home = tmp_path / "deep" / ".agentos"
+    home = tmp_path / "deep" / ".sakha"
     assert prepare_home(home) == []
     assert home.is_dir()
     assert mode(home) == 0o700
 
 
 def test_sta_2_a_private_folder_with_private_files_gives_no_warning(tmp_path: Path) -> None:
-    home = tmp_path / ".agentos"
+    home = tmp_path / ".sakha"
     home.mkdir(mode=0o700)
-    for name in ("config.toml", "agentos.db"):
+    for name in ("config.toml", "sakha.db"):
         (home / name).write_text("x")
         (home / name).chmod(0o600)
     assert prepare_home(home) == []
@@ -64,12 +64,12 @@ def test_sta_2_a_private_folder_with_private_files_gives_no_warning(tmp_path: Pa
 
 @pytest.mark.parametrize(
     ("name", "loose", "fix"),
-    [(".", 0o755, "700"), ("config.toml", 0o644, "600"), ("agentos.db", 0o664, "600")],
+    [(".", 0o755, "700"), ("config.toml", 0o644, "600"), ("sakha.db", 0o664, "600")],
 )
 def test_sta_2_something_other_users_can_read_gets_a_warning_naming_it_and_the_fix(
     name: str, loose: int, fix: str, tmp_path: Path
 ) -> None:
-    home = tmp_path / ".agentos"
+    home = tmp_path / ".sakha"
     home.mkdir(mode=0o700)
     target = home if name == "." else home / name
     if name != ".":
@@ -83,9 +83,9 @@ def test_sta_2_something_other_users_can_read_gets_a_warning_naming_it_and_the_f
 
 
 def test_sta_2_a_path_that_is_a_file_is_refused_by_name(tmp_path: Path) -> None:
-    (tmp_path / ".agentos").write_text("not a folder")
-    with pytest.raises(HomeError, match=r"\.agentos"):
-        prepare_home(tmp_path / ".agentos")
+    (tmp_path / ".sakha").write_text("not a folder")
+    with pytest.raises(HomeError, match=r"\.sakha"):
+        prepare_home(tmp_path / ".sakha")
 
 
 # STA 2 and 3: the config file
@@ -345,14 +345,14 @@ def test_model_10_a_model_set_on_a_fresh_home_comes_with_the_complete_default_fi
     assert parse_config(text).model == ModelSpec(Provider.GEMINI, "gemini-2.5-flash")
 
 
-@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "AGENTOS_HOME"])
+@pytest.mark.parametrize("folder", ["/", "/etc", "/home/user/.ssh", "SAKHA_HOME"])
 def test_acd_9_a_folder_that_may_never_be_allowed_is_not_written_to_the_config(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder: str
 ) -> None:
     monkeypatch.setenv("HOME", "/home/user")
     path = config_with(tmp_path, BASE)
     with pytest.raises(HomeError):
-        add_allowed_folder(tmp_path, str(tmp_path) if folder == "AGENTOS_HOME" else folder)
+        add_allowed_folder(tmp_path, str(tmp_path) if folder == "SAKHA_HOME" else folder)
     assert path.read_text() == BASE
 
 

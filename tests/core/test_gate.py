@@ -4,10 +4,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
-from agentos.core.models import ToolCall
-from agentos.core.tools import (
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate, Reject
+from sakha.core.models import ToolCall
+from sakha.core.tools import (
     BuiltIn,
     External,
     Refused,

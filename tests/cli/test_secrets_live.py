@@ -9,8 +9,8 @@ import keyring
 import pytest
 from keyring.errors import PasswordDeleteError
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.secrets import Secret, SecretNotFoundError
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.secrets import Secret, SecretNotFoundError
 
 pytestmark = pytest.mark.live
 
@@ -21,7 +21,7 @@ KEY = "sk-live-test-0123456789abcdef"
 def throwaway() -> Iterator[tuple[str, str]]:
     """A service and a name that exist only for this test, removed afterwards."""
     suffix = uuid.uuid4().hex
-    service, name = f"agentos-test-{suffix}", f"AGENTOS_TEST_{suffix.upper()}"
+    service, name = f"sakha-test-{suffix}", f"SAKHA_TEST_{suffix.upper()}"
     yield service, name
     with contextlib.suppress(PasswordDeleteError):  # already removed by the test itself
         keyring.delete_password(service, name)

@@ -13,19 +13,19 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "install.sh"
 VERSION = "0.0.1"
-WHEEL = f"agentos-{VERSION}-py3-none-any.whl"
+WHEEL = f"sakha-{VERSION}-py3-none-any.whl"
 
 needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
 
 
 def make_wheel(path: Path) -> None:
-    dist = f"agentos-{VERSION}.dist-info"
+    dist = f"sakha-{VERSION}.dist-info"
     files = {
-        "agentos/__init__.py": "",
-        "agentos/__main__.py": f"def main():\n    print('agentos {VERSION}')\n",
-        f"{dist}/METADATA": f"Metadata-Version: 2.1\nName: agentos\nVersion: {VERSION}\n",
+        "sakha/__init__.py": "",
+        "sakha/__main__.py": f"def main():\n    print('sakha {VERSION}')\n",
+        f"{dist}/METADATA": f"Metadata-Version: 2.1\nName: sakha\nVersion: {VERSION}\n",
         f"{dist}/WHEEL": "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-        f"{dist}/entry_points.txt": "[console_scripts]\nagentos = agentos.__main__:main\n",
+        f"{dist}/entry_points.txt": "[console_scripts]\nsakha = sakha.__main__:main\n",
         f"{dist}/RECORD": "",
     }
     with zipfile.ZipFile(path, "w") as z:
@@ -72,7 +72,7 @@ def test_ins_3_a_good_release_installs_and_prints_the_version(tmp_path: Path) ->
     done, home = run(tmp_path, release(tmp_path))
     assert done.returncode == 0, done.stderr
     assert VERSION in done.stdout
-    assert (home / ".local" / "bin" / "agentos").exists()
+    assert (home / ".local" / "bin" / "sakha").exists()
 
 
 @needs_uv
@@ -80,7 +80,7 @@ def test_ins_3_a_changed_wheel_installs_nothing_and_names_the_mismatch(tmp_path:
     done, home = run(tmp_path, release(tmp_path, corrupt=True))
     assert done.returncode != 0
     assert "does not match" in (done.stdout + done.stderr)
-    assert not (home / ".local" / "bin" / "agentos").exists()
+    assert not (home / ".local" / "bin" / "sakha").exists()
 
 
 @needs_uv
@@ -89,7 +89,7 @@ def test_ins_3_a_wheel_missing_from_the_checksums_is_refused(tmp_path: Path) -> 
     (folder / "SHA256SUMS").write_text("")
     done, home = run(tmp_path, folder)
     assert done.returncode != 0
-    assert not (home / ".local" / "bin" / "agentos").exists()
+    assert not (home / ".local" / "bin" / "sakha").exists()
 
 
 @needs_uv
@@ -100,7 +100,7 @@ def test_ins_9_nothing_is_written_outside_dot_local(tmp_path: Path) -> None:
         p for p in home.rglob("*") if p.is_file() and p.relative_to(home).parts[0] != ".local"
     ]
     assert outside == []
-    assert not (home / ".agentos").exists()
+    assert not (home / ".sakha").exists()
 
 
 def test_ins_9_the_script_has_no_sudo_and_never_reads_dotenv() -> None:

@@ -9,9 +9,9 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import BaseModel
 
-from agentos.core.config import Config, ConfigError, parse_config
-from agentos.core.models import SUGGESTED_MODELS, ModelSpec, Provider
-from agentos.core.settings import (
+from sakha.core.config import Config, ConfigError, parse_config
+from sakha.core.models import SUGGESTED_MODELS, ModelSpec, Provider
+from sakha.core.settings import (
     REGISTRY,
     SettingError,
     default_config_text,
@@ -230,7 +230,7 @@ def test_set_7_a_model_other_than_the_providers_default_differs() -> None:
     assert differences(config) == [("model", '"openai:gpt-4.1"', '"openai:gpt-4.1-mini"')]
 
 
-# SET-2 and SET-6: the file AgentOS writes
+# SET-2 and SET-6: the file Sakha writes
 
 
 @given(st.sampled_from(list(Provider)))

@@ -13,23 +13,23 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.audit import Actor, AuditEvent
-from agentos.core.ids import TaskId, UserId
-from agentos.core.logctx import ContextFilter, bind_step, bind_task, log_event, unbind
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.time import Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.logs import (
+from sakha.core.audit import Actor, AuditEvent
+from sakha.core.ids import TaskId, UserId
+from sakha.core.logctx import ContextFilter, bind_step, bind_task, log_event, unbind
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.time import Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.logs import (
     MAX_FIELDS_CHARS,
     MAX_MESSAGE_CHARS,
     LogRow,
     LogStoreError,
     SqliteLogHandler,
 )
-from agentos.store.tasks import SqliteTaskStore
+from sakha.store.tasks import SqliteTaskStore
 
 SECRET = "sk-logs-0123456789abcdef"
-LOGGER = logging.getLogger("agentos.test.logs")
+LOGGER = logging.getLogger("sakha.test.logs")
 NOW = 1_800_000_000_000
 
 
@@ -54,7 +54,7 @@ class Setup:
 
 @pytest.fixture
 def logs(tmp_path: Path) -> Iterator[Setup]:
-    setup = Setup(tmp_path / "agentos.db", Redactor([Secret(SECRET)]))
+    setup = Setup(tmp_path / "sakha.db", Redactor([Secret(SECRET)]))
     yield setup
     setup.close()
 
@@ -75,7 +75,7 @@ def test_log_4_a_record_becomes_one_row_with_its_event_fields_and_the_task_it_be
         unbind(token)
     (row,) = logs.rows()
     assert before <= row.at.millis <= int(time.time() * 1000)
-    assert (row.level, row.logger, row.event) == ("INFO", "agentos.test.logs", "model_call")
+    assert (row.level, row.logger, row.event) == ("INFO", "sakha.test.logs", "model_call")
     assert (row.task, row.user, row.agent, row.step) == (str(task), "local", "research", 2)
     assert row.message == "model_call"
     assert row.fields == {"model": "m", "tokens_in": 3, "cost": None, "nested": {"a": [1]}}
@@ -175,7 +175,7 @@ def test_log_4_a_handler_level_keeps_the_quieter_records_out(tmp_path: Path) -> 
 def test_log_4_the_table_lives_in_the_same_private_file_as_the_audit_log_and_the_tasks(
     tmp_path: Path,
 ) -> None:
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     audit = SqliteAuditLog(path, Redactor([]))
     tasks = SqliteTaskStore(path, Redactor([]))
     setup = Setup(path, Redactor([]))
@@ -228,10 +228,10 @@ def test_log_5_never_more_than_the_newest_rows_are_kept(tmp_path: Path) -> None:
 
 
 def test_log_5_trimming_never_touches_the_audit_log_or_the_task_records(tmp_path: Path) -> None:
-    from agentos.core.task import Channel, Task, UserCommand
+    from sakha.core.task import Channel, Task, UserCommand
     from tests.support.clock import FixedClock
 
-    path = tmp_path / "agentos.db"
+    path = tmp_path / "sakha.db"
     audit = SqliteAuditLog(path, Redactor([]))
     tasks = SqliteTaskStore(path, Redactor([]))
     setup = Setup(path, Redactor([]))
@@ -334,7 +334,7 @@ def test_log_6_recent_gives_the_newest_rows_oldest_first_for_one_task_and_a_leve
 
 def test_web_21_recent_can_skip_the_newest_rows_and_keep_to_a_time_range(logs: Setup) -> None:
     for second, name in enumerate("abcde"):
-        record = logging.LogRecord("agentos.test", logging.INFO, __file__, 1, name, None, None)
+        record = logging.LogRecord("sakha.test", logging.INFO, __file__, 1, name, None, None)
         record.created = 1000 + second
         logs.handler.emit(record)
 

@@ -7,17 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.logctx import ContextFilter, log_event
-from agentos.core.secrets import Redactor
-from agentos.core.time import Timestamp
-from agentos.store.logs import SqliteLogHandler
+from sakha.core.logctx import ContextFilter, log_event
+from sakha.core.secrets import Redactor
+from sakha.core.time import Timestamp
+from sakha.store.logs import SqliteLogHandler
 
-LOGGER = logging.getLogger("agentos.test.tokens")
+LOGGER = logging.getLogger("sakha.test.tokens")
 
 
 @pytest.fixture
 def handler(tmp_path: Path) -> Iterator[SqliteLogHandler]:
-    found = SqliteLogHandler(tmp_path / "agentos.db", Redactor([]))
+    found = SqliteLogHandler(tmp_path / "sakha.db", Redactor([]))
     found.addFilter(ContextFilter())
     LOGGER.setLevel(logging.DEBUG)
     LOGGER.addHandler(found)

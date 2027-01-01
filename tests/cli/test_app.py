@@ -7,11 +7,11 @@ import pytest
 from textual import events
 from textual.widgets import Input, Markdown, OptionList
 
-from agentos.cli.app import ChatApp
-from agentos.cli.approval import ApprovalScreen
-from agentos.cli.keyscreen import KeyScreen
-from agentos.cli.slash import COMMANDS
-from agentos.core.task import Cancelled
+from sakha.cli.app import ChatApp
+from sakha.cli.approval import ApprovalScreen
+from sakha.cli.keyscreen import KeyScreen
+from sakha.cli.slash import COMMANDS
+from sakha.core.task import Cancelled
 from tests.support.chat import KEY, Chat, drive, until
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import FailsOnce, Held, InOrder, text_reply, tool_call_reply
@@ -36,7 +36,7 @@ def test_app_1_the_screen_opens_with_the_welcome_the_input_box_and_the_hint_line
         (kind, welcome), *rest = chat.blocks()
         assert kind == "welcome"
         assert rest == []
-        for fact in ("Welcome to AgentOS", "openai:gpt-test", "production", tmp_path.name):
+        for fact in ("Welcome to Sakha", "openai:gpt-test", "production", tmp_path.name):
             assert fact in welcome
         assert chat.text_of("#hint-left") == "? for shortcuts"  # type: ignore[union-attr]
         assert chat.text_of("#hint-right") == (  # type: ignore[union-attr]
@@ -632,7 +632,7 @@ def test_app_14_keys_saves_a_key_without_ever_drawing_it_or_putting_it_in_the_hi
         assert KEY not in chat.screen_text()
         await chat.press("enter")
         assert not isinstance(chat.app.screen, KeyScreen)
-        assert chat.keychain.items == {("agentos", "ANTHROPIC_API_KEY"): KEY}
+        assert chat.keychain.items == {("sakha", "ANTHROPIC_API_KEY"): KEY}
         assert "next start" in chat.texts("notice")[-1]
         assert KEY not in chat.screen_text()
         assert all(KEY not in entry for entry in chat.history.entries)

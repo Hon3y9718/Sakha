@@ -1,6 +1,6 @@
 # Continuous integration and releases
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence. Criteria: PLAN, CI and REL.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence. Criteria: PLAN, CI and REL.
 
 GitHub Actions runs the same checks that rule 11 asks for before an item is done: on Ubuntu for every
 pull request into `main`, and on Ubuntu and macOS for every push to `main`, every version tag and on
@@ -64,7 +64,7 @@ reach shell steps only through environment variables.
 
 Agents may start it too: the guard hook (`.claude/hooks/guard.py`) allows only `gh workflow run mutation.yml` with `-f` inputs `ref`, `targets`, `max_children` and `os`, and refuses while 3 runs are already queued or running.
 
-- **Start it:** `gh workflow run mutation.yml -f targets='["agentos.core.gate.x*","agentos.server.mcp.xǁ*"]'`
+- **Start it:** `gh workflow run mutation.yml -f targets='["sakha.core.gate.x*","sakha.server.mcp.xǁ*"]'`
   with optional `-f ref=<branch or commit>` (default: the ref it was started on), `-f max_children=4`
   (1 to 8) and `-f os=macos-latest` (default `ubuntu-latest`). The workflow file must be on `main` before
   it can be started.
@@ -83,6 +83,6 @@ Agents may start it too: the guard hook (`.claude/hooks/guard.py`) allows only `
 
 CI only checks commits. It never deploys. The hosted instance pulls `main` by itself every 10
 minutes, and only takes a commit that is a fast-forward and whose `Python checks (ubuntu-latest)`
-and `Build and check the package` jobs passed. It rolls back if `agentos serve --check` or the
+and `Build and check the package` jobs passed. It rolls back if `sakha serve --check` or the
 restart fails. No workflow holds an SSH key or reaches the instance. Details and the comparison with
 a push model are in `docs/design/deployment.md`, "Continuous deployment".

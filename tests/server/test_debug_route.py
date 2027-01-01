@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import TaskId
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import TaskId
 from tests.server.harness import KEY, Server, serving
 from tests.support.model import says
 
@@ -50,7 +50,7 @@ async def test_dbg_9_a_device_gets_the_summary_zip_of_a_task(tmp_path: Path) -> 
         assert response.headers["content-type"] == "application/zip"
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["content-disposition"] == (
-            f'attachment; filename="agentos-debug-{task_id}.zip"'
+            f'attachment; filename="sakha-debug-{task_id}.zip"'
         )
         files = files_of(response.content)
         assert set(files) == FILES
@@ -99,7 +99,7 @@ async def test_dbg_9_the_export_is_audited_with_the_device_and_no_content(tmp_pa
         assert event.detail == {
             "tasks": [task_id],
             "level": "summary",
-            "file": f"agentos-debug-{task_id}.zip",
+            "file": f"sakha-debug-{task_id}.zip",
         }
         assert PRIVATE not in str(event.detail)
 
@@ -112,6 +112,6 @@ async def test_dbg_9_the_downloaded_readme_does_not_claim_it_was_made_by_the_cli
         task_id = await finished(server, token)
         response = await server.request("GET", f"/tasks/{task_id}/debug", token)
         readme = files_of(response.content)["README.txt"]
-        assert "agentos debug export" not in readme
+        assert "sakha debug export" not in readme
         assert "not sent anywhere" not in readme
         assert "server" in readme

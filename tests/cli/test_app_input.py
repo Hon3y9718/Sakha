@@ -5,9 +5,9 @@ from pathlib import Path
 
 from textual.widgets import OptionList, Static
 
-from agentos.cli.approval import ApprovalScreen
-from agentos.cli.confirm import ConfirmScreen
-from agentos.cli.transcriptscreen import TranscriptScreen
+from sakha.cli.approval import ApprovalScreen
+from sakha.cli.confirm import ConfirmScreen
+from sakha.cli.transcriptscreen import TranscriptScreen
 from tests.support.chat import Chat, drive, plain, until
 from tests.support.replies import Held, InOrder, text_reply, tool_call_reply
 from tests.support.transport import FixtureTransport

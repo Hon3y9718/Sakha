@@ -3,8 +3,8 @@
 import sys
 from pathlib import Path
 
-from agentos.cli.commands import run_cli
-from agentos.cli.startup import Env
+from sakha.cli.commands import run_cli
+from sakha.cli.startup import Env
 from tests.support.keychain import FakeKeychain
 from tests.support.transport import FixtureTransport
 
@@ -24,7 +24,7 @@ class Terminal:
         self.answers = list(answers)
         self.stdin = ""
         self.home = tmp_path
-        self.agentos = tmp_path / ".agentos"
+        self.sakha = tmp_path / ".sakha"
         self.keychain = FakeKeychain()
         self.transport = FixtureTransport(
             reply=(FIXTURES / "openai" / "reply_text.json").read_text()
@@ -61,9 +61,9 @@ class Terminal:
 
 def configured(tmp_path: Path, config: str = CONFIG, **environ: str) -> Terminal:
     term = Terminal(tmp_path)
-    term.agentos.mkdir(mode=0o700)
-    (term.agentos / "config.toml").write_text(config)
-    (term.agentos / "config.toml").chmod(0o600)
+    term.sakha.mkdir(mode=0o700)
+    (term.sakha / "config.toml").write_text(config)
+    (term.sakha / "config.toml").chmod(0o600)
     (tmp_path / "work").mkdir()
     term.environ = {"OPENAI_API_KEY": KEY, **environ}
     return term

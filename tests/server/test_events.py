@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.devices import DeviceKind
-from agentos.core.models import ModelError, ModelResponse, ToolCall
+from sakha.core.devices import DeviceKind
+from sakha.core.models import ModelError, ModelResponse, ToolCall
 from tests.server.harness import HANG, KEY, EventStream, Server, serving, yes_to_start
 from tests.support.logs import capturing, data
 from tests.support.model import Streamed, calls, says
@@ -388,7 +388,7 @@ async def test_srv_19_closing_a_full_stream_is_logged_with_the_device(tmp_path: 
         token = s.pair_directly("laptop")
         slow = await s.stream(token)
         slow.reading.clear()
-        with capturing("agentos.events") as logged:
+        with capturing("sakha.events") as logged:
             await run_task(s, token, "one")
             await run_task(s, token, "two")
         full = [data(r) for r in logged.records if r.getMessage() == "event_stream_full"]
@@ -402,7 +402,7 @@ async def test_srv_19_a_stream_the_client_has_left_is_forgotten(tmp_path: Path) 
         token = s.pair_directly("laptop")
         gone = await s.stream(token)
         await gone.close()
-        with capturing("agentos.events") as logged:
+        with capturing("sakha.events") as logged:
             await run_task(s, token, "one")
             await run_task(s, token, "two")
         assert [r for r in logged.records if r.getMessage() == "event_stream_full"] == []

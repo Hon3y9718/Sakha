@@ -51,7 +51,7 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     (project / "tests").mkdir()
     (project / "tests" / "test_x.py").write_text("x")
     stage(project, install=False)
-    module = project / "src" / "agentos" / "srt-runner" / "node_modules" / "dep"
+    module = project / "src" / "sakha" / "srt-runner" / "node_modules" / "dep"
     module.mkdir(parents=True)
     (module / "index.js").write_text("export {}\n")
     out = tmp_path_factory.mktemp("dist")
@@ -85,7 +85,7 @@ def test_ins_1_the_wheel_holds_the_runner_and_nothing_from_secrets_tests_or_hand
     _, wheel = built
     names = zipfile.ZipFile(wheel).namelist()
     for needed in ("runner.mjs", "package-lock.json", "node_modules/dep/index.js"):
-        assert f"agentos/srt-runner/{needed}" in names
+        assert f"sakha/srt-runner/{needed}" in names
     forbidden = (".env", "tests/", ".claude/", "docs/")
     assert not [n for n in names if any(part in n for part in forbidden)]
 
@@ -110,7 +110,7 @@ def test_ins_2_an_installed_wheel_prints_the_version_and_finds_the_runner(
     if install.returncode != 0:
         pytest.skip(f"the dependencies are not in the offline cache: {install.stderr[-200:]}")
     version = subprocess.run(
-        [str(bin_dir / "agentos"), "--version"],
+        [str(bin_dir / "sakha"), "--version"],
         cwd=tmp_path,
         env=env,
         check=True,
@@ -128,7 +128,7 @@ def test_ins_2_an_installed_wheel_prints_the_version_and_finds_the_runner(
             str(bin_dir / "python"),
             "-I",
             "-c",
-            "from agentos.tools.shell import RUNNER_SCRIPT; print(RUNNER_SCRIPT)",
+            "from sakha.tools.shell import RUNNER_SCRIPT; print(RUNNER_SCRIPT)",
         ],
         cwd=tmp_path,
         env=env,

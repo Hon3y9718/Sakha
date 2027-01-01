@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos config set` (PLAN CFGX 4, 5 and 7)."""
+"""Acceptance tests for `sakha config set` (PLAN CFGX 4, 5 and 7)."""
 
 import os
 import stat
@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.commands import USAGE
-from agentos.cli.usage import command_usage
-from agentos.core.audit import Actor
-from agentos.core.config import parse_config
-from agentos.core.secrets import Redactor
-from agentos.core.settings import differences
-from agentos.store.audit import SqliteAuditLog
+from sakha.cli.commands import USAGE
+from sakha.cli.usage import command_usage
+from sakha.core.audit import Actor
+from sakha.core.config import parse_config
+from sakha.core.secrets import Redactor
+from sakha.core.settings import differences
+from sakha.store.audit import SqliteAuditLog
 from tests.support.terminal import Terminal, configured
 
 FILE = """# my settings
@@ -52,18 +52,18 @@ SETTABLE = {
 SECURITY = {
     "grants": "/folders",
     "grants.folder": "/folders",
-    "files.allowed": "agentos folders",
+    "files.allowed": "sakha folders",
     "shell.trusted": "trust",
     "shell.allowed_domains": "domain",
     "shell.read_only": "by hand",
     "shell.path": "by hand",
     "shell.enabled": "by hand",
-    "orders.enabled": "agentos orders",
+    "orders.enabled": "sakha orders",
     "policy": "by hand",
     "policy.always_risky": "by hand",
     "policy.trusted_external": "by hand",
-    "secrets": "agentos keys",
-    "secrets.openai": "agentos keys",
+    "secrets": "sakha keys",
+    "secrets.openai": "sakha keys",
     "connectors": "connectors",
     "connectors.google": "connectors",
     "connectors.google.questions": "connectors",
@@ -73,11 +73,11 @@ SECURITY = {
 
 
 def file_of(term: Terminal) -> Path:
-    return term.agentos / "config.toml"
+    return term.sakha / "config.toml"
 
 
 def events(term: Terminal) -> list[tuple[str, str, dict[str, object], Actor]]:
-    log = SqliteAuditLog(term.agentos / "agentos.db", Redactor([]))
+    log = SqliteAuditLog(term.sakha / "sakha.db", Redactor([]))
     try:
         return [
             (e.kind, e.outcome, dict(e.detail), e.actor)
@@ -138,7 +138,7 @@ def test_cfgx_7_a_security_setting_is_refused_with_the_way_to_change_it(
     assert term.run("config", "set", name, "x") == 2
     assert SECURITY[name] in "\n".join(term.err)
     assert file_of(term).read_text() == FILE
-    assert not (term.agentos / "agentos.db").exists()
+    assert not (term.sakha / "sakha.db").exists()
     assert term.out == []
 
 
@@ -170,7 +170,7 @@ def test_cfgx_7_a_value_the_config_would_refuse_leaves_the_file_unchanged(
     assert term.run("config", "set", name, value) == 2
     assert term.err
     assert file_of(term).read_text() == FILE
-    assert not (term.agentos / "agentos.db").exists()
+    assert not (term.sakha / "sakha.db").exists()
 
 
 def test_cfgx_7_a_name_that_is_not_a_setting_is_refused(tmp_path: Path) -> None:
@@ -216,7 +216,7 @@ def test_cfgx_7_a_file_that_is_already_invalid_is_left_alone(tmp_path: Path) -> 
 
 def test_cfgx_7_when_the_change_cannot_be_recorded_nothing_is_changed(tmp_path: Path) -> None:
     term = configured(tmp_path, FILE)
-    (term.agentos / "agentos.db").mkdir()
+    (term.sakha / "sakha.db").mkdir()
     assert term.run("config", "set", "max_steps", "7") == 1
     assert term.err[-1] == "the change could not be recorded, so it was not made"
     assert file_of(term).read_text() == FILE
@@ -267,7 +267,7 @@ def test_cfgx_5_a_file_that_cannot_be_replaced_is_reported_audited_and_left_as_i
         "to": "8",
         "reason": "No space left on device",
     }
-    assert [p.name for p in term.agentos.iterdir() if p.name.startswith(".")] == []
+    assert [p.name for p in term.sakha.iterdir() if p.name.startswith(".")] == []
 
 
 def test_prx_4_the_public_address_can_be_set_on_the_console(tmp_path: Path) -> None:

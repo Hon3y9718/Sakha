@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos remote config` (docs/PLAN.md, SET 16)."""
+"""Acceptance tests for `sakha remote config` (docs/PLAN.md, SET 16)."""
 
 import asyncio
 import json
@@ -11,9 +11,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.commands import USAGE, run_cli
-from agentos.cli.remote import remote_config
-from agentos.cli.startup import Env
+from sakha.cli.commands import USAGE, run_cli
+from sakha.cli.remote import remote_config
+from sakha.cli.startup import Env
 from tests.cli.test_remote import desktop, env_of, logged_in, pair
 from tests.server.test_config_api import SECRET, wired
 from tests.support.terminal import Terminal
@@ -337,7 +337,7 @@ async def test_set_16_only_the_named_widening_setting_is_treated_as_widening(
         (400, "bad value"),
         (403, "bad value"),
         (500, "the server refused (500): bad value"),
-        (401, "the server did not accept this computer: run `agentos remote add`"),
+        (401, "the server did not accept this computer: run `sakha remote add`"),
     ],
 )
 async def test_set_16_a_refused_change_prints_the_servers_reason_and_exits_one(

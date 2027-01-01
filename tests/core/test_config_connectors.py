@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.config import ConfigError, parse_config
+from sakha.core.config import ConfigError, parse_config
 
 BASE = 'model = "ollama:llama"\n[files]\nallowed = ["/work", "~/docs"]\n'
 

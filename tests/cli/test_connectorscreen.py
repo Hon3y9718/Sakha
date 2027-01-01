@@ -4,9 +4,9 @@ import json
 import sys
 from pathlib import Path
 
-from agentos.cli.grantscreen import GrantScreen
-from agentos.core.audit import AuditEvent
-from agentos.core.jsonvalue import JsonObject
+from sakha.cli.grantscreen import GrantScreen
+from sakha.core.audit import AuditEvent
+from sakha.core.jsonvalue import JsonObject
 from tests.cli.test_app_domains import on_screen, screen_words
 from tests.support.chat import Chat, drive, until
 from tests.tools.test_mcpclient import STAND_IN

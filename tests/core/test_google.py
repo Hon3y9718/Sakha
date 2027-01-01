@@ -1,13 +1,13 @@
-"""Acceptance tests for AgentOS's table of Google's MCP tools (docs/PLAN.md, GMCP 3, 6, 9, 19)."""
+"""Acceptance tests for Sakha's table of Google's MCP tools (docs/PLAN.md, GMCP 3, 6, 9, 19)."""
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.connectors import McpTool, accept_tools, tool_risk
-from agentos.core.google import GoogleKind, google_host, google_kind, retry_wait
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.tools import Risky, Safe
+from sakha.core.connectors import McpTool, accept_tools, tool_risk
+from sakha.core.google import GoogleKind, google_host, google_kind, retry_wait
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.tools import Risky, Safe
 
 GMAIL = "gmailmcp.googleapis.com"
 DRIVE = "drivemcp.googleapis.com"

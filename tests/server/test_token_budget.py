@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.home import DATABASE_NAME, prepare_home
-from agentos.cli.runtime import build_runtime
-from agentos.core.config import parse_config
-from agentos.core.models import ToolCall
-from agentos.core.secrets import Redactor, Secret
-from agentos.store.logs import SqliteLogHandler
+from sakha.cli.home import DATABASE_NAME, prepare_home
+from sakha.cli.runtime import build_runtime
+from sakha.core.config import parse_config
+from sakha.core.models import ToolCall
+from sakha.core.secrets import Redactor, Secret
+from sakha.store.logs import SqliteLogHandler
 from tests.server.harness import KEY, Server
 from tests.support.model import ScriptedModel, calls, says
 from tests.support.terminal import FIXTURES
@@ -36,7 +36,7 @@ async def served(
     budget: int | None = 1000,
     config: str = DEFAULT_MODEL,
 ) -> AsyncGenerator[Server]:
-    """The server as `agentos serve` wires it: the meter has the budget and what the log holds."""
+    """The server as `sakha serve` wires it: the meter has the budget and what the log holds."""
     prepare_home(home)
     runtime = await build_runtime(
         parse_config(config),

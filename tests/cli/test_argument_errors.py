@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agentos.cli.usage import CLI_COMMANDS, USAGE
+from sakha.cli.usage import CLI_COMMANDS, USAGE
 from tests.support.terminal import Terminal
 
 CASES: list[list[str]] = [
@@ -76,14 +76,14 @@ def test_clh_5_wrong_arguments_say_what_is_wrong_then_show_only_that_commands_us
         if other.name != name:
             assert other.usage not in text
     assert USAGE not in text
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_clh_5_the_owners_case_names_the_missing_kind(tmp_path: Path) -> None:
     term = Terminal(tmp_path)
     assert term.run("devices", "add", "web") == 2
     assert "--kind" in term.err[0]
-    assert not term.agentos.exists()
+    assert not term.sakha.exists()
 
 
 def test_clh_5_echoed_text_is_escaped(tmp_path: Path) -> None:

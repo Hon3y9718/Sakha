@@ -1,4 +1,4 @@
-# The headless server in a container. Build: docker build -t agentos .
+# The headless server in a container. Build: docker build -t sakha .
 #
 # Keys are never in the image. Pass a provider key at run time as an environment variable
 # (docker run -e NAME, or an env_file with mode 0600). The app reads a key from the environment;
@@ -28,14 +28,14 @@ RUN python scripts/stage_runner.py \
 
 # Stage 2: the runtime image.
 FROM python:${PYTHON_VERSION}-slim
-ARG APP_USER=agentos
+ARG APP_USER=sakha
 ARG APP_UID=10001
 ARG DATA_DIR=/data
 ARG PORT=8765
 ENV HOME=${DATA_DIR} \
-    AGENTOS_HOME=${DATA_DIR}/.agentos \
-    PATH=/opt/agentos/bin:/usr/local/bin:/usr/bin:/bin \
-    AGENTOS_IN_CONTAINER=1 \
+    SAKHA_HOME=${DATA_DIR}/.sakha \
+    PATH=/opt/sakha/bin:/usr/local/bin:/usr/bin:/bin \
+    SAKHA_IN_CONTAINER=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 RUN apt-get update \
@@ -43,9 +43,9 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /src/dist /tmp/dist
-RUN python -m venv /opt/agentos \
-    && /opt/agentos/bin/pip install --no-cache-dir --require-hashes -r /tmp/dist/requirements.txt \
-    && /opt/agentos/bin/pip install --no-cache-dir --no-deps /tmp/dist/*.whl \
+RUN python -m venv /opt/sakha \
+    && /opt/sakha/bin/pip install --no-cache-dir --require-hashes -r /tmp/dist/requirements.txt \
+    && /opt/sakha/bin/pip install --no-cache-dir --no-deps /tmp/dist/*.whl \
     && rm -rf /tmp/dist \
     && /usr/sbin/groupadd --gid ${APP_UID} ${APP_USER} \
     && /usr/sbin/useradd --uid ${APP_UID} --gid ${APP_UID} --home-dir ${DATA_DIR} --no-create-home \

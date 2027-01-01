@@ -14,10 +14,10 @@ from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from agentos.core.config import McpServerConfig
-from agentos.core.secrets import Redactor, Secret, SecretNotFoundError
-from agentos.core.time import Timestamp
-from agentos.tools.googleauth import (
+from sakha.core.config import McpServerConfig
+from sakha.core.secrets import Redactor, Secret, SecretNotFoundError
+from sakha.core.time import Timestamp
+from sakha.tools.googleauth import (
     CLIENT_ID,
     CLIENT_SECRET,
     REFRESH_TOKEN,
@@ -147,7 +147,7 @@ def test_gmcp_15_a_redirect_that_is_not_the_loopback_is_refused() -> None:
 
 def test_gmcp_15_signing_in_without_a_saved_client_says_how_to_set_it_up() -> None:
     client = auth(Google(), Vault())[0]
-    with pytest.raises(GoogleAuthError, match="agentos connect google"):
+    with pytest.raises(GoogleAuthError, match="sakha connect google"):
         client.begin_sign_in(SCOPES, REDIRECT)
 
 
@@ -331,7 +331,7 @@ async def test_gmcp_2_with_no_keychain_the_sign_in_fails_and_nothing_is_kept() -
     with pytest.raises(GoogleAuthError, match="keychain"):
         await client.exchange("code-123", "v" * 43, REDIRECT)
     assert REFRESH_TOKEN not in vault.values
-    with pytest.raises(GoogleAuthError, match="agentos connect google"):
+    with pytest.raises(GoogleAuthError, match="sakha connect google"):
         await client.access_token()
 
 
@@ -386,7 +386,7 @@ async def test_gmcp_2_an_expired_sign_in_says_to_connect_again_and_never_echoes_
     client, _, redactor, _ = signed_in(Google(reply("error_invalid_grant.json", 400)))
     with pytest.raises(GoogleAuthError) as caught:
         await client.access_token()
-    assert "agentos connect google" in str(caught.value)
+    assert "sakha connect google" in str(caught.value)
     assert "expired or revoked" not in str(caught.value)
     assert redactor.redact(str(caught.value)) == str(caught.value)
 
@@ -521,7 +521,7 @@ def test_gmcp_2_a_google_server_may_be_marked_as_signed_in_with_google() -> None
         {"oauth": "github"},
         {"scopes": ["has space"]},
         {"scopes": ["http://scopes.example/auth/x"]},
-        {"secrets": {"AGENTOS_TOKEN": "Authorization"}},  # a second way to sign in
+        {"secrets": {"SAKHA_TOKEN": "Authorization"}},  # a second way to sign in
     ],
 )
 def test_gmcp_2_sign_in_with_google_is_refused_anywhere_but_a_google_mcp_https_address(

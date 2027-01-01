@@ -6,19 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.gate import NeedsGrant
-from agentos.core.grants import Grant
-from agentos.core.models import ToolCall
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolError
-from agentos.tools.folderaccess import RequestFolderAccessTool
-from agentos.tools.folders import AllowedFolders
+from sakha.core.gate import NeedsGrant
+from sakha.core.grants import Grant
+from sakha.core.models import ToolCall
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolError
+from sakha.tools.folderaccess import RequestFolderAccessTool
+from sakha.tools.folders import AllowedFolders
 
 
 @pytest.fixture
 def home(tmp_path: Path) -> Path:
     base = tmp_path.resolve() / "home"
-    for name in (".agentos", ".ssh", "Library/x", "Projects/foo", "Downloads", "work"):
+    for name in (".sakha", ".ssh", "Library/x", "Projects/foo", "Downloads", "work"):
         (base / name).mkdir(parents=True)
     (base / "Projects" / "file.txt").write_text("x")
     (base / "link").symlink_to(base / "Projects" / "foo")
@@ -28,7 +28,7 @@ def home(tmp_path: Path) -> Path:
 @pytest.fixture
 def folders(home: Path) -> Iterator[AllowedFolders]:
     grants = [Grant(str(home / "Downloads"), "read", Timestamp(1), "default")]
-    allowed = AllowedFolders([home / "work"], home, home / ".agentos", grants)
+    allowed = AllowedFolders([home / "work"], home, home / ".sakha", grants)
     yield allowed
     allowed.close()
 
@@ -62,7 +62,7 @@ def test_acd_6_a_write_request_inside_a_read_only_default_asks_to_widen_that_fol
 def test_acd_6_a_folder_that_can_never_be_granted_is_refused_with_the_reason_and_not_asked(
     folders: AllowedFolders, home: Path
 ) -> None:
-    for place in (home, home / ".ssh", home / "Library" / "x", home / ".agentos"):
+    for place in (home, home / ".ssh", home / "Library" / "x", home / ".sakha"):
         assert folders.outside(request(str(place), "write")) is None
         with pytest.raises(ToolError, match="cannot be granted"):
             run(folders, str(place), "write")
@@ -147,7 +147,7 @@ def test_acd_6_a_writable_folder_inside_a_read_only_one_stays_writable(home: Pat
         Grant(str(home / "Downloads" / "proj"), "write", Timestamp(1), "you"),
     ]
     (home / "Downloads" / "proj").mkdir()
-    nested = AllowedFolders([], home, home / ".agentos", grants)
+    nested = AllowedFolders([], home, home / ".sakha", grants)
     try:
         with nested.resolve(str(home / "Downloads" / "proj" / "x.txt"), write=True) as target:
             assert target.path == str(home / "Downloads" / "proj" / "x.txt")
@@ -159,7 +159,7 @@ def test_acd_6_a_writable_folder_inside_a_read_only_one_stays_writable(home: Pat
 
 def test_acd_6_a_write_call_with_no_path_means_the_current_folder(home: Path) -> None:
     only_read = AllowedFolders(
-        [], home, home / ".agentos", [Grant(str(home / "Downloads"), "read", Timestamp(1), "d")]
+        [], home, home / ".sakha", [Grant(str(home / "Downloads"), "read", Timestamp(1), "d")]
     )
     try:
         call = ToolCall("c1", "write_file", {"content": "x"})

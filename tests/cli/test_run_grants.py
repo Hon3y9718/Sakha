@@ -1,4 +1,4 @@
-"""Acceptance tests for `agentos run` and folders (docs/PLAN.md, ACC 7)."""
+"""Acceptance tests for `sakha run` and folders (docs/PLAN.md, ACC 7)."""
 
 import json
 from pathlib import Path
@@ -30,12 +30,12 @@ def test_acc_7_run_never_asks_and_refuses_a_folder_with_no_grant_naming_its_path
     tmp_path: Path,
 ) -> None:
     term, downloads = terminal(tmp_path, NO_FOLDERS)
-    before = (term.agentos / "config.toml").read_text()
+    before = (term.sakha / "config.toml").read_text()
     assert term.run("run", "read my report") == 0
     assert str(downloads) in seen_by_model(term)
     assert "/folders" in seen_by_model(term)
     assert "quarterly numbers" not in seen_by_model(term)
-    assert (term.agentos / "config.toml").read_text() == before
+    assert (term.sakha / "config.toml").read_text() == before
 
 
 def test_acc_7_run_uses_a_saved_grant(tmp_path: Path) -> None:
@@ -53,7 +53,7 @@ def test_acc_1_with_no_folder_at_all_a_shell_call_is_refused_naming_folders(tmp_
     term, _ = terminal(tmp_path, NO_DEFAULTS)
     term.transport = InOrder(text_reply("Done."))
     assert term.run("run", "hi") == 0
-    assert term.run("folders", "remove", str(tmp_path / "AgentOS")) == 0
+    assert term.run("folders", "remove", str(tmp_path / "Sakha")) == 0
     term.transport = InOrder(tool_call_reply("shell", command="ls"), text_reply("Done."))
     assert term.run("run", "read my report") == 0
     assert "/folders" in seen_by_model(term)

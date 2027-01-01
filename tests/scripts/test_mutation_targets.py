@@ -6,7 +6,7 @@ import pytest
 
 from scripts.mutation_targets import main
 
-TARGETS = '["agentos.core.gate.x*", "agentos.server.mcp.x\u01c1*"]'
+TARGETS = '["sakha.core.gate.x*", "sakha.server.mcp.x\u01c1*"]'
 
 
 def run(
@@ -41,13 +41,13 @@ def test_mutation_targets_refuses_an_empty_list(capsys: pytest.CaptureFixture[st
     "targets",
     [
         "not json",
-        '"agentos.core.x*"',
+        '"sakha.core.x*"',
         "[1]",
-        '["agentos.core.x*; rm -rf /"]',
+        '["sakha.core.x*; rm -rf /"]',
         '["$(id)"]',
         '[""]',
         '["--all"]',
-        json.dumps([f"agentos.m{i}.x*" for i in range(51)]),
+        json.dumps([f"sakha.m{i}.x*" for i in range(51)]),
     ],
 )
 def test_mutation_targets_refuses_unsafe_targets(

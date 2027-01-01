@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.approval import ApprovalAnswer, ApprovalRequest
-from agentos.core.ids import TaskId, UserId
+from sakha.core.approval import ApprovalAnswer, ApprovalRequest
+from sakha.core.ids import TaskId, UserId
 from tests.server.harness import Server, serving
 from tests.web.test_approvals import (
     OPTIONS,
@@ -203,7 +203,7 @@ async def test_wrd_12_an_empty_list_shows_the_idle_character_unless_the_device_h
         assert not [n for n in dom.nodes if n.inside(empty) and n.tag == "script"]
 
         for character, shown in (("none", 0), ("clay", 1)):
-            assert server.devices.set_assistant("laptop", "AgentOS", character)
+            assert server.devices.set_assistant("laptop", "Sakha", character)
             dom = Dom((await listing(server, cookie)).text)
             [empty] = [n for n in dom.nodes if "empty" in n.classes]
             assert "Nothing is waiting for you" in empty.text

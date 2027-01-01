@@ -8,8 +8,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.cli.secrets import LayeredSecretStore
-from agentos.core.secrets import Secret, SecretError, SecretNotFoundError
+from sakha.cli.secrets import LayeredSecretStore
+from sakha.core.secrets import Secret, SecretError, SecretNotFoundError
 from tests.support.keychain import FakeKeychain
 
 KEY = Secret("sk-file-key-0123456789")
@@ -79,7 +79,7 @@ def test_set_11_the_keychain_is_used_when_there_is_one_and_the_file_is_not_writt
 def test_set_11_the_keychain_is_looked_at_before_the_file(tmp_path: Path) -> None:
     path = tmp_path / "keys.env"
     store(path).save("OPENAI_API_KEY", KEY)
-    keychain = FakeKeychain({("agentos", "OPENAI_API_KEY"): OTHER.reveal()})
+    keychain = FakeKeychain({("sakha", "OPENAI_API_KEY"): OTHER.reveal()})
     secret, source = store(path, keychain=keychain).lookup("OPENAI_API_KEY")
     assert (secret.reveal(), source) == (OTHER.reveal(), "keychain")
 

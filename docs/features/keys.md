@@ -2,7 +2,7 @@
 **What:** bring-your-own keys for model providers.
 
 **Use**
-- `agentos keys`, or `/keys` in the chat: pick a provider, type the key (hidden).
+- `sakha keys`, or `/keys` in the chat: pick a provider, type the key (hidden).
 - Looked up in order: environment variable, `.env` (development mode only), system keychain.
 - Saved to the keychain. With no keychain (a server) it is used for that run only.
 

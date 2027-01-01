@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from agentos.core.approval import GrantAnswer, GrantRequest
-from agentos.tools.folders import AllowedFolders
+from sakha.core.approval import GrantAnswer, GrantRequest
+from sakha.tools.folders import AllowedFolders
 
 
 class ScriptedGrants:

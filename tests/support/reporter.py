@@ -1,6 +1,6 @@
 """A reporter for tests that remembers every event, and the state of the audit log at each."""
 
-from agentos.core.reporter import AgentEvent
+from sakha.core.reporter import AgentEvent
 from tests.support.audit import ListAuditLog
 
 

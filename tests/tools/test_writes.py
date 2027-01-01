@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate
-from agentos.core.jsonvalue import JsonObject
-from agentos.core.models import ToolCall
-from agentos.core.tools import Risky, Safe, ToolError, ToolOutput, ToolRegistry
-from agentos.tools.folders import AllowedFolders
-from agentos.tools.writes import DeleteFileTool, EditFileTool, WriteFileTool, quarantine
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import Allow, GateDecision, NeedsApproval, PermissionGate
+from sakha.core.jsonvalue import JsonObject
+from sakha.core.models import ToolCall
+from sakha.core.tools import Risky, Safe, ToolError, ToolOutput, ToolRegistry
+from sakha.tools.folders import AllowedFolders
+from sakha.tools.writes import DeleteFileTool, EditFileTool, WriteFileTool, quarantine
 from tests.support.schema import argument_types
 
 
@@ -35,7 +35,7 @@ class World:
 def world(tmp_path: Path) -> World:
     base = tmp_path.resolve()
     w = World(base, base / "work", base / "outside", base / "bin")
-    for folder in ("sub", ".ssh", ".agentos-quarantine/old/x"):
+    for folder in ("sub", ".ssh", ".sakha-quarantine/old/x"):
         (w.work / folder).mkdir(parents=True)
     w.outside.mkdir()
     w.bin.mkdir()
@@ -48,7 +48,7 @@ def world(tmp_path: Path) -> World:
     }.items():
         (w.work / name).write_text(text)
     (w.work / "run.sh").chmod(0o755)
-    (w.work / ".agentos-quarantine" / "old" / "x" / "y").write_text("kept")
+    (w.work / ".sakha-quarantine" / "old" / "x" / "y").write_text("kept")
     (w.work / "out_link").symlink_to(w.outside)
     (w.work / "out_file_link").symlink_to(w.outside / "secret.txt")
     (w.work / "sub_link").symlink_to("sub")
@@ -57,7 +57,7 @@ def world(tmp_path: Path) -> World:
 
 @pytest.fixture
 def folders(world: World) -> Iterator[AllowedFolders]:
-    allowed = AllowedFolders([world.work], home=world.base, agentos_home=world.work / ".agentos")
+    allowed = AllowedFolders([world.work], home=world.base, sakha_home=world.work / ".sakha")
     yield allowed
     allowed.close()
 
@@ -158,7 +158,7 @@ def test_file_21_an_overwrite_replaces_the_file_keeps_its_permissions_and_leaves
     assert stat.S_IMODE((world.work / "run.sh").stat().st_mode) == 0o755
     run(tool, {"path": "fresh.txt", "content": "x", "overwrite": True})
     assert stat.S_IMODE((world.work / "fresh.txt").stat().st_mode) == 0o600
-    assert sorted(p.name for p in world.work.iterdir() if p.name.startswith(".agentos-tmp")) == []
+    assert sorted(p.name for p in world.work.iterdir() if p.name.startswith(".sakha-tmp")) == []
 
 
 def test_file_21_a_failed_overwrite_leaves_the_old_file_as_it_was(
@@ -200,7 +200,7 @@ def test_file_21_a_symlink_swapped_in_after_assessment_is_never_written_through(
         ".ssh/id_rsa",
         "missing_folder/new.txt",
         "sub",
-        ".agentos-quarantine/new.txt",
+        ".sakha-quarantine/new.txt",
     ],
 )
 def test_file_21_protected_outside_symlinked_and_impossible_paths_write_nothing(
@@ -286,10 +286,10 @@ def test_file_6_a_delete_moves_the_file_to_the_trash_and_leaves_nothing_in_quara
     output = run(DeleteFileTool(folders, trash), {"path": "a.txt"})
     assert not (world.work / "a.txt").exists()
     (given,) = trash.calls
-    assert given.startswith(f"{world.work}/.agentos-quarantine/")
+    assert given.startswith(f"{world.work}/.sakha-quarantine/")
     assert given.endswith("/a.txt")
     assert contents(world.bin / "1-a.txt") == "old"
-    assert [p.name for p in (world.work / ".agentos-quarantine").iterdir()] == ["old"]
+    assert [p.name for p in (world.work / ".sakha-quarantine").iterdir()] == ["old"]
     assert "Trash" in output.for_model
     assert str(world.work / "a.txt") in output.for_audit
 
@@ -361,8 +361,8 @@ def test_file_11_when_the_trash_fails_the_file_stays_in_quarantine_and_the_error
         "missing.txt",
         "../outside/secret.txt",
         ".env",
-        ".agentos-quarantine",
-        ".agentos-quarantine/old/x/y",
+        ".sakha-quarantine",
+        ".sakha-quarantine/old/x/y",
         "out_file_link",
         "sub_link/b.txt",
     ],
@@ -376,7 +376,7 @@ def test_file_22_only_an_ordinary_allowed_file_is_deleted(
     assert trash.calls == []
     assert contents(world.work / ".env") == "KEY=1"
     assert contents(world.work / "sub" / "b.txt") == "B"
-    assert contents(world.work / ".agentos-quarantine" / "old" / "x" / "y") == "kept"
+    assert contents(world.work / ".sakha-quarantine" / "old" / "x" / "y") == "kept"
     assert contents(world.outside / "secret.txt") == "SECRET"
 
 
@@ -464,13 +464,13 @@ def test_file_24_the_quarantine_folders_are_private_to_the_user(world: World) ->
     fresh = world.base / "fresh"
     fresh.mkdir()
     (fresh / "a.txt").write_text("old")
-    allowed = AllowedFolders([fresh], home=world.base, agentos_home=fresh / ".agentos")
+    allowed = AllowedFolders([fresh], home=world.base, sakha_home=fresh / ".sakha")
     trash = StandInTrash(world.bin, fails=True)
     with pytest.raises(ToolError):
         run(DeleteFileTool(allowed, trash), {"path": "a.txt"})
     allowed.close()
     (held,) = trash.calls
-    for folder in (fresh / ".agentos-quarantine", Path(held).parent):
+    for folder in (fresh / ".sakha-quarantine", Path(held).parent):
         assert stat.S_IMODE(folder.stat().st_mode) == 0o700
 
 
@@ -479,7 +479,7 @@ def test_file_24_a_move_that_fails_leaves_no_empty_quarantine_folder_behind(
 ) -> None:
     with folders.resolve("ghost.txt") as target, pytest.raises(ToolError):
         quarantine(target)
-    assert [p.name for p in (world.work / ".agentos-quarantine").iterdir()] == ["old"]
+    assert [p.name for p in (world.work / ".sakha-quarantine").iterdir()] == ["old"]
 
 
 # CODE 1-3: edit_file
@@ -499,7 +499,7 @@ def test_code_1_a_unique_text_is_replaced_and_the_rest_and_the_mode_are_kept(
     run(editor(folders), {"path": "run.sh", "old": "echo one", "new": "echo 1"})
     assert contents(path) == "#!/bin/sh\necho 1\necho two\n"
     assert stat.S_IMODE(path.stat().st_mode) == 0o755
-    assert sorted(p.name for p in world.work.iterdir() if p.name.startswith(".agentos-tmp")) == []
+    assert sorted(p.name for p in world.work.iterdir() if p.name.startswith(".sakha-tmp")) == []
 
 
 def test_code_1_text_found_no_times_or_several_times_changes_nothing_and_says_how_many(
@@ -527,7 +527,7 @@ def test_code_1_replace_all_changes_every_match(world: World, folders: AllowedFo
         "sub_link/b.txt",
         ".env",
         ".ssh/id_rsa",
-        ".agentos-quarantine/old/x/y",
+        ".sakha-quarantine/old/x/y",
         "missing.txt",
         "sub",
     ],

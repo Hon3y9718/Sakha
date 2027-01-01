@@ -1,5 +1,5 @@
 /* Direction A: Mission control. Warm dark, status first. */
-@font-face{font-family:"Inter";src:url("../../../src/agentos/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter";src:url("../../../src/sakha/web/static/vendor/inter-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
 :root{
   color-scheme:dark;
   --bg:#16130e;--surface:#201b14;--raised:#2a2419;--line:#3a3224;--line-strong:#8a7c62;

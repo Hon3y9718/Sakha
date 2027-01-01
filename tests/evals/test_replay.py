@@ -11,11 +11,11 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from agentos.core.agent import AgentContext, ToolLoopAgent
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import PermissionGate
-from agentos.core.ids import UserId
-from agentos.core.models import (
+from sakha.core.agent import AgentContext, ToolLoopAgent
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import PermissionGate
+from sakha.core.ids import UserId
+from sakha.core.models import (
     AssistantMessage,
     ModelError,
     ModelProvider,
@@ -30,12 +30,12 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.secrets import Redactor, Secret
-from agentos.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
-from agentos.core.time import Timestamp
-from agentos.core.tools import ToolRegistry
-from agentos.evals.cases import Category
-from agentos.evals.replay import (
+from sakha.core.secrets import Redactor, Secret
+from sakha.core.task import Channel, Failed, Succeeded, Task, TaskStatus, UserCommand
+from sakha.core.time import Timestamp
+from sakha.core.tools import ToolRegistry
+from sakha.evals.cases import Category
+from sakha.evals.replay import (
     HoldsSecret,
     NotRecorded,
     RecordingError,

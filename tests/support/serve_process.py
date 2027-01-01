@@ -1,4 +1,4 @@
-"""Runs `agentos serve` in this process with a model that never answers and the fake runner.
+"""Runs `sakha serve` in this process with a model that never answers and the fake runner.
 
 Usage: python -m tests.support.serve_process HOME
 """
@@ -6,8 +6,8 @@ Usage: python -m tests.support.serve_process HOME
 import sys
 from pathlib import Path
 
-from agentos.cli.commands import run_cli
-from agentos.cli.startup import Env
+from sakha.cli.commands import run_cli
+from sakha.cli.startup import Env
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import Held, text_reply
 from tests.support.terminal import FAKE_RUNNER, KEY
@@ -15,7 +15,7 @@ from tests.support.terminal import FAKE_RUNNER, KEY
 
 def main(home: Path) -> int:
     env = Env(
-        environ={"AGENTOS_HOME": str(home), "OPENAI_API_KEY": KEY},
+        environ={"SAKHA_HOME": str(home), "OPENAI_API_KEY": KEY},
         user_home=home.parent,
         cwd=home.parent,
         interactive=False,

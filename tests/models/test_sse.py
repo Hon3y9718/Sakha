@@ -7,8 +7,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.models import ModelError
-from agentos.models.sse import MAX_EVENT_CHARS, MAX_STREAM_CHARS, sse_events, stream_sse
+from sakha.core.models import ModelError
+from sakha.models.sse import MAX_EVENT_CHARS, MAX_STREAM_CHARS, sse_events, stream_sse
 from tests.support.transport import StreamingTransport, sse
 
 

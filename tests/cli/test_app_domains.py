@@ -6,9 +6,9 @@ from typing import Any
 from textual.screen import Screen
 from textual.widgets import Static
 
-from agentos.cli.approval import ApprovalScreen
-from agentos.cli.confirm import ConfirmScreen
-from agentos.core.config import parse_config
+from sakha.cli.approval import ApprovalScreen
+from sakha.cli.confirm import ConfirmScreen
+from sakha.core.config import parse_config
 from tests.support.chat import CONFIG, Chat, drive, until
 from tests.support.replies import InOrder, text_reply, tool_call_reply
 

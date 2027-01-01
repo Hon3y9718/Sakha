@@ -12,17 +12,17 @@ from pathlib import Path
 
 import httpx
 
-from agentos.cli.home import prepare_home
-from agentos.core.devices import DeviceKind
-from agentos.core.ids import UserId
-from agentos.core.orders import RunOutcome, StandingOrder
-from agentos.core.secrets import Redactor
-from agentos.core.task import FromOrder, Running, Task
-from agentos.core.time import SystemClock, Timestamp
-from agentos.store.audit import SqliteAuditLog
-from agentos.store.devices import SqliteDeviceStore
-from agentos.store.orders import SqliteOrderStore
-from agentos.store.tasks import SqliteTaskStore
+from sakha.cli.home import prepare_home
+from sakha.core.devices import DeviceKind
+from sakha.core.ids import UserId
+from sakha.core.orders import RunOutcome, StandingOrder
+from sakha.core.secrets import Redactor
+from sakha.core.task import FromOrder, Running, Task
+from sakha.core.time import SystemClock, Timestamp
+from sakha.store.audit import SqliteAuditLog
+from sakha.store.devices import SqliteDeviceStore
+from sakha.store.orders import SqliteOrderStore
+from sakha.store.tasks import SqliteTaskStore
 from tests.cli.test_serve import free_port
 from tests.support.clock import FixedClock
 
@@ -41,21 +41,21 @@ class ServerRun:
     process: subprocess.Popen[str]
 
     def tasks(self) -> list[Task]:
-        store = SqliteTaskStore(self.home / "agentos.db", Redactor([]))
+        store = SqliteTaskStore(self.home / "sakha.db", Redactor([]))
         try:
             return list(store.recent(USER, 50))
         finally:
             store.close()
 
     def audit_kinds(self) -> list[str]:
-        log = SqliteAuditLog(self.home / "agentos.db", Redactor([]))
+        log = SqliteAuditLog(self.home / "sakha.db", Redactor([]))
         try:
             return [e.kind for task in self.tasks() for e in log.for_task(task.id)]
         finally:
             log.close()
 
     def last_outcome(self) -> RunOutcome | None:
-        store = SqliteOrderStore(self.home / "agentos.db", Redactor([]))
+        store = SqliteOrderStore(self.home / "sakha.db", Redactor([]))
         try:
             return store.state(store.list(USER)[0].id).last_outcome
         finally:
@@ -75,7 +75,7 @@ def wait_for(check: Callable[[], bool], seconds: float = 15) -> None:
 def serving_orders(
     tmp_path: Path, mode: str, *, enabled: bool = True, with_order: bool = True
 ) -> Generator[ServerRun]:
-    """Starts `agentos serve` for real with one order that is due now (it missed its time)."""
+    """Starts `sakha serve` for real with one order that is due now (it missed its time)."""
     home = tmp_path / "home"
     work = tmp_path / "work"
     work.mkdir()
@@ -91,7 +91,7 @@ def serving_orders(
     (home / "config.toml").chmod(0o600)
     created = Timestamp(SystemClock().now().millis - 20 * MINUTE)
     if with_order:
-        orders = SqliteOrderStore(home / "agentos.db", Redactor([]))
+        orders = SqliteOrderStore(home / "sakha.db", Redactor([]))
         orders.add(
             StandingOrder.new(
                 USER, "tidy", ORDER_TEXT, "every 15 minutes", "UTC", FixedClock(created)

@@ -1,10 +1,10 @@
 # OS control (hands)
 
-Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
+Part of the Sakha design. CLAUDE.md invariants and rules take precedence.
 
 - **Driver:** cua-driver (MIT, Rust, https://github.com/trycua/cua, `libs/cua-driver`).
-  It only provides the hands. AgentOS does all planning, voice and approvals.
-- **Contract:** a small `Hands` protocol in `agentos.core.hands`: `list_apps`,
+  It only provides the hands. Sakha does all planning, voice and approvals.
+- **Contract:** a small `Hands` protocol in `sakha.core.hands`: `list_apps`,
   `get_window_state` (the UI tree), `click(element)`, `type_text`, `press_key`, `scroll`,
   `launch_app`. Agents only see this protocol, as seven tools (PLAN, HANDS).
 - **Text only to the brain (invariant 6):** the model gets a text outline of the UI tree,
@@ -14,13 +14,13 @@ Part of the AgentOS design. CLAUDE.md invariants and rules take precedence.
   runners, password managers, Keychain Access and System Settings are never allowed,
   because typing into a terminal would run commands outside the shell sandbox.
 - **Adapter:** one adapter maps the contract to cua-driver over MCP stdio
-  (`cua-driver mcp`), through a small MCP stdio client of our own in `agentos.tools.mcpclient`
+  (`cua-driver mcp`), through a small MCP stdio client of our own in `sakha.tools.mcpclient`
   (no new package; the connectors plan shares this client with outside MCP servers). Other drivers (Freefall, open-computer-use) can be added as
   adapters later without touching agent code.
 - **Mode:** run cua-driver in `bounded` mode with a manifest that lists only the
   contract's tools. Never use `unrestricted` or `--dangerously-bypass-approvals`.
 - **Approvals:** cua-driver has no prompt of its own. Every risky hands action goes
-  through the AgentOS permission gate first.
+  through the Sakha permission gate first.
 - **Prefer element references** from the UI tree over pixel coordinates.
 - **Don't install `cua-perception`.** It includes AGPL-3.0 code.
 - Pin the cua-driver version and record it in `docs/DECISIONS.md`. Tests use recorded

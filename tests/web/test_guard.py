@@ -13,7 +13,7 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.routing import Route
 from starlette.types import Message, Receive, Scope, Send
 
-from agentos.web.guard import FormTokens, Guard, WebSettings, check_post, read_form
+from sakha.web.guard import FormTokens, Guard, WebSettings, check_post, read_form
 from tests.server.harness import serving
 from tests.support.logs import capturing, data
 
@@ -97,7 +97,7 @@ def test_web_2_a_request_without_a_host_is_refused() -> None:
 async def test_web_2_a_wrong_host_reaches_no_page_and_no_api_route(tmp_path: Path) -> None:
     async with serving(tmp_path, options={"web": WebSettings("10.0.0.5", 8765)}) as server:
         token = server.pair_directly("laptop")
-        for url in ("/", "/tasks", "/static/agentos.js", "/events", "/nothing"):
+        for url in ("/", "/tasks", "/static/sakha.js", "/events", "/nothing"):
             for host in ("evil.example", "10.0.0.5", "10.0.0.5:9", "[::1]:8765"):
                 response = await server.request("GET", url, token, headers={"Host": host})
                 assert (response.status_code, response.content) == (421, b""), (url, host)
@@ -106,7 +106,7 @@ async def test_web_2_a_wrong_host_reaches_no_page_and_no_api_route(tmp_path: Pat
 
 
 def test_web_23_a_refused_host_is_logged_with_the_address_and_a_reason_only() -> None:
-    with capturing("agentos.events") as logs:
+    with capturing("sakha.events") as logs:
         asyncio.run(fetch(page_app(WebSettings("127.0.0.1", 8765), []), "evil.example:8765"))
     [record] = logs.named("web_refused")
     assert data(record) == {"address": "10.0.0.9", "reason": "host"}
@@ -204,7 +204,7 @@ def test_web_6_any_other_origin_or_token_is_refused_and_logged(
     origin: str | None, token: str | None
 ) -> None:
     form = {} if token is None else {"form_token": token}
-    with capturing("agentos.events") as logs:
+    with capturing("sakha.events") as logs:
         response = check_post(request_from(origin), form, TOKEN)
     assert response is not None
     assert (response.status_code, response.body) == (403, b"")
@@ -216,7 +216,7 @@ def test_web_6_any_other_origin_or_token_is_refused_and_logged(
 
 
 def test_web_6_a_request_without_a_host_is_refused_whatever_its_origin() -> None:
-    with capturing("agentos.events") as logs:
+    with capturing("sakha.events") as logs:
         response = check_post(request_from("http://", host=None), {"form_token": TOKEN}, TOKEN)
     assert response is not None
     assert response.status_code == 403
@@ -224,13 +224,13 @@ def test_web_6_a_request_without_a_host_is_refused_whatever_its_origin() -> None
 
 
 def test_web_6_a_refusal_without_a_client_address_says_so() -> None:
-    with capturing("agentos.events") as logs:
+    with capturing("sakha.events") as logs:
         check_post(request_from(None, client=False), {}, TOKEN)
     assert data(logs.named("web_refused")[0])["address"] == "unknown"
 
 
 def test_web_6_the_reason_is_the_origin_when_it_is_wrong_and_the_token_when_only_that_is() -> None:
-    with capturing("agentos.events") as logs:
+    with capturing("sakha.events") as logs:
         check_post(request_from("http://evil.example"), {"form_token": TOKEN}, TOKEN)
         check_post(request_from(OWN), {"form_token": "wrong"}, TOKEN)
     assert [data(r)["reason"] for r in logs.named("web_refused")] == ["origin", "form_token"]

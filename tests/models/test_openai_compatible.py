@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.models import (
+from sakha.core.models import (
     AssistantMessage,
     ModelError,
     ModelRequest,
@@ -23,8 +23,8 @@ from agentos.core.models import (
     Usage,
     UserMessage,
 )
-from agentos.core.secrets import Secret
-from agentos.models.openai_compatible import OpenAiCompatibleModel
+from sakha.core.secrets import Secret
+from sakha.models.openai_compatible import OpenAiCompatibleModel
 from tests.support.transport import FixtureTransport
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "openai"

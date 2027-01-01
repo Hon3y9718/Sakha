@@ -15,13 +15,13 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from agentos.cli.home import read_config, write_config
-from agentos.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
-from agentos.cli.settingsvc import SettingsService
-from agentos.core.models import PROVIDER_PAGES, Provider
-from agentos.core.settings import default_config_text
-from agentos.core.time import Timestamp
-from agentos.web.guard import WebSettings
+from sakha.cli.home import read_config, write_config
+from sakha.cli.secrets import KEY_FILE_NAME, LayeredSecretStore
+from sakha.cli.settingsvc import SettingsService
+from sakha.core.models import PROVIDER_PAGES, Provider
+from sakha.core.settings import default_config_text
+from sakha.core.time import Timestamp
+from sakha.web.guard import WebSettings
 from tests.server.harness import T0, Server, serving
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
@@ -211,7 +211,7 @@ async def test_set_15_the_settings_page_lists_value_default_and_when_it_applies(
         assert actions.count("/settings") >= 3
         assert page.count('name="form_token"') == len(Forms(page).forms)
         assert page.count("<script") == 1
-        assert '<script src="/static/agentos.js" defer>' in page
+        assert '<script src="/static/sakha.js" defer>' in page
 
 
 async def test_set_15_changing_a_plain_setting_saves_it_and_goes_back_to_the_list(
@@ -290,7 +290,7 @@ async def test_set_15_a_widening_change_is_sent_as_an_approval_and_applied_only_
     tmp_path_factory: pytest.TempPathFactory,
 ) -> None:
     async with wired(tmp_path) as w:
-        folder = tmp_path_factory.mktemp("outside")  # not inside the AgentOS home
+        folder = tmp_path_factory.mktemp("outside")  # not inside the Sakha home
         phone = w.server.pair_directly("phone")
         before = w.config()
         sent = await w.post(
@@ -434,7 +434,7 @@ async def test_set_15_each_setting_says_when_it_applies_and_how_it_is_changed(
         assert "Keys page" in secret
         console = _row(page, "mode")
         assert "<form" not in console
-        assert "agentos config set" in console
+        assert "sakha config set" in console
 
 
 async def test_set_15_the_keys_and_first_run_pages_list_every_provider_that_takes_a_key(

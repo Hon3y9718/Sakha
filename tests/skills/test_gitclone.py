@@ -15,13 +15,13 @@ from typing import cast
 
 import pytest
 
-from agentos.core.ids import UserId
-from agentos.core.time import Timestamp
-from agentos.skills.checks import MAX_BYTES, MAX_FILES
-from agentos.skills.fetch import FetchedSkill, FetchError, HostNotApproved
-from agentos.skills.gitclone import clone_skill
-from agentos.skills.sources import CloneSource, parse_clone_source
-from agentos.tools.runner import DomainAnswerer, RunnerClient, RunnerError, RunReport, RunRequest
+from sakha.core.ids import UserId
+from sakha.core.time import Timestamp
+from sakha.skills.checks import MAX_BYTES, MAX_FILES
+from sakha.skills.fetch import FetchedSkill, FetchError, HostNotApproved
+from sakha.skills.gitclone import clone_skill
+from sakha.skills.sources import CloneSource, parse_clone_source
+from sakha.tools.runner import DomainAnswerer, RunnerClient, RunnerError, RunReport, RunRequest
 from tests.support.audit import ListAuditLog
 from tests.support.clock import FixedClock
 
@@ -137,7 +137,7 @@ class Run:
                 runner=self.runner,
                 path=self.path,
                 home=str(self.home),
-                agentos_home=str(self.home / ".agentos"),
+                sakha_home=str(self.home / ".sakha"),
                 audit=self.audit,
                 clock=FixedClock(Timestamp(1_766_000_000_000)),
                 user=UserId.local(),
@@ -223,7 +223,7 @@ def test_chat_23_the_sandbox_can_write_only_its_own_scratch_folder(tmp_path: Pat
     config = cast(dict[str, dict[str, list[str]]], clone.config)
     assert config["filesystem"]["allowWrite"] == [clone.cwd]
     assert str(run.home) in config["filesystem"]["denyRead"]
-    assert str(run.home / ".agentos") in config["filesystem"]["denyRead"]
+    assert str(run.home / ".sakha") in config["filesystem"]["denyRead"]
 
 
 def test_chat_23_git_is_found_on_the_given_path_only(tmp_path: Path) -> None:
@@ -426,7 +426,7 @@ def test_chat_23_the_sandbox_rules_name_exactly_what_may_be_read_and_written(
     run.go()
     request = runner.requests[0]
     assert request.config["filesystem"] == {
-        "denyRead": [str(run.home), str(run.home / ".agentos")],
+        "denyRead": [str(run.home), str(run.home / ".sakha")],
         "allowRead": [request.cwd],
         "allowWrite": [request.cwd],
         "denyWrite": [],
@@ -438,7 +438,7 @@ def test_chat_23_the_sandbox_rules_name_exactly_what_may_be_read_and_written(
 def test_chat_23_a_clone_is_logged_with_its_outcome_and_never_its_content(
     caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
-    with caplog.at_level(logging.INFO, logger="agentos.events"):
+    with caplog.at_level(logging.INFO, logger="sakha.events"):
         Run(FakeRunner(), tmp_path).go()
         with pytest.raises(FetchError):
             Run(FakeRunner(answers={"clone": lambda: report(code=1)}), tmp_path / "x").go()

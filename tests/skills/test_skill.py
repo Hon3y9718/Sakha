@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.skills.skill import Skill, SkillError, parse_skill
+from sakha.skills.skill import Skill, SkillError, parse_skill
 
 MINIMAL = "---\nname: report\ndescription: Write the weekly report.\n---\nDo the thing.\n"
 

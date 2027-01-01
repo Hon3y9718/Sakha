@@ -1,4 +1,4 @@
-"""Runs `agentos serve` in this process with a scripted model, for tests of standing orders.
+"""Runs `sakha serve` in this process with a scripted model, for tests of standing orders.
 
 Usage: python -m tests.support.serve_orders_process HOME MODE [FILE]
 MODE is `delete` (the model asks to delete FILE, then says done), `hang` (it never answers) or
@@ -8,8 +8,8 @@ MODE is `delete` (the model asks to delete FILE, then says done), `hang` (it nev
 import sys
 from pathlib import Path
 
-from agentos.cli.commands import run_cli
-from agentos.cli.startup import Env
+from sakha.cli.commands import run_cli
+from sakha.cli.startup import Env
 from tests.support.keychain import FakeKeychain
 from tests.support.replies import Held, InOrder, text_reply, tool_call_reply
 from tests.support.terminal import FAKE_RUNNER, KEY
@@ -23,7 +23,7 @@ def main(home: Path, mode: str, file: str) -> int:
         "fail": lambda: FixtureTransport(fails=True),
     }
     env = Env(
-        environ={"AGENTOS_HOME": str(home), "OPENAI_API_KEY": KEY},
+        environ={"SAKHA_HOME": str(home), "OPENAI_API_KEY": KEY},
         user_home=home.parent,
         cwd=home.parent,
         interactive=False,

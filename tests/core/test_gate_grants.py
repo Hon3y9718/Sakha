@@ -1,9 +1,9 @@
 """Acceptance tests for the gate's outside-every-grant decision (docs/PLAN.md, ACC 3)."""
 
-from agentos.core.config import PolicyConfig
-from agentos.core.gate import Allow, NeedsGrant, PermissionGate, Reject
-from agentos.core.models import ToolCall
-from agentos.core.tools import Refused, ToolRegistry
+from sakha.core.config import PolicyConfig
+from sakha.core.gate import Allow, NeedsGrant, PermissionGate, Reject
+from sakha.core.models import ToolCall
+from sakha.core.tools import Refused, ToolRegistry
 from tests.support.tools import FakeTool
 
 CALL = ToolCall("c1", "read_file", {"path": "~/Downloads/x"})

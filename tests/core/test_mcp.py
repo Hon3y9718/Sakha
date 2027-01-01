@@ -7,8 +7,8 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from agentos.core.jsonvalue import JsonObject, JsonValue
-from agentos.core.mcp import (
+from sakha.core.jsonvalue import JsonObject, JsonValue
+from sakha.core.mcp import (
     ACCEPTED_REVISIONS,
     INVALID_REQUEST,
     MAX_MESSAGE_BYTES,
