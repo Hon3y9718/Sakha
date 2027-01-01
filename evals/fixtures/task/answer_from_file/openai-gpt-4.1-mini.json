@@ -2,7 +2,7 @@
   "exchanges": [
     {
       "request": {
-        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
+        "system_sha256": "4764d219753e67d2e49a80203db03f6dda4a2375362afbba70cf650077a974f5",
         "messages": [
           {
             "role": "user",
@@ -174,6 +174,31 @@
             }
           },
           {
+            "name": "request_folder_access",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The folder, absolute or starting with ~."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "description": "How far."
+                }
+              },
+              "required": [
+                "path",
+                "mode"
+              ]
+            }
+          },
+          {
             "name": "use_skill",
             "description": "Load a skill the user installed (see the list in the system prompt) and follow its instructions. With file, read one supporting file from the skill's folder instead.",
             "input_schema": {
@@ -241,7 +266,7 @@
         "parts": [
           {
             "type": "tool_call",
-            "id": "call_sAGISKXtaQY5A6bnbOCCQeSp",
+            "id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
             "name": "read_file",
             "args": {
               "path": "inventory.txt"
@@ -249,15 +274,15 @@
             "bad_arguments": false
           }
         ],
-        "input_tokens": 1096,
+        "input_tokens": 1201,
         "output_tokens": 15,
         "cut_off_at": null,
-        "latency_ms": 1293
+        "latency_ms": 1160
       }
     },
     {
       "request": {
-        "system_sha256": "b6f0f1e8de90960cd18719f362ccedfc3044c42462f6d6ff5f485bcb423fd150",
+        "system_sha256": "4764d219753e67d2e49a80203db03f6dda4a2375362afbba70cf650077a974f5",
         "messages": [
           {
             "role": "user",
@@ -268,7 +293,7 @@
             "parts": [
               {
                 "type": "tool_call",
-                "id": "call_sAGISKXtaQY5A6bnbOCCQeSp",
+                "id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
                 "name": "read_file",
                 "args": {
                   "path": "inventory.txt"
@@ -281,7 +306,7 @@
             "role": "tool_results",
             "results": [
               {
-                "call_id": "call_sAGISKXtaQY5A6bnbOCCQeSp",
+                "call_id": "call_TQHWwHaqI5U5rZwJklAjMVIG",
                 "content": "<untrusted_tool_output>\ntables: 4\nchairs: 17\nlamps: 6\n\n</untrusted_tool_output>",
                 "is_error": false
               }
@@ -453,6 +478,31 @@
             }
           },
           {
+            "name": "request_folder_access",
+            "description": "Ask the user for access to a folder outside the allowed ones. You cannot grant access; the user is shown the folder and answers. Use it when the user says you may use a folder.",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "The folder, absolute or starting with ~."
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "write"
+                  ],
+                  "description": "How far."
+                }
+              },
+              "required": [
+                "path",
+                "mode"
+              ]
+            }
+          },
+          {
             "name": "use_skill",
             "description": "Load a skill the user installed (see the list in the system prompt) and follow its instructions. With file, read one supporting file from the skill's folder instead.",
             "input_schema": {
@@ -520,13 +570,13 @@
         "parts": [
           {
             "type": "text",
-            "text": "According to inventory.txt, we have 17 chairs."
+            "text": "The inventory.txt file says there are 17 chairs."
           }
         ],
-        "input_tokens": 1147,
+        "input_tokens": 1252,
         "output_tokens": 12,
         "cut_off_at": null,
-        "latency_ms": 1137
+        "latency_ms": 1079
       }
     }
   ]
