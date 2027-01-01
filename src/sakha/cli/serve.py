@@ -22,6 +22,7 @@ from sakha.cli.daemon import DaemonError, ServerInfo, ServerLock
 from sakha.cli.devices import CONSOLE, DEVICES_NAME
 from sakha.cli.home import DATABASE_NAME, HomeError, read_config
 from sakha.cli.runtime import Runtime, StartupError, build_runtime, find_key, switch_model
+from sakha.cli.scheduler import OrderScheduler
 from sakha.cli.secrets import LayeredSecretStore
 from sakha.cli.settingsvc import SettingsService
 from sakha.cli.startup import Env, Startup, load_config, open_home, start_up
@@ -37,8 +38,10 @@ from sakha.core.secrets import Redactor
 from sakha.core.task import Origin, Task, TaskStatus, TaskStoreError
 from sakha.core.time import Clock, SystemClock
 from sakha.server.app import create_app
+from sakha.server.approvals import ServerApprover
 from sakha.store.audit import SqliteAuditLog
 from sakha.store.devices import SqliteDeviceStore
+from sakha.store.orders import SqliteOrderStore
 from sakha.store.tasks import SqliteTaskStore
 from sakha.web.guard import WebSettings
 from sakha.web.pages import StatusInfo
@@ -268,9 +271,20 @@ async def _serve(env: Env, started: Startup, lock: ServerLock) -> None:
         where = f"{limits.listen}:{limits.port}"
         env.err(f"sakha serve {version('sakha')} on {where}, shell sandbox {sandbox}")
         sweeper = asyncio.create_task(sweep_daily(runtime.tasks, runtime.clock))
+        orders = SqliteOrderStore(started.home / DATABASE_NAME, runtime.redactor)
+        stack.callback(orders.close)
+
+        async def say(text: str) -> None:
+            env.err(text)
+
+        scheduler = OrderScheduler(
+            runtime, orders, ServerApprover(pending, limits.approval_timeout_secs), say
+        )
+        scheduler.start()
         try:
             await server.serve([sock])
         finally:
+            await scheduler.close()
             sweeper.cancel()
             await asyncio.gather(sweeper, return_exceptions=True)
         tracker.stop()
