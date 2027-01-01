@@ -10,13 +10,13 @@ A server that runs Sakha holds your model key and can run commands, so it deserv
 - [ ] **No open inbound ports.** In your cloud firewall (on AWS, the security group) add no inbound rule. Allow SSH (port 22) from your own address only until your private network is working, then delete that rule too.
 - [ ] **Reach the box over a private network.** The guide uses Tailscale. The server listens on `server.listen`, which accepts only a loopback address, a Tailscale address (100.64.0.0/10) or a private-network address. A public address, `0.0.0.0`, `::` or a hostname is refused at start-up.
 - [ ] **Never expose port 8765.** That is the default `server.port`. Do not forward it, open it in a firewall or put it on a public address.
-- [ ] **Plain http only on private networks.** `agentos remote add` accepts a plain `http` address only for loopback, Tailscale and private ranges.
+- [ ] **Plain http only on private networks.** `sakha remote add` accepts a plain `http` address only for loopback, Tailscale and private ranges.
 - [ ] **SSH by key only.** Use your own key pair. Do not reuse a key you made for someone else's temporary access, and delete any temporary admin user when setup is done.
 
 ## Accounts
 
-- [ ] **A non-root user for Sakha.** The guide makes a system user named `agentos` with no login shell. `agentos serve` refuses to run as root.
-- [ ] **A separate, limited login for day-to-day checks.** The guide makes `agentos-ops`, which may run only `systemctl restart agentos` and `systemctl --no-pager status agentos` through sudo, and reads logs through the journal group. It cannot read Sakha's files or keys. The `--no-pager` matters: a pager running as root can start a shell.
+- [ ] **A non-root user for Sakha.** The guide makes a system user named `sakha` with no login shell. `sakha serve` refuses to run as root.
+- [ ] **A separate, limited login for day-to-day checks.** The guide makes `sakha-ops`, which may run only `systemctl restart sakha` and `systemctl --no-pager status sakha` through sudo, and reads logs through the journal group. It cannot read Sakha's files or keys. The `--no-pager` matters: a pager running as root can start a shell.
 - [ ] **No sudo for the agent.** Sakha never gets root. The shell sandbox cannot use `sudo` anyway.
 - [ ] **One service user per deployment.** If two Sakha servers share a machine, give each its own user and data folder so one cannot read the other.
 - [ ] **A dedicated machine, or a container, if the box is shared.** By default the agent may use the service user's home folder. Do not put other people's data there.
@@ -27,7 +27,7 @@ A server that runs Sakha holds your model key and can run commands, so it deserv
 - [ ] **A key with a low spending limit** made just for this server, at the provider.
 - [ ] **A daily limit in Sakha.** Set `server.daily_token_budget` (on by default) and, if prices are known, `server.daily_spend_limit_usd`.
 - [ ] **Backups.** Keep daily disk snapshots so a bad command can be rolled back.
-- [ ] **Pair only devices you own**, and revoke lost ones with `agentos devices revoke NAME`.
+- [ ] **Pair only devices you own**, and revoke lost ones with `sakha devices revoke NAME`.
 
 ## Sandbox
 

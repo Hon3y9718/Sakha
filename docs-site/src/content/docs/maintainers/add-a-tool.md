@@ -3,7 +3,7 @@ title: "Add a tool"
 description: "Step by step: write a built-in tool, judge its risk, register it, list it in the catalogue and test it, using the glob tool as the model."
 ---
 
-A tool is one thing the agent can ask Sakha to do, such as reading a file or running a command. Every tool goes through the permission gate, so adding one means answering a single question well: how risky is each call? This page walks through adding a built-in tool, using `GlobTool` in `src/agentos/tools/search.py` as the pattern to copy. For tools from outside servers, read [Add a connector](/maintainers/add-a-connector/).
+A tool is one thing the agent can ask Sakha to do, such as reading a file or running a command. Every tool goes through the permission gate, so adding one means answering a single question well: how risky is each call? This page walks through adding a built-in tool, using `GlobTool` in `src/sakha/tools/search.py` as the pattern to copy. For tools from outside servers, read [Add a connector](/maintainers/add-a-connector/).
 
 ## Before you write code
 
@@ -13,7 +13,7 @@ A tool is one thing the agent can ask Sakha to do, such as reading a file or run
 
 ## What a tool must have
 
-The shape is the `Tool` protocol in `src/agentos/core/tools.py`. The existing tools are plain classes with these parts:
+The shape is the `Tool` protocol in `src/sakha/core/tools.py`. The existing tools are plain classes with these parts:
 
 | Part | What it is |
 |---|---|
@@ -25,18 +25,18 @@ The shape is the `Tool` protocol in `src/agentos/core/tools.py`. The existing to
 | `describe(args)` | The exact action in words. This is what the user reads when asked to approve. |
 | `run(args)` | Does the work and returns a `ToolOutput`. Raises `ToolError` with a message safe for the model. |
 
-`AboutTool` in `src/agentos/tools/about.py` is the smallest example. `GlobTool` shows a tool that takes a path.
+`AboutTool` in `src/sakha/tools/about.py` is the smallest example. `GlobTool` shows a tool that takes a path.
 
 ## Steps
 
-1. **Create the class** in the file that fits (`tools/files.py`, `tools/writes.py`, `tools/search.py`) or a new file in `src/agentos/tools/`. Keep the code small and typed; pyright runs in strict mode.
+1. **Create the class** in the file that fits (`tools/files.py`, `tools/writes.py`, `tools/search.py`) or a new file in `src/sakha/tools/`. Keep the code small and typed; pyright runs in strict mode.
 2. **Never turn a path into a file yourself.** Use `AllowedFolders.resolve` from `tools/folders.py`. It refuses `..`, links out of the folder and protected names. `GlobTool.run` does exactly this.
 3. **If the tool takes a path, add it to the path table** `_PATH_ARGS` in `tools/folders.py` (tool name, the argument that holds the path, and whether it writes). That is how the gate learns a call is outside every grant and asks to grant it.
 4. **Judge the risk in `assess`.** Look at the real arguments, not only the name. If you cannot tell, return `Risky`. A failure to assess means the gate asks (it never means "run").
 5. **Cap and escape output.** Tool output reaches the model wrapped as untrusted text; keep it small, and put the full version in `for_audit`.
-6. **Register it** in `src/agentos/cli/runtime.py`, in the tuple of file tools (or with `registry.register(...)` for others). Pass it only the folders and limits it needs.
-7. **List it in the catalogue**: add the class to `BUILT_IN_TOOLS` in `src/agentos/cli/catalogue.py`. A test checks that list against what the runtime registers, so forgetting this fails the suite. This is also how the agent can explain the tool to the user.
-8. **Tell the evals about it** if cases may use it: add its name to `KNOWN_TOOLS` in `src/agentos/evals/cases.py` (built from the tool classes listed there).
+6. **Register it** in `src/sakha/cli/runtime.py`, in the tuple of file tools (or with `registry.register(...)` for others). Pass it only the folders and limits it needs.
+7. **List it in the catalogue**: add the class to `BUILT_IN_TOOLS` in `src/sakha/cli/catalogue.py`. A test checks that list against what the runtime registers, so forgetting this fails the suite. This is also how the agent can explain the tool to the user.
+8. **Tell the evals about it** if cases may use it: add its name to `KNOWN_TOOLS` in `src/sakha/evals/cases.py` (built from the tool classes listed there).
 9. **Update docs**: the feature page in `docs/features/` and, if the design changed, the right file in `docs/design/`.
 
 ## Tests to write

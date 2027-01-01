@@ -10,7 +10,7 @@ Connectors start off. Nothing is added until you add it, and nothing runs until 
 ## See what you have
 
 ```
-agentos connectors list
+sakha connectors list
 ```
 
 Inside the chat, `/connectors` shows the same and lets you review tools.
@@ -18,13 +18,13 @@ Inside the chat, `/connectors` shows the same and lets you review tools.
 ## Add an outside server
 
 ```
-agentos connectors add notes --url https://mcp.example.com/mcp
+sakha connectors add notes --url https://mcp.example.com/mcp
 ```
 
 The address must be HTTPS. For a program that runs on your machine, put its command after `--`:
 
 ```
-agentos connectors add notes --read ~/Notes -- PROGRAM ARGS
+sakha connectors add notes --read ~/Notes -- PROGRAM ARGS
 ```
 
 The word `PROGRAM ARGS` stands for the server's real program and arguments. If it is started by `npx`, `uvx` or similar, name an exact version. Sakha fetches it once when you add it, then runs it offline.
@@ -41,15 +41,15 @@ Before saving, Sakha says in plain words what will run, where, which hosts it ma
 Then turn it on, or change your mind:
 
 ```
-agentos connectors enable notes
-agentos connectors disable notes
-agentos connectors remove notes
+sakha connectors enable notes
+sakha connectors disable notes
+sakha connectors remove notes
 ```
 
 To hand over a token the server needs, use the hidden prompt:
 
 ```
-agentos connectors secret notes
+sakha connectors secret notes
 ```
 
 Secrets go in your keychain, never in the config file, the logs or the audit log.
@@ -70,20 +70,20 @@ For more, read [Connectors and MCP](/architecture/connectors-and-mcp/) and [Risk
 Gmail, Drive and Calendar need a one-time setup in your own Google account. Follow [Add Google connectors](/recipes/add-google-connectors/). Without a sign-in you can also connect a synced Drive folder or a calendar address:
 
 ```
-agentos connect drive-folder
-agentos connect calendar-ical
+sakha connect drive-folder
+sakha connect calendar-ical
 ```
 
 To end the Google sign-in:
 
 ```
-agentos disconnect google
+sakha disconnect google
 ```
 
 ## Turn everything off
 
 ```
-agentos connectors off --all
+sakha connectors off --all
 ```
 
 In the chat, `/connectors stop` stops every connector server.

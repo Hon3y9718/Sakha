@@ -3,23 +3,23 @@ title: "Terminal chat"
 description: "Open the chat, type a task, and learn the keys and slash commands."
 ---
 
-The terminal chat is the main way to use Sakha on your own computer. You type `agentos`, write what you want done, and the agent answers and uses its tools. Anything risky stops and asks you first. This page covers starting the chat, the keys, the slash commands and the one-off `agentos run`.
+The terminal chat is the main way to use Sakha on your own computer. You type `sakha`, write what you want done, and the agent answers and uses its tools. Anything risky stops and asks you first. This page covers starting the chat, the keys, the slash commands and the one-off `sakha run`.
 
 ## Start it
 
 ```
-agentos
+sakha
 ```
 
-The first time, Sakha walks you through choosing a model and adding a key. To do that step by itself, run `agentos setup` (or `agentos setup --check` to only look). The key is your own key from a model provider; see [Model key](/safety/model-key/).
+The first time, Sakha walks you through choosing a model and adding a key. To do that step by itself, run `sakha setup` (or `sakha setup --check` to only look). The key is your own key from a model provider; see [Model key](/safety/model-key/).
 
 For a single task without opening the chat:
 
 ```
-agentos run "summarise my notes"
+sakha run "summarise my notes"
 ```
 
-Give `-` as the text and `agentos run` reads the task from standard input.
+Give `-` as the text and `sakha run` reads the task from standard input.
 
 ## Keys
 
@@ -61,7 +61,7 @@ If you press Enter while a task runs, your message waits in a queue (at most 5).
 | `/exit` or `/quit` | Leaves |
 
 :::caution
-Never paste an API key into the chat. What you type is saved in the history. Use `/keys` or `agentos keys`, which ask in a hidden prompt.
+Never paste an API key into the chat. What you type is saved in the history. Use `/keys` or `sakha keys`, which ask in a hidden prompt.
 :::
 
 ## When Sakha asks
@@ -69,7 +69,7 @@ Never paste an API key into the chat. What you type is saved in the history. Use
 A dialog shows the exact action and waits. Only you can answer it. Read [Approvals](/usage/approvals/).
 
 :::note[Arrives with v0.0.1]
-The command will be called `sakha` instead of `agentos`. The keys, slash commands and prompts stay the same.
+The command will be called `sakha` instead of `sakha`. The keys, slash commands and prompts stay the same.
 :::
 
 ## Next

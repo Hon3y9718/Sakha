@@ -14,7 +14,7 @@ Sakha acts for you, so its safety rules have to hold every time. The testing rul
 5. **Every bug fix starts with a failing test** that reproduces the bug.
 6. **Property tests** (with `hypothesis`) for parsers, the permission gate and the scheduler: they try thousands of inputs you would not think of.
 7. **Mutation testing** on security-critical code. See [Mutation testing](/maintainers/mutation-testing/).
-8. **Tests mirror the source.** `src/agentos/core/gate.py` is tested in `tests/core/test_gate.py`. Fixtures go in `tests/fixtures/`.
+8. **Tests mirror the source.** `src/sakha/core/gate.py` is tested in `tests/core/test_gate.py`. Fixtures go in `tests/fixtures/`.
 9. **Test Sakha, not Python.** Do not test the standard library, private names, or things pyright and ruff already check. Do not monkeypatch the module under test.
 10. **One test per behaviour.** Prefer one property test over a long list of examples. Keep an example only if it covers a distinct boundary.
 11. **Criteria name only what matters to a user or an invariant.** No criteria that force tests of language behaviour or speculative features.

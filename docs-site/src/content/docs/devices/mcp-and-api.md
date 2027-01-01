@@ -10,10 +10,10 @@ Other programs can use Sakha in two ways: through the HTTP API of the server, or
 On the server's console:
 
 ```text
-agentos devices add helper --kind client
+sakha devices add helper --kind client
 ```
 
-The code it prints is redeemed with `POST /pair`, which returns a token once. Revoke it with `agentos devices revoke helper`.
+The code it prints is redeemed with `POST /pair`, which returns a token once. Revoke it with `sakha devices revoke helper`.
 
 ## The API
 
@@ -30,7 +30,7 @@ Send the token as `Authorization: Bearer <token>`. The main routes are:
 
 ## MCP
 
-`agentos mcp` is a stdio bridge. An agent such as a coding tool starts it as an MCP server, and it forwards to the server's `POST /mcp`. Put the client token in the `AGENTOS_CALLER_TOKEN` environment variable. A device token is refused here.
+`sakha mcp` is a stdio bridge. An agent such as a coding tool starts it as an MCP server, and it forwards to the server's `POST /mcp`. Put the client token in the `SAKHA_CALLER_TOKEN` environment variable. A device token is refused here.
 
 It offers four tools only: `run_task`, `task_status`, `list_tasks` and `cancel_task`. There is no raw shell, file or connector access. Each call goes through the agent, the permission gate and the audit log, with the caller recorded.
 
@@ -53,7 +53,7 @@ It offers four tools only: `run_task`, `task_status`, `list_tasks` and `cancel_t
 <path d="M560 70V84"/>
 </g>
 <g fill="currentColor" font-family="sans-serif" font-size="13" text-anchor="middle">
-<text x="80" y="50">Other agent</text><text x="320" y="42">agentos mcp</text><text x="320" y="58" font-size="12">stdio bridge</text>
+<text x="80" y="50">Other agent</text><text x="320" y="42">sakha mcp</text><text x="320" y="58" font-size="12">stdio bridge</text>
 <text x="560" y="50">Server</text><text x="560" y="108" font-size="12">your device answers</text>
 </g>
 </svg>

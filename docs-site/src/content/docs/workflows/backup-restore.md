@@ -14,7 +14,7 @@ Everything Sakha remembers is in one folder, plus your keys, which live elsewher
 <text x="210.0" y="26.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Stop the server</text>
 <line x1="210.0" y1="40" x2="210.0" y2="60" stroke="currentColor" stroke-width="1.5" marker-end="url(#br)"/>
 <rect x="4" y="62" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
-<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Copy the data folder and .agentos-connectors</text>
+<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Copy the data folder and .sakha-connectors</text>
 <line x1="210.0" y1="98" x2="210.0" y2="118" stroke="currentColor" stroke-width="1.5" marker-end="url(#br)"/>
 <rect x="4" y="120" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="210.0" y="142.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Restore: same or newer version, fix modes</text>
@@ -25,12 +25,12 @@ Everything Sakha remembers is in one folder, plus your keys, which live elsewher
 
 | Item | Where | Why it matters |
 |---|---|---|
-| The data folder | `~/.agentos` on a Mac, or the folder named by `AGENTOS_HOME`. On the VPS runbook it is `/var/lib/agentos/.agentos`. | Holds the items below. |
-| `agentos.db` | In the folder | Audit log, tasks, standing orders, logs and confirmed connector tool fingerprints. |
+| The data folder | `~/.sakha` on a Mac, or the folder named by `SAKHA_HOME`. On the VPS runbook it is `/var/lib/sakha/.sakha`. | Holds the items below. |
+| `sakha.db` | In the folder | Audit log, tasks, standing orders, logs and confirmed connector tool fingerprints. |
 | `devices.db` | In the folder | Paired devices, as hashes. |
 | `config.toml` | In the folder | Your settings and folder grants. |
 | skills.lock and `skills/` | In the folder | Installed skills. |
-| `.agentos-connectors/` | Next to the folder | State of outside tool servers. |
+| `.sakha-connectors/` | Next to the folder | State of outside tool servers. |
 | Your keys | Keychain on a Mac, or the environment file on a server | Not in the folder. Keep a record of where you got each key so you can add it again. |
 
 You do not need the server.pid and server.log files.
@@ -40,20 +40,20 @@ You do not need the server.pid and server.log files.
 1. Stop the server so no database is half written.
 
    ```
-   agentos stop
+   sakha stop
    ```
 
-   On the VPS use `sudo systemctl stop agentos` instead.
-2. Copy the data folder and the `.agentos-connectors` folder next to it. For example, on a Mac:
+   On the VPS use `sudo systemctl stop sakha` instead.
+2. Copy the data folder and the `.sakha-connectors` folder next to it. For example, on a Mac:
 
    ```
-   cp -Rp ~/.agentos ~/agentos-backup
+   cp -Rp ~/.sakha ~/sakha-backup
    ```
 
    Keep the copy private, because it holds your audit history and settings. Do not put it in a shared or synced folder.
-3. Start the server again with `agentos serve`, or `sudo systemctl start agentos`.
+3. Start the server again with `sakha serve`, or `sudo systemctl start sakha`.
 
-To copy only the audit log, `agentos uninstall --keep-audit PATH` makes a private copy using SQLite's own backup, but it also deletes everything else, so use it only when you are leaving.
+To copy only the audit log, `sakha uninstall --keep-audit PATH` makes a private copy using SQLite's own backup, but it also deletes everything else, so use it only when you are leaving.
 
 ## Restore
 
@@ -62,17 +62,17 @@ To copy only the audit log, `agentos uninstall --keep-audit PATH` makes a privat
 3. Put the folder back where it was, with access only for you:
 
    ```
-   chmod 700 ~/.agentos
-   chmod 600 ~/.agentos/agentos.db ~/.agentos/devices.db ~/.agentos/config.toml
+   chmod 700 ~/.sakha
+   chmod 600 ~/.sakha/sakha.db ~/.sakha/devices.db ~/.sakha/config.toml
    ```
 
    Sakha warns at start if other users can read the folder or these files.
-4. Add your keys again if this is a new machine: `agentos keys`.
-5. Start the server, then run `agentos doctor` and `agentos tasks` to check that your history is there.
+4. Add your keys again if this is a new machine: `sakha keys`.
+5. Start the server, then run `sakha doctor` and `sakha tasks` to check that your history is there.
 
 ## Things to know
 
-- Restoring an old `devices.db` brings back devices you had revoked since. Revoke them again with `agentos devices revoke NAME`.
+- Restoring an old `devices.db` brings back devices you had revoked since. Revoke them again with `sakha devices revoke NAME`.
 - Paired computers keep their token in their own keychain, so they work again at once if the server's `devices.db` was restored.
 - The audit log is append-only inside Sakha, but a file copy is just a file. Keep backups where you would keep any private record.
 

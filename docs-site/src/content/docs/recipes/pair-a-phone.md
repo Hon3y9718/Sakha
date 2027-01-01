@@ -17,8 +17,8 @@ What you can do now is open the [web page](/usage/web-page/) in your phone's bro
 By default the server listens on `127.0.0.1`, which only the same machine can reach. To use a private-network address, set it by hand in the config file on the server, because `server.listen` is a console-only setting that no device may change. Then restart:
 
 ```
-agentos stop
-agentos serve
+sakha stop
+sakha serve
 ```
 
 A public address is refused. Only loopback and private-network addresses are accepted. See [What listens where](/networking/what-listens-where/).
@@ -26,7 +26,7 @@ A public address is refused. Only loopback and private-network addresses are acc
 ## 2. Make a pairing code
 
 ```
-agentos pair phone --server http://100.101.102.103:8765
+sakha pair phone --server http://100.101.102.103:8765
 ```
 
 Use your own server address in place of the example one. The command prints a one-time pairing code, says how long it works, and waits until the device pairs. With `--server` it also draws a QR code that holds the address and the code. Press Ctrl+C to stop waiting; the code still works until it expires.
@@ -34,7 +34,7 @@ Use your own server address in place of the example one. The command prints a on
 The same code can be made without the waiting and the QR code:
 
 ```
-agentos devices add phone --kind device
+sakha devices add phone --kind device
 ```
 
 ## 3. Pair the browser
@@ -46,8 +46,8 @@ The QR code is meant for the planned phone app. The web page asks you to type th
 ## 4. Check and remove
 
 ```
-agentos devices list
-agentos devices revoke phone
+sakha devices list
+sakha devices revoke phone
 ```
 
 Revoking ends the session at once. Do this if the phone is lost.

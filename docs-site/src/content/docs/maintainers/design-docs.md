@@ -18,7 +18,7 @@ The design docs are where a decision is explained before and after it is built. 
 | `models.md` | Provider adapters, bring your own keys, no vendor libraries. | Built |
 | `shell.md` | The shell tool, risk tiers, and the `srt` sandbox through `srt-runner/`. Never unsandboxed. | Built |
 | `mcp.md` | The MCP client, connectors, Google through Google's own MCP servers, questions from servers. | Built |
-| `integrations.md` | AgentOS as an MCP server and HTTP API for other agents, and coding-agent delegation. | Server built; delegation moved to v2 |
+| `integrations.md` | Sakha as an MCP server and HTTP API for other agents, and coding-agent delegation. | Server built; delegation moved to v2 |
 | `settings.md` | The config file defaults, and who may change which setting. | Built |
 | `cli.md` | The terminal app: screens, slash commands, skills, input, approvals. | Built, long |
 | `web.md` | The browser interface: cookie session, content security policy, two-step approvals. | Built |

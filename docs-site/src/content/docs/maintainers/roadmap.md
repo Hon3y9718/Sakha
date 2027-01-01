@@ -12,8 +12,8 @@ This page says where Sakha stands and what comes next. It is a snapshot from `do
 - The browser interface, with a chat-first home and eight themes.
 - Setup wizards, folder trust, config commands and the debug export.
 - Standing orders (the scheduler).
-- Remote use of a server (`agentos remote`), CI and releases, Linux sandbox tests.
-- The MCP client: add outside tool servers with `agentos connectors`.
+- Remote use of a server (`sakha remote`), CI and releases, Linux sandbox tests.
+- The MCP client: add outside tool servers with `sakha connectors`.
 - Clear help, `--version`, specific errors for wrong arguments and typo suggestions.
 - Sakha as an MCP server for other agents (Claude Code and others), phone-style approvals, and pairing with a QR code.
 
@@ -26,9 +26,9 @@ The first release needs these to land. Their state is in `docs/STATE.md`.
 | Google (Gmail, Drive, Calendar) through Google's own MCP servers | The connect and disconnect commands are on `main`; waits for the owner's OAuth client and a live check |
 | Folder access: own workspace, default read places, confirm dialog | On its own branch, not yet on `main` |
 | Settings and pairing step (settings over the server and web, pairing from chat) | Next |
-| The rename from `agentos` to `sakha` | Waits until every open pull request is merged |
-| Evals re-recorded after the rename | After the rename |
-| Install channels: script, uv, pipx, Homebrew, npm | Written on its own branch; the first tag waits for the rename |
+| The rename to `sakha` | Done on `main` |
+| Evals re-recorded after the rename | Next |
+| Install channels: script, uv, pipx, Homebrew, npm | Written on its own branch; the first tag is next |
 | Docker install and a public address for the server | Planned, waiting for the owner's approval |
 | The family of agents (helpers and always-on members, budgets enforced in code) | Planned as part of step 2, starts on the owner's go |
 | This documentation site | Being written |

@@ -12,7 +12,7 @@ Sakha is a small Python program. It does not run an AI model itself: the model r
 - Python 3.14 or newer. `uv` installs it for you.
 - Node, for the shell tool's runner.
 - macOS (Apple silicon or Intel) or Linux (x86_64 or arm64). Windows is not supported.
-- On Linux, the shell sandbox also needs `bubblewrap`, `socat` and `ripgrep`. `agentos doctor` tells you what is missing.
+- On Linux, the shell sandbox also needs `bubblewrap`, `socat` and `ripgrep`. `sakha doctor` tells you what is missing.
 - A model key from a provider, or a local Ollama. The machine needs network access to that provider.
 
 See [Install on a Mac](/get-started/install-mac/) and [Install on a VPS](/get-started/install-vps/).
@@ -36,15 +36,15 @@ Fewer parallel tasks means less memory and CPU at once.
 
 ## What grows on disk
 
-Everything Sakha writes is in its data folder (`~/.agentos/` by default) and in the state folders of connectors.
+Everything Sakha writes is in its data folder (`~/.sakha/` by default) and in the state folders of connectors.
 
-- The database `agentos.db` holds the audit log, task records and logs. Log rows older than 30 days, or beyond the newest 200,000, are deleted at startup. The audit log is kept, so it only grows.
+- The database `sakha.db` holds the audit log, task records and logs. Log rows older than 30 days, or beyond the newest 200,000, are deleted at startup. The audit log is kept, so it only grows.
 - Installed skills, the config file, input history and the server's log file.
 - Connector state, one folder per connector.
 
 ## What is not known
 
-The repository does not state a minimum amount of memory, a disk size per task or how many tasks one machine can serve. It also has no measured figures for how large the audit log grows over a month. If you run it on a small machine, start with the defaults, watch `agentos monitor` and the size of the data folder, and lower the parallel-task settings if the machine struggles. Report what you find so this page can give real numbers.
+The repository does not state a minimum amount of memory, a disk size per task or how many tasks one machine can serve. It also has no measured figures for how large the audit log grows over a month. If you run it on a small machine, start with the defaults, watch `sakha monitor` and the size of the data folder, and lower the parallel-task settings if the machine struggles. Report what you find so this page can give real numbers.
 
 ## Next
 

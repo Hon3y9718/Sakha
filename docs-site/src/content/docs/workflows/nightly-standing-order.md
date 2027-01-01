@@ -35,28 +35,28 @@ A standing order is a task you give once and Sakha runs on a schedule, such as e
 2. **Add it.**
 
    ```
-   agentos orders add nightly-notes "every day at 22:00" "summarise the notes I changed today"
+   sakha orders add nightly-notes "every day at 22:00" "summarise the notes I changed today"
    ```
 
    It shows the name, the schedule, the time zone (this machine's zone, or UTC with a note if it cannot be found), the next three run times and the text, then asks "Add this order?". Nothing is saved until you say yes.
 3. **Check it.**
 
    ```
-   agentos orders list
+   sakha orders list
    ```
 
    Each line shows the name, schedule, zone, whether it is active or paused, the next run and the last result.
-4. **Keep a chat open.** Orders run inside the terminal chat. Start `agentos` in a terminal that stays open, for example inside a terminal multiplexer on a machine that is always on. The headless server does not run orders today. If no chat is open at the scheduled time, the run is skipped as missed once it is more than `orders.catch_up_minutes` (60 by default) late.
+4. **Keep a chat open.** Orders run inside the terminal chat. Start `sakha` in a terminal that stays open, for example inside a terminal multiplexer on a machine that is always on. The headless server does not run orders today. If no chat is open at the scheduled time, the run is skipped as missed once it is more than `orders.catch_up_minutes` (60 by default) late.
 5. **Approve anything risky.** If the order reaches a risky step, the dialog appears in that chat and waits `orders.approval_wait_minutes` (60 by default). If nobody answers, the step is denied and the run carries on without it or fails.
-6. **See what it did.** `agentos tasks` lists its runs, and `agentos audit TASK_ID` shows each step. The audit start event carries the order name.
+6. **See what it did.** `sakha tasks` lists its runs, and `sakha audit TASK_ID` shows each step. The audit start event carries the order name.
 
 ## Pause, resume, delete
 
 ```
-agentos orders pause nightly-notes
-agentos orders resume nightly-notes
-agentos orders pause --all
-agentos orders delete nightly-notes
+sakha orders pause nightly-notes
+sakha orders resume nightly-notes
+sakha orders pause --all
+sakha orders delete nightly-notes
 ```
 
 Deleting asks first, and keeps past tasks and audit records. The chat also understands `/orders` with the same words.

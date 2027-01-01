@@ -7,7 +7,7 @@ Before any tool runs, a part of Sakha called the permission gate looks at the ex
 
 ## The gate's four answers
 
-The gate lives in `src/agentos/core/gate.py`.
+The gate lives in `src/sakha/core/gate.py`.
 
 | Answer | What happens | Example |
 |---|---|---|
@@ -40,7 +40,7 @@ The gate checks in this order:
 
 ## Shell risk tiers
 
-The shell tool runs every command inside the sandbox first, then the reader in `src/agentos/core/shellrisk.py` decides whether to ask. A line made of several commands takes the riskiest part.
+The shell tool runs every command inside the sandbox first, then the reader in `src/sakha/core/shellrisk.py` decides whether to ask. A line made of several commands takes the riskiest part.
 
 | Tier | Meaning | Examples | Asks? |
 |---|---|---|---|

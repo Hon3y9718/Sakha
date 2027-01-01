@@ -3,14 +3,14 @@ title: "Repository layout"
 description: "A tour of the repository: which folder holds what, which package may import which, and the test that keeps the core free of input and output."
 ---
 
-The repository has one Python package, `agentos`, split into layers. Lower layers know nothing about higher ones. That is what keeps the safety rules in one small place that is easy to test. This page lists every top-level folder and every package. For a file-by-file map, read [Code map](/maintainers/code-map/).
+The repository has one Python package, `sakha`, split into layers. Lower layers know nothing about higher ones. That is what keeps the safety rules in one small place that is easy to test. This page lists every top-level folder and every package. For a file-by-file map, read [Code map](/maintainers/code-map/).
 
 ## Top level
 
 | Folder or file | What it holds |
 |---|---|
-| `src/agentos/` | The Python package (below). |
-| `tests/` | Tests, mirroring the package: `tests/core/` tests `src/agentos/core/`, and so on. Fixtures are in `tests/fixtures/`. |
+| `src/sakha/` | The Python package (below). |
+| `tests/` | Tests, mirroring the package: `tests/core/` tests `src/sakha/core/`, and so on. Fixtures are in `tests/fixtures/`. |
 | `evals/` | Eval cases, recorded model replies and saved results. See [Evals](/maintainers/evals/). |
 | `srt-runner/` | A small Node program that runs shell commands inside the sandbox. It has its own tests (`node --test`). |
 | `scripts/` | Developer scripts: the license check, key check, release checks, the mutation target checker. |
@@ -44,15 +44,15 @@ The phone app (`mobile/`) is planned and does not exist in the repository yet.
 | `evals` | Eval cases, the runner, replay of recorded replies, grading, reports. | `core`, `tools`, a little of `cli` and `models` |
 | `server` | The background server: tasks API, events, approvals, the MCP server, metrics. | `core`, `store`, `web` |
 | `web` | The browser pages: server-rendered templates and one script. | `core`, `store`, `server`, some of `cli` |
-| `cli` | The `agentos` command, the terminal chat, wizards, slash commands. The top of the stack. | everything below |
+| `cli` | The `sakha` command, the terminal chat, wizards, slash commands. The top of the stack. | everything below |
 
 The CLAUDE.md layout also names `connectors`, `family` and `voice` packages. They do not exist on `main` yet: connector code lives in `tools` and `cli` for now, and voice and the family of agents are planned work. See [Roadmap](/maintainers/roadmap/).
 
 ## The rule that matters most: core does no I/O
 
-`agentos.core` never opens a file, a socket, a database or a process, and never imports `store`, `models`, `tools` or `cli`. Why: the permission gate, the agent loop and the redaction rules are the safety story. If they can be run with nothing but plain values, they can be tested completely and fast, and no hidden side effect can slip past them.
+`sakha.core` never opens a file, a socket, a database or a process, and never imports `store`, `models`, `tools` or `cli`. Why: the permission gate, the agent loop and the redaction rules are the safety story. If they can be run with nothing but plain values, they can be tested completely and fast, and no hidden side effect can slip past them.
 
-A test enforces it. `tests/core/test_architecture.py` runs ruff with a banned-imports list (`src/agentos/core/ruff.toml`) over `core`. It flags imports of network, database, file and process modules, imports of the upper packages, and calls such as `open(...)`. The same test feeds the checker a file that breaks every rule to prove it catches them. Adding one forbidden import to `core` fails the suite.
+A test enforces it. `tests/core/test_architecture.py` runs ruff with a banned-imports list (`src/sakha/core/ruff.toml`) over `core`. It flags imports of network, database, file and process modules, imports of the upper packages, and calls such as `open(...)`. The same test feeds the checker a file that breaks every rule to prove it catches them. Adding one forbidden import to `core` fails the suite.
 
 ## Next
 

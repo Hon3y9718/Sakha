@@ -7,7 +7,7 @@ Sakha opens one network port, and only when you start its server. The server lis
 
 ## The one listener
 
-`agentos serve` starts the background server. It listens on the address in `server.listen` and the port in `server.port`. The defaults are `127.0.0.1` and `8765`. The address `127.0.0.1` means "this machine only": no other computer can connect to it.
+`sakha serve` starts the background server. It listens on the address in `server.listen` and the port in `server.port`. The defaults are `127.0.0.1` and `8765`. The address `127.0.0.1` means "this machine only": no other computer can connect to it.
 
 The same port serves two things:
 
@@ -26,7 +26,7 @@ There is no second port and no separate web server.
 <g fill="currentColor" font-family="sans-serif" font-size="13" text-anchor="middle">
 <text x="105" y="42">Clients on this machine</text>
 <text x="105" y="88">terminal, browser,</text><text x="105" y="106">other agents</text>
-<text x="360" y="82" font-weight="bold">agentos serve</text>
+<text x="360" y="82" font-weight="bold">sakha serve</text>
 <text x="360" y="102">127.0.0.1:8765</text>
 <text x="520" y="90" font-size="12">nothing else opens</text><text x="520" y="106" font-size="12">a port</text>
 </g>
@@ -35,8 +35,8 @@ There is no second port and no separate web server.
 ## What does not listen
 
 - The shell sandbox runner is started by the server and talked to over a pipe. It opens no port.
-- The terminal chat (`agentos`) runs the agent inside its own process. It opens no port.
-- `agentos remote`, `agentos mcp` and the phone are clients. They connect out to the server and open no port.
+- The terminal chat (`sakha`) runs the agent inside its own process. It opens no port.
+- `sakha remote`, `sakha mcp` and the phone are clients. They connect out to the server and open no port.
 
 ## Why only private addresses
 

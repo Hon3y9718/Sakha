@@ -8,24 +8,24 @@ Sakha can also be used from a web page. The page is served by Sakha's own server
 ## Start the server
 
 ```
-agentos serve
+sakha serve
 ```
 
 This starts the server in the background. It prints where it runs and how to stop it. By default it listens on `127.0.0.1` (this machine only), port 8765. Other commands:
 
 ```
-agentos status
-agentos serve --logs
-agentos stop
+sakha status
+sakha serve --logs
+sakha stop
 ```
 
-`agentos status` says whether the server runs and where. `agentos serve --logs` shows its log. `agentos serve --foreground` runs it in the current window instead of the background.
+`sakha status` says whether the server runs and where. `sakha serve --logs` shows its log. `sakha serve --foreground` runs it in the current window instead of the background.
 
 ## Pair your browser
 
 A browser signs in once with a one-time code.
 
-1. Make a code: `agentos devices add laptop --kind device`. It prints a pairing code that works once and expires after a few minutes.
+1. Make a code: `sakha devices add laptop --kind device`. It prints a pairing code that works once and expires after a few minutes.
 2. Open the server address in the browser, for example `http://127.0.0.1:8765`.
 3. Type the code into the pairing page.
 
@@ -34,8 +34,8 @@ The code belongs to a device name you choose. A code made with `--kind client` i
 To list or stop devices:
 
 ```
-agentos devices list
-agentos devices revoke laptop
+sakha devices list
+sakha devices revoke laptop
 ```
 
 Revoking a device ends its session at once. The page's "Sign out" does the same for this browser.

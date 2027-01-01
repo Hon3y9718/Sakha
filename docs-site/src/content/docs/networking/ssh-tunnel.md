@@ -18,7 +18,7 @@ The `-L` option of `ssh` makes your own computer listen on a port and send every
 </g>
 <g fill="currentColor" font-family="sans-serif" font-size="13" text-anchor="middle">
 <text x="105" y="62">Your computer</text><text x="105" y="82">127.0.0.1:8765</text><text x="105" y="102" font-size="12">browser, remote CLI</text>
-<text x="535" y="62">Server machine</text><text x="535" y="82">127.0.0.1:8765</text><text x="535" y="102" font-size="12">agentos serve</text>
+<text x="535" y="62">Server machine</text><text x="535" y="82">127.0.0.1:8765</text><text x="535" y="102" font-size="12">sakha serve</text>
 <text x="320" y="62" font-size="12">encrypted by SSH</text><text x="320" y="100" font-size="12">no public port</text>
 </g>
 </svg>
@@ -28,13 +28,13 @@ The `-L` option of `ssh` makes your own computer listen on a port and send every
 1. On the server machine, start Sakha and leave it listening on the default `127.0.0.1:8765`:
 
    ```text
-   agentos serve
+   sakha serve
    ```
 
 2. On the server, make a one-time code for your computer:
 
    ```text
-   agentos devices add laptop --kind device
+   sakha devices add laptop --kind device
    ```
 
 3. On your computer, open the tunnel. Use the same port number on both sides:
@@ -46,11 +46,11 @@ The `-L` option of `ssh` makes your own computer listen on a port and send every
 4. Leave that terminal open. In another one, pair and use the server:
 
    ```text
-   agentos remote add http://127.0.0.1:8765
-   agentos remote run "say hello"
+   sakha remote add http://127.0.0.1:8765
+   sakha remote run "say hello"
    ```
 
-   `agentos remote add` asks you to type the code from step 2.
+   `sakha remote add` asks you to type the code from step 2.
 
 5. For the browser interface, open `http://127.0.0.1:8765` and type the same kind of code into the page.
 
@@ -61,7 +61,7 @@ The server only answers requests whose `Host` is its own address and port. The b
 ## Good to know
 
 - The tunnel lives only while the `ssh` command runs. Close it and access ends.
-- Plain `http://127.0.0.1` is accepted by `agentos remote add` because the address is on your own computer.
+- Plain `http://127.0.0.1` is accepted by `sakha remote add` because the address is on your own computer.
 - Signing in to Google on a server works the same way: the sign-in page returns to a `127.0.0.1` address on the server, so forward that port too.
 
 ## Next

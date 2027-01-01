@@ -3,7 +3,7 @@ title: "Troubleshooting"
 description: "Common problems listed by what you see, why they happen and how to fix them."
 ---
 
-Find the message or symptom you see, read why it happens, then follow the fix. Quoted messages are copied from the code. For any setup problem, run `agentos doctor` first: it checks the setup and says what to run to fix each problem.
+Find the message or symptom you see, read why it happens, then follow the fix. Quoted messages are copied from the code. For any setup problem, run `sakha doctor` first: it checks the setup and says what to run to fix each problem.
 
 ## "No folder is allowed yet, so file and shell calls are refused"
 
@@ -20,24 +20,24 @@ A terminal command to add and list allowed folders, and a default workspace fold
 **Why:** The web guard refuses any request whose `Host` is not exactly the address and port the server listens on. This blocks DNS rebinding, a trick where a hostile web page points its own name at your server. A request with no host, or with two, is refused too. The refusal is logged with the address and the reason `host`.
 
 **Fix:**
-1. Run `agentos status` to see where the server listens.
+1. Run `sakha status` to see where the server listens.
 2. Open exactly that address and port, not another name or another address of the machine.
 3. If the server listens on loopback, `localhost` and `127.0.0.1` both work. Through an SSH tunnel, forward the same port and open `127.0.0.1` with it.
 
 ## The server keeps restarting and never stays up
 
-**Why:** `agentos serve` needs the model key to start. With nobody at a terminal to ask, it exits with a message that says the key "was not found" and lists the steps. A service manager set to restart on failure (the VPS guide uses `Restart=on-failure`) turns that into a loop. Two other start-up refusals look the same: "agentos serve will not run as root", and "cannot listen on" an address that is not loopback, Tailscale or private.
+**Why:** `sakha serve` needs the model key to start. With nobody at a terminal to ask, it exits with a message that says the key "was not found" and lists the steps. A service manager set to restart on failure (the VPS guide uses `Restart=on-failure`) turns that into a loop. Two other start-up refusals look the same: "sakha serve will not run as root", and "cannot listen on" an address that is not loopback, Tailscale or private.
 
 **Fix:**
-1. Read the reason: `journalctl -u agentos -n 50 --no-pager`.
+1. Read the reason: `journalctl -u sakha -n 50 --no-pager`.
 2. Put the key in the root-only key file that the service reads, under the right variable name (see [The model key](/safety/model-key/)).
-3. Restart: `sudo systemctl restart agentos`.
+3. Restart: `sudo systemctl restart sakha`.
 
 ## "the sandbox did not use the run's TMPDIR"
 
 **Why:** Before each command, the shell runner checks inside the sandbox that `$TMPDIR` is the run's own scratch folder. If the sandbox program changes how it sets that variable, for example after an upgrade, the check fails and the run stops instead of using a wrong temporary folder.
 
-**Fix:** This is a fail-safe, not a setting. Note the sandbox version, run `agentos doctor` and report it. Do not work around it. Checking this variable is on the design's list of things to re-check when the sandbox version changes.
+**Fix:** This is a fail-safe, not a setting. Note the sandbox version, run `sakha doctor` and report it. Do not work around it. Checking this variable is on the design's list of things to re-check when the sandbox version changes.
 
 Related: if a command cannot make a temporary file, use `mktemp "$TMPDIR/name.XXXX"`. On a Mac, bare `mktemp` ignores `TMPDIR` and fails inside the sandbox.
 

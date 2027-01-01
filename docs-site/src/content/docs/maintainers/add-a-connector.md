@@ -11,12 +11,12 @@ Google Workspace is reached only through Google's MCP servers. Sakha never calls
 
 ## Adding a server (no code)
 
-1. Run `agentos connectors add NAME ...`. It shows in plain words what will run, which folders and hosts it gets and which secrets it needs, and it asks you first. The options are `--url`, `--host`, `--read`, `--write`, `--secret` and `--timeout`. See [Add any MCP server](/recipes/add-any-mcp-server/).
+1. Run `sakha connectors add NAME ...`. It shows in plain words what will run, which folders and hosts it gets and which secrets it needs, and it asks you first. The options are `--url`, `--host`, `--read`, `--write`, `--secret` and `--timeout`. See [Add any MCP server](/recipes/add-any-mcp-server/).
 2. A stdio server runs only inside the sandbox, with a scrubbed environment plus its own secrets. It may write only to its own state folder and the folders you list. Network goes only to its listed hosts.
 3. A launcher such as `npx` needs an exact version. It is fetched once at add time, then runs offline.
 4. The server's tools appear as `<server>__<tool>`. A new or changed tool stays off until you confirm it. Unknown servers ask on every call, and tool names that read as send, delete, pay, share or credentials always ask.
 
-The settings live in `[connectors.mcp.<name>]` in `config.toml`. The shape is `McpServerConfig` in `src/agentos/core/config.py`: `command` or `url`, `enabled`, `hosts`, `read`, `write`, `secrets`, `timeout_secs`, `trusted_tools`, and for Google `oauth` and `scopes`.
+The settings live in `[connectors.mcp.<name>]` in `config.toml`. The shape is `McpServerConfig` in `src/sakha/core/config.py`: `command` or `url`, `enabled`, `hosts`, `read`, `write`, `secrets`, `timeout_secs`, `trusted_tools`, and for Google `oauth` and `scopes`.
 
 ## Changing how connectors work
 
@@ -24,15 +24,15 @@ Where to work, by job:
 
 | Job | Start in |
 |---|---|
-| The names, launcher pinning, caps and risk rules | `src/agentos/core/connectors.py` |
-| MCP messages (JSON-RPC lines and bodies) | `src/agentos/core/mcp.py` |
-| What a server may ask the user | `src/agentos/core/elicitation.py` |
-| The client, over stdio or https | `src/agentos/tools/mcpclient.py`, `src/agentos/tools/mcp_http.py` |
-| Starting, reviewing and stopping servers, and the state folder | `src/agentos/tools/mcpservers.py` |
-| How one outside tool looks to the agent and the gate | `src/agentos/tools/mcp.py` |
-| Google's tool table and sign-in | `src/agentos/core/google.py`, `src/agentos/tools/googleauth.py` |
-| Confirmed tool fingerprints | `src/agentos/store/connectors.py` |
-| The `agentos connectors` command | `src/agentos/cli/connectors.py` |
+| The names, launcher pinning, caps and risk rules | `src/sakha/core/connectors.py` |
+| MCP messages (JSON-RPC lines and bodies) | `src/sakha/core/mcp.py` |
+| What a server may ask the user | `src/sakha/core/elicitation.py` |
+| The client, over stdio or https | `src/sakha/tools/mcpclient.py`, `src/sakha/tools/mcp_http.py` |
+| Starting, reviewing and stopping servers, and the state folder | `src/sakha/tools/mcpservers.py` |
+| How one outside tool looks to the agent and the gate | `src/sakha/tools/mcp.py` |
+| Google's tool table and sign-in | `src/sakha/core/google.py`, `src/sakha/tools/googleauth.py` |
+| Confirmed tool fingerprints | `src/sakha/store/connectors.py` |
+| The `sakha connectors` command | `src/sakha/cli/connectors.py` |
 
 ## Steps when you add behaviour
 

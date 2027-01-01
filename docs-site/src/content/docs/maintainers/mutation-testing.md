@@ -21,7 +21,7 @@ Only the functions you wrote or changed, one run at a time. Screens, slash comma
 ## Running it on your machine
 
 ```text
-uv run mutmut run --max-children 2 "agentos.core.gate.x*"
+uv run mutmut run --max-children 2 "sakha.core.gate.x*"
 ```
 
 - A name pattern picks the functions. Module-level functions are named `x_name`, and underscore functions `x__name`. Methods are `xǁClassǁmethod`. The separator is the character `ǁ` (U+01C1).
@@ -37,7 +37,7 @@ The settings are in `pyproject.toml` under `[tool.mutmut]`: which source files a
 `.github/workflows/mutation.yml` runs the same tool on GitHub's machines, one runner per target, so a long run does not hold up your computer.
 
 ```text
-gh workflow run mutation.yml -f targets='["agentos.core.gate.x*"]'
+gh workflow run mutation.yml -f targets='["sakha.core.gate.x*"]'
 ```
 
 | Input | Meaning |

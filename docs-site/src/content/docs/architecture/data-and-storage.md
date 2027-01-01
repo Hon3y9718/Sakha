@@ -13,7 +13,7 @@ Sakha keeps everything on the machine it runs on, in one private folder called t
 <rect x="4" y="4" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="210.0" y="26.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">config.toml: settings and grants</text>
 <rect x="4" y="62" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
-<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">agentos.db: audit, tasks, orders, logs</text>
+<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">sakha.db: audit, tasks, orders, logs</text>
 <rect x="4" y="120" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="210.0" y="142.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">devices.db: device hashes, pairing codes</text>
 <rect x="4" y="178" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -22,19 +22,19 @@ Sakha keeps everything on the machine it runs on, in one private folder called t
 <text x="210.0" y="258.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">keys: keychain, not in the folder</text>
 </svg>
 
-The folder is `~/.agentos` by default, or the path in the `AGENTOS_HOME` environment variable. `resolve_home` and `prepare_home` in `src/agentos/cli/home.py` pick and create it. It is made private to you (mode 700), and Sakha warns if the folder, `config.toml` or `agentos.db` can be read by other users.
+The folder is `~/.sakha` by default, or the path in the `SAKHA_HOME` environment variable. `resolve_home` and `prepare_home` in `src/sakha/cli/home.py` pick and create it. It is made private to you (mode 700), and Sakha warns if the folder, `config.toml` or `sakha.db` can be read by other users.
 
 | Path | What it holds | Written by |
 |---|---|---|
-| `config.toml` | Your settings and folder grants. Never a key. | `src/agentos/store/configfile.py` |
-| `agentos.db` | Audit log, task records, standing orders and their runs, log records, confirmed connector tool fingerprints. | `src/agentos/store/*.py` |
-| `devices.db` | Paired devices (token hashes only) and pending pairing codes. | `src/agentos/store/devices.py` |
-| server.pid, server.log | The running server's lock and its output. | `src/agentos/cli/daemon.py` |
-| skills.lock, `skills/` | Skills you installed, where from, and their hashes. | `src/agentos/skills/` |
+| `config.toml` | Your settings and folder grants. Never a key. | `src/sakha/store/configfile.py` |
+| `sakha.db` | Audit log, task records, standing orders and their runs, log records, confirmed connector tool fingerprints. | `src/sakha/store/*.py` |
+| `devices.db` | Paired devices (token hashes only) and pending pairing codes. | `src/sakha/store/devices.py` |
+| server.pid, server.log | The running server's lock and its output. | `src/sakha/cli/daemon.py` |
+| skills.lock, `skills/` | Skills you installed, where from, and their hashes. | `src/sakha/skills/` |
 
-Next to the folder, not inside it, is `.agentos-connectors/`. Each outside tool server that runs under the sandbox gets its own state folder there, so the data folder itself can stay unreadable to the sandbox. See [Connectors and MCP](/architecture/connectors-and-mcp/).
+Next to the folder, not inside it, is `.sakha-connectors/`. Each outside tool server that runs under the sandbox gets its own state folder there, so the data folder itself can stay unreadable to the sandbox. See [Connectors and MCP](/architecture/connectors-and-mcp/).
 
-## Tables in `agentos.db`
+## Tables in `sakha.db`
 
 | Table | Module | Purpose |
 |---|---|---|
@@ -56,7 +56,7 @@ Next to the folder, not inside it, is `.agentos-connectors/`. Each outside tool 
 
 ## What is not in the folder
 
-The repository checkout, its `.venv` and any `.env` file are yours, not Sakha's, and `agentos uninstall` leaves them alone. Model keys are not stored here. See [Back up and restore](/workflows/backup-restore/) for how to copy this folder safely, and [The data folder](/files/data-folder/) for the user-facing tour.
+The repository checkout, its `.venv` and any `.env` file are yours, not Sakha's, and `sakha uninstall` leaves them alone. Model keys are not stored here. See [Back up and restore](/workflows/backup-restore/) for how to copy this folder safely, and [The data folder](/files/data-folder/) for the user-facing tour.
 
 ## Next
 

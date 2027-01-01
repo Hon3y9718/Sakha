@@ -16,7 +16,7 @@ Orders run while the terminal chat is open, so this recipe ends with leaving the
 ## 2. Add it
 
 ```
-agentos orders add morning-notes "every weekday at 09:00" "summarise my notes"
+sakha orders add morning-notes "every weekday at 09:00" "summarise my notes"
 ```
 
 Put the schedule and the text in quotes, because each is one argument. Sakha shows the schedule, the text and the next run times, and asks before saving. Answer yes.
@@ -24,17 +24,17 @@ Put the schedule and the text in quotes, because each is one argument. Sakha sho
 ## 3. Check it
 
 ```
-agentos orders list
+sakha orders list
 ```
 
 You should see `morning-notes` with its schedule. Times use this computer's time zone. If Sakha cannot find the zone, it uses UTC and says so.
 
 ## 4. Let it run
 
-Open the chat with `agentos` and leave it open. At 09:00 the order starts as its own task, with no conversation history, using the same agent and gate as anything you type. You can see the run with:
+Open the chat with `sakha` and leave it open. At 09:00 the order starts as its own task, with no conversation history, using the same agent and gate as anything you type. You can see the run with:
 
 ```
-agentos tasks --limit 5
+sakha tasks --limit 5
 ```
 
 If the order wants to do something risky, it waits for your answer for `orders.approval_wait_minutes` (60 by default) and then gives up. Waiting is never yes.
@@ -42,17 +42,17 @@ If the order wants to do something risky, it waits for your answer for `orders.a
 ## 5. Pause, resume or delete
 
 ```
-agentos orders pause morning-notes
-agentos orders resume morning-notes
-agentos orders delete morning-notes
-agentos orders pause --all
+sakha orders pause morning-notes
+sakha orders resume morning-notes
+sakha orders delete morning-notes
+sakha orders pause --all
 ```
 
 Three failures in a row pause an order on their own. Each change is written to the audit log.
 
 ## Tips
 
-- Test the text with `agentos run "summarise my notes"` first.
+- Test the text with `sakha run "summarise my notes"` first.
 - A run missed while Sakha was closed starts late only if it is within `orders.catch_up_minutes` (60 by default); otherwise it is skipped.
 - Orders share a daily token budget, `orders.daily_token_budget`. See [Cost control](/operations/cost-control/).
 

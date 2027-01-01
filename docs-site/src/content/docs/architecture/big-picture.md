@@ -23,7 +23,7 @@ Sakha is one Python program with a small, strict centre. The centre decides what
 <text x="210.0" y="200.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">core: types, gate, agent loop (no I/O)</text>
 </svg>
 
-Each box is a package under `src/agentos/`:
+Each box is a package under `src/sakha/`:
 
 | Package | What it holds |
 |---|---|
@@ -32,19 +32,19 @@ Each box is a package under `src/agentos/`:
 | `models/` | One small HTTP adapter per model provider. No vendor SDKs. |
 | `tools/` | The file tools, the shell tool, the runner client and the MCP client. |
 | `skills/` | Skill files: parser, lock file, install, catalogue. |
-| `cli/` | The `agentos` command, the terminal chat, the wizards and the server launcher. |
+| `cli/` | The `sakha` command, the terminal chat, the wizards and the server launcher. |
 | `server/` | The headless HTTP API: tasks, approvals, pairing, events, metrics, the MCP endpoint. |
 | `web/` | The browser pages, served by the same server. |
 
 ## The one hard rule: core is at the bottom
 
-`agentos.core` never imports `store`, `models`, `tools`, `cli` or `skills`. It also never imports anything that opens a socket, a file, a database or a process: `socket`, `httpx`, `sqlite3`, `os`, `pathlib`, `subprocess` and the like are banned there. The rule lives in `src/agentos/core/ruff.toml`, and `tests/core/test_architecture.py` runs that ruff configuration over core and over a sample file that breaks every rule, so the check cannot silently stop working.
+`sakha.core` never imports `store`, `models`, `tools`, `cli` or `skills`. It also never imports anything that opens a socket, a file, a database or a process: `socket`, `httpx`, `sqlite3`, `os`, `pathlib`, `subprocess` and the like are banned there. The rule lives in `src/sakha/core/ruff.toml`, and `tests/core/test_architecture.py` runs that ruff configuration over core and over a sample file that breaks every rule, so the check cannot silently stop working.
 
 Why it is built this way:
 
 - The code that decides what is allowed can be tested with no disk, no network and no clock. The tests are fast and exact.
 - A bug in a model adapter or a file tool cannot reach into the gate, because the gate cannot even import them.
-- The outside layers are handed what they need as arguments. For example `create_app` in `src/agentos/server/app.py` takes the stores and the task runner as parameters and opens nothing itself.
+- The outside layers are handed what they need as arguments. For example `create_app` in `src/sakha/server/app.py` takes the stores and the task runner as parameters and opens nothing itself.
 
 ## The shapes that repeat
 
@@ -61,10 +61,6 @@ These come from `CLAUDE.md` and are described on [Invariants](/safety/invariants
 3. Every action goes to the audit log.
 4. Secrets never reach code, logs, docs or prompts sent to a model.
 5. Approvals come only from the user's own devices. No caller and no sub-agent can approve.
-
-:::note[Arrives with v0.0.1]
-The command, package and config names change from `agentos` to `sakha` with the rename. The folder layout under `src/` is described here as it is today.
-:::
 
 ## Next
 

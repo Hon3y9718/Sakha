@@ -24,15 +24,15 @@ Several requests queue up and open one at a time.
 |---|---|
 | The terminal chat | The dialog opens in the chat |
 | The web page | Two steps: see the action, then "Review to approve" and a second confirmation; Refuse is focused first |
-| Another terminal | `agentos remote approvals` lists the requests waiting on a paired server and lets you answer them |
+| Another terminal | `sakha remote approvals` lists the requests waiting on a paired server and lets you answer them |
 
 The first answer from any place wins. Each answer is recorded with where it came from, and a late answer is told that the request has already been answered or has expired.
 
 ```
-agentos remote approvals
+sakha remote approvals
 ```
 
-`agentos remote add URL` pairs this computer with a server first; see [Remote CLI](/devices/remote-cli/).
+`sakha remote add URL` pairs this computer with a server first; see [Remote CLI](/devices/remote-cli/).
 
 ## How long it waits
 
@@ -47,11 +47,11 @@ A web page could be tricked into a click you did not mean. So the page shows the
 Every question and every answer is in the audit log:
 
 ```
-agentos tasks --limit 5
-agentos audit TASK_ID
+sakha tasks --limit 5
+sakha audit TASK_ID
 ```
 
-Use a real id from `agentos tasks`. See [Logs and the audit log](/operations/logs-and-audit-log/).
+Use a real id from `sakha tasks`. See [Logs and the audit log](/operations/logs-and-audit-log/).
 
 :::note[Arrives with v0.0.1]
 The phone app is the planned place for approvals away from your desk. Today, use the web page over a private network.

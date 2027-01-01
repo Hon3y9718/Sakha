@@ -7,8 +7,8 @@ Updating Sakha means installing a newer release in the same way you installed it
 
 ## Before you update
 
-1. Check what you run: `agentos --version`.
-2. Let running tasks finish, and stop the server if one runs: `agentos stop`.
+1. Check what you run: `sakha --version`.
+2. Let running tasks finish, and stop the server if one runs: `sakha stop`.
 3. Your data, config and keys are in your data folder and keychain, not in the program, so a program update leaves them alone. If you want a safety copy, copy the data folder first, or see [Backup and restore](/workflows/backup-restore/).
 
 ## On your own computer
@@ -18,9 +18,9 @@ Use the command that matches how you installed:
 | You installed with | Update with |
 |---|---|
 | The install script | Run `install.sh` again |
-| `uv` | `uv tool upgrade agentos` |
-| `pipx` | `pipx upgrade agentos` |
-| Homebrew | `brew upgrade agentos` |
+| `uv` | `uv tool upgrade sakha` |
+| `pipx` | `pipx upgrade sakha` |
+| Homebrew | `brew upgrade sakha` |
 | npm | `npm update -g @sakha-ai/sakha` |
 
 These install channels are prepared in the repository. They work once the release is published, so a channel that is not published yet will not find a newer version. See [Install on a Mac](/get-started/install-mac/).
@@ -28,12 +28,12 @@ These install channels are prepared in the repository. They work once the releas
 Afterwards:
 
 ```
-agentos --version
-agentos doctor
-agentos serve
+sakha --version
+sakha doctor
+sakha serve
 ```
 
-`agentos doctor` checks that the sandbox and other setup parts still work. If you use the server, start it again.
+`sakha doctor` checks that the sandbox and other setup parts still work. If you use the server, start it again.
 
 ## On a server
 
@@ -41,29 +41,25 @@ The server install is a git checkout of the project run by a service, as set up 
 
 1. Fetch the commit you want and check it out.
 2. Install the exact locked versions of the packages (`uv sync --frozen`).
-3. Restart the service: `sudo systemctl restart agentos`. Running tasks stop and are logged as "server stopping".
+3. Restart the service: `sudo systemctl restart sakha`. Running tasks stop and are logged as "server stopping".
 
 Then check:
 
 ```
-agentos status
-agentos monitor
+sakha status
+sakha monitor
 ```
 
-`agentos status` says the server runs and which version. `agentos monitor` shows that tasks, the sandbox and errors look normal; see [Monitoring](/operations/monitoring/).
+`sakha status` says the server runs and which version. `sakha monitor` shows that tasks, the sandbox and errors look normal; see [Monitoring](/operations/monitoring/).
 
 ## Roll back
 
-The design for a future automatic updater keeps the last good commit in `/var/lib/agentos/deploy/previous`. The deployment notes describe rolling back by checking out that commit, running `uv sync --frozen` and restarting the service. Before any updater exists, use `git log --oneline -5` and check out the commit you want. If the whole machine is broken, restore your last snapshot from the cloud console.
+The design for a future automatic updater keeps the last good commit in `/var/lib/sakha/deploy/previous`. The deployment notes describe rolling back by checking out that commit, running `uv sync --frozen` and restarting the service. Before any updater exists, use `git log --oneline -5` and check out the commit you want. If the whole machine is broken, restore your last snapshot from the cloud console.
 
 ## What is not built
 
 - An automatic updater that pulls new commits on a timer and restarts the service is designed in the deployment notes, but it is not in the repository yet. Do not expect a server to update itself.
-- A command such as `agentos update` does not exist.
-
-:::note[Arrives with v0.0.1]
-The first published release and the rename to `sakha` change the package and command names, and the update commands in the table above change with them. Until then, use the names on this page.
-:::
+- A command such as `sakha update` does not exist.
 
 ## Next
 

@@ -9,10 +9,10 @@ A skill is a folder with a file called `SKILL.md`. It teaches Sakha one routine 
 
 | Place | What it is | Code |
 |---|---|---|
-| `~/.agentos/skills/<name>/` | Skills you installed. Private permissions. | `src/agentos/skills/library.py` |
-| Folders in `skills.folders` | Extra folders of your own that Sakha also searches. | `src/agentos/skills/library.py` |
-| `~/.agentos/skill-drafts/<name>/` | Drafts the agent proposed. Not active until you review them. | `src/agentos/skills/drafts.py` |
-| The skills lock file, skills.lock | A record of each installed skill: its name, where it came from, the exact commit for a git source, a hash of its files, whether it is enabled, and when it was installed. | `src/agentos/skills/lock.py` |
+| `~/.sakha/skills/<name>/` | Skills you installed. Private permissions. | `src/sakha/skills/library.py` |
+| Folders in `skills.folders` | Extra folders of your own that Sakha also searches. | `src/sakha/skills/library.py` |
+| `~/.sakha/skill-drafts/<name>/` | Drafts the agent proposed. Not active until you review them. | `src/sakha/skills/drafts.py` |
+| The skills lock file, skills.lock | A record of each installed skill: its name, where it came from, the exact commit for a git source, a hash of its files, whether it is enabled, and when it was installed. | `src/sakha/skills/lock.py` |
 
 If two places hold a skill with the same name, the first found wins and the other is marked hidden.
 
@@ -24,7 +24,7 @@ report/
   template.md     optional supporting files the skill may ask for
 ```
 
-The header needs a `name` that matches the folder name and a `description`. A name is lowercase letters, digits and single hyphens, at most 64 characters. The description is capped at 1024 characters. Other header fields are optional, for example an argument hint, a list of tools the skill says it uses, and switches that keep a skill for you only or for the agent only. The reader is `src/agentos/skills/skill.py`.
+The header needs a `name` that matches the folder name and a `description`. A name is lowercase letters, digits and single hyphens, at most 64 characters. The description is capped at 1024 characters. Other header fields are optional, for example an argument hint, a list of tools the skill says it uses, and switches that keep a skill for you only or for the agent only. The reader is `src/sakha/skills/skill.py`.
 
 Limits that are checked before a skill is kept: at most 100 files, no symbolic links, no path that leaves the folder, a download of at most 5 MiB, and a draft of at most 64 KiB. At most 20 drafts can wait at once.
 

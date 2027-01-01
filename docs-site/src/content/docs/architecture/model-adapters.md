@@ -31,22 +31,22 @@ Sakha does not ship a model. You bring your own key for a provider, and Sakha se
 <text x="639.0" y="38.0" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">text, calls</text>
 </svg>
 
-Core defines what an adapter must do and nothing more: `ModelProvider` in `src/agentos/core/models.py` has a `spec` and one async method, `complete(request, on_text)`. It takes a `ModelRequest` (system prompt, messages, tool specs) and returns a `ModelResponse` (parts, token usage, and whether it was cut off). A failure raises `ModelError` with a kind, and the loop reports only the kind.
+Core defines what an adapter must do and nothing more: `ModelProvider` in `src/sakha/core/models.py` has a `spec` and one async method, `complete(request, on_text)`. It takes a `ModelRequest` (system prompt, messages, tool specs) and returns a `ModelResponse` (parts, token usage, and whether it was cut off). A failure raises `ModelError` with a kind, and the loop reports only the kind.
 
 ## The adapters
 
 | Adapter | File | Providers |
 |---|---|---|
-| `AnthropicModel` | `src/agentos/models/anthropic.py` | Anthropic |
-| `GeminiModel` | `src/agentos/models/gemini.py` | Google Gemini |
-| `OpenAiCompatibleModel` | `src/agentos/models/openai_compatible.py` | OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama |
+| `AnthropicModel` | `src/sakha/models/anthropic.py` | Anthropic |
+| `GeminiModel` | `src/sakha/models/gemini.py` | Google Gemini |
+| `OpenAiCompatibleModel` | `src/sakha/models/openai_compatible.py` | OpenAI, Together, Groq, DeepSeek, Qwen, DeepInfra, Ollama |
 
 The provider is chosen by the `model` setting as `provider:name`. The default is `openai:gpt-4.1-mini`. One adapter serves the seven OpenAI-style providers from a table of base URLs, which keeps the code small. Only Ollama runs without a key, on `http://localhost:11434`.
 
 ## Why they are built this way
 
 - **Thin on purpose.** An SDK is a large outside dependency that sees your key. A small HTTP client can be read in an afternoon and replaced with a recorded fixture in tests.
-- **One transport.** All adapters post through `HttpTransport` in `src/agentos/models/http.py`. Tests pass a fake transport with recorded replies, so no test touches the network. The real one never follows redirects, so a key is never re-sent to another host.
+- **One transport.** All adapters post through `HttpTransport` in `src/sakha/models/http.py`. Tests pass a fake transport with recorded replies, so no test touches the network. The real one never follows redirects, so a key is never re-sent to another host.
 - **Fixed hosts.** Each provider's address is fixed in code (`models/hosts.py` reads it back). The hosts are the only place a key is sent.
 - **Streaming is the same result.** With `on_text` set the reply arrives in pieces through server-sent events (`models/sse.py`). The response returned at the end is the same either way.
 - **A cut-off reply is never acted on.** If the provider says the reply stopped at the token limit, the tool calls are dropped, and the task ends saying so.
@@ -54,11 +54,11 @@ The provider is chosen by the `model` setting as `provider:name`. The default is
 
 ## Where the key comes from
 
-The key is looked up in this order by `LayeredSecretStore` in `src/agentos/cli/secrets.py`: a key typed for this run, the environment, a `.env` file (development mode only), the keychain, then a key file. It is wrapped in a `Secret` and added to the `Redactor`, so it is removed from anything written or sent afterwards (invariant 4). `agentos keys` adds one. See [Model key](/safety/model-key/).
+The key is looked up in this order by `LayeredSecretStore` in `src/sakha/cli/secrets.py`: a key typed for this run, the environment, a `.env` file (development mode only), the keychain, then a key file. It is wrapped in a `Secret` and added to the `Redactor`, so it is removed from anything written or sent afterwards (invariant 4). `sakha keys` adds one. See [Model key](/safety/model-key/).
 
 ## Cost control
 
-`SpendMeter` in `src/agentos/core/pricing.py` counts tokens and, if prices are set, dollars per UTC day. The agent loop asks it before every model call. Settings: `server.daily_token_budget`, `server.daily_spend_limit_usd`, `orders.daily_token_budget`.
+`SpendMeter` in `src/sakha/core/pricing.py` counts tokens and, if prices are set, dollars per UTC day. The agent loop asks it before every model call. Settings: `server.daily_token_budget`, `server.daily_spend_limit_usd`, `orders.daily_token_budget`.
 
 ## Next
 

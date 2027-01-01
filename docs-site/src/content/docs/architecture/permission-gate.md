@@ -3,7 +3,7 @@ title: "The permission gate"
 description: "The one function that decides whether a tool call runs, asks first, needs a folder grant, or is refused."
 ---
 
-The permission gate is the single place that decides what an agent may do. Every tool call, from every entry point, passes through `PermissionGate.decide` in `src/agentos/core/gate.py` before it runs. The gate never runs anything and never asks anyone. It only returns a decision, and the agent loop acts on it.
+The permission gate is the single place that decides what an agent may do. Every tool call, from every entry point, passes through `PermissionGate.decide` in `src/sakha/core/gate.py` before it runs. The gate never runs anything and never asks anyone. It only returns a decision, and the agent loop acts on it.
 
 ## The decision order
 
@@ -45,7 +45,7 @@ Before all of this, the loop rejects a call whose arguments were not valid JSON,
 - **Unknown means ask.** The default for anything unclear is a question, never a quiet yes. A crash while judging risk asks; it does not allow.
 - **One gate, many doors.** The terminal, the web page, a remote device, an MCP client and a standing order all reach tools only through the loop, so there is no second path that skips the check (invariant 2).
 - **Each decision says why.** The decision carries a `GateRule` such as `untrusted_server` or `outside_grants`, and the rule is written to the audit log next to the reason.
-- **Tools judge their own calls.** Each tool knows its arguments, so it implements `assess`. The shell tool reads the command line with `agentos.core.shellrisk` and gives it a tier; file tools mark overwriting, editing and deleting a file as risky. The gate stays small and generic.
+- **Tools judge their own calls.** Each tool knows its arguments, so it implements `assess`. The shell tool reads the command line with `sakha.core.shellrisk` and gives it a tier; file tools mark overwriting, editing and deleting a file as risky. The gate stays small and generic.
 - **Core has no disk.** The gate cannot resolve paths itself. It takes a `GrantProbe`, a small interface that the file layer fills in, so the gate stays testable and free of I/O.
 
 ## What happens after the decision
@@ -63,11 +63,11 @@ The answer can come only from the user's own devices (invariant 8). A timeout is
 
 | File | Role |
 |---|---|
-| `src/agentos/core/gate.py` | The gate and its decision types. |
-| `src/agentos/core/tools.py` | `Safe`, `Risky`, `Refused`, the tool protocol and the registry. |
-| `src/agentos/core/shellrisk.py` | The shell command reader that assigns a tier from 0 to 5. |
-| `src/agentos/core/approval.py` | The `Approver` protocol and the answers. |
-| `src/agentos/core/pending.py` | The list of approvals waiting on devices. |
+| `src/sakha/core/gate.py` | The gate and its decision types. |
+| `src/sakha/core/tools.py` | `Safe`, `Risky`, `Refused`, the tool protocol and the registry. |
+| `src/sakha/core/shellrisk.py` | The shell command reader that assigns a tier from 0 to 5. |
+| `src/sakha/core/approval.py` | The `Approver` protocol and the answers. |
+| `src/sakha/core/pending.py` | The list of approvals waiting on devices. |
 | `tests/core/test_gate.py` | The criteria for the gate, with property tests. |
 
 ## Next

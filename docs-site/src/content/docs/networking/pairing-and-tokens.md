@@ -9,8 +9,8 @@ Pairing is how the server learns to trust a device. You ask the server for a one
 
 | Kind | For | Can answer approvals | Command |
 | --- | --- | --- | --- |
-| `device` | you: your computer, browser, phone | yes | `agentos devices add NAME --kind device` |
-| `client` | another program, such as an agent over MCP | never | `agentos devices add NAME --kind client` |
+| `device` | you: your computer, browser, phone | yes | `sakha devices add NAME --kind device` |
+| `client` | another program, such as an agent over MCP | never | `sakha devices add NAME --kind client` |
 
 A device is a place where you sit. A client is a program that acts for you. Keeping them apart is how Sakha keeps the rule that no caller can approve its own or anyone's requests.
 
@@ -32,11 +32,11 @@ A device is a place where you sit. A client is a program that acts for you. Keep
 </g>
 </svg>
 
-1. On the server's console, run `agentos devices add laptop --kind device`. It prints a one-time code.
-2. On the new computer, run `agentos remote add http://127.0.0.1:8765` (or your server's address) and type the code. In a browser, type the code into the pairing page.
+1. On the server's console, run `sakha devices add laptop --kind device`. It prints a one-time code.
+2. On the new computer, run `sakha remote add http://127.0.0.1:8765` (or your server's address) and type the code. In a browser, type the code into the pairing page.
 3. The server checks the code and replies with a token, once. The terminal client keeps it in the system keychain. A browser keeps it in a cookie.
 
-`agentos devices list` shows paired devices. `agentos devices revoke laptop` stops one at once.
+`sakha devices list` shows paired devices. `sakha devices revoke laptop` stops one at once.
 
 ## Limits that protect you
 

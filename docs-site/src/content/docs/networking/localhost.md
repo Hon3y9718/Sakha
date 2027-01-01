@@ -15,29 +15,29 @@ Localhost means "this same computer". In this setup the server and the client li
 1. Start the server in the background:
 
    ```text
-   agentos serve
+   sakha serve
    ```
 
 2. Check where it listens:
 
    ```text
-   agentos status
+   sakha status
    ```
 
 3. Open `http://127.0.0.1:8765` in your browser.
 4. Make a one-time pairing code and type it into the page:
 
    ```text
-   agentos devices add mac --kind device
+   sakha devices add mac --kind device
    ```
 
 5. Stop the server when you are done:
 
    ```text
-   agentos stop
+   sakha stop
    ```
 
-`agentos serve --logs` shows the server's log and `agentos serve --foreground` runs it in the terminal instead.
+`sakha serve --logs` shows the server's log and `sakha serve --foreground` runs it in the terminal instead.
 
 <svg viewBox="0 0 560 140" role="img" aria-labelledby="t2" xmlns="http://www.w3.org/2000/svg">
 <title id="t2">Browser and terminal on the same machine talk to the server on 127.0.0.1</title>
@@ -59,7 +59,7 @@ Localhost means "this same computer". In this setup the server and the client li
 
 - Plain HTTP is fine here. The traffic never leaves the machine, so there is no need for a certificate.
 - The browser must use the address the server listens on. The server answers `127.0.0.1:8765` and `localhost:8765` when it listens on `127.0.0.1`. See [Host and origin checks](/networking/host-and-origin-checks/).
-- To use a different port, change `server.port` (see `agentos config set`).
+- To use a different port, change `server.port` (see `sakha config set`).
 
 ## Next
 

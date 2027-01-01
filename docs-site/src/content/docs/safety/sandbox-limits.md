@@ -13,7 +13,7 @@ The sandbox is Anthropic's open-source `srt` (sandbox-runtime), started through 
 |---|---|
 | Reading | Your home folder is hidden. Only allowed folders, the run's own scratch folder, and read-only toolchain folders (`shell.read_only`, which defaults to `~/.cargo/bin` and `~/.rustup`) can be read. |
 | Writing | Allowed folders and the run's scratch folder only. |
-| Credentials | Credential folders in your home, such as `~/.aws`, `~/.config/gh` and `~/.npmrc`, are unreadable because the home is hidden. Inside allowed folders, `.env*`, `.ssh`, `.git/config`, keychain files and `.agentos-quarantine` are blocked too. Sakha's own data folder is hidden from commands. |
+| Credentials | Credential folders in your home, such as `~/.aws`, `~/.config/gh` and `~/.npmrc`, are unreadable because the home is hidden. Inside allowed folders, `.env*`, `.ssh`, `.git/config`, keychain files and `.sakha-quarantine` are blocked too. Sakha's own data folder is hidden from commands. |
 | Planting code | Writes to `.git`, shell start-up files, `.vscode`, `.idea` and similar names are blocked even inside an allowed folder, so a command cannot leave something that runs later. |
 | Network | Nothing is reachable until a host is in `shell.allowed_domains`. A new host triggers a question that shows the exact `host:port`, for that run only, and no answer in time means no. |
 | Your own machine | Loopback and private-network addresses cannot be allowed, even once. |
@@ -41,13 +41,13 @@ Output from a command is treated as data. Instructions inside it are never obeye
 | Extra setup | None | Ubuntu 24.04 stops unprivileged user namespaces, so `bwrap` needs a narrow AppArmor rule. See [Install on a VPS](/get-started/install-vps/). |
 | `sudo` inside the fence | Not possible | Not possible (no setuid in the sandbox's namespace) |
 
-Sakha checks these tools at start-up and says what is missing. `agentos doctor` also reports the sandbox state.
+Sakha checks these tools at start-up and says what is missing. `sakha doctor` also reports the sandbox state.
 
 ## Where it is tested
 
 - `tests/tools/test_shell_live.py` runs real commands in the real sandbox: it checks the home folder cannot be read, protected names are blocked, nothing outside allowed folders can be written, and the network is off. These tests run only when asked for.
 - `tests/tools/test_runner.py` checks the runner protocol, timeouts and killing leftover processes.
-- `tests/tools/test_agentos_home_refused.py` checks that Sakha's own data folder is out of reach of the file tools and the shell.
+- `tests/tools/test_sakha_home_refused.py` checks that Sakha's own data folder is out of reach of the file tools and the shell.
 
 ## Next
 

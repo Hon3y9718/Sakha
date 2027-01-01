@@ -8,7 +8,7 @@ The server counts what it does and shows the counts. You can read them in the te
 ## The quick look
 
 ```
-agentos monitor
+sakha monitor
 ```
 
 It prints lines like these, with your own numbers:
@@ -52,12 +52,12 @@ Both answer only for a valid token, so the server never shows figures to strange
 ## Where else to look
 
 - The web page shows a status screen and lets you browse past tasks and logs. See [The web page](/usage/web-page/).
-- `agentos tasks`, `agentos logs` and `agentos audit TASK_ID` give detail for one task. See [Logs and the audit log](/operations/logs-and-audit-log/).
-- On a server run as a service: `journalctl -u agentos -f` follows its log live.
+- `sakha tasks`, `sakha logs` and `sakha audit TASK_ID` give detail for one task. See [Logs and the audit log](/operations/logs-and-audit-log/).
+- On a server run as a service: `journalctl -u sakha -f` follows its log live.
 
 ## What to watch
 
-- Errors in 24h above zero: read `agentos logs --level error`.
+- Errors in 24h above zero: read `sakha logs --level error`.
 - Pending approvals that stay above zero: something waits for you.
 - Spend or the token count climbing fast: check orders and clients. See [Cost control](/operations/cost-control/).
 

@@ -10,7 +10,7 @@ A handful of words come up everywhere in Sakha. Each is defined here once, with 
 | Word | Plain meaning |
 |---|---|
 | Agent | A model plus a set of tools and instructions that works on a task. The chat talks to one main agent. |
-| Task | One job you asked for, from your request to the final reply. Each task has an id and a record you can list with `agentos tasks`. |
+| Task | One job you asked for, from your request to the final reply. Each task has an id and a record you can list with `sakha tasks`. |
 | Tool | One thing an agent may do, such as read a file, edit a file, or run a shell command. Every tool call passes the permission gate. |
 | Approval | Your yes or no on a risky action. It always comes from you, in the terminal, the web page or a paired device. See [Approvals](/usage/approvals/). |
 | Risk tier | How dangerous a shell command is, from read-only up to destructive or forbidden. Higher tiers ask, and some are refused. See [Risk tiers](/safety/risk-tiers/). |
@@ -33,7 +33,7 @@ An agent never runs a tool directly. The gate decides: allow, ask, or refuse. Wh
 
 ## Device and client
 
-Two kinds of paired program exist, and the difference is a safety rule. A device can answer approvals. A client cannot, even if its owner wants it to. This is why a coding agent or an MCP caller cannot approve its own requests. `agentos devices add NAME --kind device` makes the first kind; `--kind client` makes the second.
+Two kinds of paired program exist, and the difference is a safety rule. A device can answer approvals. A client cannot, even if its owner wants it to. This is why a coding agent or an MCP caller cannot approve its own requests. `sakha devices add NAME --kind device` makes the first kind; `--kind client` makes the second.
 
 ## Local and headless together
 

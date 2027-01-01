@@ -18,13 +18,13 @@ The install script reads from the release page:
 curl -fsSL https://github.com/Sakha-AI/Sakha/releases/download/v0.0.1/install.sh | sh
 ```
 
-Release v0.0.1 is not published yet. Until it is, install from a checkout of the code with `uv sync`, then run every command below as `uv run agentos`. [Install on a Mac](/get-started/install-mac/) lists every route and what exists today.
+Release v0.0.1 is not published yet. Until it is, install from a checkout of the code with `uv sync`, then run every command below as `uv run sakha`. [Install on a Mac](/get-started/install-mac/) lists every route and what exists today.
 
 ## 2. Check it
 
 ```
-agentos --version
-agentos doctor
+sakha --version
+sakha doctor
 ```
 
 `doctor` lists what is missing and which command fixes each problem. It changes nothing.
@@ -32,7 +32,7 @@ agentos doctor
 ## 3. Set up
 
 ```
-agentos setup
+sakha setup
 ```
 
 This asks you to pick a provider and paste its key. The key is hidden as you type and is stored in your keychain, never in the settings file.
@@ -40,10 +40,10 @@ This asks you to pick a provider and paste its key. The key is hidden as you typ
 ## 4. Ask one question
 
 ```
-agentos run "list the files in my allowed folders"
+sakha run "list the files in my allowed folders"
 ```
 
-The reply prints to the terminal. For a conversation, run `agentos` on its own to open the chat.
+The reply prints to the terminal. For a conversation, run `sakha` on its own to open the chat.
 
 ## 5. See an approval
 
@@ -51,7 +51,7 @@ Ask for something that changes things, such as writing a file. The chat stops an
 
 ## Where it went
 
-Everything Sakha keeps (settings, audit log, task records) is in one folder, `~/.agentos`. See [Data folder](/files/data-folder/). To see what Sakha did, run `agentos tasks`, then `agentos audit` with a task id from that list.
+Everything Sakha keeps (settings, audit log, task records) is in one folder, `~/.sakha`. See [Data folder](/files/data-folder/). To see what Sakha did, run `sakha tasks`, then `sakha audit` with a task id from that list.
 
 ## Next
 

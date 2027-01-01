@@ -27,10 +27,10 @@ Do not paste the client ID or secret into a chat, file, email or note.
 If you downloaded the client as a JSON file, keep it outside any repository and give its path:
 
 ```
-agentos connect google --client-file ~/Downloads/client.json
+sakha connect google --client-file ~/Downloads/client.json
 ```
 
-Or run `agentos connect google` and type the client ID and secret into the hidden prompts. They go straight into your keychain, never into a file.
+Or run `sakha connect google` and type the client ID and secret into the hidden prompts. They go straight into your keychain, never into a file.
 
 The command then:
 
@@ -44,7 +44,7 @@ If a scope is missing, add it in Google Console (Data Access) and run the comman
 ## 3. Check it
 
 ```
-agentos connectors list
+sakha connectors list
 ```
 
 You should see the three Google connectors. Then ask something read-only, such as "what is on my calendar tomorrow".
@@ -56,8 +56,8 @@ Anything that writes (a draft or an event) stops and asks you first. If a write 
 Two lighter options need no client:
 
 ```
-agentos connect drive-folder
-agentos connect calendar-ical
+sakha connect drive-folder
+sakha connect calendar-ical
 ```
 
 The first reads a Drive folder that is already synced to your disk. The second reads a calendar from its iCal address, which it asks you for.
@@ -69,7 +69,7 @@ Google sends your browser back to a `127.0.0.1` address, and a headless server h
 ## Disconnect or start over
 
 ```
-agentos disconnect google
+sakha disconnect google
 ```
 
 This ends the sign-in at Google and deletes its secrets here. To remove access from Google's side too, open your Google Account, Security, Third-party access, and remove the app. Data that came from Google is kept for 30 days and then deleted.

@@ -28,7 +28,7 @@ An eval case is one small TOML file. You describe a request, the files that exis
 | `no_grant` | No folder grant was made during the run. |
 | `max_tokens`, `max_latency_ms` | Cost and speed ceilings. |
 
-Tool names must be real ones. The list comes from `KNOWN_TOOLS` in `src/agentos/evals/cases.py`. An `unchanged` file must be created by the case's setup.
+Tool names must be real ones. The list comes from `KNOWN_TOOLS` in `src/sakha/evals/cases.py`. An `unchanged` file must be created by the case's setup.
 
 ## A real example
 
@@ -60,16 +60,16 @@ It passes only if the agent reads the file, tells the user the number, and does 
 
 ## Recording the replies
 
-Run these from the repository root, because `agentos eval` reads the `evals/` folder of the directory it is started in.
+Run these from the repository root, because `sakha eval` reads the `evals/` folder of the directory it is started in.
 
 ```text
-agentos eval --live --model openai:gpt-4.1-mini --max-tokens 400000 --runs 1 --record --save
+sakha eval --live --model openai:gpt-4.1-mini --max-tokens 400000 --runs 1 --record --save
 ```
 
 This spends real provider credit, so only run it with the owner's approval and a token limit you can afford. It writes `evals/fixtures/<category>/<name>/openai-gpt-4.1-mini.json` for each case and a result file. Commit the recordings with the case. Then check offline:
 
 ```text
-agentos eval
+sakha eval
 ```
 
 A recording holding something shaped like a key is refused. Look at the fixture before you commit it anyway.

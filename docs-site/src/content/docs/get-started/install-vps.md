@@ -18,26 +18,26 @@ your Mac / browser --(Tailscale or tunnel or nginx+TLS)--> server on the VPS
 1. Create an Ubuntu 24.04 LTS machine with about 2 vCPU, 4 GB of memory and 30 GB of disk. Turn on daily snapshots so a bad command can be rolled back.
 2. Install Tailscale and reach the box only through it. Close public SSH once it works.
 3. Install `git`, `bubblewrap`, `socat`, `ripgrep` and Node 22. Ubuntu 24.04 blocks user namespaces by default, so give bubblewrap alone an AppArmor rule.
-4. Create two users. `agentos` runs the server and cannot log in. `agentos-ops` may only check and restart the service.
-5. Clone the code to `/opt/agentos`, then `uv sync --frozen` and `npm ci --ignore-scripts` in `srt-runner`.
-6. Run `agentos setup` as the `agentos` user, and set `listen` in the `[server]` section to your Tailscale address.
-7. Put the model key in a root-only file, `/etc/agentos/keys.env`, one `NAME=value` line per key. Give the box its own key with a low spending limit at the provider.
-8. Install a systemd unit that runs `agentos serve --foreground` as `agentos`, with `NoNewPrivileges`, a read-only system and write access only to `/var/lib/agentos`.
+4. Create two users. `sakha` runs the server and cannot log in. `sakha-ops` may only check and restart the service.
+5. Clone the code to `/opt/sakha`, then `uv sync --frozen` and `npm ci --ignore-scripts` in `srt-runner`.
+6. Run `sakha setup` as the `sakha` user, and set `listen` in the `[server]` section to your Tailscale address.
+7. Put the model key in a root-only file, `/etc/sakha/keys.env`, one `NAME=value` line per key. Give the box its own key with a low spending limit at the provider.
+8. Install a systemd unit that runs `sakha serve --foreground` as `sakha`, with `NoNewPrivileges`, a read-only system and write access only to `/var/lib/sakha`.
 9. Pair your Mac. See below.
 
 ## Data folder and the key
 
-The service user's home is `/var/lib/agentos`. The settings file is `/var/lib/agentos/.agentos/config.toml`. The model key is not in it: a settings file that contains something that looks like a key is rejected. The key comes from the environment file above. See [Data folder](/files/data-folder/) and [Model key](/safety/model-key/).
+The service user's home is `/var/lib/sakha`. The settings file is `/var/lib/sakha/.sakha/config.toml`. The model key is not in it: a settings file that contains something that looks like a key is rejected. The key comes from the environment file above. See [Data folder](/files/data-folder/) and [Model key](/safety/model-key/).
 
 ## Pair your computer
 
-On the server, as the `agentos` user:
+On the server, as the `sakha` user:
 
 ```
-agentos devices add mac --kind device
+sakha devices add mac --kind device
 ```
 
-It prints a one-time code. On your Mac, run `agentos remote add` with the server address and type the code. Then `agentos remote run "say hello"` tests it. See [Pair a device](/workflows/pair-device/).
+It prints a one-time code. On your Mac, run `sakha remote add` with the server address and type the code. Then `sakha remote run "say hello"` tests it. See [Pair a device](/workflows/pair-device/).
 
 ## nginx and TLS
 
@@ -49,7 +49,7 @@ A Docker install, a setting that tells the server its public web address, and a 
 
 ## Day to day
 
-Check it with `sudo systemctl --no-pager status agentos`, read logs with `journalctl -u agentos -n 100 --no-pager`, and restart with `sudo systemctl restart agentos`. A restart stops running tasks, and they are logged as "server stopping".
+Check it with `sudo systemctl --no-pager status sakha`, read logs with `journalctl -u sakha -n 100 --no-pager`, and restart with `sudo systemctl restart sakha`. A restart stops running tasks, and they are logged as "server stopping".
 
 ## Next
 

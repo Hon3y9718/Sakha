@@ -7,7 +7,7 @@ This is the short reference. Sakha itself opens one port. If you add a web serve
 
 | Port | Opened by | Bound to | Reachable from outside? |
 | --- | --- | --- | --- |
-| 8765 (default, `server.port`) | `agentos serve` | `127.0.0.1` (default, `server.listen`) | Never. Not directly, not through a firewall rule. |
+| 8765 (default, `server.port`) | `sakha serve` | `127.0.0.1` (default, `server.listen`) | Never. Not directly, not through a firewall rule. |
 | 80 and 443 | nginx or another proxy you add | all addresses | Yes, by design. Only if you set up a proxy. |
 | 22 | SSH on the server | all addresses | Yes. It is how you reach the server and make a tunnel. |
 

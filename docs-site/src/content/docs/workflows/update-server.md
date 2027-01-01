@@ -3,7 +3,7 @@ title: "Update the server"
 description: "What the repository supports for updating a running server today, how to roll back, and what is not automated."
 ---
 
-Updating means running newer Sakha code against the same data folder. Today this is a manual job. There is no `agentos update` command, and the self-updating timer described in the design notes is not built. This page gives the safe order of steps for each install and says plainly what you must do yourself.
+Updating means running newer Sakha code against the same data folder. Today this is a manual job. There is no `sakha update` command, and the self-updating timer described in the design notes is not built. This page gives the safe order of steps for each install and says plainly what you must do yourself.
 
 ## The safe order
 
@@ -29,27 +29,27 @@ Updating means running newer Sakha code against the same data folder. Today this
 ## Before you start
 
 1. Back up the data folder. See [Back up and restore](/workflows/backup-restore/).
-2. Note the running version with `agentos --version`, and the commit if you installed from a checkout.
+2. Note the running version with `sakha --version`, and the commit if you installed from a checkout.
 3. Choose a quiet moment. Restarting stops running tasks and records them as "server stopping". Nothing resumes on its own.
 
 ## If you installed with a tool
 
-The install guide lists one upgrade command per channel: `uv tool upgrade agentos`, `pipx upgrade agentos`, `brew upgrade agentos`, `npm update -g @sakha-ai/sakha`, or run `install.sh` again. These work once the release is published. The first release, v0.0.1, is not tagged yet, so until then you update from a checkout. After upgrading, stop and start the server:
+The install guide lists one upgrade command per channel: `uv tool upgrade sakha`, `pipx upgrade sakha`, `brew upgrade sakha`, `npm update -g @sakha-ai/sakha`, or run `install.sh` again. These work once the release is published. The first release, v0.0.1, is not tagged yet, so until then you update from a checkout. After upgrading, stop and start the server:
 
 ```
-agentos stop
-agentos serve
+sakha stop
+sakha serve
 ```
 
 ## If you installed on a VPS from a checkout
 
-The VPS runbook puts the code in `/opt/agentos` and runs it as a systemd service named `agentos`. To move to a newer commit, use the same three steps as the hand rollback in `docs/deploy/OPS.md`, with the commit you want, logged in as `ubuntu`:
+The VPS runbook puts the code in `/opt/sakha` and runs it as a systemd service named `sakha`. To move to a newer commit, use the same three steps as the hand rollback in `docs/deploy/OPS.md`, with the commit you want, logged in as `ubuntu`:
 
 ```
-cd /opt/agentos
-sudo -u agentos git checkout --detach <the commit you want>
-sudo -u agentos -H sh -c '~/.local/bin/uv sync --frozen'
-sudo systemctl restart agentos
+cd /opt/sakha
+sudo -u sakha git checkout --detach <the commit you want>
+sudo -u sakha -H sh -c '~/.local/bin/uv sync --frozen'
+sudo systemctl restart sakha
 ```
 
 You fetch the new commit with `git` first. Check the checks on GitHub for that commit are green before you use it.
@@ -57,26 +57,22 @@ You fetch the new commit with `git` first. Check the checks on GitHub for that c
 ## Check it worked
 
 ```
-agentos --version
-agentos doctor
-agentos status
+sakha --version
+sakha doctor
+sakha status
 ```
 
-On a VPS also run `sudo systemctl --no-pager status agentos` and read `journalctl -u agentos -n 100 --no-pager`.
+On a VPS also run `sudo systemctl --no-pager status sakha` and read `journalctl -u sakha -n 100 --no-pager`.
 
 ## Roll back
 
-Check out the previous commit with the same three steps and restart. The settings file has a layout version: a newer Sakha may write a file that an older Sakha refuses with "written by a newer AgentOS". If that happens, restore the backup of `config.toml` you took before updating.
+Check out the previous commit with the same three steps and restart. The settings file has a layout version: a newer Sakha may write a file that an older Sakha refuses with "written by a newer Sakha". If that happens, restore the backup of `config.toml` you took before updating.
 
 ## What is not automated
 
 - There is no command that updates the code, and nothing checks for new releases for you.
 - The design describes a timer that fetches `main` every ten minutes, checks that its tests passed on GitHub, and rolls back on failure. That code is not in the repository yet.
 - Database and settings changes during an update are not shown to you. Read the changelog first, at [Changelog](/reference/changelog/).
-
-:::note[Arrives with v0.0.1]
-The first tagged release and the rename to `sakha` will change the install and upgrade commands. Until then, update from a checkout as above.
-:::
 
 ## Next
 

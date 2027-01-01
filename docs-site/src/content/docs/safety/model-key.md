@@ -24,7 +24,7 @@ It checks these in order and uses the first it finds:
 
 | Where you run Sakha | Put the key in |
 |---|---|
-| A Mac | Run `agentos keys`. You paste the key (hidden) and it is saved in the keychain, then read back to check. |
+| A Mac | Run `sakha keys`. You paste the key (hidden) and it is saved in the keychain, then read back to check. |
 | A Linux server | A file only root can read, for example one line `OPENAI_API_KEY=...`, with mode 600, passed to the service by systemd. The VPS guide shows this. |
 | Any machine, for one run | Export the variable in your terminal for that session. |
 
@@ -35,9 +35,9 @@ Never paste a key into a chat with the model, a command line that is logged, or 
 - **It is wrapped.** Inside Sakha the key is a secret object that prints as hidden. Tests check it never shows its value (`tests/core/test_secrets.py`).
 - **It is filtered.** Text going to the model, the logs, the audit log and approval screens has the key replaced by `[REDACTED]`, including when a reply arrives in pieces.
 - **Shell commands cannot see it.** The shell runs with a cleaned environment that holds no keys or tokens, and the sandbox hides the home folder and the data folder.
-- **The file tools and the shell cannot read the data folder.** See `tests/tools/test_agentos_home_refused.py`.
+- **The file tools and the shell cannot read the data folder.** See `tests/tools/test_sakha_home_refused.py`.
 - **It is sent only to the provider.** Each adapter has a fixed address and never follows a redirect, so a key is not re-sent elsewhere.
-- **Listing is safe.** `agentos config show` shows settings, not keys, and the settings tool refuses anything that names a key.
+- **Listing is safe.** `sakha config show` shows settings, not keys, and the settings tool refuses anything that names a key.
 
 ## If a key leaks
 

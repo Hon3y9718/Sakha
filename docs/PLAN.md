@@ -2664,7 +2664,7 @@ Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.
 
 ## 31. The documentation site: Astro Starlight on GitHub Pages at `docs.sakha.dev` (DOC), approved by the owner 2026-12-31
 
-**Why.** The owner wants to understand what has been built and improve it, and users need to install and use Sakha without help. The site must not block the v0.0.1 tag (3 January 2027): first version live before then, polish after. Facts come only from `origin/main` (code, `--help` output, the settings registry in `src/agentos/core/settings.py`, the design docs). Features not on `main` yet (Docker headless install, `server.public_url` and `access.sakha.dev`, the rename to `sakha`, folder-access workspace defaults, settings over the server) appear only in a marked "Arrives with v0.0.1" box and are filled in by the last item.
+**Why.** The owner wants to understand what has been built and improve it, and users need to install and use Sakha without help. The site must not block the v0.0.1 tag (3 January 2027): first version live before then, polish after. Facts come only from `origin/main` (code, `--help` output, the settings registry in `src/sakha/core/settings.py`, the design docs). Features not on `main` yet (Docker headless install, `server.public_url` and `access.sakha.dev`, the rename to `sakha`, folder-access workspace defaults, settings over the server) appear only in a marked "Arrives with v0.0.1" box and are filled in by the last item.
 
 **31.1 Two audiences, one structure** (Starlight sidebar, folder `docs-site/`)
 - Get started: what Sakha is; install on a Mac (PyPI, npm, Homebrew, `install.sh`, saying which exist yet); install on a VPS (Docker and host options, nginx and TLS, public URL); first run and the model key; connect a client.
@@ -2685,7 +2685,7 @@ Item 187 (UNIN 1-7), after 186. The PM adds a section on it to `docs/design/cli.
 **31.4 Acceptance criteria** (static tests in `tests/docs_site/`, written first; the Astro build itself runs in the workflow)
 1. DOC-1. The workflow builds on pull requests without deploying, deploys only on push to `main` for `docs-site/**`, has exactly the three permissions above, every action is pinned by a 40-character SHA, and the CNAME file says `docs.sakha.dev`.
 2. DOC-2. Every internal link and every sidebar entry resolves to a page file.
-3. DOC-3. Every `agentos ...` command shown in a code block exists in the real `--help` output (command and subcommand names).
+3. DOC-3. Every `sakha ...` command shown in a code block exists in the real `--help` output (command and subcommand names).
 4. DOC-4. Every setting key named in the docs exists in the settings registry.
 5. DOC-5. No page, config or script in `docs-site/` holds a secret-shaped string, `/Users/`, a personal email, or an invisible or bidi character.
 6. DOC-6. A page mentions a feature that is not on `main` only inside an "Arrives with v0.0.1" box.

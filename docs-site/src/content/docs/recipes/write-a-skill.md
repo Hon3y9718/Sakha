@@ -42,7 +42,7 @@ The header fields that matter:
 
 ## 3. Install it
 
-Open the chat with `agentos` and run:
+Open the chat with `sakha` and run:
 
 ```text
 /skills install weekly-report

@@ -39,13 +39,13 @@ If the macOS job gets no machine (GitHub's Macs are often busy), re-run the fail
 
 This is the owner's list, from `docs/STATE-install-channels.md`:
 
-1. Merge the install-channels work into `main`, and finish the rename to `sakha`. Right now the package is still named `agentos` in `pyproject.toml`, the wheel, `install.sh`, the formula and the launcher, but the name reserved on PyPI is `sakha`. A tag before the rename would publish under the wrong name.
+1. Merge the install-channels work into `main`. The rename to `sakha` is already on `main`, so the package publishes under the reserved PyPI name.
 2. On GitHub, create the `release` environment with yourself as reviewer and the tag rule `v*`. Add a tag protection rule for `v*`.
 3. On PyPI, for the project `sakha`, add a trusted publisher: this repository, the workflow `ci.yml`, the environment `release`.
 4. On npm, for `@sakha-ai/sakha`, add a trusted publisher the same way.
 5. In your own checkout of `main`, tag the commit with the version and push the tag. Then open the run and approve each of the three jobs.
 6. Build the Homebrew formula from the release wheel and push it to the tap.
-7. Check on a fresh Mac and a Linux machine: run each install line, then the version command and `agentos doctor`.
+7. Check on a fresh Mac and a Linux machine: run each install line, then the version command and `sakha doctor`.
 
 ## Verifying a download
 

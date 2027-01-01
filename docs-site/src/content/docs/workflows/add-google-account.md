@@ -14,7 +14,7 @@ Sakha reaches Gmail, Drive and Calendar only through Google's own MCP servers, w
 <text x="210.0" y="26.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Create an OAuth client in Google Cloud Console</text>
 <line x1="210.0" y1="40" x2="210.0" y2="60" stroke="currentColor" stroke-width="1.5" marker-end="url(#ag)"/>
 <rect x="4" y="62" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
-<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">agentos connect google</text>
+<text x="210.0" y="84.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">sakha connect google</text>
 <line x1="210.0" y1="98" x2="210.0" y2="118" stroke="currentColor" stroke-width="1.5" marker-end="url(#ag)"/>
 <rect x="4" y="120" width="412" height="36" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/>
 <text x="210.0" y="142.5" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">Browser sign-in, scopes printed</text>
@@ -39,14 +39,14 @@ A spare Google account is a good first test, because an agent will read mail and
 1. Run the wizard:
 
    ```
-   agentos connect google --client-file PATH-TO-CLIENT-JSON
+   sakha connect google --client-file PATH-TO-CLIENT-JSON
    ```
 
    Without `--client-file` it asks for the client ID and secret in hidden prompts. They go straight to the keychain, never to a file.
 2. It asks which services to connect (Gmail, Drive, Calendar; Enter for all) and whether to also allow drafts, new files and events. The default is read-only.
 3. Your browser opens. Choose the account, read what is requested and approve. The wizard then checks each service and prints which scopes Google granted.
-4. Confirm with `agentos connectors list`, which shows the three Google connectors and whether each is on.
-5. Open the chat with `agentos` and ask for something read-only, such as "what is on my calendar tomorrow".
+4. Confirm with `sakha connectors list`, which shows the three Google connectors and whether each is on.
+5. Open the chat with `sakha` and ask for something read-only, such as "what is on my calendar tomorrow".
 
 Anything that writes, such as a draft or an event, stops and asks you first. If a write ever goes through without asking, stop and report it. Like other connectors, they run inside the terminal chat. See [Connectors and MCP](/architecture/connectors-and-mcp/).
 
@@ -56,12 +56,12 @@ Sign-in needs a browser. On a headless server, sign in through a port forward fr
 
 ## Without a Google sign-in
 
-Two simpler routes need no OAuth and never touch Google's APIs: `agentos connect drive-folder [PATH]` for a folder synced to your machine, and `agentos connect calendar-ical` for a calendar address.
+Two simpler routes need no OAuth and never touch Google's APIs: `sakha connect drive-folder [PATH]` for a folder synced to your machine, and `sakha connect calendar-ical` for a calendar address.
 
 ## Disconnect
 
 ```
-agentos disconnect google
+sakha disconnect google
 ```
 
 This ends the sign-in at Google and deletes its secrets here. You can also remove access in your Google Account under third-party access.

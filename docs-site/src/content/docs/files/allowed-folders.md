@@ -34,14 +34,14 @@ Sakha refuses to grant these, whatever you type:
 - any folder that holds keys or credentials, such as `.ssh`, `.gnupg`, `.aws`, keychain files and Google's config folder;
 - a folder that contains one of these protected places.
 
-Inside a folder you did allow, some names are still off limits: `.env` files, `.ssh`, keychain files and `.git/config`. Writing is also refused in `.git` and in places a later program would run from, such as shell startup files and editor settings folders. The code for all of this is `src/agentos/core/grants.py` and `src/agentos/tools/folders.py`.
+Inside a folder you did allow, some names are still off limits: `.env` files, `.ssh`, keychain files and `.git/config`. Writing is also refused in `.git` and in places a later program would run from, such as shell startup files and editor settings folders. The code for all of this is `src/sakha/core/grants.py` and `src/sakha/tools/folders.py`.
 
 ## How paths are checked
 
 - Paths with `..` are refused.
 - Sakha opens each part of a path one at a time and never follows a symbolic link out of the allowed folder, so a link planted in a folder cannot lead elsewhere.
 - A file larger than `files.max_read_bytes` is refused (256 KiB by default, 4 MiB at most).
-- A project note file called `AGENTOS.md` at the top of an allowed folder is read into the agent's instructions, up to 8 KiB, for the first three allowed folders.
+- A project note file called `SAKHA.md` at the top of an allowed folder is read into the agent's instructions, up to 8 KiB, for the first three allowed folders.
 
 ## Next
 

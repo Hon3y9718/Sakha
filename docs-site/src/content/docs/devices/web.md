@@ -3,13 +3,13 @@ title: "Web"
 description: "The browser interface served by the server: what it shows, how you sign in, and what it will not do."
 ---
 
-The browser interface is a set of pages served by `agentos serve` on the same address and port as the API. You pair a browser once, then send tasks, follow them live and answer approvals from a tab.
+The browser interface is a set of pages served by `sakha serve` on the same address and port as the API. You pair a browser once, then send tasks, follow them live and answer approvals from a tab.
 
 ## Open it
 
 1. Start the server and reach it by [localhost](/networking/localhost/) or an [SSH tunnel](/networking/ssh-tunnel/).
 2. Open `http://127.0.0.1:8765`.
-3. Make a code with `agentos devices add browser --kind device` and type it into the pairing page.
+3. Make a code with `sakha devices add browser --kind device` and type it into the pairing page.
 
 ## What you can do
 

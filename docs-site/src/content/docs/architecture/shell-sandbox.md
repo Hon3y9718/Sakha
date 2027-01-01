@@ -28,7 +28,7 @@ The shell tool lets an agent run commands such as `git status` or `pytest`. Two 
 
 ## Layer one: the risk reader
 
-`src/agentos/core/shellrisk.py` reads a command line with its own small, strict parser, splits it at `|`, `&&`, `||` and `;`, and gives the line the tier of its riskiest part.
+`src/sakha/core/shellrisk.py` reads a command line with its own small, strict parser, splits it at `|`, `&&`, `||` and `;`, and gives the line the tier of its riskiest part.
 
 | Tier | Meaning | What happens |
 |---|---|---|
@@ -43,12 +43,12 @@ The word "unclear" is the design: anything the reader cannot understand with cer
 
 ## Layer two: the sandbox
 
-`src/agentos/tools/shell.py` runs every command through `srt-runner/runner.mjs`, a small Node program that uses Anthropic's open-source `srt` sandbox. `src/agentos/tools/runner.py` is the Python client that starts it and speaks a strict versioned JSON-lines protocol.
+`src/sakha/tools/shell.py` runs every command through `srt-runner/runner.mjs`, a small Node program that uses Anthropic's open-source `srt` sandbox. `src/sakha/tools/runner.py` is the Python client that starts it and speaks a strict versioned JSON-lines protocol.
 
 - The command may read and write only inside the allowed folders and its own scratch folder. Your home folder, the Sakha data folder, `.env*`, `.ssh` and keychains are denied both ways.
 - It gets a scrubbed environment with no keys or tokens, no terminal, a time limit, and an output cap. Full output goes to the audit log.
 - The network allowlist is empty by default (`shell.allowed_domains`). A blocked domain becomes a question to the user for that run only.
-- On macOS it uses `sandbox-exec`. On Linux it needs `bubblewrap`, `socat` and `ripgrep`, and `agentos doctor` checks for them.
+- On macOS it uses `sandbox-exec`. On Linux it needs `bubblewrap`, `socat` and `ripgrep`, and `sakha doctor` checks for them.
 
 ## Why it is built this way
 
@@ -61,9 +61,9 @@ The word "unclear" is the design: anything the reader cannot understand with cer
 
 | File | Role |
 |---|---|
-| `src/agentos/core/shellrisk.py` | The reader and tiers. |
-| `src/agentos/tools/shell.py` | The tool, its sandbox config and env scrubbing. |
-| `src/agentos/tools/runner.py` | The runner client and protocol. |
+| `src/sakha/core/shellrisk.py` | The reader and tiers. |
+| `src/sakha/tools/shell.py` | The tool, its sandbox config and env scrubbing. |
+| `src/sakha/tools/runner.py` | The runner client and protocol. |
 | `srt-runner/runner.mjs` | The Node side. |
 | `docs/design/shell.md` | The full design, including the srt upgrade checklist. |
 

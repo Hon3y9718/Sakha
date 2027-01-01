@@ -11,8 +11,8 @@ Every paired phone, computer or browser has its own token. The server keeps only
 
 What to do, on the machine where the server runs:
 
-1. List your devices with `agentos devices list`.
-2. Cut one off with `agentos devices revoke NAME`.
+1. List your devices with `sakha devices list`.
+2. Cut one off with `sakha devices revoke NAME`.
 
 The revoked token fails on its very next request. The audit log records the revoke. You can also revoke from the Devices page in the web interface, which shows a confirm step first. The model can offer to revoke a device too, but it asks you first.
 

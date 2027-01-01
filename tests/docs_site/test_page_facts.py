@@ -2,8 +2,8 @@
 
 import re
 
-from agentos.cli.usage import CLI_COMMANDS
-from agentos.core.settings import REGISTRY
+from sakha.cli.usage import CLI_COMMANDS
+from sakha.core.settings import REGISTRY
 from tests.docs_site.site_files import page_files, page_slug
 
 FENCE = re.compile(r"^(\s*)```[^\n]*\n(.*?)^\1```", re.DOTALL | re.MULTILINE)
@@ -17,11 +17,10 @@ ARRIVES_BOX = re.compile(r"^:::note\[Arrives with v0\.0\.1\]\n.*?^:::$", re.DOTA
 UNMERGED = [
     r"public_url",
     r"access\.sakha\.dev",
-    r"agentos folders",
+    r"sakha folders",
     r"docker compose",
     r"docker run",
 ]
-SAKHA_COMMAND = re.compile(r"^\s*sakha( |$)")
 ROADMAP_PAGES = {
     "maintainers/roadmap",
     "maintainers/known-issues",
@@ -39,17 +38,17 @@ def subcommand_words(name: str) -> set[str]:
     words: set[str] = set()
     for command in CLI_COMMANDS:
         if command.name == name:
-            words.update(SUBCOMMAND_WORD.findall(command.usage.split(f"agentos {name}", 1)[1]))
+            words.update(SUBCOMMAND_WORD.findall(command.usage.split(f"sakha {name}", 1)[1]))
     return words - {name}
 
 
 def unknown_commands(text: str) -> list[str]:
-    """Code lines starting with `agentos ` that name no real command or subcommand."""
+    """Code lines starting with `sakha ` that name no real command or subcommand."""
     names = {command.name for command in CLI_COMMANDS}
     bad: list[str] = []
     for line in code_lines(text):
         line = line.strip()
-        if not line.startswith("agentos "):
+        if not line.startswith("sakha "):
             continue
         tokens = line.split()
         command = tokens[1]
@@ -84,16 +83,15 @@ def unmerged_mentions(text: str) -> list[str]:
         for pattern in UNMERGED
         for match in re.finditer(pattern, outside, re.IGNORECASE)
     ]
-    found += [line for line in code_lines(outside) if SAKHA_COMMAND.match(line)]
     return found
 
 
 def test_doc_3_the_command_check_catches_a_made_up_command_or_subcommand() -> None:
-    sample = '```\nagentos frobnicate\nagentos devices explode x\nagentos run "hi"\n```\n'
-    assert unknown_commands(sample) == ["agentos frobnicate", "agentos devices explode x"]
+    sample = '```\nsakha frobnicate\nsakha devices explode x\nsakha run "hi"\n```\n'
+    assert unknown_commands(sample) == ["sakha frobnicate", "sakha devices explode x"]
 
 
-def test_doc_3_every_agentos_command_in_a_code_block_exists() -> None:
+def test_doc_3_every_sakha_command_in_a_code_block_exists() -> None:
     bad = {
         page_slug(path): unknown_commands(path.read_text(encoding="utf-8")) for path in page_files()
     }
@@ -115,9 +113,9 @@ def test_doc_4_every_setting_named_on_a_page_is_in_the_registry() -> None:
 def test_doc_6_the_unmerged_check_allows_only_the_arrives_box() -> None:
     sample = (
         ":::note[Arrives with v0.0.1]\nUse access.sakha.dev and public_url.\n:::\n\n"
-        "Also Docker Compose is here.\n\n```\nsakha start\n```\n"
+        "Also Docker Compose is here.\n"
     )
-    assert unmerged_mentions(sample) == ["Docker Compose", "sakha start"]
+    assert unmerged_mentions(sample) == ["Docker Compose"]
 
 
 def test_doc_6_unmerged_features_appear_only_inside_an_arrives_box() -> None:

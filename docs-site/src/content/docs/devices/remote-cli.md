@@ -11,13 +11,13 @@ The remote CLI lets a computer be a paired device of a server. You type on your 
 2. On the server's console, make a one-time code:
 
    ```text
-   agentos devices add laptop --kind device
+   sakha devices add laptop --kind device
    ```
 
 3. On your computer, pair with the server and type the code when asked:
 
    ```text
-   agentos remote add http://127.0.0.1:8765
+   sakha remote add http://127.0.0.1:8765
    ```
 
    Pairing needs a real terminal, because it asks for the code.
@@ -25,11 +25,11 @@ The remote CLI lets a computer be a paired device of a server. You type on your 
 ## Use it
 
 ```text
-agentos remote run "say hello"
-agentos remote approvals
+sakha remote run "say hello"
+sakha remote approvals
 ```
 
-`agentos remote run` sends the task and shows its progress as it streams in. If the agent needs your yes, it tells you to run `agentos remote approvals`, which opens the approval dialog for each waiting request.
+`sakha remote run` sends the task and shows its progress as it streams in. If the agent needs your yes, it tells you to run `sakha remote approvals`, which opens the approval dialog for each waiting request.
 
 ## What it may and may not do
 

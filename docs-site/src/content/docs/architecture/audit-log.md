@@ -27,7 +27,7 @@ The audit log is the permanent answer to "what did the agent do, and who let it"
 <text x="495.0" y="38.0" text-anchor="middle" font-family="sans-serif" font-size="13" fill="currentColor">change and delete</text>
 </svg>
 
-An `AuditEvent` (`src/agentos/core/audit.py`) holds:
+An `AuditEvent` (`src/sakha/core/audit.py`) holds:
 
 | Field | Meaning |
 |---|---|
@@ -42,7 +42,7 @@ An `AuditEvent` (`src/agentos/core/audit.py`) holds:
 
 ## How it is stored
 
-`SqliteAuditLog` in `src/agentos/store/audit.py` keeps events in one table, `audit_events`, inside `agentos.db` in the data folder. Two SQLite triggers abort any `UPDATE` or `DELETE` on that table with "audit events cannot be changed" or "cannot be deleted". The file is created readable only by its owner (mode 600) by `open_private_database`.
+`SqliteAuditLog` in `src/sakha/store/audit.py` keeps events in one table, `audit_events`, inside `sakha.db` in the data folder. Two SQLite triggers abort any `UPDATE` or `DELETE` on that table with "audit events cannot be changed" or "cannot be deleted". The file is created readable only by its owner (mode 600) by `open_private_database`.
 
 ## Why it is built this way
 
@@ -53,13 +53,13 @@ An `AuditEvent` (`src/agentos/core/audit.py`) holds:
 
 ## Reading it
 
-- `agentos tasks` lists recent tasks, and `agentos audit TASK_ID` shows the events of one.
-- `agentos logs` shows the separate diagnostic log, which lives in the same database file but is a different thing: logs are for debugging, the audit log is the record of actions.
-- `agentos debug export` writes one zip that explains how and why each step happened. It is never uploaded.
+- `sakha tasks` lists recent tasks, and `sakha audit TASK_ID` shows the events of one.
+- `sakha logs` shows the separate diagnostic log, which lives in the same database file but is a different thing: logs are for debugging, the audit log is the record of actions.
+- `sakha debug export` writes one zip that explains how and why each step happened. It is never uploaded.
 
 ## Limits worth knowing
 
-The audit log is on the same disk as everything else, so a person with full access to the machine can delete the file. It protects against bugs and against agents, not against the machine's owner. Back it up like any other data. See [Back up and restore](/workflows/backup-restore/). `agentos uninstall --keep-audit PATH` copies it out before deleting the data folder.
+The audit log is on the same disk as everything else, so a person with full access to the machine can delete the file. It protects against bugs and against agents, not against the machine's owner. Back it up like any other data. See [Back up and restore](/workflows/backup-restore/). `sakha uninstall --keep-audit PATH` copies it out before deleting the data folder.
 
 ## Next
 

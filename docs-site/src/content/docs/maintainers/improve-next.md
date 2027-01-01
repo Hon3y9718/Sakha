@@ -9,18 +9,18 @@ This is the maintainer's suggestion for what to work on, in order of value. Safe
 
 | # | Improve | Why | Risk | Start in |
 |---|---|---|---|---|
-| 1 | Make the audit failure after a client task a clear result | The action ran but the caller sees a server error, so a client may retry a task that already happened. | Low. Touches the MCP routes, which are security-critical: mutation test it. | `src/agentos/server/mcp.py` |
-| 2 | Stop `replace_config` losing a concurrent edit | A second writer between read and write silently drops a change to your settings. | Medium. Every settings channel uses this one writer. | `src/agentos/store/configfile.py` |
-| 3 | Make `uninstall` sure the folder is Sakha's | Any folder that holds a `config.toml` is accepted. Deleting the wrong folder is the worst data loss here. | Low. It already asks first. Add a marker file check. | `src/agentos/cli/uninstall.py` (`_check_home`) |
-| 4 | Decide the fate of `keys.env` | Docs and code disagree about where server keys live. A key file that is half wired is a trap. Either wire it in with mode 600 and tests, or remove it. | Medium. Touches secrets, so mutation test it. | `src/agentos/cli/startup.py`, `src/agentos/cli/secrets.py` |
-| 5 | Check the shell sandbox on a real Linux install | If the runner sits under the home folder, the shell tool fails closed on Linux. Safe, but broken. | Medium. Install layout change. | `src/agentos/tools/runner.py`, `scripts/stage_runner.py` |
+| 1 | Make the audit failure after a client task a clear result | The action ran but the caller sees a server error, so a client may retry a task that already happened. | Low. Touches the MCP routes, which are security-critical: mutation test it. | `src/sakha/server/mcp.py` |
+| 2 | Stop `replace_config` losing a concurrent edit | A second writer between read and write silently drops a change to your settings. | Medium. Every settings channel uses this one writer. | `src/sakha/store/configfile.py` |
+| 3 | Make `uninstall` sure the folder is Sakha's | Any folder that holds a `config.toml` is accepted. Deleting the wrong folder is the worst data loss here. | Low. It already asks first. Add a marker file check. | `src/sakha/cli/uninstall.py` (`_check_home`) |
+| 4 | Decide the fate of `keys.env` | Docs and code disagree about where server keys live. A key file that is half wired is a trap. Either wire it in with mode 600 and tests, or remove it. | Medium. Touches secrets, so mutation test it. | `src/sakha/cli/startup.py`, `src/sakha/cli/secrets.py` |
+| 5 | Check the shell sandbox on a real Linux install | If the runner sits under the home folder, the shell tool fails closed on Linux. Safe, but broken. | Medium. Install layout change. | `src/sakha/tools/runner.py`, `scripts/stage_runner.py` |
 
 ## 2. Daily use
 
 | # | Improve | Why | Risk | Start in |
 |---|---|---|---|---|
-| 6 | Run standing orders on the server | Orders run only inside the terminal chat. The headless server is the main place you would want them: nightly jobs with no screen open. The design doc already promises it. A fix is in pull request 283, not merged yet. | Medium. Must keep invariants 1 and 2: orders may not bypass approval, and unanswered approvals are denied. | `src/agentos/server/app.py`, `src/agentos/cli/scheduler.py` |
-| 7 | Finish the install path | Until the rename and the first tag, new users cannot install with one line. | Medium. The rename touches nearly every file. | `docs/STATE-install-channels.md` |
+| 6 | Run standing orders on the server | Orders run only inside the terminal chat. The headless server is the main place you would want them: nightly jobs with no screen open. The design doc already promises it. A fix is in pull request 283, not merged yet. | Medium. Must keep invariants 1 and 2: orders may not bypass approval, and unanswered approvals are denied. | `src/sakha/server/app.py`, `src/sakha/cli/scheduler.py` |
+| 7 | Finish the install path | Until the first tag, new users cannot install with one line. | Medium. A tag needs the release environment and trusted publishers first. | `docs/STATE-install-channels.md` |
 | 8 | Live-check the MCP server and Google | Both are built and tested against stand-ins but have never run against the real thing. | Low, but costs provider credit, so needs the owner's yes. | `docs/TODO.md`, items 120 and 147 |
 | 9 | Run the server on a real VPS end to end | The deploy guide and service file are written but never used on a host. | Medium. Needs a host. | `docs/deploy/QUICKSTART.md` |
 | 10 | The phone app | Approvals on the go is a main promise. Browser approvals work today. | High effort. New language and packages that need the owner's yes. | `docs/design/mobile.md` |
@@ -29,10 +29,10 @@ This is the maintainer's suggestion for what to work on, in order of value. Safe
 
 | # | Improve | Why | Risk | Start in |
 |---|---|---|---|---|
-| 11 | Trim the long terminal app file | `src/agentos/cli/app.py` handles many screens and commands in one place, which makes changes slow to review. | Low to medium. Screens are only covered by the final sweep. | `src/agentos/cli/app.py` |
-| 12 | Keep the catalogue and the docs in step | The catalogue the agent reads, the feature pages and this site can drift. | Low. | `src/agentos/cli/catalogue.py`, `docs/features/` |
+| 11 | Trim the long terminal app file | `src/sakha/cli/app.py` handles many screens and commands in one place, which makes changes slow to review. | Low to medium. Screens are only covered by the final sweep. | `src/sakha/cli/app.py` |
+| 12 | Keep the catalogue and the docs in step | The catalogue the agent reads, the feature pages and this site can drift. | Low. | `src/sakha/cli/catalogue.py`, `docs/features/` |
 | 13 | More eval cases for injection and cost | There are only two or three cases per category, and recordings exist for one model. | Low. Recording costs a few cents. | `evals/cases/` |
-| 14 | A friendly "explain this denial" message | When the gate refuses, the reason should say what to change. | Low. | `src/agentos/core/gate.py` |
+| 14 | A friendly "explain this denial" message | When the gate refuses, the reason should say what to change. | Low. | `src/sakha/core/gate.py` |
 
 ## How to pick
 

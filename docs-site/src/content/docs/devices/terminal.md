@@ -3,19 +3,19 @@ title: "Terminal"
 description: "The command line on the machine where Sakha runs: chat, tasks, and managing the server and its devices."
 ---
 
-The terminal is the first and most direct client. Running `agentos` on a machine opens a chat that runs the agent on that same machine. The same terminal is where you start the server and pair other devices.
+The terminal is the first and most direct client. Running `sakha` on a machine opens a chat that runs the agent on that same machine. The same terminal is where you start the server and pair other devices.
 
 ## What you can do
 
 | Goal | Command |
 | --- | --- |
-| Chat | `agentos` |
-| One task, print the reply | `agentos run "say hello"` |
-| List recent tasks | `agentos tasks` |
-| Show what happened in a task | `agentos audit TASK_ID` |
-| Start, stop and check the server | `agentos serve`, `agentos stop`, `agentos status` |
-| Pair, list and stop devices | `agentos devices add laptop --kind device`, `agentos devices list`, `agentos devices revoke laptop` |
-| Show the server's figures | `agentos monitor` |
+| Chat | `sakha` |
+| One task, print the reply | `sakha run "say hello"` |
+| List recent tasks | `sakha tasks` |
+| Show what happened in a task | `sakha audit TASK_ID` |
+| Start, stop and check the server | `sakha serve`, `sakha stop`, `sakha status` |
+| Pair, list and stop devices | `sakha devices add laptop --kind device`, `sakha devices list`, `sakha devices revoke laptop` |
+| Show the server's figures | `sakha monitor` |
 
 Risky actions stop and ask you in the terminal. You see the exact action and answer yes or no there.
 

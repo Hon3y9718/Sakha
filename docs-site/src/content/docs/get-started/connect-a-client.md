@@ -10,37 +10,37 @@ A client is any program you use to talk to Sakha. Some run beside it on the same
 Clients other than the plain terminal chat talk to the server. Start it in the background:
 
 ```
-agentos serve
+sakha serve
 ```
 
-It prints the address it runs at. `agentos status` shows whether it runs and where, and `agentos stop` ends it. The chat can also start it for you, because `server.start_with_chat` is on by default.
+It prints the address it runs at. `sakha status` shows whether it runs and where, and `sakha stop` ends it. The chat can also start it for you, because `server.start_with_chat` is on by default.
 
 ## Pair a device
 
 A client that may answer approvals is a device. Make a one-time code on the server:
 
 ```
-agentos devices add laptop --kind device
+sakha devices add laptop --kind device
 ```
 
-A code made with `--kind client` cannot approve anything. `agentos devices list` shows what is paired and `agentos devices revoke laptop` ends one at once. See [Pairing and tokens](/networking/pairing-and-tokens/).
+A code made with `--kind client` cannot approve anything. `sakha devices list` shows what is paired and `sakha devices revoke laptop` ends one at once. See [Pairing and tokens](/networking/pairing-and-tokens/).
 
 ## The clients
 
 | Client | How | Page |
 |---|---|---|
-| Terminal chat | Run `agentos` on the same machine. | [Terminal](/devices/terminal/) |
-| Web page | Open the address that `agentos serve` prints in a browser, then type the pairing code. | [Web](/devices/web/) |
-| Remote command line | `agentos remote add` with the server address, then `agentos remote run` and `agentos remote approvals`. | [Remote CLI](/devices/remote-cli/) |
-| MCP clients | Run `agentos mcp` as a stdio server. It reads a client token from `AGENTOS_CALLER_TOKEN`. | [MCP and API](/devices/mcp-and-api/) |
-| Phone | The Flutter app is planned. `agentos pair` already shows a code and a QR code and waits. | [Phone](/devices/phone/) |
+| Terminal chat | Run `sakha` on the same machine. | [Terminal](/devices/terminal/) |
+| Web page | Open the address that `sakha serve` prints in a browser, then type the pairing code. | [Web](/devices/web/) |
+| Remote command line | `sakha remote add` with the server address, then `sakha remote run` and `sakha remote approvals`. | [Remote CLI](/devices/remote-cli/) |
+| MCP clients | Run `sakha mcp` as a stdio server. It reads a client token from `SAKHA_CALLER_TOKEN`. | [MCP and API](/devices/mcp-and-api/) |
+| Phone | The Flutter app is planned. `sakha pair` already shows a code and a QR code and waits. | [Phone](/devices/phone/) |
 
 ## Remote example
 
 ```
-agentos remote add http://100.101.102.103:8765
-agentos remote run "check my calendar"
-agentos remote approvals
+sakha remote add http://100.101.102.103:8765
+sakha remote run "check my calendar"
+sakha remote approvals
 ```
 
 The first command asks for the pairing code from the server. The token it gets is kept in your keychain only.

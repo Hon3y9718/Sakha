@@ -10,7 +10,7 @@ Orders run while the terminal chat is open. If the chat is closed when a time co
 ## Create one
 
 ```
-agentos orders add morning-notes "every weekday at 09:00" "summarise my notes"
+sakha orders add morning-notes "every weekday at 09:00" "summarise my notes"
 ```
 
 Sakha shows the schedule, the text and when it will next run, and asks before saving. The same works inside the chat with `/orders add`.
@@ -30,14 +30,14 @@ Times use this computer's time zone. Hours are 0 to 23. A repeating gap cannot b
 ## Look after your orders
 
 ```
-agentos orders list
-agentos orders pause morning-notes
-agentos orders pause --all
-agentos orders resume morning-notes
-agentos orders delete morning-notes
+sakha orders list
+sakha orders pause morning-notes
+sakha orders pause --all
+sakha orders resume morning-notes
+sakha orders delete morning-notes
 ```
 
-`agentos orders list` shows each order and its next runs. Adding, pausing, resuming and deleting are each written to the audit log first. In the chat, `/orders stop` pauses every order and cancels runs in progress.
+`sakha orders list` shows each order and its next runs. Adding, pausing, resuming and deleting are each written to the audit log first. In the chat, `/orders stop` pauses every order and cancels runs in progress.
 
 ## When things go wrong
 
@@ -47,7 +47,7 @@ agentos orders delete morning-notes
 - Orders share a token budget of `orders.daily_token_budget` per day (500000 by default).
 - An order waits `orders.approval_wait_minutes` (60 by default) for an approval, then gives up.
 
-To stop every order at once, run `agentos orders pause --all`. The setting `orders.enabled` is not changed with `agentos config set`; orders are paused and resumed with `agentos orders`. See [Config and settings](/usage/config-and-settings/).
+To stop every order at once, run `sakha orders pause --all`. The setting `orders.enabled` is not changed with `sakha config set`; orders are paused and resumed with `sakha orders`. See [Config and settings](/usage/config-and-settings/).
 
 ## Try it
 

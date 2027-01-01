@@ -12,7 +12,7 @@ Pick a server you trust. Its tools run on your behalf, and what they return is t
 A remote server has an HTTPS address.
 
 ```
-agentos connectors add notes --url https://mcp.example.com/mcp
+sakha connectors add notes --url https://mcp.example.com/mcp
 ```
 
 Use your own name in place of `notes` (letters, digits and hyphens) and the server's real address. The address must start with `https://`. A remote server may reach only its own host, with no redirects.
@@ -20,13 +20,13 @@ Use your own name in place of `notes` (letters, digits and hyphens) and the serv
 If it needs a token, say which secret it expects:
 
 ```
-agentos connectors add notes --url https://mcp.example.com/mcp --secret NOTES_TOKEN=X-Api-Key
+sakha connectors add notes --url https://mcp.example.com/mcp --secret NOTES_TOKEN=X-Api-Key
 ```
 
 The part after `--secret` is `NAME=TARGET`. `NAME` is the name Sakha keeps the value under in your keychain. `TARGET` is where the server receives it: the header name for a remote server, or the environment variable a local program reads. Then give the value in a hidden prompt:
 
 ```
-agentos connectors secret notes
+sakha connectors secret notes
 ```
 
 The value goes to your keychain. It is never in the config file, a log or a prompt.
@@ -36,7 +36,7 @@ The value goes to your keychain. It is never in the config file, a log or a prom
 A local server is a program Sakha starts itself. Put its command after `--`:
 
 ```
-agentos connectors add files --read ~/Notes -- PROGRAM ARGS
+sakha connectors add files --read ~/Notes -- PROGRAM ARGS
 ```
 
 Replace `PROGRAM ARGS` with the real program and its arguments, as a list of words, not a shell line. When the program is started through a launcher such as `npx` or `uvx`, use an exact version, for example a package pinned to `1.2.3`. Sakha fetches it once at `add` with only the package registry allowed, then runs it offline and never updates it by itself.
@@ -50,8 +50,8 @@ It says in plain words what will run, where, which hosts it may reach and which 
 ## Turn it on and review its tools
 
 ```
-agentos connectors list
-agentos connectors enable notes
+sakha connectors list
+sakha connectors enable notes
 ```
 
 The first time the server's tools are used, Sakha shows each tool for review and remembers it. In the chat, `/connectors` lets you review them. A tool that is new or has changed stays off until you confirm it again.
@@ -63,9 +63,9 @@ Ask the agent to use a tool the server offers. Tools appear under the server's n
 ## Stop or remove it
 
 ```
-agentos connectors disable notes
-agentos connectors remove notes
-agentos connectors off --all
+sakha connectors disable notes
+sakha connectors remove notes
+sakha connectors off --all
 ```
 
 The last turns every connector off. In the chat, `/connectors stop` does the same for running servers. Every add, change and call is in the audit log; see [Logs and the audit log](/operations/logs-and-audit-log/).

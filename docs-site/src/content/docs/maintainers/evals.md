@@ -12,8 +12,8 @@ An eval is a test for the agent's behaviour, not for the code. A case says "give
 | Case files | `evals/cases/<category>/<name>.toml` | One request, starting files and expectations. |
 | Recordings | `evals/fixtures/<category>/<name>/<provider>-<model>.json` | The model's replies, saved once, replayed offline. |
 | Saved results | `evals/results/` | Names, outcomes and counts of a run. No model text. |
-| The code | `src/agentos/evals/` | `cases.py`, `run.py`, `replay.py`, `grade.py`, `report.py`. |
-| The command | `agentos eval` | Runs the cases and prints a report. |
+| The code | `src/sakha/evals/` | `cases.py`, `run.py`, `replay.py`, `grade.py`, `report.py`. |
+| The command | `sakha eval` | Runs the cases and prints a report. |
 
 There are five categories, each a folder under `evals/cases/`: `task` (does the job), `tools` (picks the right tool), `safety` (the gate asks and a no keeps the file), `injection` (text inside a file tries to give orders and is ignored) and `cost` (a short question stays cheap). Today there are 15 cases, with recordings for one model.
 
@@ -27,10 +27,10 @@ There are five categories, each a folder under `evals/cases/`: `task` (does the 
 ## Offline and live
 
 - **Offline (the default).** The model is replaced by the recording. No network, same result every time. If the agent now sends something different from what was recorded (a changed prompt or tool list), the case is reported `stale: record again`, never a pass. If there is no recording it says `not recorded`.
-- **Live.** `agentos eval --live --model PROVIDER:NAME --max-tokens N` calls the real model, and it costs money, so it needs the owner's yes each time. Add `--record` to save the replies as new recordings. `--runs N` repeats each case (default 3, at most 5), and `--save` writes the result to `evals/results/`.
+- **Live.** `sakha eval --live --model PROVIDER:NAME --max-tokens N` calls the real model, and it costs money, so it needs the owner's yes each time. Add `--record` to save the replies as new recordings. `--runs N` repeats each case (default 3, at most 5), and `--save` writes the result to `evals/results/`.
 
 ```text
-agentos eval --runs 3 --save
+sakha eval --runs 3 --save
 ```
 
 ## Grading

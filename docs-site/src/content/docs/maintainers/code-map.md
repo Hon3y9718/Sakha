@@ -3,7 +3,7 @@ title: "Code map"
 description: "A guide to the source code by package, naming the key files so you know where to start reading or changing."
 ---
 
-This page maps the code to the ideas in these docs. Every path is under `src/agentos/` unless it says otherwise. Use it to find where a behaviour lives before you change it. For why the packages are layered the way they are, read [Repository layout](/files/repository-layout/).
+This page maps the code to the ideas in these docs. Every path is under `src/sakha/` unless it says otherwise. Use it to find where a behaviour lives before you change it. For why the packages are layered the way they are, read [Repository layout](/files/repository-layout/).
 
 ## Follow one task through the code
 
@@ -46,8 +46,8 @@ This page maps the code to the ideas in these docs. Every path is under `src/age
 | `tools/files.py`, `tools/writes.py`, `tools/search.py` | List, read, write, edit, delete, find by name, search text. |
 | `tools/folders.py` | Allowed folders: the only way a path from the model becomes a file. |
 | `tools/shell.py`, `tools/runner.py` | The shell tool and the client for the sandbox runner in `srt-runner/`. |
-| `tools/notes.py` | Reads `AGENTOS.md` project notes. |
-| `tools/about.py`, `tools/agentos.py` | The agent asks about Sakha itself, or runs its own jobs from chat. |
+| `tools/notes.py` | Reads `SAKHA.md` project notes. |
+| `tools/about.py`, `tools/sakha.py` | The agent asks about Sakha itself, or runs its own jobs from chat. |
 | `tools/skilltool.py` | `use_skill` and `propose_skill`. |
 | `tools/mcpclient.py`, `tools/mcp_http.py`, `tools/mcpservers.py`, `tools/mcp.py` | The one client for outside tool servers, and how their tools look to the agent. |
 | `tools/googleauth.py` | Google sign-in with your own OAuth client. |

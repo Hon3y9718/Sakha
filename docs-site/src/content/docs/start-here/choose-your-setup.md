@@ -41,7 +41,7 @@ Sakha can run on your own computer, on a server, or on both. This page asks a fe
 
 ## Install route
 
-On a Mac or any Linux machine you install the `agentos` command from a package channel. On a VPS you can also install from a checkout of the code and run it under systemd, which is the route the hosting runbooks describe.
+On a Mac or any Linux machine you install the `sakha` command from a package channel. On a VPS you can also install from a checkout of the code and run it under systemd, which is the route the hosting runbooks describe.
 
 :::note[Arrives with v0.0.1]
 A Docker install of the headless server is planned, so you will be able to pick Docker or a plain host install. Today only the host install exists.
@@ -54,7 +54,7 @@ A Docker install of the headless server is planned, so you will be able to pick 
 | Terminal chat | Local, or any server you paired with | [Terminal](/devices/terminal/) |
 | Web page | The server's own address | [Web](/devices/web/) |
 | Remote command line | A paired server | [Remote CLI](/devices/remote-cli/) |
-| MCP clients (such as Claude Code) | Over stdio, through `agentos mcp` | [MCP and API](/devices/mcp-and-api/) |
+| MCP clients (such as Claude Code) | Over stdio, through `sakha mcp` | [MCP and API](/devices/mcp-and-api/) |
 | Phone | Planned | [Phone](/devices/phone/) |
 
 ## Next

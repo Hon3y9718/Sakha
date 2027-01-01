@@ -35,12 +35,12 @@ A standing order is a task you asked for in advance, on a schedule, such as "eve
 
 | Part | File | Job |
 |---|---|---|
-| The schedule language | `src/agentos/core/schedule.py` | Parses the text into `Once`, `Weekly` or `Interval` and finds the next run. |
-| The order types | `src/agentos/core/orders.py` | `StandingOrder`, `OrderState` and the `OrderStore` protocol. |
-| The decision | `src/agentos/core/scheduler.py` | `due(...)` returns what to start, what to skip and which orders to pause. It is pure. |
-| The storage | `src/agentos/store/orders.py` | The `orders` and `order_runs` tables in `agentos.db`. |
-| The loop | `src/agentos/cli/scheduler.py` | `OrderScheduler` sleeps until the next due time, asks `due`, starts each run and audits it. |
-| The commands | `src/agentos/cli/orders.py` | `agentos orders` list, add, pause, resume and delete. |
+| The schedule language | `src/sakha/core/schedule.py` | Parses the text into `Once`, `Weekly` or `Interval` and finds the next run. |
+| The order types | `src/sakha/core/orders.py` | `StandingOrder`, `OrderState` and the `OrderStore` protocol. |
+| The decision | `src/sakha/core/scheduler.py` | `due(...)` returns what to start, what to skip and which orders to pause. It is pure. |
+| The storage | `src/sakha/store/orders.py` | The `orders` and `order_runs` tables in `sakha.db`. |
+| The loop | `src/sakha/cli/scheduler.py` | `OrderScheduler` sleeps until the next due time, asks `due`, starts each run and audits it. |
+| The commands | `src/sakha/cli/orders.py` | `sakha orders` list, add, pause, resume and delete. |
 
 ## Schedule text
 
@@ -64,12 +64,12 @@ An order that has failed three times (`FAILURES_BEFORE_PAUSE`) is paused automat
 - **Decide, then act.** `due` returns data and touches nothing, so property tests can throw random clocks, schedules and limits at it. The loop only wakes, calls it and records what came back.
 - **Each run is a task like any other.** `OrderScheduler` starts it through the same runtime, agent, gate and approver as a typed command, with no conversation history. Its origin is the order (`FromOrder`), so the audit log says which order started it (invariant 1).
 - **Orders do not bypass approval.** A risky step in a run still needs your yes, within `orders.approval_wait_minutes` (default 60). If nobody answers, it is denied. The scheduler cannot approve anything.
-- **Only you change an order.** The scheduler and the model have no tool to add or edit orders. `agentos orders` writes the audit event first and changes nothing if that write fails.
+- **Only you change an order.** The scheduler and the model have no tool to add or edit orders. `sakha orders` writes the audit event first and changes nothing if that write fails.
 - **Bounded waking.** The loop naps at most 60 seconds at a time, so a new order or a changed system clock is noticed.
 
 ## Where it runs today
 
-The scheduler runs inside the terminal chat while it is open (`src/agentos/cli/app.py` creates it). The headless server process does not start it yet, so an order only fires while a chat is running, for example on a machine left open in a terminal multiplexer. The setting `orders.enabled` turns the whole thing off. See [Nightly standing order](/workflows/nightly-standing-order/).
+The scheduler runs inside the terminal chat while it is open (`src/sakha/cli/app.py` creates it). The headless server process does not start it yet, so an order only fires while a chat is running, for example on a machine left open in a terminal multiplexer. The setting `orders.enabled` turns the whole thing off. See [Nightly standing order](/workflows/nightly-standing-order/).
 
 ## Next
 

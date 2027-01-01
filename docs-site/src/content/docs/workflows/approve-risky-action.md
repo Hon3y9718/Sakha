@@ -28,33 +28,33 @@ Sakha asks before it does anything risky: overwriting or deleting a file, runnin
 
 ## Try it in the terminal chat
 
-1. Start the chat with `agentos`.
+1. Start the chat with `sakha`.
 2. Ask for something that changes a file, for example "create a file called notes.txt in my allowed folder with a shopping list".
 3. A dialog appears at the bottom showing exactly what will happen, for example `overwrite notes.txt` or the full shell command. The pointer starts on No, and Enter takes Yes only after you move the pointer there yourself.
 4. Press `y` or `1` to approve. Press `n` or `2` to refuse, and you may type a reason that goes back to the model. Escape also refuses. Ctrl+C cancels the whole task.
 5. If several requests wait, the dialog says how many more are queued behind it.
 6. The task goes on. An approved action runs once. A refused one returns "denied by the user" to the model, which usually tries another way or stops.
 
-To check what was recorded, run `agentos tasks`, then `agentos audit TASK_ID` with the id it shows. You will see `approval_requested` and `approval_answered` with the answer and the channel.
+To check what was recorded, run `sakha tasks`, then `sakha audit TASK_ID` with the id it shows. You will see `approval_requested` and `approval_answered` with the answer and the channel.
 
 ## On other devices
 
 | Where | How you answer |
 |---|---|
 | Terminal chat | The dialog above. |
-| Another computer paired to a server | Run `agentos remote approvals`. It lists waiting requests and asks you the same question. |
+| Another computer paired to a server | Run `sakha remote approvals`. It lists waiting requests and asks you the same question. |
 | Browser | Open the approvals page of the server. Step one shows the exact action with Refuse focused and a "Review to approve" button. Step two shows it again, and Approve needs a deliberate click. |
 | Phone | Planned. The app is not built yet. |
 
 The first device to answer decides, and later answers are told it was already decided.
 
 ```
-agentos remote approvals
+sakha remote approvals
 ```
 
 ## When nobody answers
 
-- `agentos run "..."` has no one to ask, so any risky step is denied with "no approver is available". Use the chat or a server with a paired device for tasks that need approval.
+- `sakha run "..."` has no one to ask, so any risky step is denied with "no approver is available". Use the chat or a server with a paired device for tasks that need approval.
 - On a server, a request waits up to `server.approval_timeout_secs` (900 seconds by default). After that it is denied. Silence never approves.
 - A standing order waits `orders.approval_wait_minutes` (60 by default), then the step is denied.
 

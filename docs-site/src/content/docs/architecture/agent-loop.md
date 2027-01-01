@@ -3,7 +3,7 @@ title: "The agent loop"
 description: "How one agent asks the model, runs tool calls through the gate, and decides when to stop."
 ---
 
-The agent loop is the small engine that turns a request into a finished task. It asks the model what to do, runs the tools the model names, gives the results back, and repeats until the model answers in plain text. It is `ToolLoopAgent` in `src/agentos/core/agent.py`, and it sits in core, so it does no I/O of its own.
+The agent loop is the small engine that turns a request into a finished task. It asks the model what to do, runs the tools the model names, gives the results back, and repeats until the model answers in plain text. It is `ToolLoopAgent` in `src/sakha/core/agent.py`, and it sits in core, so it does no I/O of its own.
 
 ## One task is a bounded loop
 

@@ -7,7 +7,7 @@ A setting is one value in `config.toml` that changes how Sakha behaves. Adding o
 
 ## The idea: one list, many channels
 
-The terminal, the server API, the web pages and the chat tools all change settings through one service, `SettingsService` in `src/agentos/cli/settingsvc.py`. It takes its rules from one list, `REGISTRY` in `src/agentos/core/settings.py`. So you add the setting once, and every channel follows the same rules. Do not add a second code path that writes `config.toml`. `src/agentos/store/configfile.py` is the only safe writer.
+The terminal, the server API, the web pages and the chat tools all change settings through one service, `SettingsService` in `src/sakha/cli/settingsvc.py`. It takes its rules from one list, `REGISTRY` in `src/sakha/core/settings.py`. So you add the setting once, and every channel follows the same rules. Do not add a second code path that writes `config.toml`. `src/sakha/store/configfile.py` is the only safe writer.
 
 ## Pick the tier first
 
@@ -17,13 +17,13 @@ The terminal, the server API, the web pages and the chat tools all change settin
 | widens | It gives an agent more power (folders, trusted shell rules, domains, connectors). From the web, phone or chat, a change is an approval request showing the exact change. | `files.allowed`, `shell.trusted` |
 | secret | A key. Write-only, never returned, logged or sent to a model. | `secrets` |
 
-Some settings are console only (`server.listen`, `mode`): only the file or `agentos config set` may change them. If the setting could let an agent do something new, it is `widens`. When unsure, choose the stricter tier.
+Some settings are console only (`server.listen`, `mode`): only the file or `sakha config set` may change them. If the setting could let an agent do something new, it is `widens`. When unsure, choose the stricter tier.
 
 ## Steps
 
 1. **Write the criterion** in `docs/PLAN.md`, then the tests, and watch them fail. See [Testing](/maintainers/testing/).
-2. **Add the field** to the right model in `src/agentos/core/config.py` (for example `ServerConfig`). Use a strict type with limits, `extra="forbid"` is already set, and give it a safe default. Example to copy: `daily_token_budget` in `ServerConfig`, an integer with a minimum and maximum.
-3. **Add the registry row.** In `src/agentos/core/settings.py`, add `("section.name", "One line, plain words.")` to `_DESCRIPTIONS`. The description must be one line.
+2. **Add the field** to the right model in `src/sakha/core/config.py` (for example `ServerConfig`). Use a strict type with limits, `extra="forbid"` is already set, and give it a safe default. Example to copy: `daily_token_budget` in `ServerConfig`, an integer with a minimum and maximum.
+3. **Add the registry row.** In `src/sakha/core/settings.py`, add `("section.name", "One line, plain words.")` to `_DESCRIPTIONS`. The description must be one line.
 4. **Set its flags.** Put the name in `_WIDENS` if it widens, in `_APPLIES_NOW` if a running server picks up the change at the next task (otherwise it needs a restart), in `_CONSOLE_ONLY` or `_READ_ONLY` if it applies.
 5. **Default file text.** `default_config_text` writes every plain setting with its description as a comment, straight from the registry and the config defaults. A list that starts empty goes in `_LISTS`; an optional value with no default needs an example in `_EXAMPLES`.
 6. **Use the value** where it matters, reading it from the parsed `Config`. Never read `config.toml` from `core`; the CLI reads the file and passes values in.

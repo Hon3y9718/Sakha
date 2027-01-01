@@ -8,7 +8,7 @@ When Sakha does not work, start with the doctor. It checks your setup and says w
 ## Run the doctor
 
 ```
-agentos doctor
+sakha doctor
 ```
 
 It prints either `no problems found` or a list like this, one problem at a time, each with a fix:
@@ -19,12 +19,12 @@ problem: <what is wrong>
   or run: <a command that does it>
 ```
 
-The exit code is 1 when it finds something and 0 when it finds nothing, so scripts can use it. It looks at the model and key, the shell sandbox and the other setup steps, and at whether the model prices in your config are complete when you set a dollar limit. Inside the chat, a missing sandbox is reported on start. `agentos setup --check` does a similar look at the first-run steps.
+The exit code is 1 when it finds something and 0 when it finds nothing, so scripts can use it. It looks at the model and key, the shell sandbox and the other setup steps, and at whether the model prices in your config are complete when you set a dollar limit. Inside the chat, a missing sandbox is reported on start. `sakha setup --check` does a similar look at the first-run steps.
 
 If the config file itself is broken, use:
 
 ```
-agentos config validate
+sakha config validate
 ```
 
 It checks the file line by line.
@@ -32,16 +32,16 @@ It checks the file line by line.
 ## Read the log
 
 ```
-agentos logs --level error --limit 20
-agentos logs --task TASK_ID
+sakha logs --level error --limit 20
+sakha logs --task TASK_ID
 ```
 
-The log records steps and timings, never the text of your tasks or the model's replies. To see more detail, start with the `AGENTOS_LOG` variable set to `debug`. See [Logs and the audit log](/operations/logs-and-audit-log/).
+The log records steps and timings, never the text of your tasks or the model's replies. To see more detail, start with the `SAKHA_LOG` variable set to `debug`. See [Logs and the audit log](/operations/logs-and-audit-log/).
 
 If you run the server in the background, its own log is:
 
 ```
-agentos serve --logs
+sakha serve --logs
 ```
 
 ## Make a debug file
@@ -49,7 +49,7 @@ agentos serve --logs
 A debug file is one zip that says how and why each step happened. Make one, then look at it or give it to the person helping you. It is written on your machine and never uploaded.
 
 ```
-agentos debug export --last 5 --out debug.zip
+sakha debug export --last 5 --out debug.zip
 ```
 
 Choose which tasks go in with one of these (the default is the last task):

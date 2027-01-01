@@ -14,10 +14,10 @@ A small client of your own Sakha server, for iOS and Android, built with Flutter
 The server side of pairing a phone is there:
 
 ```text
-agentos pair phone --server http://100.101.102.103:8765
+sakha pair phone --server http://100.101.102.103:8765
 ```
 
-`agentos pair` shows a code and a QR code, then waits until the phone has paired. The address in the example is a private (Tailscale-style) address. The approval route already accepts the channel `phone`, so an answer from the phone is recorded as one.
+`sakha pair` shows a code and a QR code, then waits until the phone has paired. The address in the example is a private (Tailscale-style) address. The approval route already accepts the channel `phone`, so an answer from the phone is recorded as one.
 
 ## What it may and may not do
 
