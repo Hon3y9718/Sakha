@@ -393,3 +393,6 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 257. [x] `scripts/container_test.sh`: one `sakha-test` container, install from a channel, `down` (TST 8).
 258. [x] `docs/testing-by-hand.md`: what to do and see for each part (TST 9). After 255.
 259. [x] Reword TODO 248, 253 and 254 so no tracked file outside the allow-list carries the old name (`test_no_old_name` failed on `main` because of them).
+260. [ ] Homebrew formula uses `python@3.14`, description reworded, `brew trust` in `docs/install.md` (REL 1 to 3; TODO 243).
+261. [ ] PyPI attestations made before `uv publish` (REL 4; TODO 251). Waits on the owner's answer to R-1.
+262. [ ] Version 0.0.2 in every channel and the checklist for the next tag (REL 5, 6). After 260 and 261.
