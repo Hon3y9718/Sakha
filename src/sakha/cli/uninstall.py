@@ -46,9 +46,13 @@ class _Plan:
     other_command: str | None
 
 
-def _options(words: Sequence[str]) -> tuple[bool, Path | None]:
-    """`--yes` and `--keep-audit PATH`, each at most once; raises `UsageError` otherwise."""
+def _options(words: Sequence[str]) -> tuple[bool, Path | None, bool]:
+    """`--yes`, `--keep-audit PATH` and `--complete-removal`, each at most once.
+
+    Raises `UsageError` otherwise.
+    """
     yes = False
+    complete = False
     keep: Path | None = None
     index = 0
     while index < len(words):
@@ -57,6 +61,10 @@ def _options(words: Sequence[str]) -> tuple[bool, Path | None]:
             if yes:
                 raise UsageError("uninstall", "--yes was given twice")
             yes = True
+        elif word == "--complete-removal":
+            if complete:
+                raise UsageError("uninstall", "--complete-removal was given twice")
+            complete = True
         elif word == "--keep-audit":
             if keep is not None:
                 raise UsageError("uninstall", "--keep-audit was given twice")
@@ -69,7 +77,7 @@ def _options(words: Sequence[str]) -> tuple[bool, Path | None]:
         else:
             raise UsageError("uninstall", "uninstall takes only --yes or --keep-audit PATH")
         index += 1
-    return yes, keep
+    return yes, keep, complete
 
 
 def _check_home(home: Path, user_home: Path) -> None:
@@ -277,7 +285,9 @@ def run_uninstall(
     prefix: str = sys.prefix,
 ) -> int:
     """`sakha uninstall [--yes] [--keep-audit PATH]`; returns the exit code."""
-    yes, keep = _options(words)
+    yes, keep, complete = _options(words)
+    if complete:
+        raise NotImplementedError
     home = resolve_home(env.environ, env.user_home)
     connectors = home.parent / CONNECTORS_FOLDER
     try:
