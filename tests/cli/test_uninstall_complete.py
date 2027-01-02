@@ -33,7 +33,9 @@ CHECKS: dict[tuple[str, ...], str] = {
 class Computer:
     """What the wipe reaches outside the home folder: the server and the installed copies."""
 
-    def __init__(self, term: Terminal) -> None:
+    def __init__(
+        self, term: Terminal, uv_dir: Path | None = None, pipx_dir: Path | None = None
+    ) -> None:
         self.term = term
         self.events: list[str] = []
         self.calls: list[tuple[str, ...]] = []
@@ -44,10 +46,11 @@ class Computer:
         self.missing: set[str] = set()  # programs that are not on this computer at all
         self.brew = True
         self.npm = True
-        self.uv_dir = term.home / ".local" / "share" / "uv" / "tools" / "sakha"
-        self.pipx_dir = term.home / ".local" / "pipx" / "venvs" / "sakha"
+        self.uv_dir = uv_dir or term.home / ".local" / "share" / "uv" / "tools" / "sakha"
+        self.pipx_dir = pipx_dir or term.home / ".local" / "pipx" / "venvs" / "sakha"
+        self.comes_back = False  # a program that writes its folder again while being removed
         for folder in (self.uv_dir, self.pipx_dir):
-            folder.mkdir(parents=True)
+            folder.mkdir(parents=True, exist_ok=True)
 
     def state(self) -> str:
         folders = "".join(
@@ -85,6 +88,8 @@ class Computer:
         self.events.append(f"remove-{name} {self.state()}")
         if name in self.failing:
             return 1
+        if self.comes_back:
+            (self.term.home / ".sakha").mkdir(exist_ok=True)
         if name not in self.kept:
             if name in ("brew", "npm"):
                 setattr(self, name, False)
@@ -98,15 +103,23 @@ class Computer:
         )
 
 
-def setup(tmp_path: Path, *answers: str, interactive: bool = True) -> Computer:
+def setup(
+    tmp_path: Path,
+    *answers: str,
+    interactive: bool = True,
+    uv_dir: Path | None = None,
+    pipx_dir: Path | None = None,
+    environ: dict[str, str] | None = None,
+) -> Computer:
     term, _ = make(tmp_path, *answers, interactive=interactive)
+    term.environ.update(environ or {})
     for name in ("Sakha", oldnames.OLD_HOME_NAME, oldnames.OLD_WORKSPACE_NAME):
         (tmp_path / name).mkdir()
         (tmp_path / name / "a.txt").write_text("mine")
     (tmp_path / "Sakha" / "b.txt").write_text("mine too")
     term.keychain.items[(oldnames.OLD_KEYCHAIN_SERVICE, "GEMINI_API_KEY")] = SECRET_VALUE
     term.keychain.items[(oldnames.OLD_REMOTE_SERVICE, "server")] = SECRET_VALUE
-    return Computer(term)
+    return Computer(term, uv_dir, pipx_dir)
 
 
 def left(pc: Computer) -> list[str]:
@@ -215,7 +228,7 @@ def test_tst_2_a_failed_removal_stops_the_later_ones(tmp_path: Path) -> None:
     assert not pc.uv_dir.exists()
     assert pc.npm
     assert ("npm", "uninstall", "-g", "@sakha-ai/sakha") not in pc.calls
-    assert "brew" in pc.term.err[-1]
+    assert "`brew uninstall sakha` failed" in pc.term.err[-1]
 
 
 @pytest.mark.parametrize("kind", ["link", "file"])
@@ -233,6 +246,7 @@ def test_tst_3_a_workspace_that_is_a_link_or_a_file_is_refused_before_anything_i
         (tmp_path / "Sakha").write_text("a file")
     pc.server = SERVER
     assert pc.wipe("--yes") == 2
+    assert str(tmp_path / "Sakha") in pc.term.err[-1]
     assert (outside / "keep.txt").read_text() == "keep"
     assert (tmp_path / ".sakha" / "sakha.db").exists()
     assert pc.server == SERVER
@@ -309,22 +323,29 @@ class StuckKeychain(FakeKeychain):
 def test_tst_5_every_leftover_is_named_and_the_exit_is_1(tmp_path: Path) -> None:
     pc = setup(tmp_path, interactive=False)
     pc.term.keychain = StuckKeychain(pc.term.keychain.items)
-    pc.kept = {"brew"}
+    pc.kept = {"brew", "uv"}
     assert pc.wipe("--yes") == 1
-    shown = pc.term.printed
-    assert "clean:" not in shown
-    assert "sakha/GEMINI_API_KEY" in shown
-    assert f"{oldnames.OLD_REMOTE_SERVICE}/server" in shown
-    assert "Homebrew" in shown
-    assert SECRET_VALUE not in shown
-
-
-def test_tst_5_a_folder_that_could_not_be_removed_is_a_leftover_not_a_clean(tmp_path: Path) -> None:
-    pc = setup(tmp_path, interactive=False)
-    pc.kept = {"uv"}
-    assert pc.wipe("--yes") == 1
-    assert "uv tool" in pc.term.printed
+    behind = [line for line in pc.term.err if line.startswith("left behind: ")]
+    assert "left behind: keychain entry sakha/GEMINI_API_KEY" in behind
+    assert f"left behind: keychain entry {oldnames.OLD_REMOTE_SERVICE}/server" in behind
+    assert "left behind: the Homebrew copy" in behind
+    assert "left behind: the uv tool copy" in behind
     assert "clean:" not in pc.term.printed
+    assert SECRET_VALUE not in pc.term.printed
+
+
+def test_tst_5_a_folder_that_comes_back_is_named_as_a_leftover(tmp_path: Path) -> None:
+    pc = setup(tmp_path, interactive=False)
+    pc.comes_back = True
+    assert pc.wipe("--yes") == 1
+    assert f"left behind: {tmp_path / '.sakha'}" in pc.term.err
+
+
+def test_tst_5_an_env_file_left_on_purpose_is_not_a_leftover(tmp_path: Path) -> None:
+    pc = setup(tmp_path, interactive=False)
+    (tmp_path / "Sakha" / ".env").write_text("OPENAI_API_KEY=x")
+    assert pc.wipe("--yes") == 0
+    assert pc.term.out[-1] == "clean: nothing of Sakha is left"
 
 
 def test_tst_6_the_flag_is_in_the_command_table_and_the_help(tmp_path: Path) -> None:
@@ -339,5 +360,70 @@ def test_tst_6_the_command_line_accepts_the_flag_and_lists_before_asking(tmp_pat
     pc = setup(tmp_path, interactive=False)
     env = dataclasses.replace(pc.term.env(), run_program=pc.run)
     assert run_cli(["uninstall", FLAG], env) == 2
+    assert ("brew", "list", "--formula", "sakha") in pc.calls
     assert str(tmp_path / "Sakha") in pc.term.printed
     assert len(left(pc)) == 5
+
+
+def test_tst_1_a_uv_tool_in_a_chosen_tool_folder_is_found_and_removed(tmp_path: Path) -> None:
+    chosen = tmp_path / "mytools" / "sakha"
+    chosen.mkdir(parents=True)
+    pc = setup(
+        tmp_path,
+        interactive=False,
+        uv_dir=chosen,
+        environ={"UV_TOOL_DIR": str(tmp_path / "mytools")},
+    )
+    assert pc.wipe("--yes") == 0
+    assert ("uv", "tool", "uninstall", "sakha") in pc.calls
+    assert not chosen.exists()
+
+
+def test_tst_1_a_uv_tool_under_a_chosen_data_folder_is_found_and_removed(tmp_path: Path) -> None:
+    chosen = tmp_path / "data" / "uv" / "tools" / "sakha"
+    chosen.mkdir(parents=True)
+    pc = setup(
+        tmp_path,
+        interactive=False,
+        uv_dir=chosen,
+        environ={"XDG_DATA_HOME": str(tmp_path / "data")},
+    )
+    assert pc.wipe("--yes") == 0
+    assert ("uv", "tool", "uninstall", "sakha") in pc.calls
+    assert not chosen.exists()
+
+
+@pytest.mark.parametrize(
+    ("folder", "environ"),
+    [
+        ("pipxhome/venvs/sakha", {"PIPX_HOME": "pipxhome"}),
+        ("Library/Application Support/pipx/venvs/sakha", {}),
+    ],
+)
+def test_tst_1_a_pipx_copy_is_found_wherever_pipx_keeps_it(
+    tmp_path: Path, folder: str, environ: dict[str, str]
+) -> None:
+    where = tmp_path / folder
+    where.mkdir(parents=True)
+    pc = setup(
+        tmp_path,
+        interactive=False,
+        pipx_dir=where,
+        environ={name: str(tmp_path / value) for name, value in environ.items()},
+    )
+    assert pc.wipe("--yes") == 0
+    assert ("pipx", "uninstall", "sakha") in pc.calls
+    assert not where.exists()
+
+
+def test_tst_1_a_copy_made_by_another_way_is_not_reported_as_a_program_left_behind(
+    tmp_path: Path,
+) -> None:
+    pc = setup(tmp_path, "", "no")
+    shutil.rmtree(pc.uv_dir)
+    env = pc.term.env()
+    run_uninstall(
+        env, [FLAG], stop=pc.stop, run_uv=pc.run, prefix="/opt/homebrew/Cellar/sakha/1/libexec"
+    )
+    assert "another copy, Homebrew" in pc.term.printed
+    assert "left where it is" not in pc.term.printed

@@ -342,7 +342,7 @@ def _list(env: Env, plan: _Plan) -> None:
             )
     elif plan.other_command:
         env.out(f"  the program: left where it is; remove it yourself with `{plan.other_command}`")
-    else:
+    elif not plan.complete:
         env.out(
             "  the program: not installed as a uv tool, so it is left where it is; "
             "it cannot tell how Sakha was installed, so remove it the way you added it"
@@ -443,12 +443,12 @@ def _steps(
             env.out(f"deleted {path}")
     _delete_keychain(env, plan.keychain)
     env.out("deleted the keychain entries Sakha could name")
-    if not plan.uv_tool:
-        env.out("Sakha was not installed as a uv tool, so the program was left")
-    elif run_uv(["uv", "tool", "uninstall", "sakha"]) != 0:
-        raise UninstallError("`uv tool uninstall sakha` failed; run it yourself to finish")
-    else:
+    if plan.uv_tool:
+        if run_uv(["uv", "tool", "uninstall", "sakha"]) != 0:
+            raise UninstallError("`uv tool uninstall sakha` failed; run it yourself to finish")
         env.out("removed the program")
+    elif not plan.complete:
+        env.out("Sakha was not installed as a uv tool, so the program was left")
     for copy in plan.copies:
         if run_uv(copy.remove) != 0:
             raise UninstallError(f"`{' '.join(copy.remove)}` failed; run it yourself to finish")
