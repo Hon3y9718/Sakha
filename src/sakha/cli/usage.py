@@ -164,9 +164,10 @@ CLI_COMMANDS: tuple[CliCommand, ...] = (
     ),
     CliCommand(
         "uninstall",
-        "sakha uninstall [--yes] [--keep-audit PATH]",
-        "list, then delete all Sakha data, keychain entries and the uv tool install",
-        "sakha uninstall --keep-audit audit-copy.db",
+        "sakha uninstall [--yes] [--keep-audit PATH] [--complete-removal]",
+        "list, then delete all Sakha data, keychain entries and the uv tool install "
+        "(--complete-removal also the workspace, old-name folders and other installed copies)",
+        "sakha uninstall --complete-removal",
     ),
     CliCommand(
         "help",
@@ -245,7 +246,7 @@ _OPTIONS: dict[tuple[str, str | None], tuple[tuple[str, ...], tuple[str, ...]]] 
     ("logs", None): (("--task", "--level", "--limit"), ()),
     ("setup", None): ((), ("--check",)),
     ("serve", None): ((), ("--foreground", "--logs")),
-    ("uninstall", None): (("--keep-audit",), ("--yes",)),
+    ("uninstall", None): (("--keep-audit",), ("--yes", "--complete-removal")),
     ("eval", None): (("--model", "--max-tokens", "--runs"), ("--live", "--record", "--save")),
     ("debug", "export"): (("--task", "--last", "--device", "--since", "--out"), ("--full",)),
     ("devices", "add"): (("--kind",), ()),

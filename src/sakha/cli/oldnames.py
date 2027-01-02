@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 OLD_HOME_NAME = ".agentos"
+OLD_WORKSPACE_NAME = "AgentOS"
 OLD_VARIABLE_PREFIX = "AGENTOS_"
 NEW_VARIABLE_PREFIX = "SAKHA_"
 OLD_KEYCHAIN_SERVICE = "agentos"

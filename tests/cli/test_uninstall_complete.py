@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from sakha.cli import oldnames
 from sakha.cli.commands import run_cli
 from sakha.cli.daemon import DaemonError, ServerInfo
 from sakha.cli.uninstall import run_uninstall
@@ -51,10 +52,18 @@ class Computer:
     def state(self) -> str:
         folders = "".join(
             "1" if (self.term.home / name).exists() else "0"
-            for name in (".sakha", ".sakha-connectors", "Sakha", ".agentos", "AgentOS")
+            for name in (
+                ".sakha",
+                ".sakha-connectors",
+                "Sakha",
+                oldnames.OLD_HOME_NAME,
+                oldnames.OLD_WORKSPACE_NAME,
+            )
         )
         ours = sum(
-            1 for service, _ in self.term.keychain.items if service.startswith(("sakha", "agentos"))
+            1
+            for service, _ in self.term.keychain.items
+            if service.startswith(("sakha", oldnames.OLD_KEYCHAIN_SERVICE))
         )
         return f"folders={folders} keys={ours}"
 
@@ -91,17 +100,23 @@ class Computer:
 
 def setup(tmp_path: Path, *answers: str, interactive: bool = True) -> Computer:
     term, _ = make(tmp_path, *answers, interactive=interactive)
-    for name in ("Sakha", ".agentos", "AgentOS"):
+    for name in ("Sakha", oldnames.OLD_HOME_NAME, oldnames.OLD_WORKSPACE_NAME):
         (tmp_path / name).mkdir()
         (tmp_path / name / "a.txt").write_text("mine")
     (tmp_path / "Sakha" / "b.txt").write_text("mine too")
-    term.keychain.items[("agentos", "GEMINI_API_KEY")] = SECRET_VALUE
-    term.keychain.items[("agentos-remote", "server")] = SECRET_VALUE
+    term.keychain.items[(oldnames.OLD_KEYCHAIN_SERVICE, "GEMINI_API_KEY")] = SECRET_VALUE
+    term.keychain.items[(oldnames.OLD_REMOTE_SERVICE, "server")] = SECRET_VALUE
     return Computer(term)
 
 
 def left(pc: Computer) -> list[str]:
-    names = (".sakha", ".sakha-connectors", "Sakha", ".agentos", "AgentOS")
+    names = (
+        ".sakha",
+        ".sakha-connectors",
+        "Sakha",
+        oldnames.OLD_HOME_NAME,
+        oldnames.OLD_WORKSPACE_NAME,
+    )
     return [name for name in names if (pc.term.home / name).exists()]
 
 
@@ -115,12 +130,18 @@ def test_tst_1_the_list_names_the_extra_things_and_deletes_nothing_before_the_wo
     assert str(tmp_path / "Sakha") in shown
     assert "2 files" in shown
     assert "your own files" in shown
-    assert str(tmp_path / ".agentos") in shown
-    assert str(tmp_path / "AgentOS") in shown
-    assert "agentos-remote" in shown
+    assert str(tmp_path / oldnames.OLD_HOME_NAME) in shown
+    assert str(tmp_path / oldnames.OLD_WORKSPACE_NAME) in shown
+    assert oldnames.OLD_REMOTE_SERVICE in shown
     for copy in ("uv tool", "pipx", "Homebrew", "npm"):
         assert copy in shown
-    assert left(pc) == [".sakha", ".sakha-connectors", "Sakha", ".agentos", "AgentOS"]
+    assert left(pc) == [
+        ".sakha",
+        ".sakha-connectors",
+        "Sakha",
+        oldnames.OLD_HOME_NAME,
+        oldnames.OLD_WORKSPACE_NAME,
+    ]
     assert len(pc.term.keychain.items) == 6
     assert [c for c in pc.calls if c not in CHECKS] == []
 
@@ -129,14 +150,14 @@ def test_tst_1_without_the_flag_nothing_extra_is_listed_or_removed(tmp_path: Pat
     pc = setup(tmp_path, "", "uninstall")
     assert run_uninstall(pc.term.env(), [], stop=pc.stop, run_uv=pc.run, prefix="/x") == 0
     assert str(tmp_path / "Sakha") not in pc.term.printed
-    assert left(pc) == ["Sakha", ".agentos", "AgentOS"]
-    assert ("agentos", "GEMINI_API_KEY") in pc.term.keychain.items
+    assert left(pc) == ["Sakha", oldnames.OLD_HOME_NAME, oldnames.OLD_WORKSPACE_NAME]
+    assert (oldnames.OLD_KEYCHAIN_SERVICE, "GEMINI_API_KEY") in pc.term.keychain.items
     assert pc.calls == []
 
 
 def test_tst_1_what_is_not_there_is_said_plainly_or_left_out(tmp_path: Path) -> None:
     pc = setup(tmp_path, "", "no")
-    for name in ("Sakha", ".agentos", "AgentOS"):
+    for name in ("Sakha", oldnames.OLD_HOME_NAME, oldnames.OLD_WORKSPACE_NAME):
         shutil.rmtree(tmp_path / name)
     shutil.rmtree(pc.pipx_dir)
     pc.brew = pc.npm = False
@@ -173,7 +194,7 @@ def test_tst_2_no_terminal_and_no_yes_refuses_and_deletes_nothing(tmp_path: Path
     pc = setup(tmp_path, interactive=False)
     assert pc.wipe() == 2
     assert len(left(pc)) == 5
-    assert ("agentos", "GEMINI_API_KEY") in pc.term.keychain.items
+    assert (oldnames.OLD_KEYCHAIN_SERVICE, "GEMINI_API_KEY") in pc.term.keychain.items
 
 
 def test_tst_2_a_server_that_will_not_stop_deletes_nothing(tmp_path: Path) -> None:
@@ -215,7 +236,7 @@ def test_tst_3_a_workspace_that_is_a_link_or_a_file_is_refused_before_anything_i
     assert (outside / "keep.txt").read_text() == "keep"
     assert (tmp_path / ".sakha" / "sakha.db").exists()
     assert pc.server == SERVER
-    assert ("agentos", "GEMINI_API_KEY") in pc.term.keychain.items
+    assert (oldnames.OLD_KEYCHAIN_SERVICE, "GEMINI_API_KEY") in pc.term.keychain.items
 
 
 def test_tst_3_a_link_inside_the_workspace_is_not_followed(tmp_path: Path) -> None:
@@ -293,7 +314,7 @@ def test_tst_5_every_leftover_is_named_and_the_exit_is_1(tmp_path: Path) -> None
     shown = pc.term.printed
     assert "clean:" not in shown
     assert "sakha/GEMINI_API_KEY" in shown
-    assert "agentos-remote/server" in shown
+    assert f"{oldnames.OLD_REMOTE_SERVICE}/server" in shown
     assert "Homebrew" in shown
     assert SECRET_VALUE not in shown
 
