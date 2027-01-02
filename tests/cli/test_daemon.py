@@ -160,6 +160,21 @@ def test_bgs_3_stop_reports_a_server_that_will_not_stop(home: Path) -> None:
         lock.release()
 
 
+def test_bgs_3_stop_waits_out_a_server_that_clears_its_record_while_shutting_down(
+    home: Path,
+) -> None:
+    lock = ServerLock.acquire(home)
+    lock.record("127.0.0.1", 1, time.time(), "1")
+    steps = iter([lambda: os.truncate(home / daemon.PID_NAME, 0), lock.release])
+    previous = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    try:
+        stopped = daemon.stop(home, wait_secs=5, sleep=lambda _secs: next(steps)())
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+    assert stopped is not None
+    assert stopped.pid == os.getpid()
+
+
 def test_bgs_4_running_gives_pid_address_port_uptime_and_version(home: Path) -> None:
     started = daemon.start(home, _command(home))
     info = daemon.running(home)
