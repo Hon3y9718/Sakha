@@ -38,7 +38,7 @@ Run `blind-tester` again in review mode on the existing test files. It flags tes
 
 ## Step 5: Mutation testing
 
-Run `uv run mutmut run` on the changed modules, then `uv run mutmut results`. For each surviving mutant:
+Run mutation on GitHub, never on this Mac: push the branch, then `gh workflow run mutation.yml -f ref=<branch> -f targets='["sakha.x.x__name*"]'` for the changed functions (see `docs/design/ci.md`), and read the survivors from `gh run view <id>`. For each surviving mutant:
 - explain which behavior is untested
 - propose a new test tied to an acceptance criterion
 - add it only after the user approves

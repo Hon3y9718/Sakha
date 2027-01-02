@@ -62,7 +62,7 @@ minutes are free). It starts by hand only (`workflow_dispatch`), never on a pull
 cannot run untrusted code with any privilege: read-only token, no secrets, pinned actions, and inputs
 reach shell steps only through environment variables.
 
-Agents may start it too: the guard hook (`.claude/hooks/guard.py`) allows only `gh workflow run mutation.yml` with `-f` inputs `ref`, `targets`, `max_children` and `os`, and refuses while 3 runs are already queued or running.
+Since 2027-01-02 every mutation run by an agent or a PM goes through this workflow; nothing is mutated on the owner's Mac (it has 8 GB and the runs took hours there). Agents may start it: the guard hook (`.claude/hooks/guard.py`) allows only `gh workflow run mutation.yml` with `-f` inputs `ref`, `targets`, `max_children` and `os`, and refuses while 3 runs are already queued or running.
 
 - **Start it:** `gh workflow run mutation.yml -f targets='["sakha.core.gate.x*","sakha.server.mcp.xǁ*"]'`
   with optional `-f ref=<branch or commit>` (default: the ref it was started on), `-f max_children=4`

@@ -24,6 +24,8 @@ Do not change `[server] port` in the config: compose publishes 8765. Check: `doc
 Host or Docker: pick the host install (above) to let Sakha use your whole account on a machine that is only yours, or on a Mac. Pick Docker on a shared server, or to limit it to its own volume and the folders you mount.
 
 ## Update and remove
+To wipe Sakha completely and try it again from scratch, see `docs/testing-by-hand.md`.
+
 `uv tool upgrade sakha`, `pipx upgrade sakha`, `brew upgrade sakha`, `npm update -g @sakha-ai/sakha`, or run `install.sh` again. `sakha uninstall` prints the matching remove command for how you installed it and removes your data only when you say yes.
 
 ## Check it worked
