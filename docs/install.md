@@ -3,7 +3,7 @@
 Sakha needs Python 3.14 or newer; `uv` installs it for you. Node is needed for the shell tool; on Linux the shell sandbox also needs `bubblewrap`, `socat` and `ripgrep` (`sakha doctor` tells you what is missing). macOS (arm64, x86_64) and Linux (x86_64, arm64) only.
 
 ## Ways to install
-- Script: `curl -fsSL https://github.com/Sakha-AI/Sakha/releases/download/v0.0.1/install.sh | sh`. To read it first, download it with `-o install.sh`, read it, then `sh install.sh`. It installs `uv` if missing, checks the wheel against `SHA256SUMS`, installs under `~/.local` and never uses `sudo`.
+- Script: `curl -fsSL https://github.com/Sakha-AI/Sakha/releases/download/v0.0.2/install.sh | sh`. To read it first, download it with `-o install.sh`, read it, then `sh install.sh`. It installs `uv` if missing, checks the wheel against `SHA256SUMS`, installs under `~/.local` and never uses `sudo`.
 - uv: `uv tool install sakha`. pipx: `pipx install sakha`.
 - Homebrew: run `brew trust Sakha-AI/sakha` once, then `brew install Sakha-AI/sakha/sakha`. The formula installs `python@3.14` for Sakha to run on.
 - npm: `npm i -g @sakha-ai/sakha` (a small launcher that installs the checked release with `uv`).

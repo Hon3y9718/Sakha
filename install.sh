@@ -10,7 +10,7 @@
 # Everything sits in one function, called on the last line, so a cut-off download runs nothing.
 
 main() {
-    default_version="0.0.1"
+    default_version="0.0.2"
     version="${SAKHA_VERSION:-$default_version}"
     base="${SAKHA_RELEASE_BASE:-}"
 

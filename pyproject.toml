@@ -1,6 +1,6 @@
 [project]
 name = "sakha"
-version = "0.0.1"
+version = "0.0.2"
 description = "Agent-first runtime that does tasks on your behalf"
 readme = "Readme.md"
 license = "Apache-2.0"

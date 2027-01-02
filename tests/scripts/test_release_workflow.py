@@ -13,7 +13,7 @@ WORKFLOW = cast(dict[str, Any], yaml.safe_load(TEXT))
 JOBS = cast(dict[str, dict[str, Any]], WORKFLOW["jobs"])
 PUBLISH = ["pypi", "npm"]
 
-INSTALL_URL = "https://github.com/Sakha-AI/Sakha/releases/download/v0.0.1/install.sh"
+INSTALL_URL = "https://github.com/Sakha-AI/Sakha/releases/download/v0.0.2/install.sh"
 KNOWN_INSTALL_COMMANDS = {
     f"curl -fsSL {INSTALL_URL} | sh",
     f"curl -fsSL {INSTALL_URL} -o install.sh",
