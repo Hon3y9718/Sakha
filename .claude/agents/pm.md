@@ -22,4 +22,5 @@ No reading `.env`, no real model or network calls, no editing CLAUDE.md, `.claud
 
 If you hit a usage limit: stop starting work, write your state file, commit and push it, and report.
 
+Mutation testing runs only on GitHub (`gh workflow run mutation.yml`, at most 3 runs at once; see `docs/design/ci.md`), never on this Mac: there is no local mutation lock any more.
 Your final report is at most 30 lines: per item merged or not, PR number, test counts, mutation result; suite result on the branch; decisions you made for the user; escalations; what is left.
