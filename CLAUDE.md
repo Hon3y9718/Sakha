@@ -79,6 +79,8 @@ decision changes it.
    the file and shell tools, the shell risk reader and the guard hook. All other code
    (screens, slash commands, glue) is covered once by the final mutation sweep (TODO item
    24), run one module at a time with no other agents running.
+   Mutation runs only on GitHub (`gh workflow run mutation.yml`, at most 3 at once), never on
+   the owner's Mac.
 8. Tests live in `tests/`, mirroring `src/sakha/` (`tests/core/test_gate.py`). Test
    names start with the criterion id (`test_gate_3_assess_error_needs_approval`).
    Fixtures live in `tests/fixtures/`.
@@ -124,7 +126,7 @@ Current stage: step 1 (with 1b) is built; later steps are on their own step bran
 - Lint: `uv run ruff check`
 - Format: `uv run ruff format`
 - Types: `uv run pyright`
-- Mutation tests: `uv run mutmut run`
+- Mutation tests: on GitHub only, `gh workflow run mutation.yml -f ref=BRANCH -f targets='[...]'` (see `docs/design/ci.md`); `uv run mutmut run` is what the workflow runs
 - Licenses: `uv run python scripts/check_licenses.py`
 - API keys in `.env`: `uv run python scripts/check_keys.py` (prints status only, never a key)
 - Runner install: `cd srt-runner && npm ci --ignore-scripts`
