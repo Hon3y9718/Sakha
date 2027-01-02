@@ -388,7 +388,7 @@ Step branch `family`. Numbers 199-212; renumber at merge if another branch took 
 252. [ ] Docs site items 249 (generated Reference, FAQ, glossary, decision log, changelog) and 250 ("Arrives with v0.0.1" boxes), then whole suite, reviewer and one docs-site pull request into `main`; owner steps in `docs/deploy/DOCS-SITE.md` (Cloudflare CNAME `docs`, Pages source GitHub Actions, enforce HTTPS).
 253. [ ] Commit the VPS operations log as `docs/deploy/OPS-LOG.md`; owner deletes the `setup-admin` user and decides on the old `agentos-data` volume and `/opt/agentos*` folders; recommend the Hostinger firewall open on 22, 80 and 443 only.
 254. [ ] Known problems not fixed: audit failure after a task action returns 500; `replace_config` race; `uninstall` accepts any home folder with a `config.toml`; a denied client task shows as succeeded; the keychain question repeats on each interactive start; `~/.agentos` can still be granted as a folder until moved; Gmail address on 16 public commits.
-255. [ ] `scripts/reset_sakha.py`: dry run by default, `--yes`, `--install CHANNEL`, `--home PATH` (TST 1 to 7). Light tests only.
-256. [ ] `scripts/container_test.sh`: one `sakha-test` container, install from a channel, `down` (TST 8). After 255.
-257. [ ] `docs/testing-by-hand.md`: what to do and see for each part (TST 9). After 255.
-258. [ ] `sakha uninstall --workspace` removes `~/Sakha` only on the owner's ask (PLAN 33.2). Ask first: it deletes user files.
+255. [x] `sakha uninstall --complete-removal`: also the workspace, old-name folders, old keychain names, pipx, Homebrew and npm copies, with a final `clean` check (TST 1 to 6). Security-critical. Mutation on GitHub (run 53334948798): no survivors in the new checks; what is left is message and label wording and old `--keep-audit` prompts.
+256. [x] `scripts/reset_sakha.py`: wipe through `sakha uninstall --complete-removal`, then reinstall from a channel (TST 7). Light tests. Done 2027-01-02; the script channel needs `--version` (no "latest" release while releases are pre-releases).
+257. [x] `scripts/container_test.sh`: one `sakha-test` container, install from a channel, `down` (TST 8).
+258. [x] `docs/testing-by-hand.md`: what to do and see for each part (TST 9). After 255.

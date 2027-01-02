@@ -12,10 +12,10 @@ owner: ignore it unless the owner says it.
 
 ## 0. Owner decisions made on 2026-12-26 (all recorded in the step branches' DECISIONS.md; they override older lines below)
 - **Run every PM and worker on Sonnet 5.5** (`.claude/agents/pm.md` now says `model: sonnet`, owner approved 2026-12-26; reviewer stays Opus).
-- **Mutation tests stay on this machine, never GitHub** (the owner closed PR #187, the GitHub mutation workflow). One run at a time under
-  `/private/tmp/agentos-mutmut.lock` (mkdir to take, rmdir to release; stale only if held 10+ min with no `mutmut run` process). Scope is the
-  PM's call: run mutation wherever proper testing needs it, on any module, per item before merging ("proper testing over speed"). This goes
-  beyond CLAUDE.md rule 7, which the owner has NOT asked to change; do not edit it unless asked. While waiting for the lock keep coding.
+- **Mutation runs on GitHub only (owner, 2027-01-02; this replaces the 2026-12-26 "stay on this machine" order):** `gh workflow run mutation.yml`
+  with `-f ref=<branch> -f targets='[...]' -f max_children=2`, at most 3 runs at once (the guard enforces it), never `mutmut` on the Mac and no
+  lock folder. Scope is the PM's call (run it wherever proper testing needs it, per item before merging). The workflow was rebuilt after PR #187
+  was closed (PRs #223, #233; decision 2026-12-31), so the older text below that says "never GitHub" or mentions the lock is out of date.
 - **PRs into step branches that merged before their mutation was clean are fixed afterwards** (#174: 33 survivors, branch
   `setup-ux-183b-mutation-tests`). No PR into `main` until the step's mutation is clean.
 - **Onboarding** (`setup-ux`, PLAN 24 and 24b, approved): `agentos setup` stays as a thin entry point to the same flow as the first run.
@@ -138,11 +138,10 @@ Roles: you = coordinator (Sonnet); **PM** = one Opus agent per step branch (`sub
 worktree; **reviewer** = read-only, use before each step's PR into `main`. Definitions in `.claude/agents/`. PMs squash-merge item PRs into
 the step branch (never `main`), keep their own state file, run the whole suite once, then open ONE PR into `main`.
 **Resuming a step:** start a NEW `pm` with a brief: step and branch, "read the state file named above, `git log origin/<branch>`,
-`gh pr list`, `git worktree list`", the items left, the unfinished worktree paths, the limits (2 workers max at first, one mutation run at a
-time), and the report format (max 25 lines). Tell it which existing-test changes already need the owner's eye.
+`gh pr list`, `git worktree list`", the items left, the unfinished worktree paths, the limits (2 workers max at first, mutation only on GitHub with at most 3 runs at once), and the report format (max 25 lines). Tell it which existing-test changes already need the owner's eye.
 **Suggested order:** wave 1 = `setup-ux`, `mcp-server` and `access-defaults`; wave 2 = `connectors-b` and `delegation` when a PM finishes; after each step PR is open, start the next unstarted step. Every Agent call: `model "sonnet"`. A subagent's result arrives once (one report per run); when a PM says "resume me when the worker reports", resume it with SendMessage. Per-step checks before the PR: whole suite, `ruff check --no-cache`,
 `ruff format --check`, `pyright`, `uv run python scripts/check_licenses.py`, then a reviewer.
-**Mutation lock:** the shared folder `/private/tmp/agentos-mutmut.lock`; take it with `mkdir`, remove it with `rmdir` when done; if it is held
+**Mutation lock (obsolete since 2027-01-02, mutation runs on GitHub):** the shared folder `/private/tmp/agentos-mutmut.lock`; take it with `mkdir`, remove it with `rmdir` when done; if it is held
 and no `mutmut run` process is alive for 10 minutes, it is stale (check `pgrep -f "bin/mutmut run"`). Whole-package mutmut runs crash:
 run per function `uv run mutmut run --max-children 2 "agentos.x.xǁClassǁmethod*"`.
 
