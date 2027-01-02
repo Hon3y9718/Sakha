@@ -57,7 +57,7 @@ this page, they are right and this page is stale.
 
 ## Known limits right now
 
-- The Mac has 8 GB of memory, so PMs run one worker at a time and one mutation run at a time.
+- The Mac has 8 GB of memory, so PMs run one worker at a time. Mutation runs on GitHub, at most 3 at once, never on the Mac.
 - A usage limit can pause every agent for hours; their work is saved and they resume.
 
 ## Rough timing
