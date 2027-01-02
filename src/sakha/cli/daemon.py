@@ -245,8 +245,17 @@ def stop(
     with contextlib.suppress(ProcessLookupError):
         os.kill(info.pid, signal.SIGTERM)
     deadline = clock() + wait_secs
-    while running(home) is not None:
+    while _still_running(home):
         if clock() >= deadline:
             raise DaemonError(f"process {info.pid} did not stop within {wait_secs:g} s")
         sleep(_POLL_SECS)
     return info
+
+
+def _still_running(home: Path) -> bool:
+    try:
+        return running(home) is not None
+    except DaemonError:
+        return (
+            True  # a server that is shutting down clears its record just before it drops the lock
+        )
