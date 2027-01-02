@@ -1,7 +1,7 @@
 [project]
 name = "sakha"
 version = "0.0.1"
-description = "Agent-first personal assistant runtime"
+description = "Agent-first runtime that does tasks on your behalf"
 readme = "Readme.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

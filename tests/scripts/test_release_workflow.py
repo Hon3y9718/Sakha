@@ -103,3 +103,18 @@ def test_ins_6_a_tag_not_on_main_is_stopped_before_anything_is_published(job: st
     ]
     assert publishing
     assert guard < min(publishing)
+
+
+def test_rel_4_pypi_signs_each_file_before_uploading_with_a_pinned_tool_and_no_secret() -> None:
+    steps = JOBS["pypi"]["steps"]
+    sign = [i for i, s in enumerate(steps) if "pypi-attestations" in str(s.get("run", ""))]
+    upload = [i for i, s in enumerate(steps) if "uv publish" in str(s.get("run", ""))]
+    assert len(sign) == 1
+    assert len(upload) == 1
+    assert sign[0] < upload[0]
+    command = str(steps[sign[0]]["run"])
+    assert re.search(r"pypi-attestations==\d+\.\d+\.\d+\b", command)
+    assert "dist/*.whl" in command
+    assert "dist/*.tar.gz" in command
+    assert "sign" in command
+    assert JOBS["pypi"]["permissions"] == {"contents": "read", "id-token": "write"}

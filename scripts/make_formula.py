@@ -21,7 +21,7 @@ _PREFIX = re.compile(r"https://[A-Za-z0-9._~/-]+/")
 
 _TEMPLATE = """\
 class {cls} < Formula
-  desc "Agent-first personal assistant runtime"
+  desc "Agent-first runtime that does tasks on your behalf"
   homepage "{repository}"
   url "{url}"
   version "{version}"
@@ -29,11 +29,12 @@ class {cls} < Formula
   license "Apache-2.0"
 
   depends_on "node"
+  depends_on "python@3.14"
   depends_on "uv"
 
   def install
     uv = Formula["uv"].opt_bin/"uv"
-    system uv, "venv", libexec
+    system uv, "venv", "--python", Formula["python@3.14"].opt_bin/"python3.14", libexec
     cp cached_download, buildpath/"{wheel}"
     system uv, "pip", "install", "--python", libexec/"bin/python", buildpath/"{wheel}"
     bin.install_symlink libexec/"bin/{name}"
