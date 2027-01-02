@@ -1,6 +1,6 @@
 {
   "name": "@sakha-ai/sakha",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Launcher for Sakha, an agent-first runtime: finds or installs the checksum-verified release.",
   "license": "Apache-2.0",
   "repository": "github:Sakha-AI/Sakha",

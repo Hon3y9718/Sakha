@@ -1,6 +1,7 @@
 """Light tests for the Homebrew formula script (docs/PLAN.md, INS-4)."""
 
 import hashlib
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -85,3 +86,30 @@ def test_ins_4_the_formula_installs_a_file_with_the_real_wheel_name(
     assert len(install) == 1
     assert "cached_download" not in install[0]
     assert "sakha-0.0.1-py3-none-any.whl" in install[0]
+
+
+def test_rel_1_the_formula_builds_its_environment_with_the_python_it_depends_on(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main([str(wheel(tmp_path))]) == 0
+    out = capsys.readouterr().out
+    assert 'depends_on "python@3.14"' in out
+    venv = [line for line in out.splitlines() if '"venv"' in line]
+    assert len(venv) == 1
+    assert 'Formula["python@3.14"].opt_bin/"python3.14"' in venv[0]
+
+
+def test_rel_2_the_description_is_the_same_in_the_formula_and_the_package(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    wanted = "Agent-first runtime that does tasks on your behalf"
+    assert main([str(wheel(tmp_path))]) == 0
+    assert f'desc "{wanted}"' in capsys.readouterr().out
+    pyproject = tomllib.loads((Path(__file__).resolve().parents[2] / "pyproject.toml").read_text())
+    assert pyproject["project"]["description"] == wanted
+
+
+def test_rel_3_the_install_page_says_to_trust_the_tap_before_installing_from_it() -> None:
+    page = (Path(__file__).resolve().parents[2] / "docs/install.md").read_text()
+    assert page.index("brew trust Sakha-AI/sakha") < page.index("brew install Sakha-AI/sakha/sakha")
+    assert "python@3.14" in page

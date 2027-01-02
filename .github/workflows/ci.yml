@@ -168,6 +168,9 @@ jobs:
         with:
           name: sakha-package
           path: dist
+      # Makes one provenance file beside each archive with this job's own identity; uv uploads them.
+      - name: Attest the PyPI files
+        run: uvx --from pypi-attestations==0.0.32 pypi-attestations sign dist/*.whl dist/*.tar.gz
       - run: uv publish --trusted-publishing always dist/*.whl dist/*.tar.gz
 
   npm:
